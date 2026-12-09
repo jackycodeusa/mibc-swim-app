@@ -4,6 +4,8 @@ iPhone app for booking MIBC swim lessons, built with Expo (React Native) and Exp
 It has three role views (Family, Instructor, Manager) that share one fake data layer
 with **fictional sample data**. No real members, prices, or logins are in this repo.
 
+**New here? Follow [SETUP.md](SETUP.md) step by step.**
+
 ## Run it
 
 You need a Mac with Xcode (and its iOS Simulator) and Node.js 20 or newer.
