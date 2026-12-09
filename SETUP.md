@@ -75,14 +75,15 @@ That way you can build your screens today without waiting for anyone else.
 
 ## Building with Claude
 
-We build with Claude in our shared **AquaSAve** project, which already has this repo connected.
+Each person uses **their own Claude account** (free works to start). Claude accounts are for one person each.
 
-1. In the AquaSAve project, ask for one task at a time and say which part you own. For example:
+1. Sign in at **claude.ai/code** and connect your GitHub account when it asks. Pick the **jackycodeusa/mibc-swim-app** repo.
+2. Ask for one task at a time and say which part you own. For example:
    *"I'm the family teammate. On a new branch called family/request-screen, build the screen where a parent picks an open slot and requests it for their swimmer. Only change files in src/app/family. Open a pull request when done."*
-2. Claude writes the code, uploads the branch, and opens a pull request. It sends you the link.
-3. To try it on your Mac: in GitHub Desktop click **Fetch origin**, then **Current branch**, pick that branch,
+3. Claude writes the code, uploads the branch, and opens a pull request. It sends you the link.
+4. To try it on your Mac: in GitHub Desktop click **Fetch origin**, then **Current branch**, pick that branch,
    and run `npm run ios`. Tell Claude what to fix, if anything.
-4. When it works, a teammate from another part tries it too, then clicks **Merge** on GitHub.
+5. When it works, a teammate from another part tries it too, then clicks **Merge** on GitHub.
 
 Claude can't run the pretend iPhone for you, so you still need the setup above to see your work.
 
