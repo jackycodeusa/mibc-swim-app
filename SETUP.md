@@ -73,7 +73,20 @@ While `npm run ios` is running, every time you save a file the pretend iPhone up
 The app uses **made-up sample data** (fake families, coaches and time slots in `src/data/sample-data.ts`).
 That way you can build your screens today without waiting for anyone else.
 
-## How to save and share your work (every task)
+## Building with Claude
+
+We build with Claude in our shared **AquaSAve** project, which already has this repo connected.
+
+1. In the AquaSAve project, ask for one task at a time and say which part you own. For example:
+   *"I'm the family teammate. On a new branch called family/request-screen, build the screen where a parent picks an open slot and requests it for their swimmer. Only change files in src/app/family. Open a pull request when done."*
+2. Claude writes the code, uploads the branch, and opens a pull request. It sends you the link.
+3. To try it on your Mac: in GitHub Desktop click **Fetch origin**, then **Current branch**, pick that branch,
+   and run `npm run ios`. Tell Claude what to fix, if anything.
+4. When it works, a teammate from another part tries it too, then clicks **Merge** on GitHub.
+
+Claude can't run the pretend iPhone for you, so you still need the setup above to see your work.
+
+## How to save and share your work yourself (every task)
 
 1. **Start fresh:** in GitHub Desktop, set **Current branch** to `main` and click **Fetch origin** (then **Pull** if it shows up).
 2. **Make a branch for your task:** click **Current branch → New branch**. Name it after your folder and the task, like `family/request-screen`. Click **Create branch**.
