@@ -7,6 +7,33 @@ area to build in. It takes about an hour, and most of that is waiting for downlo
 
 ---
 
+## Where the code is
+
+The code lives in **two places** that stay in sync:
+
+1. **Online on GitHub:** https://github.com/jackycodeusa/mibc-swim-app. This is the shared master copy.
+   The `main` branch is the official version everyone builds on.
+2. **On your Mac:** `Documents/GitHub/mibc-swim-app`. This is your own copy. You change this one,
+   then upload (Push) it so it reaches GitHub.
+
+Inside, the parts you care about:
+
+```
+src/app/family/       <- family screens (each .tsx file is one screen)
+src/app/instructor/   <- instructor screens
+src/app/manager/      <- manager screens
+src/types/booking.ts  <- what a Slot, Request, Swimmer, Instructor looks like
+src/data/api.ts       <- getSlots(), createSlot(), createRequest()... (fake data for now)
+src/data/sample-data.ts <- the made-up coaches, families and slots
+```
+
+## How the app grows day by day
+
+- Every finished task gets **merged into `main`** on GitHub. `main` keeps growing.
+- Each time you start, you **Pull** `main`, so your copy has everything everyone finished so far.
+- You make a **branch** (your own scratch copy), build one thing, and merge it back.
+- Tomorrow you Pull again and build on top of today. Nothing gets lost, and GitHub keeps every old version.
+
 ## Part 1: Accounts (5 minutes)
 
 1. Go to **github.com** and click **Sign up**. Make a free account.
