@@ -83,14 +83,24 @@ That way you can build your screens today without waiting for anyone else.
 6. **Ask for a check:** click **Create Pull Request**. On the page that opens, write what you changed and how you tested it. Then click **Create pull request**.
 7. A teammate from a different part tries it. When it works, they click **Merge** on GitHub.
 
+**Checking someone else's work:** in GitHub Desktop click **Current branch** and pick their branch.
+The pretend iPhone switches to their version. Try it, then click **Merge pull request** on their
+pull request page. Switch back to `main` and do step 1 again.
+
+**Done for the day:** Commit and Push anything you want to keep, click the Terminal window and press
+**Control + C** to stop the app, then close VS Code.
+
 Rules that keep us from breaking each other's work:
 - Only change files in **your folder**. If you need something in `src/types/` or `src/data/`, ask the shared teammate or include it in your pull request and tag them.
 - Get data only through the functions in `src/data/api.ts` (like `getSlots()`), never from `sample-data.ts` directly.
 - Keep each branch small: one screen or one fix.
+- Never work directly on `main`. Always make your own branch first.
 
 ## If something goes wrong
 
 - **"command not found: npm"**: Node.js didn't install. Reinstall it from nodejs.org, then close and reopen Terminal.
 - **"xcrun: error" or no pretend iPhone appears**: open Xcode once, accept the terms, and install the iOS platform (Xcode → Settings → Components). Then try `npm run ios` again.
 - **The app shows a red error screen**: read the first line. It usually names the file and line you just changed.
+- **Something breaks right after you Pull**: in Terminal press **Control + C**, type `npm install`, then `npm run ios` again.
+- **App is stuck or acting weird**: press **Control + C** in Terminal, then `npm run ios` again.
 - **Still stuck**: copy the error and ask Claude: "I'm working on an Expo app and got this error: …"
