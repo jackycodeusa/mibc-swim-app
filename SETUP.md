@@ -10,7 +10,7 @@ area to build in. It takes about an hour, and most of that is waiting for downlo
 ## Part 1: Accounts (5 minutes)
 
 1. Go to **github.com** and click **Sign up**. Make a free account.
-2. Text your GitHub username to Jarvis. He'll add you to the project.
+2. Text your GitHub username to Jarvis, who will add you to the project.
 3. Check your email for **"invited you to collaborate on jackycodeusa/mibc-swim-app"** and click **Accept invitation**.
 
 ## Part 2: Install 4 free apps (start these now, they're big)
