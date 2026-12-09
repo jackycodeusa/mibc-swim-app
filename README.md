@@ -6,6 +6,8 @@ with **fictional sample data**. No real members, prices, or logins are in this r
 
 **New here? Follow [SETUP.md](SETUP.md) step by step.**
 
+**Before each task, read [docs/progress.md](docs/progress.md) to see what's already built.**
+
 ## Run it
 
 You need a Mac with Xcode (and its iOS Simulator) and Node.js 20 or newer.
