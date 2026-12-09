@@ -30,7 +30,7 @@ npm run lint
 
 ## Try the first flow
 
-1. Open **Instructor** and tap *Open a sample one-time slot*.
+1. Open **Instructor**, tap *Open a one-time slot*, fill in a future date and time, and save.
 2. Go back, open **Family**. The new slot is under *Open slots*. Tap *Request this slot*.
 3. Go back, open **Manager**. The request is under *Pending*. Approve or deny it.
 4. Open **Family** again to see the new status (and the reason, if denied).
