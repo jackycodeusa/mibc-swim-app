@@ -1,56 +1,82 @@
-# Welcome to your Expo app 👋
+# MIBC Swim Lessons (Expo starter)
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+iPhone app for booking MIBC swim lessons, built with Expo (React Native) and Expo Router.
+It has three role views (Family, Instructor, Manager) that share one fake data layer
+with **fictional sample data**. No real members, prices, or logins are in this repo.
 
-## Get started
+## Run it
 
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+You need a Mac with Xcode (and its iOS Simulator) and Node.js 20 or newer.
 
 ```bash
-npm run reset-project
+git clone <repo-url>
+cd mibc-swim
+npm install
+npm run ios        # starts Expo and opens the iPhone simulator
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Other options: `npm start` and scan the QR code with Expo Go on a test iPhone, or `npm run web`.
 
-### Other setup steps
+Before you push, run:
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+```bash
+npm run typecheck
+npm run lint
+```
 
-## Learn more
+## Try the first flow
 
-To learn more about developing your project with Expo, look at the following resources:
+1. Open **Instructor** and tap *Open a sample one-time slot*.
+2. Go back, open **Family**. The new slot is under *Open slots*. Tap *Request this slot*.
+3. Go back, open **Manager**. The request is under *Pending*. Approve or deny it.
+4. Open **Family** again to see the new status (and the reason, if denied).
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+Data lives in memory, so reloading the app resets it.
 
-## Join the community
+## Where things live
 
-Join our community of developers creating universal apps.
+| Path | What it is | Owner |
+| --- | --- | --- |
+| `src/app/family/` | Family screens | Family teammate |
+| `src/app/instructor/` | Instructor screens | Instructor teammate |
+| `src/app/manager/` | Manager screens | Shared-system teammate |
+| `src/app/index.tsx`, `src/app/_layout.tsx` | Role picker and root navigation | Shared-system teammate |
+| `src/types/booking.ts` | **The contract**: Slot, Request, Swimmer, Instructor, Family and all statuses | Shared-system teammate reviews every change |
+| `src/data/api.ts` | Fake data layer: `getSlots()`, `createSlot()`, `createRequest()`, `approveRequest()`, `denyRequest()`… | Shared-system teammate |
+| `src/data/sample-data.ts` | Fictional sample instructors, families, swimmers, slots, requests | Anyone (instructor teammate maintains sample schedules) |
+| `src/data/use-data.ts` | `useData()` hook: loads data and refreshes when any role changes it | Shared-system teammate |
+| `src/data/session.ts` | Which sample family and instructor are "signed in" | Shared-system teammate |
+| `src/components/basics.tsx` | Shared UI bits: `Screen`, `Card`, `Button`, `StatusPill` | Anyone; keep changes small |
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Each route folder is a screen stack. To add a screen, add a file such as
+`src/app/instructor/slot-editor.tsx`; it is reachable at `/instructor/slot-editor`.
+
+### Rules for the data layer
+
+- Screens **only** talk to data through the functions in `src/data/api.ts`. Never import `sample-data.ts` into a screen.
+- The real backend will replace the function bodies later. Signatures stay the same, so your screens won't need changes.
+- Need a new function or field? Open a small PR that touches `src/types/booking.ts` / `src/data/api.ts` and ask the shared-system teammate to review.
+
+### Statuses
+
+- **Slot:** `open` → `pending` (someone requested it) → `confirmed`, or back to `open` if the request is denied. `cancelled` if withdrawn.
+- **Request:** `pending` → `approved` (family then does forms and payment) → `confirmed`. Or `denied` (reason required). `cancelled` if withdrawn.
+
+## How we work
+
+1. **Agree on the day's pass check** at the start of each workday.
+2. **One small branch per task**, named `<role>/<task>`, for example `instructor/slot-editor`, `family/request-screen`, `shared/backend-setup`.
+   ```bash
+   git checkout main && git pull
+   git checkout -b instructor/slot-editor
+   ```
+3. **Stay in your folder.** Changes outside it (types, data layer, shared components) go through the shared-system teammate.
+4. **Open a pull request** that lists the files changed and how you tested it.
+5. **Someone from another role runs the flow** on your branch before it merges. The shared-system teammate reviews any booking or permission change.
+6. Merge into `main`, delete the branch, and pull.
+
+## Still to confirm with the club
+
+- Lesson prices (`LESSON_PRICES` in `src/types/booking.ts` is `null` until then) and payment forms.
+- Where membership status and type come from.
+- Apple developer account access for TestFlight and App Store builds.
