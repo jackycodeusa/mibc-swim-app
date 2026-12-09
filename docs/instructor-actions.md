@@ -17,7 +17,7 @@ instructor view. The date is the day the build plan schedules it.
 | Sign in with the username and password a manager set up | Dec 17 | To do (sample account `ins-1` for now) |
 | Create a profile: name, photo, gender, contact info, age, experience, short bio | Dec 17 | To do |
 | Set preferred swimmer ages and the levels they're comfortable teaching, including swim-team skills | Dec 17 | To do |
-| Open a one-time slot (date, time, 30 or 60 minutes, note) | Dec 9 to 10 | In review (PR 1) |
+| Open a one-time slot (date, time, 30 or 60 minutes, note) | Dec 9 to 10 | Done (PR 1) |
 | Set recurring weekly availability with start and end dates | Dec 21 | To do |
 
 ## Returning

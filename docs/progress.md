@@ -27,9 +27,9 @@ Data lives in memory, so reloading the app resets everything to the sample data.
 
 | What | Where | Status |
 | --- | --- | --- |
-| One-time slot editor: date, time, 30 or 60 minutes, note. New slots show up in the family view. | `src/app/instructor/slot-editor.tsx`, PR 1 | In review |
-| Sample instructor schedule for the week of Jan 11 | `src/data/sample-data.ts`, PR 2 | In review |
-| List of every instructor action, with its plan date and status | [instructor-actions.md](instructor-actions.md), PR 2 | In review |
+| One-time slot editor: date, time, 30 or 60 minutes, note. New slots show up in the family view. | `src/app/instructor/slot-editor.tsx`, PR 1 | Done |
+| Sample instructor schedule for the week of Jan 11 | `src/data/sample-data.ts`, PR 2 | Done |
+| List of every instructor action, with its plan date and status | [instructor-actions.md](instructor-actions.md), PR 2 | Done |
 
 **What you can use from this:**
 
