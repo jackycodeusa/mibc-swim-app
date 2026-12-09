@@ -5,6 +5,7 @@ export default function InstructorLayout() {
   return (
     <Stack>
       <Stack.Screen name="index" options={{ title: 'Instructor' }} />
+      <Stack.Screen name="slot-editor" options={{ title: 'New one-time slot', presentation: 'modal' }} />
     </Stack>
   );
 }

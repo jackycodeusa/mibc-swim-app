@@ -1,0 +1,181 @@
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, StyleSheet, TextInput } from 'react-native';
+
+import { Button, Card, formatWhen, Screen, Section } from '@/components/basics';
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { Spacing } from '@/constants/theme';
+import { createSlot, getSlots } from '@/data/api';
+import { SAMPLE_INSTRUCTOR_ID } from '@/data/session';
+import {
+  overlapsExisting,
+  parseSlotForm,
+  POOL_CLOSE,
+  POOL_OPEN,
+  type SlotFormErrors,
+  type SlotFormValues,
+} from '@/features/instructor/slot-form';
+import { useTheme } from '@/hooks/use-theme';
+import type { LessonLength } from '@/types/booking';
+
+/** Instructor creates a one-time opening that families can request. */
+export default function SlotEditor() {
+  const theme = useTheme();
+  const [values, setValues] = useState<SlotFormValues>({
+    date: '',
+    time: '',
+    lengthMinutes: 30,
+    note: '',
+  });
+  const [errors, setErrors] = useState<SlotFormErrors>({});
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string>();
+
+  const set = <K extends keyof SlotFormValues>(key: K, value: SlotFormValues[K]) =>
+    setValues((v) => ({ ...v, [key]: value }));
+
+  async function save() {
+    setSaveError(undefined);
+    const result = parseSlotForm(values, SAMPLE_INSTRUCTOR_ID);
+    if (!result.ok) {
+      setErrors(result.errors);
+      return;
+    }
+    setErrors({});
+    setSaving(true);
+    try {
+      const mine = await getSlots({ instructorId: SAMPLE_INSTRUCTOR_ID });
+      if (overlapsExisting(result.slot, mine)) {
+        setErrors({ time: 'This overlaps one of your existing slots.' });
+        return;
+      }
+      await createSlot(result.slot);
+      router.back();
+    } catch (e) {
+      setSaveError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const inputStyle = [styles.input, { color: theme.text, borderColor: theme.backgroundSelected }];
+  const preview = parseSlotForm(values, SAMPLE_INSTRUCTOR_ID);
+
+  return (
+    <Screen>
+      <ThemedText themeColor="textSecondary">
+        Open a single lesson time. Families who can book with you will see it right away.
+      </ThemedText>
+
+      <Section title="Date">
+        <TextInput
+          style={inputStyle}
+          value={values.date}
+          onChangeText={(t) => set('date', t)}
+          placeholder="2027-01-16"
+          placeholderTextColor={theme.textSecondary}
+          keyboardType="numbers-and-punctuation"
+          autoCorrect={false}
+          accessibilityLabel="Date, YYYY-MM-DD"
+        />
+        {errors.date && <ErrorText>{errors.date}</ErrorText>}
+      </Section>
+
+      <Section title="Start time">
+        <TextInput
+          style={inputStyle}
+          value={values.time}
+          onChangeText={(t) => set('time', t)}
+          placeholder="16:30"
+          placeholderTextColor={theme.textSecondary}
+          keyboardType="numbers-and-punctuation"
+          autoCorrect={false}
+          accessibilityLabel="Start time, 24-hour"
+        />
+        <ThemedText type="small" themeColor="textSecondary">
+          24-hour time, between {POOL_OPEN} and {POOL_CLOSE}.
+        </ThemedText>
+        {errors.time && <ErrorText>{errors.time}</ErrorText>}
+      </Section>
+
+      <Section title="Length">
+        <ThemedView style={styles.segment}>
+          {([30, 60] as LessonLength[]).map((len) => {
+            const selected = values.lengthMinutes === len;
+            return (
+              <Pressable
+                key={len}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                onPress={() => set('lengthMinutes', len)}
+                style={[
+                  styles.segmentItem,
+                  { borderColor: '#208AEF' },
+                  selected && { backgroundColor: '#208AEF' },
+                ]}>
+                <ThemedText style={selected ? styles.segmentTextSelected : styles.segmentText}>
+                  {len} min
+                </ThemedText>
+              </Pressable>
+            );
+          })}
+        </ThemedView>
+      </Section>
+
+      <Section title="Note for families (optional)">
+        <TextInput
+          style={inputStyle}
+          value={values.note}
+          onChangeText={(t) => set('note', t)}
+          placeholder="Good for beginners"
+          placeholderTextColor={theme.textSecondary}
+          maxLength={120}
+        />
+        {errors.note && <ErrorText>{errors.note}</ErrorText>}
+      </Section>
+
+      {preview.ok && (
+        <Card>
+          <ThemedText type="smallBold">{formatWhen(preview.slot.start)}</ThemedText>
+          <ThemedText type="small">
+            {preview.slot.lengthMinutes} min · one-time{preview.slot.note ? ` · ${preview.slot.note}` : ''}
+          </ThemedText>
+        </Card>
+      )}
+
+      {saveError && <ErrorText>{saveError}</ErrorText>}
+      <Button title={saving ? 'Saving…' : 'Open this slot'} onPress={save} disabled={saving} />
+      <Button title="Cancel" variant="secondary" onPress={() => router.back()} />
+    </Screen>
+  );
+}
+
+function ErrorText({ children }: { children: string }) {
+  return (
+    <ThemedText type="small" style={styles.error}>
+      {children}
+    </ThemedText>
+  );
+}
+
+const styles = StyleSheet.create({
+  input: {
+    borderWidth: 1,
+    borderRadius: Spacing.two,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two + Spacing.one,
+    fontSize: 16,
+  },
+  segment: { flexDirection: 'row', gap: Spacing.two },
+  segmentItem: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: Spacing.two,
+    paddingVertical: Spacing.two,
+    alignItems: 'center',
+  },
+  segmentText: { color: '#208AEF' },
+  segmentTextSelected: { color: '#ffffff', fontWeight: 600 },
+  error: { color: '#D93025' },
+});
