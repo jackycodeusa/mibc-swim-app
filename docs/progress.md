@@ -17,7 +17,7 @@ Don't redo any of this. Just follow [SETUP.md](../SETUP.md) to get it on your Ma
   - Requests: `getRequests()`, `createRequest()`, `approveRequest()`, `denyRequest()`, `confirmRequest()`
   - People: `getInstructors()`, `getInstructor()`, `getFamily()`, `getSwimmers()`
 - **`useData()`** in `src/data/use-data.ts` loads data and refreshes the screen when any role changes it. For example, `const { data: slots } = useData(() => getSlots({ status: 'open' }))`.
-- **Login screen** is the first screen. The member ID picks the view: **01** Family (Pat Example, `fam-1`), **02** Instructor (Coach Rowan Tide, `ins-1`), **03** Manager. Each view has *Sign out* at the top right. `signIn(memberId)` in `src/data/api.ts` does the check, and `useSession()` from `src/features/auth/session.ts` tells a screen who is signed in (`role`, `accountId`, `displayName`).
+- **Login screen** is the first screen. The member ID picks the view: **01** Family (Pat Example, `fam-1`), **02** Instructor (Coach Rowan Tide, `ins-1`), **03** Manager. Each view has a person icon at the top right with *Sign out*. `signIn(memberId)` in `src/data/api.ts` does the check, and `useSession()` from `src/features/auth/session.ts` tells a screen who is signed in (`role`, `accountId`, `displayName`).
 - **Shared UI pieces** in `src/components/basics.tsx`: `Screen`, `Section`, `Card`, `Button`, `StatusPill` and `formatWhen()`.
 - **The first flow works end to end.** An instructor opens a slot, a family requests it, and the manager approves or denies it.
 

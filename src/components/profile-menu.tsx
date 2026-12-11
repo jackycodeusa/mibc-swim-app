@@ -1,0 +1,113 @@
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
+
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { Spacing } from '@/constants/theme';
+import { signOut, useSession } from '@/features/auth/session';
+import { useTheme } from '@/hooks/use-theme';
+
+const BLUE = '#208AEF';
+const ROLE_LABEL = { family: 'Family', instructor: 'Instructor', manager: 'Manager' } as const;
+
+/** Small person icon drawn with plain views, so it looks the same on iPhone and web. */
+function PersonIcon() {
+  return (
+    <View style={styles.icon}>
+      <View style={styles.head} />
+      <View style={styles.body} />
+    </View>
+  );
+}
+
+/**
+ * Person icon for the top right of every signed-in view. Tapping it opens a
+ * menu with who is signed in, the family's student details, and Sign out.
+ */
+export function ProfileMenu() {
+  const session = useSession();
+  const theme = useTheme();
+  const [open, setOpen] = useState(false);
+  if (!session) return null;
+
+  function go(action: () => void) {
+    setOpen(false);
+    action();
+  }
+
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Account menu"
+        onPress={() => setOpen(true)}
+        hitSlop={8}
+        style={styles.iconButton}>
+        <PersonIcon />
+      </Pressable>
+
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+        <Pressable style={styles.backdrop} accessibilityLabel="Close menu" onPress={() => setOpen(false)}>
+          <ThemedView style={[styles.menu, { borderColor: theme.backgroundSelected }]}>
+            <View style={styles.menuHeader}>
+              <ThemedText type="smallBold">{session.displayName}</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {ROLE_LABEL[session.role]}
+              </ThemedText>
+            </View>
+            {session.role === 'family' && (
+              <MenuItem
+                label="Edit student's details"
+                onPress={() => go(() => router.push('/family/student'))}
+              />
+            )}
+            <MenuItem label="Sign out" onPress={() => go(signOut)} danger />
+          </ThemedView>
+        </Pressable>
+      </Modal>
+    </>
+  );
+}
+
+function MenuItem({ label, onPress, danger }: { label: string; onPress: () => void; danger?: boolean }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.menuItem,
+        { borderTopColor: theme.backgroundSelected },
+        pressed && { backgroundColor: theme.backgroundElement },
+      ]}>
+      <ThemedText style={{ color: danger ? '#D93025' : BLUE }}>{label}</ThemedText>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  iconButton: { marginRight: Spacing.two },
+  icon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: BLUE,
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    overflow: 'hidden',
+  },
+  head: { width: 12, height: 12, borderRadius: 6, backgroundColor: '#ffffff', marginBottom: 2 },
+  body: { width: 22, height: 11, borderTopLeftRadius: 11, borderTopRightRadius: 11, backgroundColor: '#ffffff' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.25)', alignItems: 'flex-end' },
+  menu: {
+    marginTop: 96,
+    marginRight: Spacing.three,
+    width: 240,
+    borderRadius: Spacing.three,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  menuHeader: { padding: Spacing.three, gap: Spacing.half },
+  menuItem: { paddingVertical: Spacing.two + Spacing.one, paddingHorizontal: Spacing.three, borderTopWidth: 1 },
+});

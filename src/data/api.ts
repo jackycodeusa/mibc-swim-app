@@ -126,6 +126,17 @@ export function getSwimmers(filter: { familyId?: string } = {}): Promise<Swimmer
   return delay(db.swimmers.filter((s) => !filter.familyId || s.familyId === filter.familyId));
 }
 
+/** Fields a family can edit on their swimmer's details page. */
+export type SwimmerDetails = Pick<Swimmer, 'name' | 'pronouns' | 'age' | 'experience'>;
+
+export function updateSwimmer(swimmerId: string, details: Partial<SwimmerDetails>): Promise<Swimmer> {
+  const swimmer = db.swimmers.find((s) => s.id === swimmerId);
+  if (!swimmer) throw new Error(`Swimmer ${swimmerId} not found`);
+  Object.assign(swimmer, details);
+  notify();
+  return delay(swimmer);
+}
+
 // ---- slots -----------------------------------------------------------------
 
 export interface SlotFilter {
