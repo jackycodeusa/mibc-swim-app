@@ -31,7 +31,7 @@ npm run lint
 ## Try the first flow
 
 1. Open **Instructor**, tap *Open a one-time slot*, fill in a future date and time, and save.
-2. Go back, open **Family** and tap *Use the sample family* to sign in. The new slot is under *Open slots*. Tap *Request this slot*.
+2. Go back, open **Family**. The new slot is under *Open slots*. Tap *Request this slot*.
 3. Go back, open **Manager**. The request is under *Pending*. Approve or deny it.
 4. Open **Family** again to see the new status (and the reason, if denied).
 
@@ -44,12 +44,13 @@ Data lives in memory, so reloading the app resets it.
 | `src/app/family/` | Family screens | Family teammate |
 | `src/app/instructor/` | Instructor screens | Instructor teammate |
 | `src/app/manager/` | Manager screens | Shared-system teammate |
-| `src/app/index.tsx`, `src/app/_layout.tsx` | Role picker and root navigation | Shared-system teammate |
+| `src/app/index.tsx`, `src/app/_layout.tsx` | Login screen and root navigation (only your role's view is reachable) | Shared-system teammate |
 | `src/types/booking.ts` | **The contract**: Slot, Request, Swimmer, Instructor, Family and all statuses | Shared-system teammate reviews every change |
 | `src/data/api.ts` | Fake data layer: `getSlots()`, `createSlot()`, `createRequest()`, `approveRequest()`, `denyRequest()`… | Shared-system teammate |
 | `src/data/sample-data.ts` | Fictional sample instructors, families, swimmers, slots, requests | Anyone (instructor teammate maintains sample schedules) |
 | `src/data/use-data.ts` | `useData()` hook: loads data and refreshes when any role changes it | Shared-system teammate |
-| `src/data/session.ts` | Which sample family and instructor are "signed in" | Shared-system teammate |
+| `src/features/auth/session.ts` | Who is signed in: `useSession()` gives `role`, `accountId`, `displayName` | Shared-system teammate |
+| `src/data/session.ts` | Sample family and instructor ids | Shared-system teammate |
 | `src/components/basics.tsx` | Shared UI bits: `Screen`, `Card`, `Button`, `StatusPill` | Anyone; keep changes small |
 
 Each route folder is a screen stack. To add a screen, add a file such as

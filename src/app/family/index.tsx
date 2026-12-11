@@ -2,13 +2,13 @@ import { Button, Card, formatWhen, Screen, Section, StatusPill } from '@/compone
 import { ThemedText } from '@/components/themed-text';
 import { createRequest, getInstructors, getRequests, getSlots, getSwimmers } from '@/data/api';
 import { useData } from '@/data/use-data';
-import { signOutFamily, useFamilySession } from '@/features/family/family-session';
+import { useSession } from '@/features/auth/session';
 
 /** Family home. Request an open slot for a sample swimmer and track status. */
 export default function FamilyHome() {
-  // The layout only shows this screen once a family has signed in.
-  const session = useFamilySession();
-  const familyId = session?.familyId ?? '';
+  // The root layout only shows this screen to a signed-in family.
+  const session = useSession();
+  const familyId = session?.accountId ?? '';
   const { data: swimmers } = useData(() => getSwimmers({ familyId }), [familyId]);
   const { data: openSlots, loading } = useData(() => getSlots({ status: 'open' }));
   const { data: instructors } = useData(() => getInstructors());
@@ -20,7 +20,7 @@ export default function FamilyHome() {
   return (
     <Screen>
       <ThemedText type="subtitle">Swim lessons</ThemedText>
-      {session && <ThemedText>Signed in as {session.guardianName}</ThemedText>}
+      {session && <ThemedText>Signed in as {session.displayName}</ThemedText>}
       {swimmer && <ThemedText themeColor="textSecondary">Booking for {swimmer.name}</ThemedText>}
 
       <Section title="Open slots">
@@ -63,8 +63,6 @@ export default function FamilyHome() {
           </Card>
         ))}
       </Section>
-
-      <Button title="Sign out" variant="secondary" onPress={signOutFamily} />
     </Screen>
   );
 }

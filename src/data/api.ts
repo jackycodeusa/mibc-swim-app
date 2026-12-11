@@ -13,6 +13,7 @@ import type {
   Recurrence,
   Request,
   RequestStatus,
+  Role,
   SchedulingPath,
   Slot,
   Swimmer,
@@ -80,23 +81,45 @@ export function getInstructor(id: string): Promise<Instructor | undefined> {
   return delay(db.instructors.find((i) => i.id === id));
 }
 
+// ---- sign-in ---------------------------------------------------------------
+
+/** Who signed in, and which view the app should open for them. */
+export interface SignedInAccount {
+  role: Role;
+  /** Family id, instructor id, or manager id, depending on role. */
+  accountId: string;
+  displayName: string;
+}
+
+/**
+ * Test member IDs while there is no real login. The number decides the view:
+ * 01 = family (Pat Example), 02 = instructor (Coach Rowan Tide), 03 = manager.
+ */
+const TEST_MEMBER_IDS: Record<string, { role: Role; accountId: string }> = {
+  '01': { role: 'family', accountId: 'fam-1' },
+  '02': { role: 'instructor', accountId: 'ins-1' },
+  '03': { role: 'manager', accountId: 'mgr-1' },
+};
+
+/**
+ * Sign in with a member ID. Returns the account and its role, or undefined if
+ * the ID isn't known. The real backend will look the member up and return
+ * their role with the same signature.
+ */
+export function signIn(memberId: string): Promise<SignedInAccount | undefined> {
+  const match = TEST_MEMBER_IDS[memberId.trim()];
+  if (!match) return delay(undefined);
+  const { role, accountId } = match;
+  let displayName = 'Sample Manager';
+  if (role === 'family') displayName = db.families.find((f) => f.id === accountId)?.guardianName ?? accountId;
+  if (role === 'instructor') displayName = db.instructors.find((i) => i.id === accountId)?.name ?? accountId;
+  return delay({ role, accountId, displayName });
+}
+
 // ---- families & swimmers ---------------------------------------------------
 
 export function getFamily(id: string): Promise<Family | undefined> {
   return delay(db.families.find((f) => f.id === id));
-}
-
-/**
- * Family sign-in with member ID and the email on file. Returns the family when
- * both match, otherwise undefined. Fake check only: the real backend will swap
- * this for real authentication with the same signature.
- */
-export function signInFamily(input: { memberId: string; email: string }): Promise<Family | undefined> {
-  const memberId = input.memberId.trim().toUpperCase();
-  const email = input.email.trim().toLowerCase();
-  return delay(
-    db.families.find((f) => f.memberId.toUpperCase() === memberId && f.email.toLowerCase() === email),
-  );
 }
 
 export function getSwimmers(filter: { familyId?: string } = {}): Promise<Swimmer[]> {

@@ -1,21 +1,12 @@
 import { Stack } from 'expo-router';
 
-import { useFamilySession } from '@/features/family/family-session';
+import { SignOutButton } from '@/components/sign-out-button';
 
-/**
- * Family view. Owned by the family teammate: add screens inside src/app/family/.
- * Until a family signs in, only the login screen is reachable.
- */
+/** Family view. Owned by the family teammate: add screens inside src/app/family/. */
 export default function FamilyLayout() {
-  const signedIn = useFamilySession() !== null;
   return (
     <Stack>
-      <Stack.Protected guard={signedIn}>
-        <Stack.Screen name="index" options={{ title: 'Family' }} />
-      </Stack.Protected>
-      <Stack.Protected guard={!signedIn}>
-        <Stack.Screen name="login" options={{ title: 'Family sign in' }} />
-      </Stack.Protected>
+      <Stack.Screen name="index" options={{ title: 'Family', headerRight: () => <SignOutButton /> }} />
     </Stack>
   );
 }

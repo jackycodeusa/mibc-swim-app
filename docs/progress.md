@@ -17,7 +17,7 @@ Don't redo any of this. Just follow [SETUP.md](../SETUP.md) to get it on your Ma
   - Requests: `getRequests()`, `createRequest()`, `approveRequest()`, `denyRequest()`, `confirmRequest()`
   - People: `getInstructors()`, `getInstructor()`, `getFamily()`, `getSwimmers()`
 - **`useData()`** in `src/data/use-data.ts` loads data and refreshes the screen when any role changes it. For example, `const { data: slots } = useData(() => getSlots({ status: 'open' }))`.
-- **Sample sign-ins** in `src/data/session.ts`. The family is `fam-1` (Pat Example) and the instructor is `ins-1` (Coach Rowan Tide).
+- **Login screen** is the first screen. The member ID picks the view: **01** Family (Pat Example, `fam-1`), **02** Instructor (Coach Rowan Tide, `ins-1`), **03** Manager. Each view has *Sign out* at the top right. `signIn(memberId)` in `src/data/api.ts` does the check, and `useSession()` from `src/features/auth/session.ts` tells a screen who is signed in (`role`, `accountId`, `displayName`).
 - **Shared UI pieces** in `src/components/basics.tsx`: `Screen`, `Section`, `Card`, `Button`, `StatusPill` and `formatWhen()`.
 - **The first flow works end to end.** An instructor opens a slot, a family requests it, and the manager approves or denies it.
 
@@ -42,13 +42,14 @@ Next up for the instructor view: the profile, assigned requests with their statu
 
 | What | Where | Status |
 | --- | --- | --- |
-| Family login: member ID plus the email on file, with a "Use the sample family" button for testing, and a Sign out button on the family home | `src/app/family/login.tsx`, `src/features/family/family-session.ts`, `signInFamily()` in `src/data/api.ts` | In review |
+| Login screen where the member ID picks the view (01 family, 02 instructor, 03 manager), with Sign out in every view | `src/app/index.tsx`, `src/app/_layout.tsx`, `src/features/auth/session.ts`, `signIn()` in `src/data/api.ts`, PR 3 | In review |
+| Family home uses the signed-in family and says who is signed in | `src/app/family/index.tsx`, PR 3 | In review |
 
 **What you can use from this:**
 
-- **Everyone testing the Family view:** tap Family, then *Use the sample family* (TEST-1001, pat@example.com). TEST-1002 with jordan@example.com signs in as the second sample family. Reloading the app signs you out.
-- **Family screens:** get the signed-in family with `useFamilySession()` from `@/features/family/family-session`. It gives `familyId` and `guardianName`. Use it instead of `SAMPLE_FAMILY_ID`.
-- **Shared-system teammate:** `signInFamily({ memberId, email })` is a fake check against the sample families. The real backend can swap in real sign-in with the same signature.
+- **Everyone:** sign in with 01, 02 or 03 to test each view. Reloading the app signs you out.
+- **Any screen:** use `useSession()` to get who is signed in, instead of hard-coding `SAMPLE_FAMILY_ID` or `SAMPLE_INSTRUCTOR_ID`.
+- **Shared-system teammate:** `signIn(memberId)` uses three test IDs for now. The real backend can look up the member and return their role with the same signature.
 
 ## Shared system and manager
 
