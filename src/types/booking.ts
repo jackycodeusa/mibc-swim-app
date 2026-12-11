@@ -75,6 +75,8 @@ export interface Swimmer {
   id: string;
   familyId: string;
   name: string;
+  /** Optional, e.g. "she/her". Shown to the swimmer's instructor. */
+  pronouns?: string;
   photoUrl?: string;
   age: number;
   /** The parent's estimate of the swimmer's level. */
