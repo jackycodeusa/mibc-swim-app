@@ -86,6 +86,19 @@ export function getFamily(id: string): Promise<Family | undefined> {
   return delay(db.families.find((f) => f.id === id));
 }
 
+/**
+ * Family sign-in with member ID and the email on file. Returns the family when
+ * both match, otherwise undefined. Fake check only: the real backend will swap
+ * this for real authentication with the same signature.
+ */
+export function signInFamily(input: { memberId: string; email: string }): Promise<Family | undefined> {
+  const memberId = input.memberId.trim().toUpperCase();
+  const email = input.email.trim().toLowerCase();
+  return delay(
+    db.families.find((f) => f.memberId.toUpperCase() === memberId && f.email.toLowerCase() === email),
+  );
+}
+
 export function getSwimmers(filter: { familyId?: string } = {}): Promise<Swimmer[]> {
   return delay(db.swimmers.filter((s) => !filter.familyId || s.familyId === filter.familyId));
 }

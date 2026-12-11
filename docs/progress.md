@@ -3,7 +3,7 @@
 Read this before you start a task, so you don't rebuild something that exists.
 Each teammate updates their own section when a pull request merges.
 
-Last updated: Dec 8, 2026.
+Last updated: Dec 10, 2026.
 
 ## Shared setup (done)
 
@@ -40,7 +40,15 @@ Next up for the instructor view: the profile, assigned requests with their statu
 
 ## Family
 
-Nothing merged yet. Add your work here.
+| What | Where | Status |
+| --- | --- | --- |
+| Family login: member ID plus the email on file, with a "Use the sample family" button for testing, and a Sign out button on the family home | `src/app/family/login.tsx`, `src/features/family/family-session.ts`, `signInFamily()` in `src/data/api.ts` | In review |
+
+**What you can use from this:**
+
+- **Everyone testing the Family view:** tap Family, then *Use the sample family* (TEST-1001, pat@example.com). TEST-1002 with jordan@example.com signs in as the second sample family. Reloading the app signs you out.
+- **Family screens:** get the signed-in family with `useFamilySession()` from `@/features/family/family-session`. It gives `familyId` and `guardianName`. Use it instead of `SAMPLE_FAMILY_ID`.
+- **Shared-system teammate:** `signInFamily({ memberId, email })` is a fake check against the sample families. The real backend can swap in real sign-in with the same signature.
 
 ## Shared system and manager
 
