@@ -1,15 +1,18 @@
 import { Button, Card, formatWhen, Screen, Section, StatusPill } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
 import { createRequest, getInstructors, getRequests, getSlots, getSwimmers } from '@/data/api';
-import { SAMPLE_FAMILY_ID } from '@/data/session';
 import { useData } from '@/data/use-data';
+import { useSession } from '@/features/auth/session';
 
 /** Family home. Request an open slot for a sample swimmer and track status. */
 export default function FamilyHome() {
-  const { data: swimmers } = useData(() => getSwimmers({ familyId: SAMPLE_FAMILY_ID }));
+  // The root layout only shows this screen to a signed-in family.
+  const session = useSession();
+  const familyId = session?.accountId ?? '';
+  const { data: swimmers } = useData(() => getSwimmers({ familyId }), [familyId]);
   const { data: openSlots, loading } = useData(() => getSlots({ status: 'open' }));
   const { data: instructors } = useData(() => getInstructors());
-  const { data: myRequests } = useData(() => getRequests({ familyId: SAMPLE_FAMILY_ID }));
+  const { data: myRequests } = useData(() => getRequests({ familyId }), [familyId]);
 
   const swimmer = swimmers?.[0];
   const instructorName = (id?: string) => instructors?.find((i) => i.id === id)?.name ?? 'Any instructor';
@@ -17,6 +20,7 @@ export default function FamilyHome() {
   return (
     <Screen>
       <ThemedText type="subtitle">Swim lessons</ThemedText>
+      {session && <ThemedText>Signed in as {session.displayName}</ThemedText>}
       {swimmer && <ThemedText themeColor="textSecondary">Booking for {swimmer.name}</ThemedText>}
 
       <Section title="Open slots">
@@ -34,7 +38,7 @@ export default function FamilyHome() {
               onPress={() =>
                 swimmer &&
                 createRequest({
-                  familyId: SAMPLE_FAMILY_ID,
+                  familyId,
                   swimmerId: swimmer.id,
                   slotId: slot.id,
                   path: swimmer.assignedInstructorId ? 'assigned-back-to-back' : 'waitlist-drop-in',
