@@ -30,10 +30,14 @@ npm run lint
 
 ## Try the first flow
 
-1. Open **Instructor**, tap *Open a one-time slot*, fill in a future date and time, and save.
-2. Go back, open **Family**. The new slot is under *Open slots*. Tap *Request this slot*.
-3. Go back, open **Manager**. The request is under *Pending*. Approve or deny it.
-4. Open **Family** again to see the new status (and the reason, if denied).
+The first screen is a login. The member ID decides which view opens:
+**01** is Family, **02** is Instructor and **03** is Manager. To switch, tap
+the person icon at the top right and choose *Sign out*.
+
+1. Sign in with **02** (Instructor), tap *Open a one-time slot*, fill in a future date and time, and save.
+2. Sign out, sign in with **01** (Family). Find the new slot in the Day, Week or Month view and tap *Request*.
+3. Sign out, sign in with **03** (Manager). The request is under *Pending*. Approve or deny it.
+4. Sign in with **01** again to see the new status under *My requests* (and the reason, if denied).
 
 Data lives in memory, so reloading the app resets it.
 
