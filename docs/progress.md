@@ -42,12 +42,13 @@ Next up for the instructor view: the profile, assigned requests with their statu
 
 | What | Where | Status |
 | --- | --- | --- |
-| Login screen where the member ID picks the view (01 family, 02 instructor, 03 manager), with Sign out in every view | `src/app/index.tsx`, `src/app/_layout.tsx`, `src/features/auth/session.ts`, `signIn()` in `src/data/api.ts`, PR 3 | In review |
-| Family home uses the signed-in family and says who is signed in | `src/app/family/index.tsx`, PR 3 | In review |
+| Login screen where the member ID picks the view (01 family, 02 instructor, 03 manager), with Sign out in every view | `src/app/index.tsx`, `src/app/_layout.tsx`, `src/features/auth/session.ts`, `signIn()` in `src/data/api.ts`, PR 3 | Done |
+| Family home uses the signed-in family and says who is signed in | `src/app/family/index.tsx`, PR 3 | Done |
 
 **What you can use from this:**
 
 - **Everyone:** sign in with 01, 02 or 03 to test each view. Reloading the app signs you out.
+- **Any screen that shows dates:** `src/features/family/calendar.ts` has plain date helpers (`weekDays()`, `monthGrid()`, `groupByDay()`, `rangeLabel()`) you can reuse for an instructor or manager calendar.
 - **Any screen:** use `useSession()` to get who is signed in, instead of hard-coding `SAMPLE_FAMILY_ID` or `SAMPLE_INSTRUCTOR_ID`.
 - **Shared-system teammate:** `signIn(memberId)` uses three test IDs for now. The real backend can look up the member and return their role with the same signature.
 
