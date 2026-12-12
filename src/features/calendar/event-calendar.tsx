@@ -12,7 +12,7 @@ import {
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { CardShadow, FloatingShadow, Radius, Spacing, Tint } from '@/constants/theme';
+import { FloatingShadow, Radius, Spacing, Tint, TintText } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import {
@@ -34,6 +34,7 @@ import { EventDetails, KindBadge, type EventDetailsProps } from './event-details
 import { EVENT_KINDS, type CalendarEvent, type EventKind } from './events';
 
 const BLUE = Tint;
+const LINK = TintText;
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 /** Calendars at least this wide show event names in the month grid; narrower ones show dots. */
 const WIDE = 560;
@@ -353,7 +354,7 @@ function EventSummary({
             “{event.slot.note}”
           </ThemedText>
         )}
-        <ThemedText type="small" style={{ color: BLUE }}>
+        <ThemedText type="small" style={{ color: LINK }}>
           {hint}
         </ThemedText>
       </View>
@@ -430,7 +431,7 @@ function MonthGrid({
                   wide ? styles.monthCellWide : styles.monthCellNarrow,
                   { borderColor: theme.backgroundSelected },
                   !inMonth && { backgroundColor: theme.backgroundElement },
-                  isSelected && { backgroundColor: `${BLUE}14` },
+                  isSelected && { backgroundColor: `${LINK}14` },
                 ]}>
                 {/* The whole cell picks the day; lesson chips sit on top of it (buttons can't nest on web). */}
                 <Pressable
@@ -445,7 +446,7 @@ function MonthGrid({
                   style={[
                     styles.dateNumber,
                     isToday && { backgroundColor: BLUE },
-                    isSelected && !isToday && { borderWidth: 1.5, borderColor: BLUE },
+                    isSelected && !isToday && { borderWidth: 1.5, borderColor: LINK },
                     !wide && { alignSelf: 'center' },
                   ]}>
                   <ThemedText
@@ -615,17 +616,17 @@ const styles = StyleSheet.create({
   iconButton: {
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: Radius.button,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   iconButtonText: { fontSize: 24, lineHeight: 26 },
-  todayButton: { borderWidth: 1, borderRadius: Radius.pill, paddingHorizontal: Spacing.three, height: 36, justifyContent: 'center' },
-  rangeLabel: { fontSize: 20, lineHeight: 28, fontWeight: 700, letterSpacing: -0.3, marginLeft: Spacing.two, flexShrink: 1 },
-  segment: { flexDirection: 'row', borderRadius: Radius.pill, padding: 3 },
-  segmentItem: { flex: 1, paddingVertical: Spacing.one + Spacing.half, paddingHorizontal: Spacing.three, alignItems: 'center', borderRadius: Radius.pill },
-  segmentItemSelected: { boxShadow: '0px 1px 3px rgba(10, 10, 20, 0.15)' },
+  todayButton: { borderWidth: 1, borderRadius: Radius.button, paddingHorizontal: Spacing.three, height: 36, justifyContent: 'center' },
+  rangeLabel: { fontSize: 20, lineHeight: 28, fontWeight: 700, marginLeft: Spacing.two, flexShrink: 1 },
+  segment: { flexDirection: 'row', borderRadius: Radius.input + 2, padding: 3 },
+  segmentItem: { flex: 1, paddingVertical: Spacing.one + Spacing.half, paddingHorizontal: Spacing.three, alignItems: 'center', borderRadius: Radius.input },
+  segmentItemSelected: { boxShadow: '0px 1px 2px rgba(0, 0, 0, 0.5)' },
   legend: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two },
   legendItem: {
     flexDirection: 'row',
@@ -638,7 +639,7 @@ const styles = StyleSheet.create({
   },
   legendDot: { width: 10, height: 10, borderRadius: 5, borderWidth: 1.5 },
   legendHint: { flexBasis: '100%' },
-  month: { borderWidth: 1, borderRadius: Radius.card, overflow: 'hidden', boxShadow: CardShadow },
+  month: { borderWidth: 1, borderRadius: Radius.card, overflow: 'hidden' },
   monthRow: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth },
   monthHead: { flex: 1, textAlign: 'center', paddingVertical: Spacing.two },
   monthCell: { flex: 1, flexBasis: 0, minWidth: 0, borderRightWidth: StyleSheet.hairlineWidth, padding: Spacing.one, gap: Spacing.half },
@@ -646,7 +647,7 @@ const styles = StyleSheet.create({
   monthCellNarrow: { minHeight: 52, alignItems: 'center' },
   dateNumber: { minWidth: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', paddingHorizontal: Spacing.one },
   cellChips: { gap: 3 },
-  more: { color: BLUE, paddingHorizontal: Spacing.one },
+  more: { color: LINK, paddingHorizontal: Spacing.one },
   dots: { flexDirection: 'row', gap: 3, justifyContent: 'center' },
   cellDot: { width: 6, height: 6, borderRadius: 3 },
   chip: { borderLeftWidth: 3, borderRadius: Radius.small, paddingHorizontal: Spacing.one + Spacing.half, paddingVertical: 2 },
@@ -655,7 +656,7 @@ const styles = StyleSheet.create({
   chipTime: { fontSize: 12, lineHeight: 16, fontWeight: 700 },
   chipSub: { fontSize: 11, lineHeight: 14 },
   strike: { textDecorationLine: 'line-through' },
-  week: { flexDirection: 'row', borderWidth: 1, borderRadius: Radius.card, overflow: 'hidden', boxShadow: CardShadow },
+  week: { flexDirection: 'row', borderWidth: 1, borderRadius: Radius.card, overflow: 'hidden' },
   weekCol: { flex: 1, flexBasis: 0, minWidth: 0, borderRightWidth: StyleSheet.hairlineWidth, minHeight: 220 },
   weekHead: { alignItems: 'center', paddingVertical: Spacing.two, gap: Spacing.half },
   weekChips: { gap: Spacing.one, padding: Spacing.one },
@@ -674,7 +675,7 @@ const styles = StyleSheet.create({
   rowBody: { flex: 1, gap: Spacing.one },
   rowMeta: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   chevron: { fontSize: 24, lineHeight: 26 },
-  previewBackdrop: { flex: 1, backgroundColor: 'rgba(10, 10, 20, 0.35)', justifyContent: 'center', padding: Spacing.four },
+  previewBackdrop: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.6)', justifyContent: 'center', padding: Spacing.four },
   summary: {
     borderRadius: Radius.card,
     borderWidth: 1,

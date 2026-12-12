@@ -16,11 +16,11 @@ export function ThemedText({ style, type = 'default', themeColor, ...rest }: The
   const theme = useTheme();
   const flat: TextStyle = StyleSheet.flatten([
     { color: theme[themeColor ?? 'text'] },
-    type === 'linkPrimary' && { color: theme.tint },
+    type === 'linkPrimary' && { color: theme.link },
     styles[type],
     style,
   ] as StyleProp<TextStyle>) ?? {};
-  const face = type === 'code' || (flat.fontFamily && !flat.fontFamily.startsWith('PlusJakarta')) ? null : font(flat.fontWeight);
+  const face = type === 'code' || (flat.fontFamily && !flat.fontFamily.startsWith('OpenSans')) ? null : font(flat.fontWeight);
 
   return <Text style={[flat, face]} {...rest} />;
 }
@@ -42,16 +42,14 @@ const styles = StyleSheet.create({
     fontWeight: 500,
   },
   title: {
-    fontSize: 44,
-    fontWeight: 800,
-    lineHeight: 52,
-    letterSpacing: -1,
+    fontSize: 40,
+    fontWeight: 700,
+    lineHeight: 48,
   },
   subtitle: {
-    fontSize: 30,
-    lineHeight: 38,
+    fontSize: 28,
+    lineHeight: 36,
     fontWeight: 700,
-    letterSpacing: -0.6,
   },
   link: {
     lineHeight: 30,

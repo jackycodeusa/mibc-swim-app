@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, TextInput } from 'react-native';
 import { Button, Card, formatWhen, Screen, Section } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { font, Radius, Spacing, Tint } from '@/constants/theme';
+import { font, Radius, Spacing, Tint, TintText } from '@/constants/theme';
 import { createSlot, getSlots } from '@/data/api';
 import { SAMPLE_INSTRUCTOR_ID } from '@/data/session';
 import { useSession } from '@/features/auth/session';
@@ -114,7 +114,7 @@ export default function SlotEditor() {
                 onPress={() => set('lengthMinutes', len)}
                 style={[
                   styles.segmentItem,
-                  { borderColor: Tint },
+                  { borderColor: '#3E42A6' },
                   selected && { backgroundColor: Tint },
                 ]}>
                 <ThemedText style={selected ? styles.segmentTextSelected : styles.segmentText}>
@@ -174,11 +174,11 @@ const styles = StyleSheet.create({
   segmentItem: {
     flex: 1,
     borderWidth: 1,
-    borderRadius: Spacing.two,
+    borderRadius: Radius.button,
     paddingVertical: Spacing.two,
     alignItems: 'center',
   },
-  segmentText: { color: Tint },
+  segmentText: { color: TintText },
   segmentTextSelected: { color: '#ffffff', fontWeight: 600 },
-  error: { color: '#D93025' },
+  error: { color: '#FF6B7D' },
 });

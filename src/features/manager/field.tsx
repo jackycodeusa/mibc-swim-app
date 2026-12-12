@@ -37,5 +37,5 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two,
     fontSize: 16, ...font(500),
   },
-  error: { color: '#D93025' },
+  error: { color: '#FF6B7D' },
 });

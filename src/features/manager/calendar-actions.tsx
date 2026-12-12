@@ -71,5 +71,5 @@ export function ManagerCalendarActions({ event }: { event: CalendarEvent }) {
 
 const styles = StyleSheet.create({
   input: { borderWidth: 1, borderRadius: Radius.input, padding: Spacing.two, minHeight: 64, fontSize: 16, ...font(500) },
-  error: { color: '#D93025' },
+  error: { color: '#FF6B7D' },
 });

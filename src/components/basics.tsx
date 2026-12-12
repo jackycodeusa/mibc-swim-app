@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { CardShadow, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 /** Scrollable page with consistent padding. `wide` gives calendars more room on a computer; `narrow` suits a sign-in form. */
@@ -64,12 +64,11 @@ export function Button({
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
         styles.button,
         secondary
-          ? { backgroundColor: hovered ? theme.tintSoft : theme.background, borderColor: theme.backgroundSelected }
-          : { backgroundColor: theme.tint, borderColor: theme.tint },
-        hovered && !secondary && { opacity: 0.9 },
-        (pressed || disabled) && { opacity: 0.55 },
+          ? { backgroundColor: hovered || pressed ? theme.backgroundElement : 'transparent', borderColor: theme.backgroundSelected }
+          : { backgroundColor: hovered || pressed ? theme.tintHover : theme.tint, borderColor: '#3E42A6' },
+        disabled && { opacity: 0.5 },
       ]}>
-      <ThemedText style={[styles.buttonText, { color: secondary ? theme.tint : theme.onTint }]}>
+      <ThemedText style={[styles.buttonText, { color: secondary ? theme.text : theme.onTint }]}>
         {title}
       </ThemedText>
     </Pressable>
@@ -127,17 +126,18 @@ export function StatusPill({ status }: { status: string }) {
 function pillColor(status: string) {
   switch (status) {
     case 'open':
-      return '#E8E9F5';
+      return 'rgba(124, 130, 240, 0.25)';
     case 'pending':
-      return '#FFF1D6';
+      return 'rgba(240, 170, 40, 0.25)';
     case 'approved':
+      return 'rgba(155, 125, 255, 0.25)';
     case 'confirmed':
-      return '#DDF5E6';
+      return 'rgba(46, 184, 104, 0.25)';
     case 'denied':
     case 'cancelled':
-      return '#FDE2E5';
+      return 'rgba(255, 107, 125, 0.22)';
     default:
-      return '#EFEFF5';
+      return 'rgba(255, 255, 255, 0.1)';
   }
 }
 
@@ -154,49 +154,49 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: Spacing.three,
     paddingTop: Spacing.four,
-    paddingBottom: Spacing.six,
-    gap: Spacing.five,
+    paddingBottom: Spacing.five,
+    gap: Spacing.four,
     width: '100%',
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
   },
   contentWide: { maxWidth: 1100 },
-  contentNarrow: { maxWidth: 520 },
+  contentNarrow: { maxWidth: 440, paddingTop: Spacing.five },
   header: { gap: Spacing.one },
-  headerTitle: { fontSize: 30, lineHeight: 38, fontWeight: 800, letterSpacing: -0.6 },
-  raised: { borderWidth: 1, boxShadow: CardShadow },
+  headerTitle: { fontSize: 24, lineHeight: 32, fontWeight: 700 },
+  raised: { borderWidth: 1 },
   stat: {
     flexGrow: 1,
     flexBasis: 160,
-    paddingVertical: Spacing.three + Spacing.one,
+    paddingVertical: Spacing.three,
     paddingHorizontal: Spacing.three + Spacing.one,
     borderRadius: Radius.card,
     gap: Spacing.one,
     overflow: 'hidden',
   },
-  statAccent: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 4 },
-  statValue: { fontSize: 26, lineHeight: 32, fontWeight: 800, letterSpacing: -0.5 },
-  statRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
-  section: { gap: Spacing.three },
+  statAccent: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 3 },
+  statValue: { fontSize: 22, lineHeight: 28, fontWeight: 700 },
+  statRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two + Spacing.one },
+  section: { gap: Spacing.two + Spacing.one },
   sectionHead: { gap: Spacing.half },
-  sectionTitle: { fontSize: 20, lineHeight: 28, fontWeight: 700, letterSpacing: -0.3 },
-  card: { padding: Spacing.four - Spacing.one, borderRadius: Radius.card, gap: Spacing.two },
+  sectionTitle: { fontSize: 17, lineHeight: 24, fontWeight: 700 },
+  card: { padding: Spacing.three + Spacing.one, borderRadius: Radius.card, gap: Spacing.two },
   button: {
     minHeight: 44,
     paddingVertical: Spacing.two + Spacing.one,
     paddingHorizontal: Spacing.four,
-    borderRadius: Radius.pill,
+    borderRadius: Radius.button,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  buttonText: { fontWeight: 600, fontSize: 15, lineHeight: 20 },
+  buttonText: { fontWeight: 600, fontSize: 15, lineHeight: 20, letterSpacing: 0.2 },
   pill: {
     alignSelf: 'flex-start',
     paddingHorizontal: Spacing.two + Spacing.one,
     paddingVertical: Spacing.half,
-    borderRadius: Radius.pill,
+    borderRadius: Radius.small,
     overflow: 'hidden',
-    color: '#0B0B14',
+    color: '#F3F4F8',
   },
 });

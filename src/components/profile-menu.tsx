@@ -4,11 +4,12 @@ import { Modal, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { FloatingShadow, Radius, Spacing, Tint } from '@/constants/theme';
+import { FloatingShadow, Radius, Spacing, Tint, TintText } from '@/constants/theme';
 import { signOut, useSession } from '@/features/auth/session';
 import { useTheme } from '@/hooks/use-theme';
 
 const BLUE = Tint;
+const LINK = TintText;
 const ROLE_LABEL = { family: 'Family', instructor: 'Instructor', manager: 'Manager' } as const;
 
 /** Small person icon drawn with plain views, so it looks the same on iPhone and web. */
@@ -81,7 +82,7 @@ function MenuItem({ label, onPress, danger }: { label: string; onPress: () => vo
         { borderTopColor: theme.backgroundSelected },
         pressed && { backgroundColor: theme.backgroundElement },
       ]}>
-      <ThemedText style={{ color: danger ? '#D93025' : BLUE }}>{label}</ThemedText>
+      <ThemedText style={{ color: danger ? '#FF6B7D' : LINK }}>{label}</ThemedText>
     </Pressable>
   );
 }
@@ -102,7 +103,7 @@ const styles = StyleSheet.create({
   // Head plus shoulders is 20px tall, centered in the 32px bubble.
   head: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#ffffff' },
   body: { width: 18, height: 8, borderTopLeftRadius: 9, borderTopRightRadius: 9, backgroundColor: '#ffffff' },
-  backdrop: { flex: 1, backgroundColor: 'rgba(10, 10, 20, 0.2)', alignItems: 'flex-end' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.5)', alignItems: 'flex-end' },
   menu: {
     marginTop: 96,
     marginRight: Spacing.three,

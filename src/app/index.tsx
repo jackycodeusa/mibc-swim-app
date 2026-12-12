@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
-import { Button, Card, Screen, Section } from '@/components/basics';
+import { Button, Screen } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
 import { font, Radius, Spacing } from '@/constants/theme';
 import { BACKEND, signIn } from '@/data/api';
@@ -49,82 +49,69 @@ export default function Login() {
   }
 
   const inputStyle = [styles.input, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }];
+  const label = (text: string) => (
+    <ThemedText style={[styles.label, { color: theme.textSecondary }]}>{text}</ThemedText>
+  );
 
   return (
     <Screen narrow>
-      <View style={styles.hero}>
-        <View style={styles.brand}>
-          <View style={[styles.brandMark, { backgroundColor: theme.tint }]}>
-            <View style={styles.wave} />
-            <View style={[styles.wave, styles.waveLow]} />
-          </View>
-          <ThemedText style={[styles.brandName, { color: theme.tint }]}>MIBC Swim</ThemedText>
+      <ThemedText style={styles.wordmark}>
+        MIBC <ThemedText style={[styles.wordmark, { color: theme.link }]}>SWIM</ThemedText>
+      </ThemedText>
+
+      <View style={styles.form}>
+        <ThemedText style={styles.heading}>Log in</ThemedText>
+
+        <View style={styles.field}>
+          {label('MEMBER ID')}
+          <TextInput
+            style={inputStyle}
+            value={memberId}
+            onChangeText={setMemberId}
+            placeholder="Member ID"
+            placeholderTextColor={theme.textSecondary}
+            autoCapitalize="characters"
+            autoCorrect={false}
+            returnKeyType="go"
+            onSubmitEditing={() => submit()}
+            accessibilityLabel="Member ID"
+          />
         </View>
-        <ThemedText type="subtitle" style={styles.center}>
-          Welcome to MIBC swim lessons
-        </ThemedText>
-        <ThemedText themeColor="textSecondary" style={styles.center}>
-          Sign in with your member ID to book and manage lessons.
-        </ThemedText>
+
+        <View style={styles.field}>
+          {label('PASSWORD')}
+          <TextInput
+            style={inputStyle}
+            value={password}
+            onChangeText={setPassword}
+            placeholder="Leave blank for test accounts"
+            placeholderTextColor={theme.textSecondary}
+            secureTextEntry
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="go"
+            onSubmitEditing={() => submit()}
+            accessibilityLabel="Password"
+          />
+        </View>
+
+        {error && (
+          <ThemedText type="small" style={{ color: theme.danger }}>
+            {error}
+          </ThemedText>
+        )}
+        <Button title={busy ? 'Logging in…' : 'Log in'} onPress={() => submit()} disabled={busy} />
       </View>
 
-      <Card>
-        <View style={styles.form}>
-          <View style={styles.field}>
-            <ThemedText type="smallBold">Member ID</ThemedText>
-            <TextInput
-              style={inputStyle}
-              value={memberId}
-              onChangeText={setMemberId}
-              placeholder="01"
-              placeholderTextColor={theme.textSecondary}
-              autoCapitalize="characters"
-              autoCorrect={false}
-              returnKeyType="go"
-              onSubmitEditing={() => submit()}
-              accessibilityLabel="Member ID"
-            />
-          </View>
-
-          <View style={styles.field}>
-            <ThemedText type="smallBold">Password</ThemedText>
-            <TextInput
-              style={inputStyle}
-              value={password}
-              onChangeText={setPassword}
-              placeholder="Leave blank for test accounts"
-              placeholderTextColor={theme.textSecondary}
-              secureTextEntry
-              autoCapitalize="none"
-              autoCorrect={false}
-              returnKeyType="go"
-              onSubmitEditing={() => submit()}
-              accessibilityLabel="Password"
-            />
-          </View>
-
-          {error && (
-            <ThemedText type="small" style={{ color: theme.danger }}>
-              {error}
-            </ThemedText>
-          )}
-          <Button title={busy ? 'Signing in…' : 'Sign in'} onPress={() => submit()} disabled={busy} />
-        </View>
-      </Card>
-
-      <Section
-        title="Testing the app?"
-        hint="Use 01 for the family view, 02 for the instructor view, or 03 for the manager view. 04 and 05 are a second family and instructor.">
-        <ThemedText type="small" themeColor="textSecondary">
-          {BACKEND === 'supabase'
-            ? 'Connected to the shared test database. Changes are saved for everyone.'
-            : 'Using in-memory sample data. Reloading the app resets it.'}
+      <View style={[styles.divider, { borderTopColor: theme.backgroundSelected }]}>
+        <ThemedText type="small" themeColor="textSecondary" style={styles.center}>
+          or log in with a test account
         </ThemedText>
         <View style={styles.testGrid}>
-          {TEST_IDS.map(({ id, label }) => (
+          {TEST_IDS.map(({ id, label: name }) => (
             <View key={id} style={styles.testButton}>
               <Button
-                title={`${id} · ${label}`}
+                title={`${id} · ${name}`}
                 variant="secondary"
                 disabled={busy}
                 onPress={() => {
@@ -136,29 +123,33 @@ export default function Login() {
             </View>
           ))}
         </View>
-      </Section>
+        <ThemedText type="small" themeColor="textSecondary" style={styles.center}>
+          01 family · 02 instructor · 03 manager · 04 and 05 are a second family and instructor.{' '}
+          {BACKEND === 'supabase'
+            ? 'Connected to the shared test database; changes are saved for everyone.'
+            : 'Using sample data; reloading resets it.'}
+        </ThemedText>
+      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  hero: { alignItems: 'center', gap: Spacing.two, paddingTop: Spacing.three },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, marginBottom: Spacing.two },
-  brandMark: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', gap: 4 },
-  wave: { width: 20, height: 4, borderRadius: 2, backgroundColor: '#ffffff' },
-  waveLow: { width: 14, opacity: 0.7 },
-  brandName: { fontSize: 20, lineHeight: 26, fontWeight: 800, letterSpacing: -0.4 },
+  wordmark: { fontSize: 18, lineHeight: 24, fontWeight: 800, letterSpacing: 2 },
+  heading: { fontSize: 26, lineHeight: 32, fontWeight: 700 },
   center: { textAlign: 'center' },
-  form: { gap: Spacing.three + Spacing.one },
-  field: { gap: Spacing.two },
+  form: { gap: Spacing.three, marginTop: Spacing.four },
+  field: { gap: Spacing.one + Spacing.half },
+  label: { fontSize: 12, lineHeight: 16, fontWeight: 600, letterSpacing: 0.8 },
   input: {
     borderWidth: 1,
     borderRadius: Radius.input,
-    paddingHorizontal: Spacing.three,
-    minHeight: 48,
-    fontSize: 16,
-    ...font(500),
+    paddingHorizontal: Spacing.three - Spacing.one,
+    minHeight: 44,
+    fontSize: 15,
+    ...font(400),
   },
+  divider: { borderTopWidth: 1, paddingTop: Spacing.four, gap: Spacing.three },
   testGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  testButton: { flexGrow: 1, flexBasis: 180 },
+  testButton: { flexGrow: 1, flexBasis: 140 },
 });

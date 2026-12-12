@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button, Screen, Section } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
-import { font, Radius, Spacing, Tint } from '@/constants/theme';
+import { font, Radius, Spacing, TintText } from '@/constants/theme';
 import { getSwimmers, updateSwimmer } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { useSession } from '@/features/auth/session';
@@ -200,6 +200,6 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two + Spacing.one,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  check: { color: Tint },
-  error: { color: '#D93025' },
+  check: { color: TintText },
+  error: { color: '#FF6B7D' },
 });

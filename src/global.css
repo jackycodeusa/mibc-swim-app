@@ -1,6 +1,6 @@
 :root {
   --font-display:
-    PlusJakartaSans_500Medium, 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI',
+    OpenSans_400Regular, 'Open Sans', 'Helvetica Neue', Helvetica, Arial, ui-sans-serif, system-ui, -apple-system, 'Segoe UI',
     sans-serif, Apple Color Emoji, Segoe UI Emoji, Segoe UI Symbol, Noto Color Emoji;
   --font-mono:
     ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, Courier New, monospace;
@@ -8,7 +8,10 @@
   --font-serif: Georgia, 'Times New Roman', serif;
 }
 
+html,
 body {
+  background-color: #000000;
+  color-scheme: dark;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }

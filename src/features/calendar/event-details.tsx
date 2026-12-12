@@ -50,7 +50,7 @@ function PersonCard({ role, name, children }: { role: string; name: string; chil
     <View style={[styles.person, { borderColor: theme.backgroundSelected }]}>
       <View style={styles.personTop}>
         <View style={[styles.avatar, { backgroundColor: theme.tintSoft }]}>
-          <ThemedText type="smallBold" style={{ color: theme.tint }}>{initials}</ThemedText>
+          <ThemedText type="smallBold" style={{ color: theme.link }}>{initials}</ThemedText>
         </View>
         <View style={{ flex: 1 }}>
           <ThemedText type="smallBold">{name}</ThemedText>
@@ -206,7 +206,7 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(10, 10, 20, 0.4)' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.7)' },
   backdropCenter: { alignItems: 'center', justifyContent: 'center', padding: Spacing.four },
   backdropBottom: { justifyContent: 'flex-end' },
   sheet: { overflow: 'hidden', maxHeight: '90%', boxShadow: FloatingShadow },
@@ -215,8 +215,8 @@ const styles = StyleSheet.create({
   colorBar: { height: 6 },
   sheetContent: { padding: Spacing.four, gap: Spacing.three },
   headerRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three },
-  title: { fontSize: 22, lineHeight: 28, fontWeight: 700, letterSpacing: -0.3 },
-  close: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 22, lineHeight: 28, fontWeight: 700 },
+  close: { width: 32, height: 32, borderRadius: Radius.button, alignItems: 'center', justifyContent: 'center' },
   closeText: { fontSize: 22, lineHeight: 24 },
   badge: {
     alignSelf: 'flex-start',
