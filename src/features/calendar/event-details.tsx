@@ -1,0 +1,241 @@
+import type { ReactNode } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+
+import { formatLongDate, formatTimeRange } from './dates';
+import { EVENT_KINDS, LEVEL_LABEL, PATH_LABEL, repeatText, type CalendarEvent } from './events';
+
+/** Small colored label, e.g. "Booked". */
+export function KindBadge({ event }: { event: CalendarEvent }) {
+  const { color, label } = EVENT_KINDS[event.kind];
+  return (
+    <View style={[styles.badge, { backgroundColor: `${color}22`, borderColor: color }]}>
+      <View style={[styles.dot, { backgroundColor: color }]} />
+      <ThemedText type="smallBold" style={{ color }}>
+        {label}
+      </ThemedText>
+    </View>
+  );
+}
+
+/** A labelled line of detail, e.g. "Phone   555-0101". */
+function Detail({ label, value }: { label: string; value?: ReactNode }) {
+  if (value === undefined || value === null || value === '') return null;
+  return (
+    <View style={styles.detail}>
+      <ThemedText type="small" themeColor="textSecondary" style={styles.detailLabel}>
+        {label}
+      </ThemedText>
+      <ThemedText type="small" style={styles.detailValue}>
+        {value}
+      </ThemedText>
+    </View>
+  );
+}
+
+/** One person on the lesson: who they are and how to reach them. */
+function PersonCard({ role, name, children }: { role: string; name: string; children?: ReactNode }) {
+  const theme = useTheme();
+  const initials = name
+    .replace(/^Coach\s+/i, '')
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join('');
+  return (
+    <View style={[styles.person, { borderColor: theme.backgroundSelected }]}>
+      <View style={styles.personTop}>
+        <View style={[styles.avatar, { backgroundColor: theme.backgroundSelected }]}>
+          <ThemedText type="smallBold">{initials}</ThemedText>
+        </View>
+        <View style={{ flex: 1 }}>
+          <ThemedText type="smallBold">{name}</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {role}
+          </ThemedText>
+        </View>
+      </View>
+      {children}
+    </View>
+  );
+}
+
+export interface EventDetailsProps {
+  event?: CalendarEvent;
+  onClose: () => void;
+  /**
+   * Show the swimmer's and guardian's details. Families only see their own
+   * swimmer; instructors and managers see everyone on the lesson.
+   */
+  showPeople: (event: CalendarEvent) => boolean;
+  /** Buttons for this role, e.g. Request, Approve, Cancel. */
+  actions?: (event: CalendarEvent) => ReactNode;
+}
+
+/**
+ * Everything about one lesson time: when, who is teaching, who is enrolled,
+ * the request's progress, and what you can do next.
+ */
+export function EventDetails({ event, onClose, showPeople, actions }: EventDetailsProps) {
+  const theme = useTheme();
+  const { width } = useWindowDimensions();
+  const wide = width >= 640;
+
+  return (
+    <Modal visible={!!event} transparent animationType="fade" onRequestClose={onClose}>
+      <View style={[styles.backdrop, wide ? styles.backdropCenter : styles.backdropBottom]}>
+        <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Close details" onPress={onClose} />
+        {event && (
+          <ThemedView style={[styles.sheet, wide ? styles.sheetWide : styles.sheetPhone]}>
+            <View style={[styles.colorBar, { backgroundColor: EVENT_KINDS[event.kind].color }]} />
+            <ScrollView contentContainerStyle={styles.sheetContent}>
+              <View style={styles.headerRow}>
+                <View style={{ flex: 1, gap: Spacing.one }}>
+                  <KindBadge event={event} />
+                  <ThemedText style={styles.title}>{event.title}</ThemedText>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Close"
+                  onPress={onClose}
+                  hitSlop={10}
+                  style={[styles.close, { backgroundColor: theme.backgroundElement }]}>
+                  <ThemedText style={styles.closeText}>×</ThemedText>
+                </Pressable>
+              </View>
+
+              <View style={[styles.block, { backgroundColor: theme.backgroundElement }]}>
+                <Detail label="Date" value={formatLongDate(event.start)} />
+                <Detail label="Time" value={formatTimeRange(event.start, event.lengthMinutes)} />
+                <Detail label="Length" value={`${event.lengthMinutes} minutes`} />
+                <Detail label="Repeats" value={repeatText(event.slot)} />
+                <Detail label="Note" value={event.slot.note} />
+              </View>
+              <ThemedText type="small" themeColor="textSecondary">
+                {EVENT_KINDS[event.kind].help}
+              </ThemedText>
+
+              <ThemedText type="smallBold" themeColor="textSecondary" style={styles.sectionTitle}>
+                PEOPLE ON THIS LESSON
+              </ThemedText>
+              {event.instructor && (
+                <PersonCard role="Instructor" name={event.instructor.name}>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {event.instructor.bio}
+                  </ThemedText>
+                  <Detail label="Experience" value={`${event.instructor.yearsExperience} years`} />
+                  <Detail
+                    label="Teaches"
+                    value={event.instructor.levelsTaught.map((l) => LEVEL_LABEL[l] ?? l).join(', ')}
+                  />
+                  <Detail
+                    label="Ages"
+                    value={`${event.instructor.preferredAges.min}–${event.instructor.preferredAges.max}`}
+                  />
+                </PersonCard>
+              )}
+
+              {event.request && showPeople(event) ? (
+                <>
+                  <PersonCard role="Swimmer" name={event.swimmer?.name ?? 'Swimmer'}>
+                    {event.swimmer && (
+                      <>
+                        <Detail label="Pronouns" value={event.swimmer.pronouns} />
+                        <Detail label="Age" value={String(event.swimmer.age)} />
+                        <Detail
+                          label="Level"
+                          value={
+                            event.swimmer.assessedLevel
+                              ? `${LEVEL_LABEL[event.swimmer.assessedLevel]} (assessed)`
+                              : `${LEVEL_LABEL[event.swimmer.parentEstimatedLevel]} (parent's estimate)`
+                          }
+                        />
+                        <Detail label="Experience" value={event.swimmer.experience} />
+                        <Detail label="Goals" value={event.swimmer.goals} />
+                      </>
+                    )}
+                  </PersonCard>
+                  {event.family && (
+                    <PersonCard role="Parent or guardian" name={event.family.guardianName}>
+                      <Detail label="Phone" value={event.family.phone} />
+                      <Detail label="Email" value={event.family.email} />
+                    </PersonCard>
+                  )}
+                </>
+              ) : event.request ? (
+                <ThemedText type="small" themeColor="textSecondary">
+                  Another family has asked for this time.
+                </ThemedText>
+              ) : (
+                <ThemedText type="small" themeColor="textSecondary">
+                  No swimmer is enrolled yet.
+                </ThemedText>
+              )}
+
+              {event.request && showPeople(event) && (
+                <>
+                  <ThemedText type="smallBold" themeColor="textSecondary" style={styles.sectionTitle}>
+                    REQUEST
+                  </ThemedText>
+                  <View style={[styles.block, { backgroundColor: theme.backgroundElement }]}>
+                    <Detail label="Status" value={EVENT_KINDS[event.kind].label} />
+                    <Detail label="Type" value={PATH_LABEL[event.request.path]} />
+                    <Detail
+                      label="Asked on"
+                      value={new Date(event.request.createdAt).toLocaleDateString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric',
+                      })}
+                    />
+                  </View>
+                </>
+              )}
+
+              {actions && <View style={styles.actions}>{actions(event)}</View>}
+            </ScrollView>
+          </ThemedView>
+        )}
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' },
+  backdropCenter: { alignItems: 'center', justifyContent: 'center', padding: Spacing.four },
+  backdropBottom: { justifyContent: 'flex-end' },
+  sheet: { overflow: 'hidden', maxHeight: '90%' },
+  sheetWide: { width: '100%', maxWidth: 520, borderRadius: Spacing.three },
+  sheetPhone: { width: '100%', borderTopLeftRadius: Spacing.four, borderTopRightRadius: Spacing.four },
+  colorBar: { height: 6 },
+  sheetContent: { padding: Spacing.four, gap: Spacing.three },
+  headerRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three },
+  title: { fontSize: 22, lineHeight: 28, fontWeight: 700 },
+  close: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  closeText: { fontSize: 22, lineHeight: 24 },
+  badge: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+    paddingHorizontal: Spacing.two,
+    paddingVertical: Spacing.half,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  block: { borderRadius: Spacing.two, padding: Spacing.three, gap: Spacing.one },
+  detail: { flexDirection: 'row', gap: Spacing.two },
+  detailLabel: { width: 90 },
+  detailValue: { flex: 1 },
+  sectionTitle: { marginTop: Spacing.one },
+  person: { borderWidth: 1, borderRadius: Spacing.two, padding: Spacing.three, gap: Spacing.two },
+  personTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  avatar: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  actions: { gap: Spacing.two, marginTop: Spacing.one },
+});

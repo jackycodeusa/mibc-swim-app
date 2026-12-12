@@ -14,6 +14,9 @@ import {
   resetSampleData,
 } from '@/data/api';
 import { useData } from '@/data/use-data';
+import { EventCalendar } from '@/features/calendar/event-calendar';
+import { useCalendarEvents } from '@/features/calendar/use-calendar-events';
+import { ManagerCalendarActions } from '@/features/manager/calendar-actions';
 import { ErrorText, Field } from '@/features/manager/field';
 import type { Request } from '@/types/booking';
 
@@ -23,6 +26,7 @@ export default function ManagerHome() {
   const { data: instructors } = useData(() => getInstructors());
   const { data: swimmers } = useData(() => getSwimmers());
   const { data: slots } = useData(() => getSlots());
+  const { events, loading: eventsLoading } = useCalendarEvents('manager', '');
   const [resetting, setResetting] = useState(false);
   const [resetError, setResetError] = useState<string>();
 
@@ -49,7 +53,16 @@ export default function ManagerHome() {
   }
 
   return (
-    <Screen>
+    <Screen wide>
+      <Section title="All lessons" hint="Every instructor's times. Click one to see who is enrolled and approve or deny it.">
+        <EventCalendar
+          events={events}
+          loading={eventsLoading}
+          showPeople={() => true}
+          actions={(e) => <ManagerCalendarActions event={e} />}
+        />
+      </Section>
+
       <ThemedText type="subtitle">Request queue</ThemedText>
 
       <Section title={`Pending (${pending.length})`}>

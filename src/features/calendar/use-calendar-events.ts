@@ -1,0 +1,46 @@
+import { getFamily, getInstructors, getRequests, getSlots, getSwimmers } from '@/data/api';
+import { useData } from '@/data/use-data';
+import type { Family, Role } from '@/types/booking';
+
+import { buildEvents, type CalendarEvent } from './events';
+
+/**
+ * Load the lessons a role should see on its calendar, through the data layer
+ * only, so it works the same with the sample data or a real backend.
+ *
+ * - family:     open times anyone can request, plus the family's own lessons
+ * - instructor: every time this instructor opened, whatever its status
+ * - manager:    every time from every instructor
+ */
+export function useCalendarEvents(role: Role, accountId: string) {
+  const { data, loading, error } = useData(async () => {
+    const [slots, requests, instructors, swimmers] = await Promise.all([
+      role === 'instructor' ? getSlots({ instructorId: accountId }) : getSlots(),
+      role === 'family'
+        ? getRequests({ familyId: accountId })
+        : role === 'instructor'
+          ? getRequests({ instructorId: accountId })
+          : getRequests(),
+      getInstructors(),
+      role === 'family' ? getSwimmers({ familyId: accountId }) : getSwimmers(),
+    ]);
+
+    const familyIds = [...new Set(requests.map((r) => r.familyId))];
+    const families = (await Promise.all(familyIds.map((id) => getFamily(id).catch(() => undefined)))).filter(
+      (f): f is Family => !!f,
+    );
+
+    let events = buildEvents({
+      slots,
+      requests,
+      instructors,
+      swimmers,
+      families,
+      myFamilyId: role === 'family' ? accountId : undefined,
+    });
+    if (role === 'family') events = events.filter((e) => e.kind === 'open' || e.mine);
+    return events;
+  }, [role, accountId]);
+
+  return { events: data ?? ([] as CalendarEvent[]), loading, error };
+}

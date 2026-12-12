@@ -1,50 +1,82 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 
-import { Button, Card, formatWhen, Screen, Section, StatusPill } from '@/components/basics';
+import { Button, Card, formatWhen, PageHeader, Screen, Section, StatRow, StatTile, StatusPill } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
-import { getInstructor, getRequests, getSlots } from '@/data/api';
+import { cancelSlot, getInstructor } from '@/data/api';
 import { SAMPLE_INSTRUCTOR_ID } from '@/data/session';
 import { useData } from '@/data/use-data';
+import { useSession } from '@/features/auth/session';
+import { EventCalendar } from '@/features/calendar/event-calendar';
+import { EVENT_KINDS, type CalendarEvent } from '@/features/calendar/events';
+import { useCalendarEvents } from '@/features/calendar/use-calendar-events';
 
 /**
- * Instructor home. Shows this instructor's slots and requests.
+ * Instructor home. A calendar of this instructor's lesson times. Click one to
+ * see who is enrolled, their guardian's contact details, and the request.
  */
 export default function InstructorHome() {
-  const { data: me } = useData(() => getInstructor(SAMPLE_INSTRUCTOR_ID));
-  const { data: slots, loading } = useData(() => getSlots({ instructorId: SAMPLE_INSTRUCTOR_ID }));
-  const { data: requests } = useData(() => getRequests({ instructorId: SAMPLE_INSTRUCTOR_ID }));
+  const session = useSession();
+  const instructorId = session?.role === 'instructor' ? session.accountId : SAMPLE_INSTRUCTOR_ID;
+  const { data: me } = useData(() => getInstructor(instructorId), [instructorId]);
+  const { events, loading } = useCalendarEvents('instructor', instructorId);
+
+  const count = (kind: CalendarEvent['kind']) => events.filter((e) => e.kind === kind).length;
+  const requests = events.filter((e) => e.request);
 
   return (
-    <Screen>
-      <ThemedText type="subtitle">Hi, {me?.name ?? '…'}</ThemedText>
+    <Screen wide>
+      <PageHeader title={`Hi, ${me?.name ?? '…'}`} subtitle="Your lesson times and who is booked into them." />
 
-      <Button title="Open a one-time slot" onPress={() => router.push('/instructor/slot-editor')} />
+      <StatRow>
+        <StatTile value={count('booked')} label="Booked lessons" color={EVENT_KINDS.booked.color} />
+        <StatTile value={count('pending')} label="Waiting for a manager" color={EVENT_KINDS.pending.color} />
+        <StatTile value={count('open')} label="Open times" color={EVENT_KINDS.open.color} />
+      </StatRow>
 
-      <Section title="My slots">
-        {loading && !slots && <ThemedText>Loading…</ThemedText>}
-        {slots?.map((slot) => (
-          <Card key={slot.id}>
-            <ThemedText type="smallBold">{formatWhen(slot.start)}</ThemedText>
-            <ThemedText type="small">
-              {slot.lengthMinutes} min · {slot.bookingType}
-              {slot.note ? ` · ${slot.note}` : ''}
-            </ThemedText>
-            <StatusPill status={slot.status} />
-          </Card>
-        ))}
+      <Button title="+ Open a one-time slot" onPress={() => router.push('/instructor/slot-editor')} />
+
+      <Section title="My schedule" hint="Click a lesson to see the swimmer, their guardian and the request.">
+        <EventCalendar
+          events={events}
+          loading={loading}
+          showPeople={() => true}
+          actions={(e) => <InstructorActions event={e} />}
+        />
       </Section>
 
       <Section title="Requests for me">
-        {requests?.length === 0 && <ThemedText type="small">No requests yet.</ThemedText>}
-        {requests?.map((r) => (
-          <Card key={r.id}>
+        {requests.length === 0 && <ThemedText type="small">No requests yet.</ThemedText>}
+        {requests.map((e) => (
+          <Card key={e.id}>
+            <ThemedText type="smallBold">{e.swimmer?.name ?? 'Swimmer'}</ThemedText>
             <ThemedText type="small">
-              Swimmer {r.swimmerId} · {r.lengthMinutes} min · {r.bookingType}
+              {formatWhen(e.start)} · {e.lengthMinutes} min · {e.slot.bookingType === 'recurring' ? 'weekly' : 'one-time'}
             </ThemedText>
-            <StatusPill status={r.status} />
+            <StatusPill status={e.request!.status} />
           </Card>
         ))}
       </Section>
     </Screen>
+  );
+}
+
+function InstructorActions({ event }: { event: CalendarEvent }) {
+  const [busy, setBusy] = useState(false);
+  if (event.kind !== 'open') return null;
+  return (
+    <Button
+      title={busy ? 'Cancelling…' : 'Cancel this open time'}
+      variant="secondary"
+      disabled={busy}
+      onPress={async () => {
+        setBusy(true);
+        try {
+          await cancelSlot(event.slot.id);
+        } finally {
+          setBusy(false);
+        }
+      }}
+    />
   );
 }
