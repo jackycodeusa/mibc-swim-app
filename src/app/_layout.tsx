@@ -1,18 +1,58 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
-import { useColorScheme } from 'react-native';
+import {
+  PlusJakartaSans_400Regular,
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_700Bold,
+  PlusJakartaSans_800ExtraBold,
+  useFonts,
+} from '@expo-google-fonts/plus-jakarta-sans';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, type Theme } from 'expo-router';
+import { Platform, useColorScheme } from 'react-native';
 
+import { useStackOptions } from '@/components/stack-options';
+import { Colors, font } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
+
+function navTheme(scheme: 'light' | 'dark'): Theme {
+  const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
+  const c = Colors[scheme];
+  const face = (w: 400 | 500 | 600 | 700) => font(w) as Theme['fonts']['regular'];
+  return {
+    ...base,
+    colors: {
+      ...base.colors,
+      primary: c.tint,
+      background: c.page,
+      card: c.background,
+      text: c.text,
+      border: c.backgroundSelected,
+    },
+    fonts: { regular: face(400), medium: face(500), bold: face(700), heavy: face(700) },
+  };
+}
 
 /**
  * Root navigation. Signed out, only the login screen is reachable. Signed in,
  * only the view for your role is reachable, so the member ID decides the view.
  */
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
+  const colorScheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const role = useSession()?.role;
+  const stackOptions = useStackOptions();
+  const [fontsLoaded, fontError] = useFonts({
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
+    PlusJakartaSans_800ExtraBold,
+  });
+
+  // On iPhone, wait for the font so text doesn't jump. On web the browser swaps it in.
+  if (!fontsLoaded && !fontError && Platform.OS !== 'web') return null;
+
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
+    <ThemeProvider value={navTheme(colorScheme)}>
+      <Stack screenOptions={stackOptions}>
         <Stack.Protected guard={!role}>
           <Stack.Screen name="index" options={{ title: 'MIBC Swim Lessons' }} />
         </Stack.Protected>

@@ -12,7 +12,7 @@ import {
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { CardShadow, FloatingShadow, Radius, Spacing, Tint } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import {
@@ -33,7 +33,7 @@ import {
 import { EventDetails, KindBadge, type EventDetailsProps } from './event-details';
 import { EVENT_KINDS, type CalendarEvent, type EventKind } from './events';
 
-const BLUE = '#208AEF';
+const BLUE = Tint;
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 /** Calendars at least this wide show event names in the month grid; narrower ones show dots. */
 const WIDE = 560;
@@ -405,7 +405,7 @@ function MonthGrid({
   const theme = useTheme();
   const today = new Date();
   return (
-    <View style={[styles.month, { borderColor: theme.backgroundSelected }]}>
+    <View style={[styles.month, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
       <View style={[styles.monthRow, { borderColor: theme.backgroundSelected }]}>
         {WEEKDAYS.map((name) => (
           <ThemedText key={name} type="smallBold" themeColor="textSecondary" style={styles.monthHead}>
@@ -495,7 +495,7 @@ function WeekColumns({
   const theme = useTheme();
   const today = new Date();
   return (
-    <View style={[styles.week, { borderColor: theme.backgroundSelected }]}>
+    <View style={[styles.week, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
       {weekDays(anchor).map((day) => {
         const dayEvents = byDay.get(dateKey(day)) ?? [];
         const isToday = sameDay(day, today);
@@ -621,11 +621,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   iconButtonText: { fontSize: 24, lineHeight: 26 },
-  todayButton: { borderWidth: 1, borderRadius: 18, paddingHorizontal: Spacing.three, height: 36, justifyContent: 'center' },
-  rangeLabel: { fontSize: 20, lineHeight: 28, fontWeight: 700, marginLeft: Spacing.two, flexShrink: 1 },
-  segment: { flexDirection: 'row', borderRadius: Spacing.two, padding: Spacing.half },
-  segmentItem: { flex: 1, paddingVertical: Spacing.one + Spacing.half, paddingHorizontal: Spacing.three, alignItems: 'center', borderRadius: Spacing.two - 2 },
-  segmentItemSelected: { shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 2, shadowOffset: { width: 0, height: 1 } },
+  todayButton: { borderWidth: 1, borderRadius: Radius.pill, paddingHorizontal: Spacing.three, height: 36, justifyContent: 'center' },
+  rangeLabel: { fontSize: 20, lineHeight: 28, fontWeight: 700, letterSpacing: -0.3, marginLeft: Spacing.two, flexShrink: 1 },
+  segment: { flexDirection: 'row', borderRadius: Radius.pill, padding: 3 },
+  segmentItem: { flex: 1, paddingVertical: Spacing.one + Spacing.half, paddingHorizontal: Spacing.three, alignItems: 'center', borderRadius: Radius.pill },
+  segmentItemSelected: { boxShadow: '0px 1px 3px rgba(11, 53, 88, 0.15)' },
   legend: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two },
   legendItem: {
     flexDirection: 'row',
@@ -638,7 +638,7 @@ const styles = StyleSheet.create({
   },
   legendDot: { width: 10, height: 10, borderRadius: 5, borderWidth: 1.5 },
   legendHint: { flexBasis: '100%' },
-  month: { borderWidth: 1, borderRadius: Spacing.three, overflow: 'hidden' },
+  month: { borderWidth: 1, borderRadius: Radius.card, overflow: 'hidden', boxShadow: CardShadow },
   monthRow: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth },
   monthHead: { flex: 1, textAlign: 'center', paddingVertical: Spacing.two },
   monthCell: { flex: 1, flexBasis: 0, minWidth: 0, borderRightWidth: StyleSheet.hairlineWidth, padding: Spacing.one, gap: Spacing.half },
@@ -649,13 +649,13 @@ const styles = StyleSheet.create({
   more: { color: BLUE, paddingHorizontal: Spacing.one },
   dots: { flexDirection: 'row', gap: 3, justifyContent: 'center' },
   cellDot: { width: 6, height: 6, borderRadius: 3 },
-  chip: { borderLeftWidth: 3, borderRadius: 4, paddingHorizontal: Spacing.one + Spacing.half, paddingVertical: 2 },
+  chip: { borderLeftWidth: 3, borderRadius: Radius.small, paddingHorizontal: Spacing.one + Spacing.half, paddingVertical: 2 },
   chipTall: { paddingVertical: Spacing.one },
   chipText: { fontSize: 12, lineHeight: 16, fontWeight: 600 },
   chipTime: { fontSize: 12, lineHeight: 16, fontWeight: 700 },
   chipSub: { fontSize: 11, lineHeight: 14 },
   strike: { textDecorationLine: 'line-through' },
-  week: { flexDirection: 'row', borderWidth: 1, borderRadius: Spacing.three, overflow: 'hidden' },
+  week: { flexDirection: 'row', borderWidth: 1, borderRadius: Radius.card, overflow: 'hidden', boxShadow: CardShadow },
   weekCol: { flex: 1, flexBasis: 0, minWidth: 0, borderRightWidth: StyleSheet.hairlineWidth, minHeight: 220 },
   weekHead: { alignItems: 'center', paddingVertical: Spacing.two, gap: Spacing.half },
   weekChips: { gap: Spacing.one, padding: Spacing.one },
@@ -667,23 +667,19 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
     paddingVertical: Spacing.two + Spacing.half,
     paddingHorizontal: Spacing.three,
-    borderRadius: Spacing.two,
+    borderRadius: Radius.input,
     borderLeftWidth: 4,
   },
   rowTime: { width: 64 },
   rowBody: { flex: 1, gap: Spacing.one },
   rowMeta: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   chevron: { fontSize: 24, lineHeight: 26 },
-  previewBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'center', padding: Spacing.four },
+  previewBackdrop: { flex: 1, backgroundColor: 'rgba(11, 53, 88, 0.35)', justifyContent: 'center', padding: Spacing.four },
   summary: {
-    borderRadius: Spacing.two,
+    borderRadius: Radius.card,
     borderWidth: 1,
     overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOpacity: 0.18,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
+    boxShadow: FloatingShadow,
   },
   summaryBar: { height: 4 },
   summaryBody: { padding: Spacing.three, gap: Spacing.one },

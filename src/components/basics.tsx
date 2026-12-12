@@ -1,16 +1,17 @@
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { CardShadow, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 
-/** Scrollable page with consistent padding. `wide` gives calendars more room on a computer. */
-export function Screen({ children, wide }: { children: ReactNode; wide?: boolean }) {
+/** Scrollable page with consistent padding. `wide` gives calendars more room on a computer; `narrow` suits a sign-in form. */
+export function Screen({ children, wide, narrow }: { children: ReactNode; wide?: boolean; narrow?: boolean }) {
   return (
-    <ThemedView style={styles.fill}>
+    <ThemedView type="page" style={styles.fill}>
       <ScrollView
-        contentContainerStyle={[styles.content, wide && styles.contentWide]}
+        contentContainerStyle={[styles.content, wide && styles.contentWide, narrow && styles.contentNarrow]}
         contentInsetAdjustmentBehavior="automatic">
         {children}
       </ScrollView>
@@ -20,23 +21,23 @@ export function Screen({ children, wide }: { children: ReactNode; wide?: boolean
 
 export function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
-    <ThemedView style={styles.section}>
-      <ThemedView style={styles.sectionHead}>
+    <View style={styles.section}>
+      <View style={styles.sectionHead}>
         <ThemedText style={styles.sectionTitle}>{title}</ThemedText>
         {hint && (
           <ThemedText type="small" themeColor="textSecondary">
             {hint}
           </ThemedText>
         )}
-      </ThemedView>
+      </View>
       {children}
-    </ThemedView>
+    </View>
   );
 }
 
 export function Card({ children }: { children: ReactNode }) {
   return (
-    <ThemedView type="backgroundElement" style={styles.card}>
+    <ThemedView style={[styles.card, styles.raised, { borderColor: useTheme().backgroundSelected }]}>
       {children}
     </ThemedView>
   );
@@ -53,17 +54,22 @@ export function Button({
   variant?: 'primary' | 'secondary';
   disabled?: boolean;
 }) {
+  const theme = useTheme();
+  const secondary = variant === 'secondary';
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
       disabled={disabled}
-      style={({ pressed }) => [
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
         styles.button,
-        variant === 'secondary' && styles.buttonSecondary,
-        (pressed || disabled) && { opacity: 0.6 },
+        secondary
+          ? { backgroundColor: hovered ? theme.tintSoft : theme.background, borderColor: theme.backgroundSelected }
+          : { backgroundColor: theme.tint, borderColor: theme.tint },
+        hovered && !secondary && { opacity: 0.9 },
+        (pressed || disabled) && { opacity: 0.55 },
       ]}>
-      <ThemedText style={[styles.buttonText, variant === 'secondary' && styles.buttonTextSecondary]}>
+      <ThemedText style={[styles.buttonText, { color: secondary ? theme.tint : theme.onTint }]}>
         {title}
       </ThemedText>
     </Pressable>
@@ -73,18 +79,20 @@ export function Button({
 /** Page heading with an optional line under it. */
 export function PageHeader({ title, subtitle }: { title: string; subtitle?: string }) {
   return (
-    <ThemedView style={styles.header}>
+    <View style={styles.header}>
       <ThemedText style={styles.headerTitle}>{title}</ThemedText>
       {subtitle && <ThemedText themeColor="textSecondary">{subtitle}</ThemedText>}
-    </ThemedView>
+    </View>
   );
 }
 
 /** A small number-and-label tile, e.g. "2  Waiting for review". */
-export function StatTile({ value, label, color = '#208AEF' }: { value: string | number; label: string; color?: string }) {
+export function StatTile({ value, label, color }: { value: string | number; label: string; color?: string }) {
+  const theme = useTheme();
   return (
-    <ThemedView type="backgroundElement" style={styles.stat}>
-      <ThemedText style={[styles.statValue, { color }]} numberOfLines={1}>
+    <ThemedView style={[styles.stat, styles.raised, { borderColor: theme.backgroundSelected }]}>
+      <View style={[styles.statAccent, { backgroundColor: color ?? theme.tint }]} />
+      <ThemedText style={styles.statValue} numberOfLines={1}>
         {value}
       </ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
@@ -96,7 +104,7 @@ export function StatTile({ value, label, color = '#208AEF' }: { value: string | 
 
 /** Row of StatTiles that wraps on narrow screens. */
 export function StatRow({ children }: { children: ReactNode }) {
-  return <ThemedView style={styles.statRow}>{children}</ThemedView>;
+  return <View style={styles.statRow}>{children}</View>;
 }
 
 const STATUS_LABEL: Record<string, string> = {
@@ -119,17 +127,17 @@ export function StatusPill({ status }: { status: string }) {
 function pillColor(status: string) {
   switch (status) {
     case 'open':
-      return '#CDEBFF';
+      return '#E6F0FF';
     case 'pending':
-      return '#FFE9B8';
+      return '#FFF1D6';
     case 'approved':
     case 'confirmed':
-      return '#C9F2D0';
+      return '#DDF5E6';
     case 'denied':
     case 'cancelled':
-      return '#FFD1D1';
+      return '#FDE2E5';
     default:
-      return '#E0E1E6';
+      return '#EDF2F8';
   }
 }
 
@@ -144,38 +152,51 @@ export function formatWhen(iso: string) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   content: {
-    padding: Spacing.three,
-    gap: Spacing.four,
+    paddingHorizontal: Spacing.three,
+    paddingTop: Spacing.four,
+    paddingBottom: Spacing.six,
+    gap: Spacing.five,
     width: '100%',
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
   },
   contentWide: { maxWidth: 1100 },
+  contentNarrow: { maxWidth: 520 },
   header: { gap: Spacing.one },
-  headerTitle: { fontSize: 28, lineHeight: 36, fontWeight: 700 },
-  stat: { flexGrow: 1, flexBasis: 150, padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.half },
-  statValue: { fontSize: 22, lineHeight: 28, fontWeight: 700 },
-  statRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  section: { gap: Spacing.two },
-  sectionHead: { gap: Spacing.half },
-  sectionTitle: { fontSize: 18, lineHeight: 26, fontWeight: 700 },
-  card: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.two },
-  button: {
-    backgroundColor: '#208AEF',
-    paddingVertical: Spacing.two + Spacing.one,
-    paddingHorizontal: Spacing.three,
-    borderRadius: Spacing.two,
-    alignItems: 'center',
+  headerTitle: { fontSize: 30, lineHeight: 38, fontWeight: 800, letterSpacing: -0.6 },
+  raised: { borderWidth: 1, boxShadow: CardShadow },
+  stat: {
+    flexGrow: 1,
+    flexBasis: 160,
+    paddingVertical: Spacing.three + Spacing.one,
+    paddingHorizontal: Spacing.three + Spacing.one,
+    borderRadius: Radius.card,
+    gap: Spacing.one,
+    overflow: 'hidden',
   },
-  buttonSecondary: { backgroundColor: 'transparent', borderWidth: 1, borderColor: '#208AEF' },
-  buttonText: { color: '#ffffff', fontWeight: 600 },
-  buttonTextSecondary: { color: '#208AEF' },
+  statAccent: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 4 },
+  statValue: { fontSize: 26, lineHeight: 32, fontWeight: 800, letterSpacing: -0.5 },
+  statRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
+  section: { gap: Spacing.three },
+  sectionHead: { gap: Spacing.half },
+  sectionTitle: { fontSize: 20, lineHeight: 28, fontWeight: 700, letterSpacing: -0.3 },
+  card: { padding: Spacing.four - Spacing.one, borderRadius: Radius.card, gap: Spacing.two },
+  button: {
+    minHeight: 44,
+    paddingVertical: Spacing.two + Spacing.one,
+    paddingHorizontal: Spacing.four,
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  buttonText: { fontWeight: 600, fontSize: 15, lineHeight: 20 },
   pill: {
     alignSelf: 'flex-start',
-    paddingHorizontal: Spacing.two,
+    paddingHorizontal: Spacing.two + Spacing.one,
     paddingVertical: Spacing.half,
-    borderRadius: 999,
+    borderRadius: Radius.pill,
     overflow: 'hidden',
-    color: '#1A1A1A',
+    color: '#0B3558',
   },
 });

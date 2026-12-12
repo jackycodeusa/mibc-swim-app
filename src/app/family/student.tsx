@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button, Screen, Section } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { font, Radius, Spacing, Tint } from '@/constants/theme';
 import { getSwimmers, updateSwimmer } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { useSession } from '@/features/auth/session';
@@ -103,7 +103,7 @@ function StudentForm({ swimmer }: { swimmer: Swimmer }) {
     }
   }
 
-  const inputStyle = [styles.input, { color: theme.text, borderColor: theme.backgroundSelected }];
+  const inputStyle = [styles.input, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }];
   const field = (key: TextField, title: string, props: Partial<ComponentProps<typeof TextInput>>) => (
     <Section title={title}>
       <TextInput
@@ -185,10 +185,10 @@ function StudentForm({ swimmer }: { swimmer: Swimmer }) {
 const styles = StyleSheet.create({
   input: {
     borderWidth: 1,
-    borderRadius: Spacing.two,
+    borderRadius: Radius.input,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two + Spacing.one,
-    fontSize: 16,
+    fontSize: 16, ...font(500),
   },
   multiline: { minHeight: 110, textAlignVertical: 'top' },
   dropdown: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
@@ -200,6 +200,6 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two + Spacing.one,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  check: { color: '#208AEF' },
+  check: { color: Tint },
   error: { color: '#D93025' },
 });

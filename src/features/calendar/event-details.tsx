@@ -3,7 +3,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } f
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { FloatingShadow, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { formatLongDate, formatTimeRange } from './dates';
@@ -49,8 +49,8 @@ function PersonCard({ role, name, children }: { role: string; name: string; chil
   return (
     <View style={[styles.person, { borderColor: theme.backgroundSelected }]}>
       <View style={styles.personTop}>
-        <View style={[styles.avatar, { backgroundColor: theme.backgroundSelected }]}>
-          <ThemedText type="smallBold">{initials}</ThemedText>
+        <View style={[styles.avatar, { backgroundColor: theme.tintSoft }]}>
+          <ThemedText type="smallBold" style={{ color: theme.tint }}>{initials}</ThemedText>
         </View>
         <View style={{ flex: 1 }}>
           <ThemedText type="smallBold">{name}</ThemedText>
@@ -206,16 +206,16 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(11, 53, 88, 0.4)' },
   backdropCenter: { alignItems: 'center', justifyContent: 'center', padding: Spacing.four },
   backdropBottom: { justifyContent: 'flex-end' },
-  sheet: { overflow: 'hidden', maxHeight: '90%' },
-  sheetWide: { width: '100%', maxWidth: 520, borderRadius: Spacing.three },
+  sheet: { overflow: 'hidden', maxHeight: '90%', boxShadow: FloatingShadow },
+  sheetWide: { width: '100%', maxWidth: 520, borderRadius: Radius.sheet },
   sheetPhone: { width: '100%', borderTopLeftRadius: Spacing.four, borderTopRightRadius: Spacing.four },
   colorBar: { height: 6 },
   sheetContent: { padding: Spacing.four, gap: Spacing.three },
   headerRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three },
-  title: { fontSize: 22, lineHeight: 28, fontWeight: 700 },
+  title: { fontSize: 22, lineHeight: 28, fontWeight: 700, letterSpacing: -0.3 },
   close: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   closeText: { fontSize: 22, lineHeight: 24 },
   badge: {
@@ -229,12 +229,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  block: { borderRadius: Spacing.two, padding: Spacing.three, gap: Spacing.one },
+  block: { borderRadius: Radius.card, padding: Spacing.three, gap: Spacing.one },
   detail: { flexDirection: 'row', gap: Spacing.two },
   detailLabel: { width: 90 },
   detailValue: { flex: 1 },
   sectionTitle: { marginTop: Spacing.one },
-  person: { borderWidth: 1, borderRadius: Spacing.two, padding: Spacing.three, gap: Spacing.two },
+  person: { borderWidth: 1, borderRadius: Radius.card, padding: Spacing.three, gap: Spacing.two },
   personTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   avatar: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   actions: { gap: Spacing.two, marginTop: Spacing.one },
