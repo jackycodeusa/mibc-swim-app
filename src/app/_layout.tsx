@@ -6,6 +6,7 @@ import {
   PlusJakartaSans_800ExtraBold,
   useFonts,
 } from '@expo-google-fonts/plus-jakarta-sans';
+import { StatusBar } from 'expo-status-bar';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, type Theme } from 'expo-router';
 import { Platform, useColorScheme } from 'react-native';
 
@@ -23,7 +24,7 @@ function navTheme(scheme: 'light' | 'dark'): Theme {
       ...base.colors,
       primary: c.tint,
       background: c.page,
-      card: c.background,
+      card: c.header,
       text: c.text,
       border: c.backgroundSelected,
     },
@@ -52,6 +53,8 @@ export default function RootLayout() {
 
   return (
     <ThemeProvider value={navTheme(colorScheme)}>
+      {/* White clock and battery over the black top bar. */}
+      <StatusBar style="light" />
       <Stack screenOptions={stackOptions}>
         <Stack.Protected guard={!role}>
           <Stack.Screen name="index" options={{ title: 'MIBC Swim Lessons' }} />

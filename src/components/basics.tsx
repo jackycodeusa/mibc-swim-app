@@ -127,7 +127,7 @@ export function StatusPill({ status }: { status: string }) {
 function pillColor(status: string) {
   switch (status) {
     case 'open':
-      return '#E6F0FF';
+      return '#E8E9F5';
     case 'pending':
       return '#FFF1D6';
     case 'approved':
@@ -137,7 +137,7 @@ function pillColor(status: string) {
     case 'cancelled':
       return '#FDE2E5';
     default:
-      return '#EDF2F8';
+      return '#EFEFF5';
   }
 }
 
@@ -197,6 +197,6 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.half,
     borderRadius: Radius.pill,
     overflow: 'hidden',
-    color: '#0B3558',
+    color: '#0B0B14',
   },
 });

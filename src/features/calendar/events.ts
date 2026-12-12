@@ -7,7 +7,7 @@ import type { Family, Instructor, Request, Slot, Swimmer, Weekday } from '@/type
 export type EventKind = 'open' | 'pending' | 'approved' | 'booked' | 'cancelled';
 
 export const EVENT_KINDS: Record<EventKind, { label: string; color: string; help: string }> = {
-  open: { label: 'Open', color: '#006BFF', help: 'Anyone eligible can request this time.' },
+  open: { label: 'Open', color: '#282B73', help: 'Anyone eligible can request this time.' },
   pending: { label: 'Waiting for review', color: '#E39B12', help: 'A family asked for this time. A manager reviews it next.' },
   approved: { label: 'Approved', color: '#7A5AF8', help: 'Approved. The family finishes forms and payment next.' },
   booked: { label: 'Booked', color: '#1F9D55', help: 'The lesson is confirmed.' },

@@ -1,9 +1,9 @@
 /**
  * Colors, fonts and shapes for the whole app, on iPhone and web.
  *
- * The look is clean and calm: lots of white space, a deep navy for text, one
- * bright blue for actions, soft blue-gray borders, rounded cards and pill
- * buttons. Change a value here and every screen follows.
+ * Black and navy, matching the Mercer Island Beach Club site: a black top bar,
+ * near-black text, club navy (#282B73) for actions, rounded white cards and
+ * pill buttons. Change a value here and every screen follows.
  */
 
 import '@/global.css';
@@ -12,31 +12,37 @@ import { Platform, type TextStyle } from 'react-native';
 
 export const Colors = {
   light: {
-    text: '#0B3558',
-    textSecondary: '#476788',
-    /** Cards, sheets, headers. */
+    text: '#0B0B14',
+    textSecondary: '#55586E',
+    /** Cards, sheets. */
     background: '#FFFFFF',
     /** Behind the cards on every screen. */
-    page: '#F8FAFD',
+    page: '#F5F5F8',
     /** Quiet fills: segment controls, out-of-month days, hovered rows. */
-    backgroundElement: '#F2F6FB',
+    backgroundElement: '#EFEFF5',
     /** Borders and dividers. */
-    backgroundSelected: '#D4E0ED',
-    tint: '#006BFF',
-    tintSoft: '#E6F0FF',
+    backgroundSelected: '#D9DAE6',
+    /** Mercer Island Beach Club navy. */
+    tint: '#282B73',
+    tintSoft: '#E8E9F5',
     onTint: '#FFFFFF',
+    /** Top bar. */
+    header: '#000000',
+    onHeader: '#FFFFFF',
     danger: '#C8102E',
   },
   dark: {
-    text: '#F1F5FA',
-    textSecondary: '#A3B6CC',
-    background: '#10233A',
-    page: '#0A1828',
-    backgroundElement: '#17304C',
-    backgroundSelected: '#29486B',
-    tint: '#4D9AFF',
-    tintSoft: '#16365E',
-    onTint: '#FFFFFF',
+    text: '#F2F2F7',
+    textSecondary: '#A9ABC2',
+    background: '#15162B',
+    page: '#0A0A12',
+    backgroundElement: '#1E2040',
+    backgroundSelected: '#2F3260',
+    tint: '#8C90F0',
+    tintSoft: '#24275A',
+    onTint: '#0A0A12',
+    header: '#000000',
+    onHeader: '#FFFFFF',
     danger: '#FF6B7D',
   },
 } as const;
@@ -112,9 +118,9 @@ export const Radius = {
   pill: 999,
 } as const;
 
-/** Soft card shadow, tinted navy so it reads as depth rather than gray. */
-export const CardShadow = '0px 1px 2px rgba(11, 53, 88, 0.04), 0px 4px 14px rgba(11, 53, 88, 0.06)';
-export const FloatingShadow = '0px 8px 30px rgba(11, 53, 88, 0.18)';
+/** Soft card shadow, tinted navy to match the club color. */
+export const CardShadow = '0px 1px 2px rgba(26, 28, 77, 0.04), 0px 4px 14px rgba(26, 28, 77, 0.06)';
+export const FloatingShadow = '0px 8px 30px rgba(26, 28, 77, 0.18)';
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;

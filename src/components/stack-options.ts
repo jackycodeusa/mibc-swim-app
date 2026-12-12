@@ -6,9 +6,9 @@ export function useStackOptions() {
   const c = Colors[useColorScheme() === 'dark' ? 'dark' : 'light'];
   return {
     headerShadowVisible: false,
-    headerStyle: { backgroundColor: c.background },
-    headerTitleStyle: { ...font(700), fontSize: 17, color: c.text },
-    headerTintColor: c.tint,
+    headerStyle: { backgroundColor: c.header },
+    headerTitleStyle: { ...font(700), fontSize: 17, color: c.onHeader },
+    headerTintColor: c.onHeader,
     contentStyle: { backgroundColor: c.page },
   } as const;
 }
