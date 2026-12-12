@@ -8,6 +8,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { createSlot, getSlots } from '@/data/api';
 import { SAMPLE_INSTRUCTOR_ID } from '@/data/session';
+import { useSession } from '@/features/auth/session';
 import {
   overlapsExisting,
   parseSlotForm,
@@ -22,6 +23,8 @@ import type { LessonLength } from '@/types/booking';
 /** Instructor creates a one-time opening that families can request. */
 export default function SlotEditor() {
   const theme = useTheme();
+  const session = useSession();
+  const instructorId = session?.role === 'instructor' ? session.accountId : SAMPLE_INSTRUCTOR_ID;
   const [values, setValues] = useState<SlotFormValues>({
     date: '',
     time: '',
@@ -37,7 +40,7 @@ export default function SlotEditor() {
 
   async function save() {
     setSaveError(undefined);
-    const result = parseSlotForm(values, SAMPLE_INSTRUCTOR_ID);
+    const result = parseSlotForm(values, instructorId);
     if (!result.ok) {
       setErrors(result.errors);
       return;
@@ -45,7 +48,7 @@ export default function SlotEditor() {
     setErrors({});
     setSaving(true);
     try {
-      const mine = await getSlots({ instructorId: SAMPLE_INSTRUCTOR_ID });
+      const mine = await getSlots({ instructorId });
       if (overlapsExisting(result.slot, mine)) {
         setErrors({ time: 'This overlaps one of your existing slots.' });
         return;
@@ -60,7 +63,7 @@ export default function SlotEditor() {
   }
 
   const inputStyle = [styles.input, { color: theme.text, borderColor: theme.backgroundSelected }];
-  const preview = parseSlotForm(values, SAMPLE_INSTRUCTOR_ID);
+  const preview = parseSlotForm(values, instructorId);
 
   return (
     <Screen>

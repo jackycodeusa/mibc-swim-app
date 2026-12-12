@@ -121,7 +121,14 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
         if (error.code === 'invalid_credentials' || error.status === 400) return undefined;
         throw new Error(error.message);
       }
-      const account = check(await supabase.rpc('whoami')) as SignedInAccount | null;
+      const who = await supabase.rpc('whoami');
+      if (who.error) {
+        await supabase.auth.signOut();
+        throw new Error(
+          `The test database isn't set up yet (${who.error.message}). Run supabase/schema.sql and supabase/sample-data.sql in the Supabase SQL Editor.`,
+        );
+      }
+      const account = who.data as SignedInAccount | null;
       if (!account) {
         await supabase.auth.signOut();
         throw new Error('This account has no role yet. Ask a manager to set it up.');
