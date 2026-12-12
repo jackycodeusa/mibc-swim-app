@@ -39,7 +39,7 @@ the person icon at the top right and choose *Sign out*.
 3. Sign out, sign in with **03** (Manager). The request is under *Pending*. Approve or deny it.
 4. Sign in with **01** again to see the new status under *My requests* (and the reason, if denied).
 
-Data lives in memory, so reloading the app resets it.
+Without a `.env`, data lives in memory, so reloading the app resets it. With the Supabase test project in `.env`, data is saved and shared by every phone. See [docs/backend.md](docs/backend.md).
 
 ## Where things live
 
