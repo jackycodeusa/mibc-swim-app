@@ -3,7 +3,7 @@
 Read this before you start a task, so you don't rebuild something that exists.
 Each teammate updates their own section when a pull request merges.
 
-Last updated: Dec 10, 2026.
+Last updated: Dec 12, 2026.
 
 ## Shared setup (done)
 
@@ -54,4 +54,17 @@ Next up for the instructor view: the profile, assigned requests with their statu
 
 ## Shared system and manager
 
-Starter app above. Add new work here.
+| What | Where | Status |
+| --- | --- | --- |
+| Supabase test backend: data saved in a shared database, live updates between phones. Falls back to in-memory sample data when `.env` is empty. | `supabase/`, `src/data/backends/`, `src/data/api.ts`, [backend.md](backend.md) | In review |
+| Test logins with roles (01 to 05, password `swim-test-2027`) and role checks on every write | `src/data/test-accounts.ts`, `supabase/schema.sql` | In review |
+| Duplicate-tap prevention, overlap checks, required denial reason, checkout only after approval | `supabase/schema.sql`, `src/data/backends/memory.ts` | In review |
+| Manager queue: deny asks for a reason, *Add an instructor* screen, *Reset sample data* button | `src/app/manager/` | In review |
+
+**What you can use from this:**
+
+- **Everyone:** read [backend.md](backend.md) for how data is stored and how the views connect. Keep calling only `src/data/api.ts`; nothing changes in your screens.
+- **Everyone:** errors from the data layer are plain English (for example "That slot is no longer open."). Show `error.message` to the user.
+- **Family teammate:** `confirmRequest(id)` is the sample checkout. It only works once a manager approved the request, and sets `paidAt`. Tapping *Request* twice is safe.
+- **Instructor teammate:** `createSlot()` now refuses overlapping times for the same instructor. The instructor screens still use `SAMPLE_INSTRUCTOR_ID`; switch them to `useSession().accountId` so instructor 05 (and new instructors) see their own schedule.
+- **New data functions:** `createInstructorAccount()`, `resetSampleData()`, and `BACKEND` (which backend is running).
