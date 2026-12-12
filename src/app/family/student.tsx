@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState, type ComponentProps } from 'react';
-import { StyleSheet, TextInput } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button, Screen, Section } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
@@ -11,18 +11,38 @@ import { useSession } from '@/features/auth/session';
 import { useTheme } from '@/hooks/use-theme';
 import type { Swimmer } from '@/types/booking';
 
+const PRONOUN_OPTIONS = ['he/him', 'she/her', 'they/them'] as const;
+type PronounChoice = '' | (typeof PRONOUN_OPTIONS)[number] | 'other';
+
 interface Form {
   name: string;
-  pronouns: string;
+  /** '' means not chosen. 'other' shows the box for typing them. */
+  pronounChoice: PronounChoice;
+  otherPronouns: string;
   age: string;
   experience: string;
 }
 
-type Errors = Partial<Record<keyof Form, string>>;
+type TextField = 'name' | 'otherPronouns' | 'age' | 'experience';
+type Errors = Partial<Record<TextField, string>>;
+
+function initialChoice(pronouns?: string): Pick<Form, 'pronounChoice' | 'otherPronouns'> {
+  if (!pronouns) return { pronounChoice: '', otherPronouns: '' };
+  const known = PRONOUN_OPTIONS.find((o) => o === pronouns);
+  return known ? { pronounChoice: known, otherPronouns: '' } : { pronounChoice: 'other', otherPronouns: pronouns };
+}
+
+function pronounsToSave(form: Form): string | undefined {
+  if (form.pronounChoice === 'other') return form.otherPronouns.trim() || undefined;
+  return form.pronounChoice || undefined;
+}
 
 function check(form: Form): Errors {
   const errors: Errors = {};
   if (!form.name.trim()) errors.name = "Enter your student's name.";
+  if (form.pronounChoice === 'other' && !form.otherPronouns.trim()) {
+    errors.otherPronouns = 'Type your student\'s pronouns, or pick one from the list.';
+  }
   const age = Number(form.age);
   if (!/^\d+$/.test(form.age.trim()) || age < 1 || age > 99) errors.age = 'Enter an age from 1 to 99.';
   return errors;
@@ -48,14 +68,22 @@ function StudentForm({ swimmer }: { swimmer: Swimmer }) {
   const theme = useTheme();
   const [form, setForm] = useState<Form>({
     name: swimmer.name,
-    pronouns: swimmer.pronouns ?? '',
+    ...initialChoice(swimmer.pronouns),
     age: String(swimmer.age),
     experience: swimmer.experience,
   });
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
+  const [pronounsOpen, setPronounsOpen] = useState(false);
 
-  const set = (key: keyof Form, value: string) => setForm({ ...form, [key]: value });
+  const set = (key: TextField, value: string) => {
+    setForm({ ...form, [key]: value });
+    if (errors[key]) setErrors({ ...errors, [key]: undefined });
+  };
+  const choosePronouns = (choice: PronounChoice) => {
+    setForm({ ...form, pronounChoice: choice });
+    setPronounsOpen(false);
+  };
 
   async function save() {
     const found = check(form);
@@ -65,7 +93,7 @@ function StudentForm({ swimmer }: { swimmer: Swimmer }) {
     try {
       await updateSwimmer(swimmer.id, {
         name: form.name.trim(),
-        pronouns: form.pronouns.trim() || undefined,
+        pronouns: pronounsToSave(form),
         age: Number(form.age),
         experience: form.experience.trim(),
       });
@@ -76,7 +104,7 @@ function StudentForm({ swimmer }: { swimmer: Swimmer }) {
   }
 
   const inputStyle = [styles.input, { color: theme.text, borderColor: theme.backgroundSelected }];
-  const field = (key: keyof Form, title: string, props: Partial<ComponentProps<typeof TextInput>>) => (
+  const field = (key: TextField, title: string, props: Partial<ComponentProps<typeof TextInput>>) => (
     <Section title={title}>
       <TextInput
         style={[inputStyle, props.multiline && styles.multiline]}
@@ -100,11 +128,48 @@ function StudentForm({ swimmer }: { swimmer: Swimmer }) {
         These details help the club match your student with the right instructor.
       </ThemedText>
       {field('name', 'Name', { placeholder: 'First and last name', autoCapitalize: 'words' })}
-      {field('pronouns', 'Pronouns (optional)', {
-        placeholder: 'she/her, he/him, they/them',
-        autoCapitalize: 'none',
-        autoCorrect: false,
-      })}
+      <Section title="Pronouns (optional)">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Pronouns"
+          accessibilityState={{ expanded: pronounsOpen }}
+          onPress={() => setPronounsOpen(!pronounsOpen)}
+          style={[inputStyle, styles.dropdown]}>
+          <ThemedText themeColor={form.pronounChoice ? 'text' : 'textSecondary'}>
+            {form.pronounChoice === 'other' ? 'Other' : form.pronounChoice || 'Choose pronouns'}
+          </ThemedText>
+          <ThemedText themeColor="textSecondary">{pronounsOpen ? '▲' : '▼'}</ThemedText>
+        </Pressable>
+        {pronounsOpen && (
+          <View style={[styles.options, { borderColor: theme.backgroundSelected }]}>
+            {[...PRONOUN_OPTIONS, 'other' as const].map((option) => {
+              const selected = form.pronounChoice === option;
+              return (
+                <Pressable
+                  key={option}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  onPress={() => choosePronouns(option)}
+                  style={({ pressed }) => [
+                    styles.option,
+                    { borderTopColor: theme.backgroundSelected },
+                    (pressed || selected) && { backgroundColor: theme.backgroundElement },
+                  ]}>
+                  <ThemedText>{option === 'other' ? 'Other' : option}</ThemedText>
+                  {selected && <ThemedText style={styles.check}>✓</ThemedText>}
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+      </Section>
+      {form.pronounChoice === 'other' &&
+        field('otherPronouns', 'Other pronouns', {
+          placeholder: 'e.g. xe/xem',
+          autoCapitalize: 'none',
+          autoCorrect: false,
+          autoFocus: true,
+        })}
       {field('age', 'Age', { placeholder: '6', keyboardType: 'number-pad', maxLength: 2 })}
       {field('experience', 'Swimming experience', {
         placeholder: 'Lessons taken, strokes they know, comfort in deep water',
@@ -126,5 +191,15 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   multiline: { minHeight: 110, textAlignVertical: 'top' },
+  dropdown: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  options: { borderWidth: 1, borderRadius: Spacing.two, overflow: 'hidden' },
+  option: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two + Spacing.one,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  check: { color: '#208AEF' },
   error: { color: '#D93025' },
 });
