@@ -48,7 +48,7 @@ Next up for the instructor view: the profile, assigned requests with their statu
 **What you can use from this:**
 
 - **Everyone:** sign in with 01, 02 or 03 to test each view. Reloading the app signs you out.
-- **Any screen that shows dates:** `src/features/family/calendar.ts` has plain date helpers (`weekDays()`, `monthGrid()`, `groupByDay()`, `rangeLabel()`) you can reuse for an instructor or manager calendar.
+- **Any screen that shows dates:** `src/features/calendar/` is the shared lesson calendar. `<EventCalendar>` (month, week and day layouts, hover summaries, a details panel with the people on each lesson) is used by the family, instructor and manager home screens; `useCalendarEvents(role, accountId)` loads the right lessons for each role, and `dates.ts` has the plain date helpers.
 - **Any screen:** use `useSession()` to get who is signed in, instead of hard-coding `SAMPLE_FAMILY_ID` or `SAMPLE_INSTRUCTOR_ID`.
 - **Shared-system teammate:** `signIn(memberId)` uses three test IDs for now. The real backend can look up the member and return their role with the same signature.
 

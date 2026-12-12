@@ -1,6 +1,9 @@
-import type { Slot } from '@/types/booking';
+/**
+ * Plain date helpers shared by every calendar in the app (family, instructor,
+ * manager). Times are local, matching how slot.start is stored.
+ */
 
-/** Which calendar layout the family is looking at. */
+/** Which calendar layout is showing. */
 export type CalendarMode = 'day' | 'week' | 'month';
 
 /** "2027-01-12" for a local date. Slot starts are local times, so this matches slot.start. */
@@ -11,8 +14,9 @@ export function dateKey(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
-export function slotDateKey(slot: Slot): string {
-  return slot.start.slice(0, 10);
+/** Date key of anything with a local ISO `start`, e.g. a slot. */
+export function startDateKey(item: { start: string }): string {
+  return item.start.slice(0, 10);
 }
 
 /** Midnight local time for a date key. */
@@ -62,14 +66,18 @@ export function monthGrid(anchor: Date): (Date | null)[][] {
   return weeks;
 }
 
-/** Slots grouped by date key, each day sorted by start time. */
-export function groupByDay(slots: Slot[]): Map<string, Slot[]> {
-  const map = new Map<string, Slot[]>();
-  for (const slot of [...slots].sort((a, b) => a.start.localeCompare(b.start))) {
-    const key = slotDateKey(slot);
-    map.set(key, [...(map.get(key) ?? []), slot]);
+/** Items grouped by date key, each day sorted by start time. */
+export function groupByDay<T extends { start: string }>(items: T[]): Map<string, T[]> {
+  const map = new Map<string, T[]>();
+  for (const item of [...items].sort((a, b) => a.start.localeCompare(b.start))) {
+    const key = startDateKey(item);
+    map.set(key, [...(map.get(key) ?? []), item]);
   }
   return map;
+}
+
+export function sameDay(a: Date, b: Date): boolean {
+  return dateKey(a) === dateKey(b);
 }
 
 /** Heading for the current range, e.g. "Tue, Jan 12", "Jan 10 – 16" or "January 2027". */
@@ -90,6 +98,27 @@ export function rangeLabel(anchor: Date, mode: CalendarMode): string {
 }
 
 /** "4:00 PM" */
-export function formatTime(iso: string): string {
+export function formatTime(iso: string | Date): string {
   return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+}
+
+/** "4 PM" or "4:30 PM", short enough for a calendar cell. */
+export function formatShortTime(iso: string | Date): string {
+  const d = new Date(iso);
+  return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: d.getMinutes() ? '2-digit' : undefined });
+}
+
+/** "4:00 – 4:30 PM" */
+export function formatTimeRange(start: string, lengthMinutes: number): string {
+  const s = new Date(start);
+  const e = new Date(s.getTime() + lengthMinutes * 60_000);
+  const sameHalf = s.getHours() < 12 === e.getHours() < 12;
+  const startText = sameHalf ? formatTime(s).replace(/ [AP]M$/, '') : formatTime(s);
+  return `${startText} – ${formatTime(e)}`;
+}
+
+/** "Tuesday, January 12" */
+export function formatLongDate(d: Date | string): string {
+  const date = typeof d === 'string' ? (d.length === 10 ? fromKey(d) : new Date(d)) : d;
+  return date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 }

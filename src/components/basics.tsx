@@ -5,23 +5,30 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 
-/** Scrollable page with consistent padding. */
-export function Screen({ children }: { children: ReactNode }) {
+/** Scrollable page with consistent padding. `wide` gives calendars more room on a computer. */
+export function Screen({ children, wide }: { children: ReactNode; wide?: boolean }) {
   return (
     <ThemedView style={styles.fill}>
-      <ScrollView contentContainerStyle={styles.content} contentInsetAdjustmentBehavior="automatic">
+      <ScrollView
+        contentContainerStyle={[styles.content, wide && styles.contentWide]}
+        contentInsetAdjustmentBehavior="automatic">
         {children}
       </ScrollView>
     </ThemedView>
   );
 }
 
-export function Section({ title, children }: { title: string; children: ReactNode }) {
+export function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
     <ThemedView style={styles.section}>
-      <ThemedText type="smallBold" themeColor="textSecondary">
-        {title.toUpperCase()}
-      </ThemedText>
+      <ThemedView style={styles.sectionHead}>
+        <ThemedText style={styles.sectionTitle}>{title}</ThemedText>
+        {hint && (
+          <ThemedText type="small" themeColor="textSecondary">
+            {hint}
+          </ThemedText>
+        )}
+      </ThemedView>
       {children}
     </ThemedView>
   );
@@ -63,10 +70,48 @@ export function Button({
   );
 }
 
+/** Page heading with an optional line under it. */
+export function PageHeader({ title, subtitle }: { title: string; subtitle?: string }) {
+  return (
+    <ThemedView style={styles.header}>
+      <ThemedText style={styles.headerTitle}>{title}</ThemedText>
+      {subtitle && <ThemedText themeColor="textSecondary">{subtitle}</ThemedText>}
+    </ThemedView>
+  );
+}
+
+/** A small number-and-label tile, e.g. "2  Waiting for review". */
+export function StatTile({ value, label, color = '#208AEF' }: { value: string | number; label: string; color?: string }) {
+  return (
+    <ThemedView type="backgroundElement" style={styles.stat}>
+      <ThemedText style={[styles.statValue, { color }]} numberOfLines={1}>
+        {value}
+      </ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        {label}
+      </ThemedText>
+    </ThemedView>
+  );
+}
+
+/** Row of StatTiles that wraps on narrow screens. */
+export function StatRow({ children }: { children: ReactNode }) {
+  return <ThemedView style={styles.statRow}>{children}</ThemedView>;
+}
+
+const STATUS_LABEL: Record<string, string> = {
+  open: 'Open',
+  pending: 'Waiting for review',
+  approved: 'Approved',
+  denied: 'Denied',
+  confirmed: 'Booked',
+  cancelled: 'Cancelled',
+};
+
 export function StatusPill({ status }: { status: string }) {
   return (
     <ThemedText type="smallBold" style={[styles.pill, { backgroundColor: pillColor(status) }]}>
-      {status}
+      {STATUS_LABEL[status] ?? status}
     </ThemedText>
   );
 }
@@ -105,7 +150,15 @@ const styles = StyleSheet.create({
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
   },
+  contentWide: { maxWidth: 1100 },
+  header: { gap: Spacing.one },
+  headerTitle: { fontSize: 28, lineHeight: 36, fontWeight: 700 },
+  stat: { flexGrow: 1, flexBasis: 150, padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.half },
+  statValue: { fontSize: 22, lineHeight: 28, fontWeight: 700 },
+  statRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   section: { gap: Spacing.two },
+  sectionHead: { gap: Spacing.half },
+  sectionTitle: { fontSize: 18, lineHeight: 26, fontWeight: 700 },
   card: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.two },
   button: {
     backgroundColor: '#208AEF',
@@ -120,7 +173,8 @@ const styles = StyleSheet.create({
   pill: {
     alignSelf: 'flex-start',
     paddingHorizontal: Spacing.two,
-    borderRadius: Spacing.two,
+    paddingVertical: Spacing.half,
+    borderRadius: 999,
     overflow: 'hidden',
     color: '#1A1A1A',
   },

@@ -1,0 +1,75 @@
+import { useState } from 'react';
+import { StyleSheet, TextInput } from 'react-native';
+
+import { Button } from '@/components/basics';
+import { ThemedText } from '@/components/themed-text';
+import { Spacing } from '@/constants/theme';
+import { approveRequest, denyRequest } from '@/data/api';
+import { useTheme } from '@/hooks/use-theme';
+import type { CalendarEvent } from '@/features/calendar/events';
+
+/** Approve or deny (with a reason the family sees) from a lesson's details on the calendar. */
+export function ManagerCalendarActions({ event }: { event: CalendarEvent }) {
+  const theme = useTheme();
+  const [denying, setDenying] = useState(false);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+
+  const request = event.request;
+  if (!request || request.status !== 'pending') return null;
+
+  async function run(action: () => Promise<unknown>) {
+    setError(undefined);
+    setBusy(true);
+    try {
+      await action();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!denying) {
+    return (
+      <>
+        <Button title={busy ? 'Approving…' : 'Approve request'} disabled={busy} onPress={() => run(() => approveRequest(request.id))} />
+        <Button title="Deny…" variant="secondary" disabled={busy} onPress={() => setDenying(true)} />
+        {error && <ThemedText type="small" style={styles.error}>{error}</ThemedText>}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <ThemedText type="smallBold">Reason for the family (required)</ThemedText>
+      <TextInput
+        value={reason}
+        onChangeText={setReason}
+        placeholder="e.g. The coach is full that week"
+        placeholderTextColor={theme.textSecondary}
+        multiline
+        style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
+      />
+      <Button
+        title={busy ? 'Denying…' : 'Deny request'}
+        disabled={busy}
+        onPress={() => {
+          if (!reason.trim()) {
+            setError('Write a reason. The family will see it.');
+            return;
+          }
+          run(() => denyRequest(request.id, reason));
+        }}
+      />
+      <Button title="Back" variant="secondary" disabled={busy} onPress={() => setDenying(false)} />
+      {error && <ThemedText type="small" style={styles.error}>{error}</ThemedText>}
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  input: { borderWidth: 1, borderRadius: Spacing.two, padding: Spacing.two, minHeight: 64, fontSize: 16 },
+  error: { color: '#D93025' },
+});
