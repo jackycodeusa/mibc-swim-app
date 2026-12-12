@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-import type { SignedInAccount } from '@/data/api';
+import { signOutOfBackend, type SignedInAccount } from '@/data/api';
 
 /**
  * Who is signed in right now. Kept in memory like the rest of the sample data,
@@ -32,6 +32,7 @@ export function setSession(account: SignedInAccount) {
 export function signOut() {
   current = null;
   emit();
+  signOutOfBackend().catch(() => {});
 }
 
 /** The signed-in account (with its role), or null when nobody is signed in. */

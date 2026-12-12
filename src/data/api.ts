@@ -1,41 +1,47 @@
 /**
- * Fake data layer. Every screen reads and writes data ONLY through these
- * functions. The shared-system owner will later replace the bodies with calls
- * to the real backend; the signatures stay the same, so screens don't change.
+ * The data layer. Every screen reads and writes data ONLY through these
+ * functions, and the signatures stay the same whichever backend is behind them.
  *
- * Data lives in memory and resets when the app reloads.
+ * Two backends:
+ * - Supabase test project, when .env sets EXPO_PUBLIC_SUPABASE_URL and
+ *   EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY. Data is saved in the database and
+ *   every phone sees the same data live. See docs/backend.md.
+ * - In-memory sample data otherwise. Reloading the app resets it.
+ *
+ * Both enforce the same rules: role checks, no overlapping slots, one live
+ * request per slot, a reason for every denial, checkout only after approval.
  */
+import type { Family, Instructor, Request, Slot, Swimmer } from '@/types/booking';
+
 import type {
-  BookingType,
-  Family,
-  Instructor,
-  LessonLength,
-  Recurrence,
-  Request,
-  RequestStatus,
-  Role,
-  SchedulingPath,
-  Slot,
-  Swimmer,
-} from '@/types/booking';
+  CreatedInstructorAccount,
+  DataBackend,
+  NewInstructorAccount,
+  NewRequest,
+  NewSlot,
+  RequestFilter,
+  SignedInAccount,
+  SlotFilter,
+  SwimmerDetails,
+} from './api-types';
+import { createMemoryBackend } from './backends/memory';
+import { createSupabaseBackend } from './backends/supabase';
+import { supabase } from './supabase-client';
+import { TEST_PASSWORD } from './test-accounts';
 
-import {
-  sampleFamilies,
-  sampleInstructors,
-  sampleRequests,
-  sampleSlots,
-  sampleSwimmers,
-} from './sample-data';
+export type {
+  CreatedInstructorAccount,
+  NewInstructorAccount,
+  NewRequest,
+  NewSlot,
+  RequestFilter,
+  SignedInAccount,
+  SlotFilter,
+  SwimmerDetails,
+} from './api-types';
+export { TEST_ACCOUNTS, TEST_PASSWORD } from './test-accounts';
 
-// ---- in-memory store -------------------------------------------------------
-
-const db = {
-  instructors: structuredClone(sampleInstructors),
-  families: structuredClone(sampleFamilies),
-  swimmers: structuredClone(sampleSwimmers),
-  slots: structuredClone(sampleSlots),
-  requests: structuredClone(sampleRequests),
-};
+// ---- change notifications ----------------------------------------------------
 
 const listeners = new Set<() => void>();
 let version = 0;
@@ -56,202 +62,124 @@ export function getVersion(): number {
   return version;
 }
 
-let idCounter = 100;
-function newId(prefix: string) {
-  idCounter += 1;
-  return `${prefix}-${idCounter}`;
+// ---- backend choice ------------------------------------------------------------
+
+const backend: DataBackend = supabase ? createSupabaseBackend(supabase, notify) : createMemoryBackend(notify);
+
+/** Which backend is running: 'supabase' (shared test database) or 'sample' (in memory). */
+export const BACKEND: 'supabase' | 'sample' = supabase ? 'supabase' : 'sample';
+
+/**
+ * Duplicate-tap guard: while a write is still in flight, the same call with
+ * the same arguments gets the same answer instead of running again.
+ * (The database also refuses duplicates, so two phones can't double-book.)
+ */
+const inFlight = new Map<string, Promise<unknown>>();
+function once<T>(name: string, args: unknown[], run: () => Promise<T>): Promise<T> {
+  const key = `${name}:${JSON.stringify(args)}`;
+  const running = inFlight.get(key);
+  if (running) return running as Promise<T>;
+  const p = run().finally(() => inFlight.delete(key));
+  inFlight.set(key, p);
+  return p;
 }
 
-function now() {
-  return new Date().toISOString();
+// ---- sign-in -----------------------------------------------------------------
+
+/**
+ * Sign in with a member ID. Returns the account and its role, or undefined if
+ * the member ID or password is wrong. Test accounts (01 to 05) use
+ * TEST_PASSWORD, so the password can be left out for them.
+ */
+export function signIn(memberId: string, password: string = TEST_PASSWORD): Promise<SignedInAccount | undefined> {
+  return once('signIn', [memberId], () => backend.signIn(memberId, password || TEST_PASSWORD));
 }
 
-/** Simulate a network round trip so screens handle loading states from day one. */
-function delay<T>(value: T, ms = 150): Promise<T> {
-  return new Promise((resolve) => setTimeout(() => resolve(structuredClone(value)), ms));
+/** End the backend session. The app's signOut() in features/auth calls this. */
+export function signOutOfBackend(): Promise<void> {
+  return backend.signOut();
 }
 
 // ---- instructors -------------------------------------------------------------
 
 export function getInstructors(): Promise<Instructor[]> {
-  return delay(db.instructors);
+  return backend.getInstructors();
 }
 
 export function getInstructor(id: string): Promise<Instructor | undefined> {
-  return delay(db.instructors.find((i) => i.id === id));
+  return backend.getInstructor(id);
 }
 
-// ---- sign-in ---------------------------------------------------------------
-
-/** Who signed in, and which view the app should open for them. */
-export interface SignedInAccount {
-  role: Role;
-  /** Family id, instructor id, or manager id, depending on role. */
-  accountId: string;
-  displayName: string;
-}
-
-/**
- * Test member IDs while there is no real login. The number decides the view:
- * 01 = family (Pat Example), 02 = instructor (Coach Rowan Tide), 03 = manager.
- */
-const TEST_MEMBER_IDS: Record<string, { role: Role; accountId: string }> = {
-  '01': { role: 'family', accountId: 'fam-1' },
-  '02': { role: 'instructor', accountId: 'ins-1' },
-  '03': { role: 'manager', accountId: 'mgr-1' },
-};
-
-/**
- * Sign in with a member ID. Returns the account and its role, or undefined if
- * the ID isn't known. The real backend will look the member up and return
- * their role with the same signature.
- */
-export function signIn(memberId: string): Promise<SignedInAccount | undefined> {
-  const match = TEST_MEMBER_IDS[memberId.trim()];
-  if (!match) return delay(undefined);
-  const { role, accountId } = match;
-  let displayName = 'Sample Manager';
-  if (role === 'family') displayName = db.families.find((f) => f.id === accountId)?.guardianName ?? accountId;
-  if (role === 'instructor') displayName = db.instructors.find((i) => i.id === accountId)?.name ?? accountId;
-  return delay({ role, accountId, displayName });
+/** Manager adds an instructor who can sign in. Returns their new member ID. */
+export function createInstructorAccount(input: NewInstructorAccount): Promise<CreatedInstructorAccount> {
+  return once('createInstructorAccount', [input], () => backend.createInstructorAccount(input));
 }
 
 // ---- families & swimmers ---------------------------------------------------
 
 export function getFamily(id: string): Promise<Family | undefined> {
-  return delay(db.families.find((f) => f.id === id));
+  return backend.getFamily(id);
 }
 
 export function getSwimmers(filter: { familyId?: string } = {}): Promise<Swimmer[]> {
-  return delay(db.swimmers.filter((s) => !filter.familyId || s.familyId === filter.familyId));
+  return backend.getSwimmers(filter);
 }
 
-/** Fields a family can edit on their swimmer's details page. */
-export type SwimmerDetails = Pick<Swimmer, 'name' | 'pronouns' | 'age' | 'experience'>;
-
 export function updateSwimmer(swimmerId: string, details: Partial<SwimmerDetails>): Promise<Swimmer> {
-  const swimmer = db.swimmers.find((s) => s.id === swimmerId);
-  if (!swimmer) throw new Error(`Swimmer ${swimmerId} not found`);
-  Object.assign(swimmer, details);
-  notify();
-  return delay(swimmer);
+  return once('updateSwimmer', [swimmerId, details], () => backend.updateSwimmer(swimmerId, details));
 }
 
 // ---- slots -----------------------------------------------------------------
 
-export interface SlotFilter {
-  instructorId?: string;
-  status?: Slot['status'];
-}
-
 export function getSlots(filter: SlotFilter = {}): Promise<Slot[]> {
-  const result = db.slots
-    .filter((s) => !filter.instructorId || s.instructorId === filter.instructorId)
-    .filter((s) => !filter.status || s.status === filter.status)
-    .sort((a, b) => a.start.localeCompare(b.start));
-  return delay(result);
+  return backend.getSlots(filter);
 }
 
-export interface NewSlot {
-  instructorId: string;
-  start: string;
-  lengthMinutes: LessonLength;
-  bookingType: BookingType;
-  recurrence?: Recurrence;
-  note?: string;
-}
-
+/** Opens a slot. Fails if it overlaps another live slot for that instructor. */
 export function createSlot(input: NewSlot): Promise<Slot> {
-  const slot: Slot = { ...input, id: newId('slot'), status: 'open', createdAt: now() };
-  db.slots.push(slot);
-  notify();
-  return delay(slot);
+  return once('createSlot', [input], () => backend.createSlot(input));
 }
 
+/** Withdraws a slot and cancels any live request on it. */
 export function cancelSlot(slotId: string): Promise<Slot> {
-  const slot = db.slots.find((s) => s.id === slotId);
-  if (!slot) throw new Error(`Slot ${slotId} not found`);
-  slot.status = 'cancelled';
-  notify();
-  return delay(slot);
+  return once('cancelSlot', [slotId], () => backend.cancelSlot(slotId));
 }
 
 // ---- requests --------------------------------------------------------------
 
-export interface RequestFilter {
-  familyId?: string;
-  instructorId?: string;
-  status?: RequestStatus;
-}
-
 export function getRequests(filter: RequestFilter = {}): Promise<Request[]> {
-  const result = db.requests
-    .filter((r) => !filter.familyId || r.familyId === filter.familyId)
-    .filter((r) => !filter.instructorId || r.instructorId === filter.instructorId)
-    .filter((r) => !filter.status || r.status === filter.status)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  return delay(result);
+  return backend.getRequests(filter);
 }
 
-export interface NewRequest {
-  familyId: string;
-  swimmerId: string;
-  slotId?: string;
-  instructorId?: string;
-  path: SchedulingPath;
-  bookingType: BookingType;
-  lengthMinutes: LessonLength;
-}
-
-/** Family requests a slot (or opens a request to any eligible instructor). */
+/**
+ * Family requests a slot (or opens a request to any eligible instructor).
+ * Requesting the same slot twice returns the first request.
+ */
 export function createRequest(input: NewRequest): Promise<Request> {
-  if (input.slotId) {
-    const slot = db.slots.find((s) => s.id === input.slotId);
-    if (!slot) throw new Error(`Slot ${input.slotId} not found`);
-    if (slot.status !== 'open') throw new Error('That slot is no longer open');
-    slot.status = 'pending';
-    input = { ...input, instructorId: slot.instructorId };
-  }
-  const request: Request = {
-    ...input,
-    id: newId('req'),
-    status: 'pending',
-    createdAt: now(),
-    updatedAt: now(),
-  };
-  db.requests.push(request);
-  notify();
-  return delay(request);
+  return once('createRequest', [input], () => backend.createRequest(input));
 }
 
-/** Manager approves a request. The family then completes forms and payment. */
+/** Manager approves a pending request. The family then does checkout. */
 export function approveRequest(requestId: string): Promise<Request> {
-  return setRequestStatus(requestId, 'approved');
+  return once('approveRequest', [requestId], () => backend.approveRequest(requestId));
 }
 
 /** Manager denies a request. A reason is required and is shown to the family. */
 export function denyRequest(requestId: string, reason: string): Promise<Request> {
-  if (!reason.trim()) throw new Error('A denial reason is required');
-  return setRequestStatus(requestId, 'denied', reason);
+  return once('denyRequest', [requestId, reason], () => backend.denyRequest(requestId, reason));
 }
 
-/** Family finished forms and (test) payment. */
+/**
+ * Sample checkout: the family finishes forms and (test) payment, and the
+ * lesson is booked. Only works after a manager approved the request.
+ */
 export function confirmRequest(requestId: string): Promise<Request> {
-  return setRequestStatus(requestId, 'confirmed');
+  return once('confirmRequest', [requestId], () => backend.confirmRequest(requestId));
 }
 
-function setRequestStatus(requestId: string, status: RequestStatus, denialReason?: string) {
-  const request = db.requests.find((r) => r.id === requestId);
-  if (!request) throw new Error(`Request ${requestId} not found`);
-  request.status = status;
-  request.denialReason = denialReason;
-  request.updatedAt = now();
+// ---- testing -----------------------------------------------------------------
 
-  const slot = request.slotId ? db.slots.find((s) => s.id === request.slotId) : undefined;
-  if (slot) {
-    if (status === 'denied' || status === 'cancelled') slot.status = 'open';
-    if (status === 'confirmed') slot.status = 'confirmed';
-  }
-  notify();
-  return delay(request);
+/** Manager only: put every booking back to the sample data. */
+export function resetSampleData(): Promise<void> {
+  return once('resetSampleData', [], () => backend.resetSampleData());
 }

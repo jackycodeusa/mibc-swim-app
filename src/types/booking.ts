@@ -127,6 +127,8 @@ export interface Request {
   status: RequestStatus;
   /** Required when status is "denied". */
   denialReason?: string;
+  /** When the family finished (sample) checkout. Set once status is "confirmed". */
+  paidAt?: ISODateTime;
   createdAt: ISODateTime;
   updatedAt: ISODateTime;
 }

@@ -7,6 +7,7 @@ export default function ManagerLayout() {
   return (
     <Stack>
       <Stack.Screen name="index" options={{ title: 'Manager', headerRight: () => <ProfileMenu /> }} />
+      <Stack.Screen name="add-instructor" options={{ title: 'Add an instructor', presentation: 'modal' }} />
     </Stack>
   );
 }
