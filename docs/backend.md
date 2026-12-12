@@ -79,7 +79,7 @@ Changed `src/data/sample-data.ts`? Run `npm run db:sample-sql` to regenerate
 
 ## Set up the Supabase project (one time, about 10 minutes)
 
-Only one person does this. Everyone else gets it through the repo.
+**Already done:** the team's test project is in `.env` in the repo, so pulling main is enough to connect. These steps are for setting up a fresh project.
 
 1. Go to **supabase.com**, sign up for free, and click **New project**.
    Name it `mibc-swim-test`, pick the **West US** region, and set a database
