@@ -132,9 +132,25 @@ async function functionError(error: any): Promise<Error> {
   return new Error(error?.message ?? 'Something went wrong. Please try again.');
 }
 
+/** The shared test database is older than this app version (a new table or function is missing). */
+function isOutdatedDatabase(error: { message: string; code?: string }) {
+  return (
+    error.code === 'PGRST202' || // function missing
+    error.code === 'PGRST205' || // table missing
+    error.code === '42P01' ||
+    /could not find the (table|function)|does not exist/i.test(error.message)
+  );
+}
+
+const UPDATE_DATABASE =
+  'The shared test database needs an update for this feature. In Supabase, open SQL Editor and run supabase/schema.sql, then supabase/sample-data.sql.';
+
 /** Database errors carry a plain-English message from schema.sql. */
-function check<T>(result: { data: T | null; error: { message: string } | null }): T {
-  if (result.error) throw new Error(result.error.message);
+function check<T>(result: { data: T | null; error: { message: string; code?: string } | null }): T {
+  if (result.error) {
+    if (isOutdatedDatabase(result.error)) throw new Error(UPDATE_DATABASE);
+    throw new Error(result.error.message);
+  }
   return result.data as T;
 }
 
@@ -306,12 +322,15 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     confirmRequest: (id) => rpc<Request>('confirm_request', { p_request_id: id }),
 
     async getSettings(): Promise<AppSettings> {
-      const row: Row | null = check(await supabase.from('app_settings').select('*').maybeSingle());
-      return { paymentsMode: row?.payments_mode ?? 'sample' };
+      // An older test database has no settings table yet: that means sample payments.
+      const { data, error } = await supabase.from('app_settings').select('*').maybeSingle();
+      if (error) return { paymentsMode: 'sample' };
+      return { paymentsMode: (data as Row | null)?.payments_mode ?? 'sample' };
     },
 
     async startCheckout(requestId, returnUrl) {
-      const { paymentsMode } = await this.getSettings();
+      const { data: settings } = await supabase.from('app_settings').select('payments_mode').maybeSingle();
+      const paymentsMode = (settings as Row | null)?.payments_mode ?? 'sample';
       if (paymentsMode === 'sample') {
         return { kind: 'confirmed', request: await rpc<Request>('confirm_request', { p_request_id: requestId }) };
       }
