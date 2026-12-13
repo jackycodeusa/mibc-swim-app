@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState, type ComponentProps } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
@@ -53,7 +53,8 @@ function check(form: Form): Errors {
 export default function StudentDetails() {
   const familyId = useSession()?.accountId ?? '';
   const { data: swimmers } = useData(() => getSwimmers({ familyId }), [familyId]);
-  const swimmer = swimmers?.[0];
+  const { swimmerId } = useLocalSearchParams<{ swimmerId?: string }>();
+  const swimmer = swimmers?.find((s) => s.id === swimmerId) ?? swimmers?.[0];
   if (!swimmer) {
     return (
       <Screen>

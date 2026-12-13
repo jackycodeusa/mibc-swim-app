@@ -18,7 +18,7 @@ const WEEK = 7 * 24 * 3600 * 1000;
  * made on the coach's phone in the last week (so the parent can say "Not me").
  * Hidden when there's nothing to show.
  */
-export function LessonsToSign({ familyId }: { familyId: string }) {
+export function LessonsToSign({ familyId, emptyText }: { familyId: string; emptyText?: string }) {
   const { data: records } = useData(() => getLessonRecords({ familyId }), [familyId]);
   const { data: swimmers } = useData(() => getSwimmers({ familyId }), [familyId]);
   const { data: instructors } = useData(() => getInstructors());
@@ -26,7 +26,16 @@ export function LessonsToSign({ familyId }: { familyId: string }) {
   const unsigned = records?.filter((x) => !x.signedAt) ?? [];
   const atPool =
     records?.filter((x) => x.signedVia === 'in-person' && x.signedAt && now - new Date(x.signedAt).getTime() < WEEK) ?? [];
-  if (unsigned.length === 0 && atPool.length === 0) return null;
+  if (unsigned.length === 0 && atPool.length === 0) {
+    if (!emptyText || !records) return null;
+    return (
+      <Section title="Lessons to sign">
+        <ThemedText type="small" themeColor="textSecondary">
+          {emptyText}
+        </ThemedText>
+      </Section>
+    );
+  }
 
   const swimmer = (x: LessonRecord) => swimmers?.find((s) => s.id === x.swimmerId)?.name ?? 'Lesson';
   const coach = (x: LessonRecord) => instructors?.find((i) => i.id === x.instructorId)?.name ?? 'your instructor';

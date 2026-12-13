@@ -1,15 +1,27 @@
 import { Stack } from 'expo-router';
 
 import { ProfileMenu } from '@/components/profile-menu';
+import { MenuButton, SidebarProvider } from '@/components/sidebar';
 import { useStackOptions } from '@/components/stack-options';
+import { MANAGER_SECTIONS, sectionTitle, useManagerNav, type ManagerSection } from '@/features/navigation/role-nav';
 
-/** Manager view. Owned by the manager teammate: add screens inside src/app/manager/. */
+/** Manager view. The sidebar opens everything a manager can see; add screens inside src/app/manager/. */
 export default function ManagerLayout() {
   const stackOptions = useStackOptions();
+  const groups = useManagerNav();
   return (
-    <Stack screenOptions={stackOptions}>
-      <Stack.Screen name="index" options={{ title: 'Manager', headerRight: () => <ProfileMenu /> }} />
-      <Stack.Screen name="add-instructor" options={{ title: 'Add an instructor', presentation: 'modal' }} />
-    </Stack>
+    <SidebarProvider home="/manager" groups={groups} defaultSection="requests">
+      <Stack screenOptions={stackOptions}>
+        <Stack.Screen
+          name="index"
+          options={({ route }) => ({
+            title: sectionTitle(MANAGER_SECTIONS, (route.params as { section?: ManagerSection })?.section ?? 'requests'),
+            headerLeft: () => <MenuButton />,
+            headerRight: () => <ProfileMenu />,
+          })}
+        />
+        <Stack.Screen name="add-instructor" options={{ title: 'Add an instructor', presentation: 'modal' }} />
+      </Stack>
+    </SidebarProvider>
   );
 }

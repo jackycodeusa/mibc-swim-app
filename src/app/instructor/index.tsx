@@ -12,9 +12,9 @@ import {
   StatRow,
   StatTile,
   StatusPill,
-  Tabs,
 } from '@/components/basics';
 import { TabPanel } from '@/components/motion';
+import { useSection } from '@/components/sidebar';
 import { cancelSlot, getInstructor, getRequests, getSlots, getSwimmers } from '@/data/api';
 import { SAMPLE_INSTRUCTOR_ID } from '@/data/session';
 import { useData } from '@/data/use-data';
@@ -25,13 +25,16 @@ import { EVENT_KINDS, type CalendarEvent } from '@/features/calendar/events';
 import { useCalendarEvents } from '@/features/calendar/use-calendar-events';
 import { openInGoogleCalendar } from '@/features/google/calendar-link';
 import { FamilyMatches } from '@/features/instructor/family-matches';
+import { NewSlips, SavedSlips, SubmittedSlips } from '@/features/lesson-records/slip-lists';
+import { INSTRUCTOR_SECTIONS, type InstructorSection } from '@/features/navigation/role-nav';
 import { OpenRequests } from '@/features/instructor/open-requests';
 import { WeeklySeries } from '@/features/instructor/weekly-series';
 import { CoachVoucher } from '@/features/vouchers/coach-voucher';
 
 /**
- * Instructor home. A calendar of this instructor's lesson times. Click one to
- * see who is enrolled, their guardian's contact details, and the request.
+ * Instructor home. The sidebar picks the section: the calendar of lesson times
+ * (click one to see who is enrolled), weekly lessons, the slip system (new,
+ * saved and submitted slips, and turning them in for pay), and families.
  */
 export default function InstructorHome() {
   const session = useSession();
@@ -41,7 +44,7 @@ export default function InstructorHome() {
   const { data: myRequests } = useData(() => getRequests({ instructorId }), [instructorId]);
   const { data: mySlots } = useData(() => getSlots({ instructorId }), [instructorId]);
   const { data: swimmers } = useData(() => getSwimmers());
-  const [tab, setTab] = useState<'schedule' | 'weekly' | 'families' | 'requests' | 'voucher'>('schedule');
+  const tab = useSection<InstructorSection>('schedule');
 
   // Count lessons by slot (a weekly series is one lesson time, not one per week).
   const count = (kind: CalendarEvent['kind']) => new Set(events.filter((e) => e.kind === kind).map((e) => e.slot.id)).size;
@@ -50,45 +53,35 @@ export default function InstructorHome() {
 
   return (
     <Screen wide>
-      <PageTop
-        title={`Hi, ${me?.name ?? '…'}`}
-        subtitle="Your lesson times and who is booked into them."
-        action={<Button title="+ Open a time slot" onPress={() => router.push('/instructor/slot-editor')} />}
-      />
+      {tab === 'schedule' && (
+        <>
+          <PageTop
+            title={`Hi, ${me?.name ?? '…'}`}
+            subtitle="Your lesson times and who is booked into them."
+            action={<Button title="+ Open a time slot" onPress={() => router.push('/instructor/slot-editor')} />}
+          />
+          <StatRow>
+            <StatTile value={count('booked')} label="Booked lessons" color={EVENT_KINDS.booked.color} />
+            <StatTile value={count('pending')} label="Waiting for a manager" color={EVENT_KINDS.pending.color} />
+            <StatTile value={count('open')} label="Open times" color={EVENT_KINDS.open.color} />
+          </StatRow>
+        </>
+      )}
 
-      <StatRow>
-        <StatTile value={count('booked')} label="Booked lessons" color={EVENT_KINDS.booked.color} />
-        <StatTile value={count('pending')} label="Waiting for a manager" color={EVENT_KINDS.pending.color} />
-        <StatTile value={count('open')} label="Open times" color={EVENT_KINDS.open.color} />
-      </StatRow>
-
-      <Tabs
-        value={tab}
-        onChange={setTab}
-        tabs={[
-          { value: 'schedule', label: 'My schedule' },
-          { value: 'weekly', label: 'Weekly' },
-          { value: 'families', label: 'Families' },
-          { value: 'requests', label: 'Requests', count: count('pending') },
-          { value: 'voucher', label: 'Voucher' },
-        ]}
-      />
-
-      <TabPanel index={['schedule', 'weekly', 'families', 'requests', 'voucher'].indexOf(tab)}>
+      <TabPanel index={INSTRUCTOR_SECTIONS.findIndex((s) => s.key === tab)}>
         {tab === 'families' ? (
           <FamilyMatches instructorId={instructorId} />
         ) : tab === 'voucher' ? (
           <CoachVoucher instructorId={instructorId} />
         ) : tab === 'weekly' ? (
           <WeeklySeries instructorId={instructorId} />
-        ) : tab === 'schedule' ? (
-          <EventCalendar
-            events={events}
-            loading={loading}
-            showPeople={() => true}
-            actions={(e, close) => <InstructorActions event={e} close={close} />}
-          />
-        ) : (
+        ) : tab === 'new-slip' ? (
+          <NewSlips instructorId={instructorId} />
+        ) : tab === 'saved-slips' ? (
+          <SavedSlips instructorId={instructorId} />
+        ) : tab === 'submitted-slips' ? (
+          <SubmittedSlips instructorId={instructorId} />
+        ) : tab === 'requests' ? (
           <>
             <List empty="No requests yet.">
               {requests.map((r, i) => {
@@ -112,6 +105,13 @@ export default function InstructorHome() {
               <OpenRequests instructorId={instructorId} />
             </View>
           </>
+        ) : (
+          <EventCalendar
+            events={events}
+            loading={loading}
+            showPeople={() => true}
+            actions={(e, close) => <InstructorActions event={e} close={close} />}
+          />
         )}
       </TabPanel>
     </Screen>
