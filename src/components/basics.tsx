@@ -364,7 +364,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: Spacing.two,
     paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.three + Spacing.one,
+    paddingHorizontal: Spacing.three + Spacing.half,
     borderRadius: Radius.pill,
   },
   disclosure: {

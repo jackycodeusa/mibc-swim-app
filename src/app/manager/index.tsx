@@ -34,7 +34,9 @@ import { EventCalendar } from '@/features/calendar/event-calendar';
 import { useCalendarEvents } from '@/features/calendar/use-calendar-events';
 import { ManagerCalendarActions } from '@/features/manager/calendar-actions';
 import { ErrorText, Field } from '@/features/manager/field';
-import type { Request } from '@/types/booking';
+import { CardGrid, InstructorCard } from '@/features/manager/instructor-card';
+import { useTheme } from '@/hooks/use-theme';
+import type { Instructor, Request } from '@/types/booking';
 
 /**
  * Manager home. Tabs keep one job on screen at a time: the request queue
@@ -60,6 +62,18 @@ export default function ManagerHome() {
 
   const pending = requests?.filter((r) => r.status === 'pending') ?? [];
   const decided = requests?.filter((r) => r.status !== 'pending') ?? [];
+
+  // One card per instructor with their waiting requests, busiest first, then
+  // a card for requests any eligible instructor can take (if there are any).
+  const groups = [
+    ...(instructors ?? []).map((instructor) => ({
+      instructor: instructor as Instructor | undefined,
+      items: pending.filter((r) => r.instructorId === instructor.id),
+    })),
+    { instructor: undefined, items: pending.filter((r) => !r.instructorId) },
+  ]
+    .filter((g) => g.instructor || g.items.length)
+    .sort((a, b) => b.items.length - a.items.length);
 
   async function reset() {
     setResetError(undefined);
@@ -90,7 +104,7 @@ export default function ManagerHome() {
         tabs={[
           { value: 'requests', label: 'Requests', count: pending.length },
           { value: 'calendar', label: 'All lessons' },
-          { value: 'settings', label: 'Staff & settings' },
+          { value: 'settings', label: 'Staff' },
         ]}
       />
 
@@ -99,32 +113,38 @@ export default function ManagerHome() {
           <>
             {loading && !requests && <ThemedText themeColor="textSecondary">Loading…</ThemedText>}
             {!(loading && !requests) && (
-              <List empty="Nothing waiting for review.">
-                {pending.map((r, i) => (
-                  <PendingRow
-                    key={r.id}
-                    first={i === 0}
-                    request={r}
-                    title={name(swimmers, r.swimmerId)}
-                    detail={`${name(instructors, r.instructorId)} · ${when(r)} · ${r.lengthMinutes} min · ${r.bookingType} · ${r.path}`}
-                  />
+              <CardGrid>
+                {groups.map(({ instructor, items }) => (
+                  <InstructorCard key={instructor?.id ?? 'any'} instructor={instructor} waiting={items.length}>
+                    {items.map((r, i) => (
+                      <PendingRow
+                        key={r.id}
+                        first={i === 0}
+                        request={r}
+                        title={name(swimmers, r.swimmerId)}
+                        detail={`${when(r)} · ${r.lengthMinutes} min · ${r.bookingType === 'recurring' ? 'weekly' : 'one-time'}`}
+                      />
+                    ))}
+                  </InstructorCard>
                 ))}
-              </List>
+              </CardGrid>
             )}
             {decided.length > 0 && (
-              <Disclosure title={`Decided (${decided.length})`}>
-                <List>
-                  {decided.map((r, i) => (
-                    <ListRow
-                      key={r.id}
-                      first={i === 0}
-                      title={name(swimmers, r.swimmerId)}
-                      detail={`${name(instructors, r.instructorId)} · ${when(r)}${r.denialReason ? ` · Reason: ${r.denialReason}` : ''}`}
-                      right={<StatusPill status={r.status} />}
-                    />
-                  ))}
-                </List>
-              </Disclosure>
+              <View style={styles.decided}>
+                <Disclosure title={`Decided (${decided.length})`}>
+                  <List>
+                    {decided.map((r, i) => (
+                      <ListRow
+                        key={r.id}
+                        first={i === 0}
+                        title={name(swimmers, r.swimmerId)}
+                        detail={`${name(instructors, r.instructorId)} · ${when(r)}${r.denialReason ? ` · Reason: ${r.denialReason}` : ''}`}
+                        right={<StatusPill status={r.status} />}
+                      />
+                    ))}
+                  </List>
+                </Disclosure>
+              </View>
             )}
           </>
         )}
@@ -184,6 +204,7 @@ function PendingRow({
   detail: string;
   first?: boolean;
 }) {
+  const theme = useTheme();
   const [denying, setDenying] = useState(false);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -210,19 +231,16 @@ function PendingRow({
   }
 
   return (
-    <ListRow
-      first={first}
-      title={title}
-      detail={detail}
-      right={
-        !denying && (
-          <View style={styles.actions}>
-            <Button title="Deny…" variant="secondary" disabled={busy} onPress={() => setDenying(true)} />
-            <Button title="Approve" disabled={busy} onPress={() => run(() => approveRequest(request.id))} />
-          </View>
-        )
-      }>
-      {denying && (
+    <View
+      style={[
+        styles.item,
+        !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.backgroundSelected },
+      ]}>
+      <ThemedText type="smallBold">{title}</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        {detail}
+      </ThemedText>
+      {denying ? (
         <>
           <Field
             label="Reason for the family (required)"
@@ -236,17 +254,20 @@ function PendingRow({
             <Button title={busy ? 'Denying…' : 'Deny request'} disabled={busy} onPress={deny} />
           </View>
         </>
+      ) : (
+        <View style={styles.actions}>
+          <Button title="Deny…" variant="secondary" disabled={busy} onPress={() => setDenying(true)} />
+          <Button title="Approve" disabled={busy} onPress={() => run(() => approveRequest(request.id))} />
+        </View>
       )}
       <ErrorText>{error}</ErrorText>
-    </ListRow>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  actions: {
-    flexDirection: 'row',
-    gap: Spacing.two,
-    justifyContent: 'flex-end',
-  },
+  item: { gap: Spacing.one, paddingTop: Spacing.two + Spacing.one },
+  actions: { flexDirection: 'row', gap: Spacing.two, justifyContent: 'flex-end', marginTop: Spacing.two },
+  decided: { marginTop: Spacing.four },
   narrowButton: { alignSelf: 'flex-start', minWidth: 220 },
 });
