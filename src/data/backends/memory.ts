@@ -186,6 +186,9 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         if (!family) throw new Error('Your family record is missing. Ask a manager to check your account.');
         if (!input.guardianName.trim()) throw new Error('Enter the parent or guardian’s name.');
         if (!input.swimmers.length) throw new Error('Add at least one swimmer.');
+        if (!input.preferredTimes.length) throw new Error('Add at least one day and time that works for lessons.');
+        const timesProblem = checkAvailability(input.preferredTimes);
+        if (timesProblem) throw new Error(timesProblem);
         for (const sw of input.swimmers) {
           if (!sw.name.trim()) throw new Error('Every swimmer needs a name.');
           if (!(sw.age >= 1 && sw.age <= 99)) throw new Error(`Enter an age from 1 to 99 for ${sw.name}.`);
@@ -195,6 +198,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
           email: normalizeEmail(input.email),
           phone: input.phone.trim(),
           memberId: input.memberId.trim() || family.memberId,
+          preferredTimes: sortWindows(input.preferredTimes),
         });
         for (const sw of input.swimmers) {
           const fields = {

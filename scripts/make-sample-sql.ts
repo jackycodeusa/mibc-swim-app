@@ -101,6 +101,7 @@ ${insert(
     email: f.email,
     phone: f.phone,
     preferred_instructor_gender: f.preferredInstructorGender,
+    preferred_times: new Json(f.preferredTimes ?? []),
   })),
 )}
 ${insert(

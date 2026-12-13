@@ -36,6 +36,10 @@ export const sampleInstructors: Instructor[] = [
     levelsTaught: ['intermediate', 'advanced', 'swim-team'],
     active: true,
     tier: 'junior',
+    availability: [
+      { weekday: 'mon', from: '16:00', to: '19:00' },
+      { weekday: 'thu', from: '16:00', to: '19:00' },
+    ],
   },
   {
     id: 'ins-3',
@@ -60,6 +64,10 @@ export const sampleInstructors: Instructor[] = [
     levelsTaught: ['beginner'],
     active: true,
     tier: 'junior',
+    availability: [
+      { weekday: 'sat', from: '09:00', to: '12:00' },
+      { weekday: 'sun', from: '09:00', to: '12:00' },
+    ],
   },
   {
     id: 'ins-5',
@@ -72,6 +80,10 @@ export const sampleInstructors: Instructor[] = [
     levelsTaught: ['beginner', 'intermediate'],
     active: true,
     tier: 'junior',
+    availability: [
+      { weekday: 'tue', from: '16:00', to: '18:00' },
+      { weekday: 'fri', from: '15:00', to: '18:00' },
+    ],
   },
   {
     id: 'ins-6',
@@ -84,6 +96,7 @@ export const sampleInstructors: Instructor[] = [
     levelsTaught: ['beginner', 'intermediate', 'advanced', 'swim-team'],
     active: true,
     tier: 'director',
+    availability: [{ weekday: 'wed', from: '12:00', to: '15:00' }],
   },
   {
     id: 'ins-7',
@@ -96,6 +109,10 @@ export const sampleInstructors: Instructor[] = [
     levelsTaught: ['beginner', 'intermediate', 'advanced'],
     active: true,
     tier: 'coordinator',
+    availability: [
+      { weekday: 'thu', from: '15:00', to: '18:00' },
+      { weekday: 'sat', from: '13:00', to: '16:00' },
+    ],
   },
   {
     // A brand-new instructor (test account 10): fills in the rest on first sign-in.
@@ -119,6 +136,10 @@ export const sampleFamilies: Family[] = [
     email: 'pat@example.com',
     phone: '555-0101',
     swimmerIds: ['sw-1', 'sw-3'],
+    preferredTimes: [
+      { weekday: 'tue', from: '15:30', to: '17:30' },
+      { weekday: 'wed', from: '16:00', to: '18:00' },
+    ],
   },
   {
     id: 'fam-2',
@@ -128,6 +149,10 @@ export const sampleFamilies: Family[] = [
     phone: '555-0102',
     swimmerIds: ['sw-2'],
     preferredInstructorGender: 'male',
+    preferredTimes: [
+      { weekday: 'mon', from: '17:00', to: '19:00' },
+      { weekday: 'sat', from: '10:00', to: '12:00' },
+    ],
   },
   {
     id: 'fam-3',
@@ -136,6 +161,7 @@ export const sampleFamilies: Family[] = [
     email: 'casey@example.com',
     phone: '555-0103',
     swimmerIds: ['sw-4'],
+    preferredTimes: [{ weekday: 'thu', from: '16:00', to: '17:30' }],
   },
   {
     // A brand-new family (test account 09): adds parent details and swimmers on first sign-in.

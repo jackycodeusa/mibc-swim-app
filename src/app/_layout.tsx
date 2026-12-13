@@ -43,12 +43,6 @@ export default function RootLayout() {
         <Stack.Protected guard={!session}>
           <Stack.Screen name="index" options={{ title: 'MIBC Swim Lessons' }} />
         </Stack.Protected>
-        <Stack.Protected guard={!!session}>
-          <Stack.Screen
-            name="setup"
-            options={{ title: session?.needsSetup ? 'Welcome' : 'Your profile', headerBackVisible: !session?.needsSetup }}
-          />
-        </Stack.Protected>
         <Stack.Protected guard={role === 'family'}>
           <Stack.Screen name="family" options={{ headerShown: false }} />
         </Stack.Protected>
@@ -57,6 +51,13 @@ export default function RootLayout() {
         </Stack.Protected>
         <Stack.Protected guard={role === 'manager'}>
           <Stack.Screen name="manager" options={{ headerShown: false }} />
+        </Stack.Protected>
+        {/* After the role views, so signing in opens the role's home, not setup. */}
+        <Stack.Protected guard={!!session}>
+          <Stack.Screen
+            name="setup"
+            options={{ title: session?.needsSetup ? 'Welcome' : 'Your profile', headerBackVisible: !session?.needsSetup }}
+          />
         </Stack.Protected>
       </Stack>
     </ThemeProvider>

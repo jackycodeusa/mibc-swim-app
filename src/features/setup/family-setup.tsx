@@ -6,10 +6,12 @@ import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { completeSetup, type SignedInAccount, type SwimmerSetup } from '@/data/api';
 import { isPlaceholderName } from '@/data/test-accounts';
+import { AvailabilityEditor } from '@/features/availability/availability-editor';
+import { checkAvailability, describeAvailability } from '@/features/availability/availability';
 import { LEVEL_LABEL } from '@/features/calendar/events';
 import { Chips } from '@/features/lesson-records/chips';
 import { useTheme } from '@/hooks/use-theme';
-import type { Family, SwimLevel, Swimmer } from '@/types/booking';
+import type { AvailabilityWindow, Family, SwimLevel, Swimmer } from '@/types/booking';
 
 import { EmailVerify, useEmailVerified } from './email-verify';
 import { Labelled, PhotoPicker, ReviewLine, TextBox, wholeNumber, Wizard } from './wizard';
@@ -74,6 +76,7 @@ export function FamilySetup({ family, swimmers, onDone }: { family: Family; swim
   const emailVerified = useEmailVerified(email);
   const [phone, setPhone] = useState(family.phone);
   const [memberId, setMemberId] = useState(family.memberId);
+  const [times, setTimes] = useState<AvailabilityWindow[]>(family.preferredTimes ?? []);
   const [drafts, setDrafts] = useState<SwimmerDraft[]>(() =>
     swimmers.length ? swimmers.map(fromSwimmer) : [blankSwimmer()],
   );
@@ -89,6 +92,7 @@ export function FamilySetup({ family, swimmers, onDone }: { family: Family; swim
       phone,
       memberId,
       swimmers: drafts.map(({ key: _key, age, ...rest }) => ({ ...rest, age: wholeNumber(age) })),
+      preferredTimes: times,
     });
     onDone(account);
   }
@@ -147,6 +151,12 @@ export function FamilySetup({ family, swimmers, onDone }: { family: Family; swim
           ),
         },
         {
+          title: 'When can you swim?',
+          hint: 'Turn on each day that usually works for lessons and set the hours. Instructors free at these times show at the top of your list; the rest are grayed out.',
+          check: () => (times.length === 0 ? 'Turn on at least one day that works for lessons.' : checkAvailability(times)),
+          content: <AvailabilityEditor value={times} onChange={setTimes} />,
+        },
+        {
           title: 'Check and save',
           hint: 'You can change any of this later from the profile menu.',
           content: (
@@ -157,6 +167,7 @@ export function FamilySetup({ family, swimmers, onDone }: { family: Family; swim
                 <ReviewLine label="Email" value={`${email} (verified)`} />
                 <ReviewLine label="Phone" value={phone} />
                 <ReviewLine label="Membership no." value={memberId} />
+                <ReviewLine label="Lesson times" value={describeAvailability(times).join('\n')} />
               </Card>
               {drafts.map((d) => (
                 <Card key={d.key}>

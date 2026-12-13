@@ -74,6 +74,8 @@ export type AccountSetup =
       /** Club membership number. */
       memberId: string;
       swimmers: SwimmerSetup[];
+      /** Days and times that usually work for lessons. */
+      preferredTimes: AvailabilityWindow[];
     }
   | {
       role: 'instructor';

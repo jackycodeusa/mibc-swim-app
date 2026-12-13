@@ -49,6 +49,7 @@ function toFamily(row: Row): Family {
     swimmerIds: (row.swimmers ?? []).map((s: Row) => s.id),
     preferredInstructorGender: opt(row.preferred_instructor_gender),
     photoUrl: opt(row.photo_url),
+    preferredTimes: row.preferred_times ?? [],
   };
 }
 

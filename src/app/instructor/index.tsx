@@ -24,6 +24,7 @@ import { EventCalendar } from '@/features/calendar/event-calendar';
 import { EVENT_KINDS, type CalendarEvent } from '@/features/calendar/events';
 import { useCalendarEvents } from '@/features/calendar/use-calendar-events';
 import { openInGoogleCalendar } from '@/features/google/calendar-link';
+import { FamilyMatches } from '@/features/instructor/family-matches';
 import { OpenRequests } from '@/features/instructor/open-requests';
 import { WeeklySeries } from '@/features/instructor/weekly-series';
 import { CoachVoucher } from '@/features/vouchers/coach-voucher';
@@ -40,7 +41,7 @@ export default function InstructorHome() {
   const { data: myRequests } = useData(() => getRequests({ instructorId }), [instructorId]);
   const { data: mySlots } = useData(() => getSlots({ instructorId }), [instructorId]);
   const { data: swimmers } = useData(() => getSwimmers());
-  const [tab, setTab] = useState<'schedule' | 'weekly' | 'requests' | 'voucher'>('schedule');
+  const [tab, setTab] = useState<'schedule' | 'weekly' | 'families' | 'requests' | 'voucher'>('schedule');
 
   // Count lessons by slot (a weekly series is one lesson time, not one per week).
   const count = (kind: CalendarEvent['kind']) => new Set(events.filter((e) => e.kind === kind).map((e) => e.slot.id)).size;
@@ -67,13 +68,16 @@ export default function InstructorHome() {
         tabs={[
           { value: 'schedule', label: 'My schedule' },
           { value: 'weekly', label: 'Weekly' },
+          { value: 'families', label: 'Families' },
           { value: 'requests', label: 'Requests', count: count('pending') },
           { value: 'voucher', label: 'Voucher' },
         ]}
       />
 
-      <TabPanel index={['schedule', 'weekly', 'requests', 'voucher'].indexOf(tab)}>
-        {tab === 'voucher' ? (
+      <TabPanel index={['schedule', 'weekly', 'families', 'requests', 'voucher'].indexOf(tab)}>
+        {tab === 'families' ? (
+          <FamilyMatches instructorId={instructorId} />
+        ) : tab === 'voucher' ? (
           <CoachVoucher instructorId={instructorId} />
         ) : tab === 'weekly' ? (
           <WeeklySeries instructorId={instructorId} />

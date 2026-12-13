@@ -73,7 +73,9 @@ create table public.families (
   phone text not null default '',
   preferred_instructor_gender text
     check (preferred_instructor_gender in ('female', 'male', 'nonbinary', 'unspecified')),
-  photo_url text
+  photo_url text,
+  -- Days and times that usually work: same shape as instructors.availability.
+  preferred_times jsonb not null default '[]'::jsonb
 );
 
 create table public.swimmers (
@@ -946,11 +948,15 @@ begin
     if jsonb_array_length(coalesce(p_setup -> 'swimmers', '[]'::jsonb)) = 0 then
       raise exception 'Add at least one swimmer.' using errcode = '22023';
     end if;
+    if jsonb_array_length(coalesce(p_setup -> 'preferredTimes', '[]'::jsonb)) = 0 then
+      raise exception 'Add at least one day and time that works for lessons.' using errcode = '22023';
+    end if;
     update public.families set
       guardian_name = shown,
       email = p.email,
       phone = trim(coalesce(p_setup ->> 'phone', '')),
-      member_id = coalesce(nullif(trim(coalesce(p_setup ->> 'memberId', '')), ''), member_id)
+      member_id = coalesce(nullif(trim(coalesce(p_setup ->> 'memberId', '')), ''), member_id),
+      preferred_times = public.clean_availability(p_setup -> 'preferredTimes')
     where id = p.family_id;
     for sw in select value from jsonb_array_elements(p_setup -> 'swimmers') loop
       if trim(coalesce(sw ->> 'name', '')) = '' then

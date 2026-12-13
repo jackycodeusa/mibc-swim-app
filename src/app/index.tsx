@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
@@ -44,6 +45,9 @@ export default function Login() {
         return;
       }
       setSession(account);
+      // Open the right first screen: setup for a brand-new account, otherwise their home.
+      // (Wait a tick so the root layout has unlocked it.)
+      setTimeout(() => router.replace(account.needsSetup ? '/setup' : `/${account.role}`), 0);
     } catch (e) {
       setError((e as Error).message);
     } finally {

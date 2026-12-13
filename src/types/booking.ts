@@ -136,6 +136,8 @@ export interface Family {
   preferredInstructorGender?: Gender;
   /** The family's profile picture (a small data: URL or https URL). */
   photoUrl?: string;
+  /** Days and times that usually work for lessons. Matched against instructors' availability. */
+  preferredTimes?: AvailabilityWindow[];
 }
 
 /** A manager's own profile. Managers who also teach add their weekly availability. */

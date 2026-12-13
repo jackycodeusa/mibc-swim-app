@@ -25,20 +25,20 @@ begin
 
   insert into public.instructors (id, name, photo_url, gender, age, years_experience, bio, preferred_age_min, preferred_age_max, levels_taught, active, tier, title, availability) values
     ('ins-1', 'Coach Rowan Tide', null, 'female', 24, 5, 'Loves teaching first-time swimmers to float and kick with confidence.', 4, 9, array['beginner', 'intermediate']::text[], true, 'junior', null, '[{"weekday":"tue","from":"15:30","to":"18:30"},{"weekday":"wed","from":"15:30","to":"18:30"},{"weekday":"sat","from":"09:00","to":"12:00"}]'::jsonb),
-    ('ins-2', 'Coach Milo Reef', null, 'male', 31, 9, 'Former club racer. Focuses on stroke technique and swim-team readiness.', 8, 17, array['intermediate', 'advanced', 'swim-team']::text[], true, 'junior', null, '[]'::jsonb),
+    ('ins-2', 'Coach Milo Reef', null, 'male', 31, 9, 'Former club racer. Focuses on stroke technique and swim-team readiness.', 8, 17, array['intermediate', 'advanced', 'swim-team']::text[], true, 'junior', null, '[{"weekday":"mon","from":"16:00","to":"19:00"},{"weekday":"thu","from":"16:00","to":"19:00"}]'::jsonb),
     ('ins-3', 'Coach Sky Harbor', null, 'nonbinary', 19, 2, 'Patient with nervous swimmers. Currently not taking new students.', 5, 12, array['beginner']::text[], false, 'junior', null, '[]'::jsonb),
-    ('ins-4', 'Coach Nina Current', null, 'female', 27, 6, 'Teaches toddlers and young kids through songs and water games.', 3, 7, array['beginner']::text[], true, 'junior', null, '[]'::jsonb),
-    ('ins-5', 'Coach Theo Lane', null, 'male', 22, 3, 'High school swimmer who helps kids move from beginner strokes to laps.', 6, 14, array['beginner', 'intermediate']::text[], true, 'junior', null, '[]'::jsonb),
-    ('ins-6', 'Stephanie Segovia', null, 'female', null, 15, 'Aquatics Director. Teaches private lessons for every level, including swim-team skills.', 3, 17, array['beginner', 'intermediate', 'advanced', 'swim-team']::text[], true, 'director', 'Aquatics Director', '[]'::jsonb),
-    ('ins-7', 'Annie Moore', null, 'female', null, 10, 'Aquatics Coordinator. Teaches private and semi-private lessons.', 3, 14, array['beginner', 'intermediate', 'advanced']::text[], true, 'coordinator', 'Aquatics Coordinator', '[]'::jsonb),
+    ('ins-4', 'Coach Nina Current', null, 'female', 27, 6, 'Teaches toddlers and young kids through songs and water games.', 3, 7, array['beginner']::text[], true, 'junior', null, '[{"weekday":"sat","from":"09:00","to":"12:00"},{"weekday":"sun","from":"09:00","to":"12:00"}]'::jsonb),
+    ('ins-5', 'Coach Theo Lane', null, 'male', 22, 3, 'High school swimmer who helps kids move from beginner strokes to laps.', 6, 14, array['beginner', 'intermediate']::text[], true, 'junior', null, '[{"weekday":"tue","from":"16:00","to":"18:00"},{"weekday":"fri","from":"15:00","to":"18:00"}]'::jsonb),
+    ('ins-6', 'Stephanie Segovia', null, 'female', null, 15, 'Aquatics Director. Teaches private lessons for every level, including swim-team skills.', 3, 17, array['beginner', 'intermediate', 'advanced', 'swim-team']::text[], true, 'director', 'Aquatics Director', '[{"weekday":"wed","from":"12:00","to":"15:00"}]'::jsonb),
+    ('ins-7', 'Annie Moore', null, 'female', null, 10, 'Aquatics Coordinator. Teaches private and semi-private lessons.', 3, 14, array['beginner', 'intermediate', 'advanced']::text[], true, 'coordinator', 'Aquatics Coordinator', '[{"weekday":"thu","from":"15:00","to":"18:00"},{"weekday":"sat","from":"13:00","to":"16:00"}]'::jsonb),
     ('ins-8', 'New Instructor', null, 'unspecified', null, 0, '', 3, 17, array['beginner']::text[], true, 'junior', null, '[]'::jsonb)
   on conflict (id) do update set name = excluded.name, photo_url = excluded.photo_url, gender = excluded.gender, age = excluded.age, years_experience = excluded.years_experience, bio = excluded.bio, preferred_age_min = excluded.preferred_age_min, preferred_age_max = excluded.preferred_age_max, levels_taught = excluded.levels_taught, active = excluded.active, tier = excluded.tier, title = excluded.title, availability = excluded.availability;
 
-  insert into public.families (id, member_id, guardian_name, email, phone, preferred_instructor_gender) values
-    ('fam-1', 'TEST-1001', 'Pat Example', 'pat@example.com', '555-0101', null),
-    ('fam-2', 'TEST-1002', 'Jordan Sample', 'jordan@example.com', '555-0102', 'male'),
-    ('fam-3', 'TEST-1003', 'Casey Demo', 'casey@example.com', '555-0103', null),
-    ('fam-4', 'TEST-1004', 'New Family', '', '', null);
+  insert into public.families (id, member_id, guardian_name, email, phone, preferred_instructor_gender, preferred_times) values
+    ('fam-1', 'TEST-1001', 'Pat Example', 'pat@example.com', '555-0101', null, '[{"weekday":"tue","from":"15:30","to":"17:30"},{"weekday":"wed","from":"16:00","to":"18:00"}]'::jsonb),
+    ('fam-2', 'TEST-1002', 'Jordan Sample', 'jordan@example.com', '555-0102', 'male', '[{"weekday":"mon","from":"17:00","to":"19:00"},{"weekday":"sat","from":"10:00","to":"12:00"}]'::jsonb),
+    ('fam-3', 'TEST-1003', 'Casey Demo', 'casey@example.com', '555-0103', null, '[{"weekday":"thu","from":"16:00","to":"17:30"}]'::jsonb),
+    ('fam-4', 'TEST-1004', 'New Family', '', '', null, '[]'::jsonb);
 
   insert into public.swimmers (id, family_id, name, pronouns, photo_url, age, parent_estimated_level, assessed_level, experience, goals, notes, assigned_instructor_id, on_waitlist) values
     ('sw-1', 'fam-1', 'Ellie Example', 'she/her', null, 6, 'beginner', null, 'Two summers of group lessons.', 'Swim one width without a noodle.', '', 'ins-1', false),
