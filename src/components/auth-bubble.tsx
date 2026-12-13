@@ -1,20 +1,18 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import Animated, {
   FadeIn,
-  FadeOut,
+  interpolate,
   useAnimatedStyle,
   useSharedValue,
   withSequence,
   withSpring,
   withTiming,
-  ZoomIn,
-  ZoomOut,
 } from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
 import { FloatingShadow, Radius, Spacing } from '@/constants/theme';
-import { useAuthBubble } from '@/features/auth/session';
+import { useAuthBubble, type AuthBubble as Bubble } from '@/features/auth/session';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
@@ -23,8 +21,27 @@ import { useTheme } from '@/hooks/use-theme';
  * Pat" (or "Signed out"), then it floats away.
  */
 export function AuthBubble() {
-  const bubble = useAuthBubble();
+  const live = useAuthBubble();
   const theme = useTheme();
+  // Keep showing the last bubble while it fades away. (Exit animations that
+  // remove views crash on web, so the fade is driven by hand.)
+  const [bubble, setBubble] = useState<Bubble | null>(live);
+  if (live && live !== bubble) setBubble(live);
+  const show = useSharedValue(0);
+  useEffect(() => {
+    if (live) {
+      show.set(withSpring(1, { damping: 14, stiffness: 220 }));
+      return;
+    }
+    show.set(withTiming(0, { duration: 220 }));
+    const t = setTimeout(() => setBubble(null), 260);
+    return () => clearTimeout(t);
+  }, [live, show]);
+  const dimStyle = useAnimatedStyle(() => ({ opacity: Math.min(1, show.get()) }));
+  const bubbleStyle = useAnimatedStyle(() => ({
+    opacity: Math.min(1, show.get()),
+    transform: [{ scale: interpolate(show.get(), [0, 1], [0.7, 1]) }],
+  }));
   if (!bubble) return null;
   const text = bubble.done
     ? bubble.kind === 'in'
@@ -35,13 +52,10 @@ export function AuthBubble() {
       : 'Signing out…';
 
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="auto">
-      <Animated.View entering={FadeIn.duration(160)} exiting={FadeOut.duration(220)} style={[StyleSheet.absoluteFill, styles.dim]} />
+    <View style={StyleSheet.absoluteFill} pointerEvents={live ? 'auto' : 'none'}>
+      <Animated.View style={[StyleSheet.absoluteFill, styles.dim, dimStyle]} />
       <View style={styles.center} pointerEvents="none">
-        <Animated.View
-          entering={ZoomIn.springify().damping(14).stiffness(220)}
-          exiting={ZoomOut.duration(200)}
-          style={[styles.bubble, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
+        <Animated.View style={[styles.bubble, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }, bubbleStyle]}>
           <View style={styles.mark}>
             {bubble.done ? <Check color={theme.tint} /> : <ActivityIndicator color={theme.tint} />}
           </View>
