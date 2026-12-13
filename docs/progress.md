@@ -104,3 +104,17 @@ Full guide and one-time setup: [payments-and-google.md](payments-and-google.md).
 - **New test logins:** 06 family (Casey Demo), 07 Stephanie Segovia (Aquatics Director), 08 Annie Moore (Aquatics Coordinator).
 - **New data functions:** `instructorSignLessonRecord()`, `moveOccurrence()`, `pickUpRequest()`, `getOffers()`, `sendOffer()`, `releaseOfferFallback()`, `answerOffer()`, `withdrawOffer()`, `getProfilePhotos()`, `setMyPhoto()`.
 - **Calendar:** weekly series now show one event per lesson date, with moved and skipped dates applied.
+
+## First-time setup on sign-up
+
+| What | Where | Status |
+| --- | --- | --- |
+| **First-time setup**: a brand-new account sees a short step-by-step setup before the rest of the app. Families enter the parent's name, email, phone and club membership number, then each swimmer (name, age, pronouns, swim level, experience, goals, notes for the instructor). Instructors enter their name, photo, bio, years teaching, the ages and levels they teach, and their weekly availability. Managers enter their name, title, contact details and photo, and whether they teach (with availability if they do). | `src/app/setup.tsx`, `src/features/setup/`, `complete_setup()` in `supabase/schema.sql` | In review |
+| **Weekly availability editor**: turn days on, set from and to times in 30-minute steps, more than one block per day, overlap check | `src/features/availability/` | In review |
+| **Edit later** from the profile menu (*Edit family and swimmers*, *Edit profile and availability*, *Edit my profile*) | `src/components/profile-menu.tsx` | In review |
+
+**What you can use from this:**
+
+- **Everyone:** re-run `supabase/schema.sql` and then `supabase/sample-data.sql`. Until then, the shared test database treats everyone as set up and saving setup fails.
+- **New test logins:** 09 new family, 10 new instructor, 11 new manager. They go through setup; *Reset sample data* makes them new again. Instructors a manager adds also go through setup on their first sign-in.
+- **New data:** `completeSetup()`, `getManagerProfile()`, `SignedInAccount.needsSetup`, `Instructor.availability`, `Swimmer.notes`, `ManagerProfile` and `AvailabilityWindow` types, and `describeAvailability()` for showing availability. The manager's instructor cards now show availability.

@@ -3,6 +3,7 @@
  * interface every backend implements. Screens import these from '@/data/api'.
  */
 import type {
+  AvailabilityWindow,
   BookingType,
   Family,
   Gender,
@@ -11,6 +12,7 @@ import type {
   LessonRecord,
   LessonType,
   InstructorTier,
+  ManagerProfile,
   Offer,
   OfferKind,
   Voucher,
@@ -30,7 +32,47 @@ export interface SignedInAccount {
   /** Family id, instructor id, or manager id, depending on role. */
   accountId: string;
   displayName: string;
+  /** True until they finish the first-time setup (their details, swimmers, availability). */
+  needsSetup?: boolean;
 }
+
+/** One swimmer on the family's first-time setup. Has an id when it already exists. */
+export interface SwimmerSetup {
+  id?: string;
+  name: string;
+  pronouns?: string;
+  age: number;
+  parentEstimatedLevel: SwimLevel;
+  experience: string;
+  goals: string;
+  notes: string;
+}
+
+/**
+ * What each role fills in on first sign-in (and can edit later from the
+ * profile menu). Saving it marks the account as set up.
+ */
+export type AccountSetup =
+  | {
+      role: 'family';
+      guardianName: string;
+      email: string;
+      phone: string;
+      /** Club membership number. */
+      memberId: string;
+      swimmers: SwimmerSetup[];
+    }
+  | {
+      role: 'instructor';
+      name: string;
+      gender: Gender;
+      yearsExperience: number;
+      bio: string;
+      preferredAges: { min: number; max: number };
+      levelsTaught: SwimLevel[];
+      availability: AvailabilityWindow[];
+    }
+  | ({ role: 'manager' } & Omit<ManagerProfile, 'id'>);
 
 /** Fields a family can edit on their swimmer's details page. */
 export type SwimmerDetails = Pick<Swimmer, 'name' | 'pronouns' | 'age' | 'experience'>;
@@ -154,6 +196,10 @@ export interface DataBackend {
   getInstructors(): Promise<Instructor[]>;
   getInstructor(id: string): Promise<Instructor | undefined>;
   createInstructorAccount(input: NewInstructorAccount): Promise<CreatedInstructorAccount>;
+
+  /** Save the signed-in person's first-time setup. Returns the account, now set up. */
+  completeSetup(input: AccountSetup): Promise<SignedInAccount>;
+  getManagerProfile(id: string): Promise<ManagerProfile | undefined>;
 
   getFamily(id: string): Promise<Family | undefined>;
   getFamilies(): Promise<Family[]>;

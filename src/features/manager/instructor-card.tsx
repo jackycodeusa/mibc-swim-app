@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
+import { describeAvailability } from '@/features/availability/availability';
 import { LEVEL_LABEL } from '@/features/calendar/events';
 import { useTheme } from '@/hooks/use-theme';
 import type { Instructor } from '@/types/booking';
@@ -39,6 +40,7 @@ export function InstructorCard({
     ? [
         `${instructor.yearsExperience} yr${instructor.yearsExperience === 1 ? '' : 's'} experience · Ages ${instructor.preferredAges.min}–${instructor.preferredAges.max}`,
         instructor.levelsTaught.map((l) => LEVEL_LABEL[l] ?? l).join(', '),
+        ...(instructor.availability?.length ? [`Available ${describeAvailability(instructor.availability).join(', ')}`] : []),
       ]
     : ['Families who are happy with any eligible instructor'];
 

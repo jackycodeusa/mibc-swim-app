@@ -8,7 +8,18 @@
  */
 import { capacity, firstClash, occurrences, shortDay } from '@/features/scheduling/series';
 import { isEligible } from '@/features/scheduling/matching';
-import { lessonPriceCents, type LessonRecord, type Offer, type Request, type RequestStatus, type Role, type Slot, type Voucher } from '@/types/booking';
+import { checkAvailability, sortWindows } from '@/features/availability/availability';
+import {
+  lessonPriceCents,
+  type LessonRecord,
+  type ManagerProfile,
+  type Offer,
+  type Request,
+  type RequestStatus,
+  type Role,
+  type Slot,
+  type Voucher,
+} from '@/types/booking';
 
 import type { DataBackend, SignedInAccount } from '../api-types';
 import {
@@ -41,7 +52,9 @@ export function createMemoryBackend(notify: () => void): DataBackend {
   /** Profile pictures by account id. Kept when the sample data is reset. */
   const photos: Record<string, string> = {};
   let me: (SignedInAccount & { memberId: string }) | null = null;
-  const logins = TEST_ACCOUNTS.map((a) => ({ ...a, password: TEST_PASSWORD }));
+  const logins = TEST_ACCOUNTS.map((a) => ({ ...a, password: TEST_PASSWORD, needsSetup: !!a.firstTime }));
+  /** Managers' own profiles, by account id (mgr-03). Filled in on first sign-in. */
+  const managers: Record<string, ManagerProfile> = {};
 
   let idCounter = 100;
   const newId = (prefix: string) => `${prefix}-${(idCounter += 1)}`;
@@ -120,10 +133,93 @@ export function createMemoryBackend(notify: () => void): DataBackend {
     async signIn(memberId, password) {
       const login = logins.find((l) => l.memberId === memberId.trim());
       if (!login || login.password !== password) return reply(undefined);
-      const { memberId: id, role, accountId, displayName } = login;
-      me = { memberId: id, role, accountId, displayName };
-      return reply({ role, accountId, displayName });
+      const { memberId: id, role, accountId, displayName, needsSetup } = login;
+      me = { memberId: id, role, accountId, displayName, needsSetup };
+      return reply({ role, accountId, displayName, needsSetup });
     },
+
+    async completeSetup(input) {
+      const who = requireRole('family', 'instructor', 'manager');
+      if (input.role !== who.role) throw new Error('That setup is for a different kind of account.');
+      const login = logins.find((l) => l.accountId === who.accountId);
+      let displayName = who.displayName;
+
+      if (input.role === 'family') {
+        const family = db.families.find((f) => f.id === who.accountId);
+        if (!family) throw new Error('Your family record is missing. Ask a manager to check your account.');
+        if (!input.guardianName.trim()) throw new Error('Enter the parent or guardian’s name.');
+        if (!input.swimmers.length) throw new Error('Add at least one swimmer.');
+        for (const sw of input.swimmers) {
+          if (!sw.name.trim()) throw new Error('Every swimmer needs a name.');
+          if (!(sw.age >= 1 && sw.age <= 99)) throw new Error(`Enter an age from 1 to 99 for ${sw.name}.`);
+        }
+        Object.assign(family, {
+          guardianName: input.guardianName.trim(),
+          email: input.email.trim(),
+          phone: input.phone.trim(),
+          memberId: input.memberId.trim() || family.memberId,
+        });
+        for (const sw of input.swimmers) {
+          const fields = {
+            name: sw.name.trim(),
+            pronouns: sw.pronouns?.trim() || undefined,
+            age: sw.age,
+            parentEstimatedLevel: sw.parentEstimatedLevel,
+            experience: sw.experience.trim(),
+            goals: sw.goals.trim(),
+            notes: sw.notes.trim(),
+          };
+          const existing = sw.id ? db.swimmers.find((x) => x.id === sw.id && x.familyId === family.id) : undefined;
+          if (existing) Object.assign(existing, fields);
+          else {
+            // New swimmers start on the waitlist until a manager matches them with an instructor.
+            const id = newId('sw');
+            db.swimmers.push({ id, familyId: family.id, onWaitlist: true, ...fields });
+            family.swimmerIds.push(id);
+          }
+        }
+        displayName = family.guardianName;
+      } else if (input.role === 'instructor') {
+        const ins = db.instructors.find((i) => i.id === who.accountId);
+        if (!ins) throw new Error('Your instructor record is missing. Ask a manager to check your account.');
+        if (!input.name.trim()) throw new Error('Enter your name.');
+        if (!input.levelsTaught.length) throw new Error('Pick at least one level you teach.');
+        if (input.preferredAges.min > input.preferredAges.max) throw new Error('The youngest age has to be at most the oldest.');
+        const problem = checkAvailability(input.availability);
+        if (problem) throw new Error(problem);
+        Object.assign(ins, {
+          name: input.name.trim(),
+          gender: input.gender,
+          yearsExperience: input.yearsExperience,
+          bio: input.bio.trim(),
+          preferredAges: input.preferredAges,
+          levelsTaught: input.levelsTaught,
+          availability: sortWindows(input.availability),
+        });
+        displayName = ins.name;
+      } else {
+        if (!input.name.trim()) throw new Error('Enter your name.');
+        const problem = input.teaches ? checkAvailability(input.availability) : undefined;
+        if (problem) throw new Error(problem);
+        managers[who.accountId] = {
+          id: who.accountId,
+          name: input.name.trim(),
+          title: input.title.trim(),
+          email: input.email.trim(),
+          phone: input.phone.trim(),
+          teaches: input.teaches,
+          availability: input.teaches ? sortWindows(input.availability) : [],
+        };
+        displayName = input.name.trim();
+      }
+
+      if (login) Object.assign(login, { displayName, needsSetup: false });
+      me = { ...who, displayName, needsSetup: false };
+      notify();
+      return reply({ role: who.role, accountId: who.accountId, displayName, needsSetup: false });
+    },
+
+    getManagerProfile: async (id) => reply(managers[id]),
 
     async signOut() {
       me = null;
@@ -156,6 +252,8 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         accountId: instructorId,
         displayName: input.name.trim(),
         password: input.password,
+        // They fill in their own profile and weekly availability on first sign-in.
+        needsSetup: true,
       });
       notify();
       return reply({ instructorId, memberId });
@@ -669,6 +767,14 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       db = freshData();
       db.instructors.push(...added);
       for (const x of [...db.instructors, ...db.families]) if (photos[x.id]) x.photoUrl = photos[x.id];
+      // The brand-new test accounts go back to needing first-time setup.
+      for (const l of logins) {
+        const sample = TEST_ACCOUNTS.find((a) => a.memberId === l.memberId);
+        if (sample?.firstTime) {
+          Object.assign(l, { displayName: sample.displayName, needsSetup: true });
+          delete managers[l.accountId];
+        }
+      }
       notify();
     },
   };

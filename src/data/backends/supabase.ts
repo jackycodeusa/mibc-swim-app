@@ -8,7 +8,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-import type { Family, Instructor, LessonRecord, Offer, Request, Slot, Swimmer, Voucher } from '@/types/booking';
+import type { Family, Instructor, LessonRecord, ManagerProfile, Offer, Request, Slot, Swimmer, Voucher } from '@/types/booking';
 
 import type { AppSettings, DataBackend, GoogleSyncResult, SignedInAccount } from '../api-types';
 
@@ -35,6 +35,7 @@ function toInstructor(r: Row): Instructor {
     active: r.active,
     tier: r.tier ?? 'junior',
     title: opt(r.title),
+    availability: r.availability ?? [],
   };
 }
 
@@ -63,6 +64,7 @@ function toSwimmer(r: Row): Swimmer {
     assessedLevel: opt(r.assessed_level),
     experience: r.experience,
     goals: r.goals,
+    notes: opt(r.notes),
     assignedInstructorId: opt(r.assigned_instructor_id),
     onWaitlist: r.on_waitlist,
   };
@@ -261,6 +263,7 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
       'offers',
       'offer_replies',
       'account_photos',
+      'manager_profiles',
     ]) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table }, notifySoon);
     }
@@ -287,7 +290,34 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
         throw new Error('This account has no role yet. Ask a manager to set it up.');
       }
       listenForChanges();
-      return { role: account.role, accountId: account.accountId, displayName: account.displayName };
+      return {
+        role: account.role,
+        accountId: account.accountId,
+        displayName: account.displayName,
+        // An older test database has no setup flag: treat everyone as set up.
+        needsSetup: account.needsSetup === true,
+      };
+    },
+
+    async completeSetup(input) {
+      const account = await rpc<SignedInAccount>('complete_setup', { p_setup: input });
+      return { ...account, needsSetup: false };
+    },
+
+    async getManagerProfile(id) {
+      // An older test database has no manager profiles table yet.
+      const { data, error } = await supabase.from('manager_profiles').select('*').eq('account_id', id).maybeSingle();
+      if (error || !data) return undefined;
+      const r = data as Row;
+      return {
+        id: r.account_id,
+        name: r.name,
+        title: r.title,
+        email: r.email,
+        phone: r.phone,
+        teaches: r.teaches,
+        availability: r.availability ?? [],
+      } satisfies ManagerProfile;
     },
 
     async signOut() {

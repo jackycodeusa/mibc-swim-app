@@ -18,8 +18,17 @@ import { TEST_ACCOUNTS, TEST_PASSWORD } from '../src/data/test-accounts.ts';
 
 type Value = string | number | boolean | null | undefined | string[] | object;
 
+/** A value written as jsonb (for arrays of objects, which would otherwise become text[]). */
+class Json {
+  value: unknown;
+  constructor(value: unknown) {
+    this.value = value;
+  }
+}
+
 function lit(v: Value): string {
   if (v === null || v === undefined) return 'null';
+  if (v instanceof Json) return `${lit(JSON.stringify(v.value))}::jsonb`;
   if (typeof v === 'number') return String(v);
   if (typeof v === 'boolean') return v ? 'true' : 'false';
   if (Array.isArray(v)) return `array[${v.map(lit).join(', ')}]::text[]`;
@@ -48,6 +57,7 @@ const instructorCols = sampleInstructors.map((i) => ({
   active: i.active,
   tier: i.tier ?? 'junior',
   title: i.title,
+  availability: new Json(i.availability ?? []),
 }));
 const instructorUpsert =
   '\n  on conflict (id) do update set ' +
@@ -106,6 +116,7 @@ ${insert(
     assessed_level: s.assessedLevel,
     experience: s.experience,
     goals: s.goals,
+    notes: s.notes ?? '',
     assigned_instructor_id: s.assignedInstructorId,
     on_waitlist: s.onWaitlist,
   })),
@@ -149,6 +160,14 @@ ${insert(
   -- Profile pictures belong to the account, so a reset keeps them.
   update public.instructors i set photo_url = p.photo_url from public.account_photos p where p.account_id = i.id;
   update public.families f set photo_url = p.photo_url from public.account_photos p where p.account_id = f.id;
+  -- The brand-new test accounts go back to needing first-time setup.
+  update public.profiles set needs_setup = true,
+    display_name = case member_id ${TEST_ACCOUNTS.filter((a) => a.firstTime)
+      .map((a) => `when ${lit(a.memberId)} then ${lit(a.displayName)}`)
+      .join(' ')} else display_name end
+    where member_id in (${TEST_ACCOUNTS.filter((a) => a.firstTime).map((a) => lit(a.memberId)).join(', ')});
+  delete from public.manager_profiles
+    where account_id in (${TEST_ACCOUNTS.filter((a) => a.firstTime && a.role === 'manager').map((a) => lit(a.accountId)).join(', ')});
 end $$;
 revoke execute on function public.reset_sample_data() from public, anon;
 grant execute on function public.reset_sample_data() to authenticated;
@@ -159,10 +178,10 @@ declare uid uuid;
 begin
 ${TEST_ACCOUNTS.map(
   (a) => `  uid := public.make_login(public.member_email(${lit(a.memberId)}), ${lit(TEST_PASSWORD)});
-  insert into public.profiles (user_id, member_id, role, family_id, instructor_id, display_name)
+  insert into public.profiles (user_id, member_id, role, family_id, instructor_id, display_name, needs_setup)
   values (uid, ${lit(a.memberId)}, ${lit(a.role)}, ${lit(a.role === 'family' ? a.accountId : null)}, ${lit(
     a.role === 'instructor' ? a.accountId : null,
-  )}, ${lit(a.displayName)})
+  )}, ${lit(a.displayName)}, ${lit(!!a.firstTime)})
   on conflict (user_id) do update set member_id = excluded.member_id, role = excluded.role,
     family_id = excluded.family_id, instructor_id = excluded.instructor_id,
     display_name = excluded.display_name;`,

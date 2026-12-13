@@ -27,18 +27,27 @@ function navTheme(scheme: 'light' | 'dark'): Theme {
 /**
  * Root navigation. Signed out, only the login screen is reachable. Signed in,
  * only the view for your role is reachable, so the member ID decides the view.
+ * A brand-new account sees only first-time setup until they finish it; after
+ * that, setup stays reachable from the profile menu to edit those details.
  */
 export default function RootLayout() {
   const colorScheme = useColorScheme() === 'dark' ? 'dark' : 'light';
-  const role = useSession()?.role;
+  const session = useSession();
+  const role = session?.needsSetup ? undefined : session?.role;
   const stackOptions = useStackOptions();
   return (
     <ThemeProvider value={navTheme(colorScheme)}>
       {/* Dark clock and battery over the pale top bar. */}
       <StatusBar style="dark" />
       <Stack screenOptions={stackOptions}>
-        <Stack.Protected guard={!role}>
+        <Stack.Protected guard={!session}>
           <Stack.Screen name="index" options={{ title: 'MIBC Swim Lessons' }} />
+        </Stack.Protected>
+        <Stack.Protected guard={!!session}>
+          <Stack.Screen
+            name="setup"
+            options={{ title: session?.needsSetup ? 'Welcome' : 'Your profile', headerBackVisible: !session?.needsSetup }}
+          />
         </Stack.Protected>
         <Stack.Protected guard={role === 'family'}>
           <Stack.Screen name="family" options={{ headerShown: false }} />

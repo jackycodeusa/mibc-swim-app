@@ -19,6 +19,11 @@ export const sampleInstructors: Instructor[] = [
     levelsTaught: ['beginner', 'intermediate'],
     active: true,
     tier: 'junior',
+    availability: [
+      { weekday: 'tue', from: '15:30', to: '18:30' },
+      { weekday: 'wed', from: '15:30', to: '18:30' },
+      { weekday: 'sat', from: '09:00', to: '12:00' },
+    ],
   },
   {
     id: 'ins-2',
@@ -92,6 +97,18 @@ export const sampleInstructors: Instructor[] = [
     active: true,
     tier: 'coordinator',
   },
+  {
+    // A brand-new instructor (test account 10): fills in the rest on first sign-in.
+    id: 'ins-8',
+    name: 'New Instructor',
+    gender: 'unspecified',
+    yearsExperience: 0,
+    bio: '',
+    preferredAges: { min: 3, max: 17 },
+    levelsTaught: ['beginner'],
+    active: true,
+    tier: 'junior',
+  },
 ];
 
 export const sampleFamilies: Family[] = [
@@ -119,6 +136,15 @@ export const sampleFamilies: Family[] = [
     email: 'casey@example.com',
     phone: '555-0103',
     swimmerIds: ['sw-4'],
+  },
+  {
+    // A brand-new family (test account 09): adds parent details and swimmers on first sign-in.
+    id: 'fam-4',
+    memberId: 'TEST-1004',
+    guardianName: 'New Family',
+    email: '',
+    phone: '',
+    swimmerIds: [],
   },
 ];
 
