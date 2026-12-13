@@ -1,0 +1,263 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { StyleSheet, TextInput, View } from 'react-native';
+
+import { Button, Card, Disclosure, PageHeader, Screen, Section } from '@/components/basics';
+import { ThemedText } from '@/components/themed-text';
+import { Radius, Spacing } from '@/constants/theme';
+import { getFamily, getInstructors, getLessonRecords, getRequests, getSlots, getSwimmers, saveLessonRecord } from '@/data/api';
+import { useData } from '@/data/use-data';
+import { useSession } from '@/features/auth/session';
+import { formatLongDate, formatShortTime } from '@/features/calendar/dates';
+import { EVENT_KINDS, LEVEL_LABEL } from '@/features/calendar/events';
+import { Chips } from '@/features/lesson-records/chips';
+import { defaultLessonDate, lessonDates } from '@/features/lesson-records/occurrences';
+import { QrCode } from '@/features/lesson-records/qr-code';
+import { RecordSummary } from '@/features/lesson-records/record-summary';
+import { SignForm } from '@/features/lesson-records/sign-form';
+import { signLink } from '@/features/lesson-records/sign-link';
+import { useTheme } from '@/hooks/use-theme';
+import { LESSON_SKILLS, type Attendance, type LessonRecord, type Request, type SwimLevel, type Swimmer } from '@/types/booking';
+
+const LEVELS = (['beginner', 'intermediate', 'advanced', 'swim-team'] as const).map((value) => ({
+  value,
+  label: LEVEL_LABEL[value],
+}));
+const SKILLS = LESSON_SKILLS.map((s) => ({ value: s as string, label: s }));
+const ATTENDANCE = [
+  { value: 'attended' as const, label: 'Attended' },
+  { value: 'no-show' as const, label: 'Didn’t come' },
+];
+
+/**
+ * The after-lesson record, replacing the paper slip. Date, swimmer, level and
+ * length are already filled in from the booking, and last time's skills are
+ * ticked, so most lessons take a few taps. Then the parent signs right here,
+ * or later in their own app.
+ */
+export default function LessonRecordScreen() {
+  const { requestId } = useLocalSearchParams<{ requestId: string }>();
+  const instructorId = useSession()?.accountId ?? '';
+  const { data: requests } = useData(() => getRequests({ instructorId }), [instructorId]);
+  const request = requests?.find((r) => r.id === requestId);
+  const { data: slots } = useData(() => getSlots({ instructorId }), [instructorId]);
+  const { data: swimmers } = useData(() => getSwimmers());
+  const { data: instructors } = useData(() => getInstructors());
+  const { data: family } = useData(() => (request ? getFamily(request.familyId) : Promise.resolve(undefined)), [request?.familyId]);
+  const { data: records } = useData(() => getLessonRecords({ requestId }), [requestId]);
+  const [picked, setPicked] = useState<string>();
+
+  const slot = slots?.find((s) => s.id === request?.slotId);
+  const swimmer = swimmers?.find((s) => s.id === request?.swimmerId);
+  const instructor = instructors?.find((i) => i.id === instructorId);
+  const dates = useMemo(() => (slot ? lessonDates(slot) : []), [slot]);
+  const date = picked ?? (dates.length ? defaultLessonDate(dates) : undefined);
+
+  if (!request || !slot || !date || !records || !swimmer) {
+    return (
+      <Screen>
+        <ThemedText>{requests && slots && !request ? 'This lesson was not found.' : 'Loading…'}</ThemedText>
+      </Screen>
+    );
+  }
+
+  const shortDate = new Date(date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+
+  return (
+    <Screen>
+      <PageHeader
+        title={`${swimmer.name} · ${shortDate}`}
+        subtitle={`${formatShortTime(date)} · ${request.lengthMinutes} min · Parent: ${family?.guardianName ?? '…'}`}
+      />
+
+      {dates.length > 1 && (
+        <Section title="Which lesson?">
+          <Chips
+            options={dates.slice(0, 8).map((d) => ({
+              value: d,
+              label: new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+            }))}
+            value={date}
+            onChange={setPicked}
+          />
+        </Section>
+      )}
+
+      <RecordForDate
+        key={date}
+        date={date}
+        request={request}
+        swimmer={swimmer}
+        instructorName={instructor?.name}
+        guardianName={family?.guardianName}
+        records={records}
+      />
+    </Screen>
+  );
+}
+
+/** The form, then the signature, for one lesson date. Starts filled in from the saved record or last time. */
+function RecordForDate({
+  date,
+  request,
+  swimmer,
+  instructorName,
+  guardianName,
+  records,
+}: {
+  date: string;
+  request: Request;
+  swimmer: Swimmer;
+  instructorName?: string;
+  guardianName?: string;
+  records: LessonRecord[];
+}) {
+  const theme = useTheme();
+  const record = records.find((x) => x.lessonAt === date);
+  const last = records.find((x) => x.lessonAt < date);
+  const [attendance, setAttendance] = useState<Attendance>(record?.attendance ?? 'attended');
+  const [level, setLevel] = useState<SwimLevel>(
+    record?.levelWorkedOn ?? last?.levelWorkedOn ?? swimmer.assessedLevel ?? swimmer.parentEstimatedLevel,
+  );
+  const [skills, setSkills] = useState<string[]>(record?.skills ?? last?.skills ?? []);
+  const [notes, setNotes] = useState(record?.notes ?? '');
+  const [step, setStep] = useState<'fill' | 'sign' | 'sent'>(record ? 'sign' : 'fill');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+
+  const statement = `I confirm ${swimmer.name} had a ${request.lengthMinutes}-minute swim lesson with ${
+    instructorName ?? 'their instructor'
+  } on ${formatLongDate(date)}.`;
+
+  async function save() {
+    setError(undefined);
+    setBusy(true);
+    try {
+      await saveLessonRecord({
+        requestId: request.id,
+        lessonAt: date,
+        attendance,
+        levelWorkedOn: level,
+        skills: attendance === 'attended' ? skills : [],
+        notes,
+      });
+      setStep('sign');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (record?.signedAt) {
+    return (
+      <Card>
+        <ThemedText type="smallBold" style={{ color: EVENT_KINDS.booked.color }}>
+          ✓ Signed and complete
+        </ThemedText>
+        <RecordSummary record={record} swimmerName={swimmer.name} instructorName={instructorName} />
+      </Card>
+    );
+  }
+
+  if (step === 'sent') {
+    return (
+      <Card>
+        <ThemedText type="smallBold">Sent to {guardianName ?? 'the parent'}</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          It’s waiting in their app under “Lessons to sign”. It shows as signed here once they sign.
+        </ThemedText>
+        <Button title="Done" onPress={() => router.back()} />
+      </Card>
+    );
+  }
+
+  if (step === 'sign' && record) {
+    return (
+      <>
+        <Card>
+          <RecordSummary record={record} swimmerName={swimmer.name} instructorName={instructorName} />
+          <Button title="Edit" variant="secondary" onPress={() => setStep('fill')} />
+        </Card>
+
+        <Section title="Parent signs on their phone" hint="They point their phone camera at this code and sign in their own app.">
+          <Card>
+            <View style={styles.qr}>
+              <QrCode value={signLink(record.id)} />
+              <ThemedText type="small" themeColor="textSecondary" style={styles.center}>
+                Waiting for {guardianName ?? 'the parent'} to sign… This page updates by itself.
+              </ThemedText>
+            </View>
+          </Card>
+        </Section>
+
+        <Disclosure title="No phone with them? Sign on this phone instead">
+          <View style={styles.or}>
+            <ThemedText type="small" themeColor="textSecondary">
+              The parent will see this signature in their app and can tap “Not me” if it wasn’t them.
+            </ThemedText>
+            <SignForm recordId={record.id} defaultName={guardianName ?? ''} statement={statement} />
+          </View>
+        </Disclosure>
+
+        <Button title="They’ll sign later in their app" variant="secondary" onPress={() => setStep('sent')} />
+      </>
+    );
+  }
+
+  return (
+    <>
+      <Section title="How did it go?">
+        <Chips options={ATTENDANCE} value={attendance} onChange={setAttendance} />
+      </Section>
+
+      {attendance === 'attended' && (
+        <>
+          <Section title="Level worked on">
+            <Chips options={LEVELS} value={level} onChange={setLevel} />
+          </Section>
+          <Section title="Skills" hint={last ? 'Ticked from last time. Tap to change.' : 'Tap everything you worked on.'}>
+            <Chips
+              options={SKILLS}
+              values={skills}
+              onChange={(s) => setSkills((cur) => (cur.includes(s) ? cur.filter((x) => x !== s) : [...cur, s]))}
+            />
+          </Section>
+        </>
+      )}
+
+      <Section title="Notes for the family" hint="Optional">
+        <TextInput
+          value={notes}
+          onChangeText={setNotes}
+          multiline
+          placeholder="e.g. Floated on her own for 5 seconds!"
+          placeholderTextColor={theme.textSecondary}
+          accessibilityLabel="Notes for the family"
+          style={[styles.notes, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}
+        />
+      </Section>
+
+      <Button title={busy ? 'Saving…' : 'Save and get signature'} disabled={busy} onPress={save} />
+      {error && (
+        <ThemedText type="small" style={{ color: theme.danger }}>
+          {error}
+        </ThemedText>
+      )}
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  notes: {
+    borderWidth: 1,
+    borderRadius: Radius.input,
+    padding: Spacing.three,
+    minHeight: 80,
+    fontSize: 16,
+    textAlignVertical: 'top',
+  },
+  or: { gap: Spacing.two },
+  qr: { alignItems: 'center', gap: Spacing.two },
+  center: { textAlign: 'center' },
+});

@@ -34,6 +34,8 @@ import { EventCalendar } from '@/features/calendar/event-calendar';
 import { useCalendarEvents } from '@/features/calendar/use-calendar-events';
 import { ManagerCalendarActions } from '@/features/manager/calendar-actions';
 import { ErrorText, Field } from '@/features/manager/field';
+import { RecordsCard } from '@/features/records/records-card';
+import { ManagerVouchers } from '@/features/vouchers/manager-vouchers';
 import { CardGrid, InstructorCard } from '@/features/manager/instructor-card';
 import { useTheme } from '@/hooks/use-theme';
 import type { Instructor, Request } from '@/types/booking';
@@ -49,7 +51,7 @@ export default function ManagerHome() {
   const { data: slots } = useData(() => getSlots());
   const { events, loading: eventsLoading } = useCalendarEvents('manager', '');
   const session = useSession();
-  const [tab, setTab] = useState<'requests' | 'calendar' | 'settings'>('requests');
+  const [tab, setTab] = useState<'requests' | 'calendar' | 'records' | 'settings'>('requests');
   const [resetting, setResetting] = useState(false);
   const [resetError, setResetError] = useState<string>();
 
@@ -104,11 +106,12 @@ export default function ManagerHome() {
         tabs={[
           { value: 'requests', label: 'Requests', count: pending.length },
           { value: 'calendar', label: 'All lessons' },
+          { value: 'records', label: 'Records' },
           { value: 'settings', label: 'Staff' },
         ]}
       />
 
-      <TabPanel index={['requests', 'calendar', 'settings'].indexOf(tab)}>
+      <TabPanel index={['requests', 'calendar', 'records', 'settings'].indexOf(tab)}>
         {tab === 'requests' && (
           <>
             {loading && !requests && <ThemedText themeColor="textSecondary">Loading…</ThemedText>}
@@ -156,6 +159,15 @@ export default function ManagerHome() {
             showPeople={() => true}
             actions={(e) => <ManagerCalendarActions event={e} />}
           />
+        )}
+
+        {tab === 'records' && (
+          <View style={styles.records}>
+            <ManagerVouchers />
+            <Section title="All records">
+              <RecordsCard />
+            </Section>
+          </View>
         )}
 
         {tab === 'settings' && (
@@ -266,6 +278,7 @@ function PendingRow({
 }
 
 const styles = StyleSheet.create({
+  records: { gap: Spacing.four },
   item: { gap: Spacing.one, paddingTop: Spacing.two + Spacing.one },
   actions: { flexDirection: 'row', gap: Spacing.two, justifyContent: 'flex-end', marginTop: Spacing.two },
   decided: { marginTop: Spacing.four },

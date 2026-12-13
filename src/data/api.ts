@@ -11,11 +11,17 @@
  * Both enforce the same rules: role checks, no overlapping slots, one live
  * request per slot, a reason for every denial, checkout only after approval.
  */
-import type { Family, Instructor, Request, Slot, Swimmer } from '@/types/booking';
+import type { Family, Instructor, LessonRecord, Request, Slot, Swimmer, Voucher } from '@/types/booking';
 
 import type {
+  AppSettings,
+  CheckoutStart,
   CreatedInstructorAccount,
   DataBackend,
+  GoogleSyncResult,
+  LessonRecordFilter,
+  LessonSignature,
+  NewLessonRecord,
   NewInstructorAccount,
   NewRequest,
   NewSlot,
@@ -30,7 +36,13 @@ import { supabase } from './supabase-client';
 import { TEST_PASSWORD } from './test-accounts';
 
 export type {
+  AppSettings,
+  CheckoutStart,
   CreatedInstructorAccount,
+  GoogleSyncResult,
+  LessonRecordFilter,
+  LessonSignature,
+  NewLessonRecord,
   NewInstructorAccount,
   NewRequest,
   NewSlot,
@@ -121,6 +133,11 @@ export function getFamily(id: string): Promise<Family | undefined> {
   return backend.getFamily(id);
 }
 
+/** Every family. Staff only (a family account sees just its own). */
+export function getFamilies(): Promise<Family[]> {
+  return backend.getFamilies();
+}
+
 export function getSwimmers(filter: { familyId?: string } = {}): Promise<Swimmer[]> {
   return backend.getSwimmers(filter);
 }
@@ -175,6 +192,72 @@ export function denyRequest(requestId: string, reason: string): Promise<Request>
  */
 export function confirmRequest(requestId: string): Promise<Request> {
   return once('confirmRequest', [requestId], () => backend.confirmRequest(requestId));
+}
+
+/**
+ * Family taps Pay on an approved request. With Stripe on, this returns the
+ * Stripe Checkout page to open; the lesson books when Stripe confirms the
+ * payment. In sample mode the lesson is booked right away (no money moves).
+ * `returnUrl` is where Stripe sends the family back to when they finish.
+ */
+export function startCheckout(requestId: string, returnUrl: string): Promise<CheckoutStart> {
+  return once('startCheckout', [requestId], () => backend.startCheckout(requestId, returnUrl));
+}
+
+/** Club settings, e.g. whether payments are sample, Stripe test mode or live. */
+export function getSettings(): Promise<AppSettings> {
+  return backend.getSettings();
+}
+
+// ---- lesson records (replaces the paper slip) ---------------------------------
+
+export function getLessonRecords(filter: LessonRecordFilter = {}): Promise<LessonRecord[]> {
+  return backend.getLessonRecords(filter);
+}
+
+/** Instructor fills in (or updates) the record after a lesson. Locked once signed. */
+export function saveLessonRecord(input: NewLessonRecord): Promise<LessonRecord> {
+  return once('saveLessonRecord', [input], () => backend.saveLessonRecord(input));
+}
+
+/** The parent signs a lesson record, on the instructor's phone or in their own app. */
+export function signLessonRecord(recordId: string, signature: LessonSignature): Promise<LessonRecord> {
+  return once('signLessonRecord', [recordId], () => backend.signLessonRecord(recordId, signature));
+}
+
+/**
+ * The parent says a signature made on the coach's phone wasn't them. The
+ * lesson leaves the coach's voucher until a manager sorts it out.
+ */
+export function disputeLessonRecord(recordId: string, reason: string): Promise<LessonRecord> {
+  return once('disputeLessonRecord', [recordId], () => backend.disputeLessonRecord(recordId, reason));
+}
+
+// ---- vouchers (turn-in for pay) ------------------------------------------------
+
+export function getVouchers(filter: { instructorId?: string } = {}): Promise<Voucher[]> {
+  return backend.getVouchers(filter);
+}
+
+/** Coach turns in every signed lesson not turned in yet. */
+export function turnInVoucher(): Promise<Voucher> {
+  return once('turnInVoucher', [], () => backend.turnInVoucher());
+}
+
+/** Manager approves a turned-in voucher for billing. */
+export function approveVoucher(voucherId: string): Promise<Voucher> {
+  return once('approveVoucher', [voucherId], () => backend.approveVoucher(voucherId));
+}
+
+// ---- Google Calendar and Google Sheet ------------------------------------------
+
+/**
+ * Push bookings to the club's Google Calendar and records to the Google Sheet.
+ * The Supabase backend already does this by itself after every change, so
+ * screens only call it for a manual "Sync now".
+ */
+export function syncGoogle(): Promise<GoogleSyncResult> {
+  return once('syncGoogle', [], () => backend.syncGoogle());
 }
 
 // ---- testing -----------------------------------------------------------------

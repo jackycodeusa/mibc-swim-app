@@ -6,7 +6,7 @@
  * behave the same on both: no overlapping slots, one live request per slot,
  * a reason for every denial, and checkout only after approval.
  */
-import type { Request, RequestStatus, Role, Slot } from '@/types/booking';
+import type { LessonRecord, Request, RequestStatus, Role, Slot, Voucher } from '@/types/booking';
 
 import type { DataBackend, SignedInAccount } from '../api-types';
 import {
@@ -27,6 +27,8 @@ function freshData() {
     swimmers: structuredClone(sampleSwimmers),
     slots: structuredClone(sampleSlots),
     requests: structuredClone(sampleRequests),
+    lessonRecords: [] as LessonRecord[],
+    vouchers: [] as Voucher[],
   };
 }
 
@@ -69,7 +71,10 @@ export function createMemoryBackend(notify: () => void): DataBackend {
     r.status = status;
     r.denialReason = denialReason;
     r.updatedAt = now();
-    if (status === 'confirmed') r.paidAt = now();
+    if (status === 'confirmed') {
+      r.paidAt = now();
+      r.paymentRef = me?.role === 'manager' ? 'manager' : 'sample';
+    }
     const slot = r.slotId ? db.slots.find((s) => s.id === r.slotId) : undefined;
     if (slot) {
       if ((status === 'denied' || status === 'cancelled') && slot.status === 'pending') slot.status = 'open';
@@ -126,6 +131,11 @@ export function createMemoryBackend(notify: () => void): DataBackend {
     async getFamily(id) {
       const family = db.families.find((f) => f.id === id);
       return reply(family);
+    },
+
+    async getFamilies() {
+      const who = requireRole('family', 'instructor', 'manager');
+      return reply(db.families.filter((f) => who.role !== 'family' || f.id === who.accountId));
     },
 
     getSwimmers: async (filter) =>
@@ -262,6 +272,144 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       }
       return setStatus(r, 'confirmed');
     },
+
+    async startCheckout(requestId) {
+      const request = await this.confirmRequest(requestId);
+      return { kind: 'confirmed', request };
+    },
+
+    getSettings: async () => reply({ paymentsMode: 'sample' as const }, 0),
+
+    async getLessonRecords(filter) {
+      return reply(
+        db.lessonRecords
+          .filter((x) => !filter.familyId || x.familyId === filter.familyId)
+          .filter((x) => !filter.instructorId || x.instructorId === filter.instructorId)
+          .filter((x) => !filter.requestId || x.requestId === filter.requestId)
+          .sort((a, b) => b.lessonAt.localeCompare(a.lessonAt)),
+      );
+    },
+
+    async saveLessonRecord(input) {
+      const who = requireRole('instructor', 'manager');
+      const r = findRequest(input.requestId);
+      if (who.role === 'instructor' && r.instructorId !== who.accountId) {
+        throw new Error('You can only fill in records for your own lessons.');
+      }
+      if (r.status !== 'confirmed') {
+        throw new Error(`Only booked lessons get a lesson record (this one is ${r.status}).`);
+      }
+      let x = db.lessonRecords.find((y) => y.requestId === r.id && y.lessonAt === input.lessonAt);
+      if (x?.signedAt) throw new Error('This record is already signed, so it can’t be changed.');
+      const slot = db.slots.find((s) => s.id === r.slotId);
+      const fields = {
+        attendance: input.attendance,
+        levelWorkedOn: input.levelWorkedOn,
+        skills: [...input.skills],
+        notes: input.notes.trim(),
+        filledAt: now(),
+      };
+      if (x) Object.assign(x, fields);
+      else {
+        x = {
+          id: newId('rec'),
+          requestId: r.id,
+          slotId: r.slotId,
+          swimmerId: r.swimmerId,
+          familyId: r.familyId,
+          instructorId: r.instructorId ?? slot?.instructorId,
+          lessonAt: input.lessonAt,
+          lengthMinutes: r.lengthMinutes,
+          ...fields,
+        };
+        db.lessonRecords.push(x);
+      }
+      notify();
+      return reply(x);
+    },
+
+    async signLessonRecord(recordId, signature) {
+      const who = requireRole('family', 'instructor', 'manager');
+      const x = db.lessonRecords.find((y) => y.id === recordId);
+      if (!x) throw new Error(`Lesson record ${recordId} not found`);
+      if (who.role === 'family' && x.familyId !== who.accountId) {
+        throw new Error('You can only sign your own lesson records.');
+      }
+      if (who.role === 'instructor' && x.instructorId !== who.accountId) {
+        throw new Error('You can only collect signatures for your own lessons.');
+      }
+      if (x.signedAt) return reply(x);
+      if (!signature.name.trim()) throw new Error('Type the parent’s name to sign.');
+      if (signature.path.length < 10) throw new Error('Please sign in the box first.');
+      Object.assign(x, {
+        signedName: signature.name.trim(),
+        signaturePath: signature.path,
+        signedAt: now(),
+        signedVia: who.role === 'family' ? 'family-app' : 'in-person',
+      });
+      notify();
+      return reply(x);
+    },
+
+    async disputeLessonRecord(recordId, reason) {
+      const who = requireRole('family');
+      const x = db.lessonRecords.find((y) => y.id === recordId && y.familyId === who.accountId);
+      if (!x) throw new Error(`Lesson record ${recordId} not found`);
+      if (x.disputedAt) return reply(x);
+      if (x.signedVia !== 'in-person') throw new Error('Only a signature made on the coach’s phone can be reported.');
+      x.disputedAt = now();
+      x.disputeReason = reason.trim() || undefined;
+      const v = db.vouchers.find((y) => y.id === x.voucherId);
+      if (v && v.status !== 'approved') {
+        v.recordIds = v.recordIds.filter((id) => id !== x.id);
+        x.voucherId = undefined;
+      }
+      notify();
+      return reply(x);
+    },
+
+    async getVouchers(filter) {
+      return reply(
+        db.vouchers
+          .filter((v) => !filter.instructorId || v.instructorId === filter.instructorId)
+          .sort((a, b) => b.turnedInAt.localeCompare(a.turnedInAt)),
+      );
+    },
+
+    async turnInVoucher() {
+      const who = requireRole('instructor');
+      const ready = db.lessonRecords.filter(
+        (x) => x.instructorId === who.accountId && x.signedAt && !x.disputedAt && !x.voucherId,
+      );
+      if (ready.length === 0) throw new Error('There are no signed lessons to turn in yet.');
+      const v: Voucher = {
+        id: newId('vch'),
+        instructorId: who.accountId,
+        recordIds: ready.sort((a, b) => a.lessonAt.localeCompare(b.lessonAt)).map((x) => x.id),
+        turnedInAt: now(),
+        status: 'turned-in',
+      };
+      ready.forEach((x) => (x.voucherId = v.id));
+      db.vouchers.push(v);
+      notify();
+      return reply(v);
+    },
+
+    async approveVoucher(voucherId) {
+      requireRole('manager');
+      const v = db.vouchers.find((y) => y.id === voucherId);
+      if (!v) throw new Error(`Voucher ${voucherId} not found`);
+      v.status = 'approved';
+      v.approvedAt ??= now();
+      notify();
+      return reply(v);
+    },
+
+    syncGoogle: async () =>
+      reply({
+        configured: false,
+        message: 'Google Calendar and Sheet sync run with the shared test database, not the in-memory sample data.',
+      }),
 
     async resetSampleData() {
       requireRole('manager');

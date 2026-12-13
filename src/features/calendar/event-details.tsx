@@ -75,8 +75,8 @@ export interface EventDetailsProps {
    * swimmer; instructors and managers see everyone on the lesson.
    */
   showPeople: (event: CalendarEvent) => boolean;
-  /** Buttons for this role, e.g. Request, Approve, Cancel. */
-  actions?: (event: CalendarEvent) => ReactNode;
+  /** Buttons for this role, e.g. Request, Approve, Cancel. `close` hides the details, e.g. before opening another screen. */
+  actions?: (event: CalendarEvent, close: () => void) => ReactNode;
 }
 
 /**
@@ -205,7 +205,7 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
                 </>
               )}
 
-              {actions && <View style={styles.actions}>{actions(event)}</View>}
+              {actions && <View style={styles.actions}>{actions(event, onClose)}</View>}
             </ScrollView>
           </Animated.View>
         )}

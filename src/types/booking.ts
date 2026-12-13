@@ -129,9 +129,91 @@ export interface Request {
   denialReason?: string;
   /** When the family finished (sample) checkout. Set once status is "confirmed". */
   paidAt?: ISODateTime;
+  /** Stripe Checkout session id, or "sample" / "manager" when no card was charged. */
+  paymentRef?: string;
+  /** What the family paid, in cents. Unset for sample checkout. */
+  amountCents?: number;
   createdAt: ISODateTime;
   updatedAt: ISODateTime;
 }
 
 /** Lesson prices in dollars. null = not confirmed by the club yet. */
 export const LESSON_PRICES: Record<LessonLength, number | null> = { 30: null, 60: null };
+
+/**
+ * Sample prices in cents, used only while LESSON_PRICES is null and payments
+ * run in Stripe test mode. The Stripe Edge Function charges the same amounts
+ * (LESSON_PRICE_30_CENTS / LESSON_PRICE_60_CENTS), so keep them in step.
+ */
+export const SAMPLE_PRICES_CENTS: Record<LessonLength, number> = { 30: 3500, 60: 6500 };
+
+/** Did the swimmer come to the lesson? */
+export type Attendance = 'attended' | 'no-show';
+
+/** How the parent signed the lesson record. */
+export type SignedVia = 'in-person' | 'family-app';
+
+/**
+ * The after-lesson record that replaces the paper slip. The instructor fills
+ * it in (date, swimmer, level and length are filled in from the booking), and
+ * the parent signs to confirm the lesson happened. Signed records are locked.
+ */
+export interface LessonRecord {
+  id: string;
+  requestId: string;
+  slotId?: string;
+  swimmerId: string;
+  familyId: string;
+  instructorId?: string;
+  /** When this lesson took place (one date of a weekly series). */
+  lessonAt: ISODateTime;
+  lengthMinutes: LessonLength;
+  attendance: Attendance;
+  levelWorkedOn: SwimLevel;
+  /** Skills practised, from LESSON_SKILLS. */
+  skills: string[];
+  notes: string;
+  filledAt: ISODateTime;
+  /** The parent's typed name. Set once signed. */
+  signedName?: string;
+  /** The drawn signature as SVG path data, drawn in a 300 x 120 box. */
+  signaturePath?: string;
+  signedAt?: ISODateTime;
+  signedVia?: SignedVia;
+  /** Set when the parent tapped "Not me" on a signature made on the coach's phone. */
+  disputedAt?: ISODateTime;
+  disputeReason?: string;
+  /** The voucher (pay period turn-in) this lesson was turned in on. */
+  voucherId?: string;
+}
+
+/**
+ * The coach's turn-in for a pay period, replacing the stack of signed slips.
+ * Holds the signed, undisputed lessons the coach turned in. A manager approves
+ * it and sends it to billing.
+ */
+export interface Voucher {
+  id: string;
+  instructorId: string;
+  recordIds: string[];
+  turnedInAt: ISODateTime;
+  status: 'turned-in' | 'approved';
+  approvedAt?: ISODateTime;
+}
+
+/** Skills an instructor can tick on the lesson record. */
+export const LESSON_SKILLS = [
+  'Water comfort',
+  'Bubbles and breath control',
+  'Front float',
+  'Back float',
+  'Kicking',
+  'Freestyle arms',
+  'Side breathing',
+  'Backstroke',
+  'Breaststroke',
+  'Butterfly',
+  'Treading water',
+  'Entries and diving',
+  'Water safety',
+] as const;

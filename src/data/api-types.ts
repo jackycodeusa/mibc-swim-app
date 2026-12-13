@@ -8,6 +8,8 @@ import type {
   Gender,
   Instructor,
   LessonLength,
+  LessonRecord,
+  Voucher,
   Recurrence,
   Request,
   RequestStatus,
@@ -77,6 +79,50 @@ export interface CreatedInstructorAccount {
   memberId: string;
 }
 
+export interface LessonRecordFilter {
+  familyId?: string;
+  instructorId?: string;
+  requestId?: string;
+}
+
+/** What the instructor fills in after a lesson. The rest comes from the booking. */
+export interface NewLessonRecord {
+  requestId: string;
+  /** Which lesson this is, e.g. "2027-01-12T16:00:00". */
+  lessonAt: string;
+  attendance: LessonRecord['attendance'];
+  levelWorkedOn: SwimLevel;
+  skills: string[];
+  notes: string;
+}
+
+/** The parent's signature on a lesson record. */
+export interface LessonSignature {
+  name: string;
+  /** SVG path data from the signature pad. */
+  path: string;
+}
+
+/**
+ * What happens when a family taps Pay:
+ * - 'redirect': open Stripe Checkout at url; the lesson books when Stripe confirms payment.
+ * - 'confirmed': sample checkout, the lesson is booked already.
+ */
+export type CheckoutStart = { kind: 'redirect'; url: string } | { kind: 'confirmed'; request: Request };
+
+export interface AppSettings {
+  /** 'sample' = no money moves; 'stripe-test' / 'stripe-live' = Stripe Checkout. */
+  paymentsMode: 'sample' | 'stripe-test' | 'stripe-live';
+}
+
+export interface GoogleSyncResult {
+  /** false when the Google sync isn't set up (sample data, or no keys yet). */
+  configured: boolean;
+  calendarEvents?: number;
+  sheetRows?: number;
+  message?: string;
+}
+
 /** Everything a backend has to provide. Both backends implement this. */
 export interface DataBackend {
   signIn(memberId: string, password: string): Promise<SignedInAccount | undefined>;
@@ -87,6 +133,7 @@ export interface DataBackend {
   createInstructorAccount(input: NewInstructorAccount): Promise<CreatedInstructorAccount>;
 
   getFamily(id: string): Promise<Family | undefined>;
+  getFamilies(): Promise<Family[]>;
   getSwimmers(filter: { familyId?: string }): Promise<Swimmer[]>;
   updateSwimmer(swimmerId: string, details: Partial<SwimmerDetails>): Promise<Swimmer>;
 
@@ -99,6 +146,20 @@ export interface DataBackend {
   approveRequest(requestId: string): Promise<Request>;
   denyRequest(requestId: string, reason: string): Promise<Request>;
   confirmRequest(requestId: string): Promise<Request>;
+  startCheckout(requestId: string, returnUrl: string): Promise<CheckoutStart>;
+  getSettings(): Promise<AppSettings>;
+
+  getLessonRecords(filter: LessonRecordFilter): Promise<LessonRecord[]>;
+  saveLessonRecord(input: NewLessonRecord): Promise<LessonRecord>;
+  signLessonRecord(recordId: string, signature: LessonSignature): Promise<LessonRecord>;
+
+  disputeLessonRecord(recordId: string, reason: string): Promise<LessonRecord>;
+  getVouchers(filter: { instructorId?: string }): Promise<Voucher[]>;
+  turnInVoucher(): Promise<Voucher>;
+  approveVoucher(voucherId: string): Promise<Voucher>;
+
+  /** Push bookings to the club's Google Calendar and Google Sheet (if set up). */
+  syncGoogle(requestId?: string): Promise<GoogleSyncResult>;
 
   resetSampleData(): Promise<void>;
 }

@@ -1,0 +1,12 @@
+# Settings the Supabase CLI uses when deploying the Edge Functions.
+# See docs/payments-and-google.md.
+project_id = "mibc-swim-test"
+
+# Stripe calls this one, and Stripe doesn't have a Supabase login.
+# The function checks Stripe's signature instead.
+[functions.stripe-webhook]
+verify_jwt = false
+
+# Called by the app and by stripe-webhook. It checks the caller itself.
+[functions.google-sync]
+verify_jwt = false

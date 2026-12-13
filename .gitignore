@@ -41,3 +41,8 @@ example
 # generated native folders
 /ios
 /android
+
+# Edge Function secrets (Stripe and Google keys). Never commit these.
+supabase/functions/.env
+supabase/.temp/
+*service-account*.json

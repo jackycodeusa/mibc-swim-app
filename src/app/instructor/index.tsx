@@ -21,6 +21,8 @@ import { useSession } from '@/features/auth/session';
 import { EventCalendar } from '@/features/calendar/event-calendar';
 import { EVENT_KINDS, type CalendarEvent } from '@/features/calendar/events';
 import { useCalendarEvents } from '@/features/calendar/use-calendar-events';
+import { openInGoogleCalendar } from '@/features/google/calendar-link';
+import { CoachVoucher } from '@/features/vouchers/coach-voucher';
 
 /**
  * Instructor home. A calendar of this instructor's lesson times. Click one to
@@ -31,7 +33,7 @@ export default function InstructorHome() {
   const instructorId = session?.role === 'instructor' ? session.accountId : SAMPLE_INSTRUCTOR_ID;
   const { data: me } = useData(() => getInstructor(instructorId), [instructorId]);
   const { events, loading } = useCalendarEvents('instructor', instructorId);
-  const [tab, setTab] = useState<'schedule' | 'requests'>('schedule');
+  const [tab, setTab] = useState<'schedule' | 'requests' | 'voucher'>('schedule');
 
   const count = (kind: CalendarEvent['kind']) => events.filter((e) => e.kind === kind).length;
   const requests = events.filter((e) => e.request);
@@ -56,16 +58,19 @@ export default function InstructorHome() {
         tabs={[
           { value: 'schedule', label: 'My schedule' },
           { value: 'requests', label: 'Requests', count: count('pending') },
+          { value: 'voucher', label: 'Voucher' },
         ]}
       />
 
-      <TabPanel index={tab === 'schedule' ? 0 : 1}>
-        {tab === 'schedule' ? (
+      <TabPanel index={['schedule', 'requests', 'voucher'].indexOf(tab)}>
+        {tab === 'voucher' ? (
+          <CoachVoucher instructorId={instructorId} />
+        ) : tab === 'schedule' ? (
           <EventCalendar
             events={events}
             loading={loading}
             showPeople={() => true}
-            actions={(e) => <InstructorActions event={e} />}
+            actions={(e, close) => <InstructorActions event={e} close={close} />}
           />
         ) : (
           <List empty="No requests yet.">
@@ -85,8 +90,24 @@ export default function InstructorHome() {
   );
 }
 
-function InstructorActions({ event }: { event: CalendarEvent }) {
+function InstructorActions({ event, close }: { event: CalendarEvent; close: () => void }) {
   const [busy, setBusy] = useState(false);
+  if (event.kind === 'booked' && event.request) {
+    const requestId = event.request.id;
+    return (
+      <>
+        <Button
+          title="Fill out lesson record"
+          onPress={() => {
+            close();
+            // Let the details panel finish closing before the next screen opens.
+            setTimeout(() => router.push({ pathname: '/instructor/lesson-record', params: { requestId } }), 300);
+          }}
+        />
+        <Button title="Add to Google Calendar" variant="secondary" onPress={() => openInGoogleCalendar(event, true)} />
+      </>
+    );
+  }
   if (event.kind !== 'open') return null;
   return (
     <Button
