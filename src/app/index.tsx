@@ -60,10 +60,10 @@ export default function Login() {
       </ThemedText>
 
       <View style={styles.form}>
-        <ThemedText style={styles.heading}>Log in</ThemedText>
+        <ThemedText style={styles.heading}>Sign in.</ThemedText>
 
         <View style={styles.field}>
-          {label('MEMBER ID')}
+          {label('Member ID')}
           <TextInput
             style={inputStyle}
             value={memberId}
@@ -79,7 +79,7 @@ export default function Login() {
         </View>
 
         <View style={styles.field}>
-          {label('PASSWORD')}
+          {label('Password')}
           <TextInput
             style={inputStyle}
             value={password}
@@ -100,12 +100,12 @@ export default function Login() {
             {error}
           </ThemedText>
         )}
-        <Button title={busy ? 'Logging in…' : 'Log in'} onPress={() => submit()} disabled={busy} />
+        <Button title={busy ? 'Signing in…' : 'Sign in'} onPress={() => submit()} disabled={busy} />
       </View>
 
       <View style={[styles.divider, { borderTopColor: theme.backgroundSelected }]}>
         <ThemedText type="small" themeColor="textSecondary" style={styles.center}>
-          or log in with a test account
+          Or use a test account
         </ThemedText>
         <View style={styles.testGrid}>
           {TEST_IDS.map(({ id, label: name }) => (
@@ -135,21 +135,21 @@ export default function Login() {
 }
 
 const styles = StyleSheet.create({
-  wordmark: { fontSize: 18, lineHeight: 24, fontWeight: 800, letterSpacing: 2 },
-  heading: { fontSize: 26, lineHeight: 32, fontWeight: 700 },
+  wordmark: { fontSize: 15, lineHeight: 20, fontWeight: 600, letterSpacing: 1.5, textAlign: 'center' },
+  heading: { fontSize: 40, lineHeight: 46, fontWeight: 600, letterSpacing: -0.8, textAlign: 'center' },
   center: { textAlign: 'center' },
   form: { gap: Spacing.three, marginTop: Spacing.four },
   field: { gap: Spacing.one + Spacing.half },
-  label: { fontSize: 12, lineHeight: 16, fontWeight: 600, letterSpacing: 0.8 },
+  label: { fontSize: 13, lineHeight: 18, fontWeight: 500 },
   input: {
     borderWidth: 1,
     borderRadius: Radius.input,
-    paddingHorizontal: Spacing.three - Spacing.one,
-    minHeight: 44,
-    fontSize: 15,
+    paddingHorizontal: Spacing.three,
+    minHeight: 50,
+    fontSize: 17,
     ...font(400),
   },
-  divider: { borderTopWidth: 1, paddingTop: Spacing.four, gap: Spacing.three },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: Spacing.four, gap: Spacing.three },
   testGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   testButton: { flexGrow: 1, flexBasis: 140 },
 });

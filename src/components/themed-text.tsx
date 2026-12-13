@@ -9,8 +9,7 @@ export type ThemedTextProps = TextProps & {
 };
 
 /**
- * Text in the app font and theme colors. Screens can keep writing
- * `fontWeight: 700`; this swaps it for the matching font face.
+ * Text in the system font and theme colors.
  */
 export function ThemedText({ style, type = 'default', themeColor, ...rest }: ThemedTextProps) {
   const theme = useTheme();
@@ -20,7 +19,7 @@ export function ThemedText({ style, type = 'default', themeColor, ...rest }: The
     styles[type],
     style,
   ] as StyleProp<TextStyle>) ?? {};
-  const face = type === 'code' || (flat.fontFamily && !flat.fontFamily.startsWith('OpenSans')) ? null : font(flat.fontWeight);
+  const face = type === 'code' ? null : font(flat.fontWeight);
 
   return <Text style={[flat, face]} {...rest} />;
 }
@@ -29,27 +28,29 @@ const styles = StyleSheet.create({
   small: {
     fontSize: 14,
     lineHeight: 20,
-    fontWeight: 500,
+    fontWeight: 400,
   },
   smallBold: {
     fontSize: 14,
     lineHeight: 20,
-    fontWeight: 700,
+    fontWeight: 600,
   },
   default: {
-    fontSize: 16,
-    lineHeight: 24,
-    fontWeight: 500,
+    fontSize: 17,
+    lineHeight: 25,
+    fontWeight: 400,
   },
   title: {
-    fontSize: 40,
-    fontWeight: 700,
-    lineHeight: 48,
+    fontSize: 48,
+    fontWeight: 600,
+    lineHeight: 52,
+    letterSpacing: -0.8,
   },
   subtitle: {
-    fontSize: 28,
-    lineHeight: 36,
-    fontWeight: 700,
+    fontSize: 32,
+    lineHeight: 38,
+    fontWeight: 600,
+    letterSpacing: -0.5,
   },
   link: {
     lineHeight: 30,

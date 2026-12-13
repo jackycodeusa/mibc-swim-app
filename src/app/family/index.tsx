@@ -132,7 +132,7 @@ function FamilyActions({
           }}
         />
         {error && (
-          <ThemedText type="small" style={{ color: '#FF6B7D' }}>
+          <ThemedText type="small" style={{ color: '#B4483C' }}>
             {error}
           </ThemedText>
         )}

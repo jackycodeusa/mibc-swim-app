@@ -206,7 +206,7 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.7)' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(59, 47, 39, 0.35)' },
   backdropCenter: { alignItems: 'center', justifyContent: 'center', padding: Spacing.four },
   backdropBottom: { justifyContent: 'flex-end' },
   sheet: { overflow: 'hidden', maxHeight: '90%', boxShadow: FloatingShadow },
@@ -215,7 +215,7 @@ const styles = StyleSheet.create({
   colorBar: { height: 6 },
   sheetContent: { padding: Spacing.four, gap: Spacing.three },
   headerRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three },
-  title: { fontSize: 22, lineHeight: 28, fontWeight: 700 },
+  title: { fontSize: 24, lineHeight: 30, fontWeight: 600, letterSpacing: -0.3 },
   close: { width: 32, height: 32, borderRadius: Radius.button, alignItems: 'center', justifyContent: 'center' },
   closeText: { fontSize: 22, lineHeight: 24 },
   badge: {

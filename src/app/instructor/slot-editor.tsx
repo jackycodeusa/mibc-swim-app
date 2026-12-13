@@ -114,7 +114,7 @@ export default function SlotEditor() {
                 onPress={() => set('lengthMinutes', len)}
                 style={[
                   styles.segmentItem,
-                  { borderColor: '#3E42A6' },
+                  { borderColor: Tint },
                   selected && { backgroundColor: Tint },
                 ]}>
                 <ThemedText style={selected ? styles.segmentTextSelected : styles.segmentText}>
@@ -180,5 +180,5 @@ const styles = StyleSheet.create({
   },
   segmentText: { color: TintText },
   segmentTextSelected: { color: '#ffffff', fontWeight: 600 },
-  error: { color: '#FF6B7D' },
+  error: { color: '#B4483C' },
 });

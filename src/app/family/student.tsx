@@ -201,5 +201,5 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   check: { color: TintText },
-  error: { color: '#FF6B7D' },
+  error: { color: '#B4483C' },
 });

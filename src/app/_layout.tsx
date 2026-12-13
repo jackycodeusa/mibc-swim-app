@@ -1,21 +1,13 @@
-import {
-  OpenSans_400Regular,
-  OpenSans_500Medium,
-  OpenSans_600SemiBold,
-  OpenSans_700Bold,
-  OpenSans_800ExtraBold,
-  useFonts,
-} from '@expo-google-fonts/open-sans';
 import { StatusBar } from 'expo-status-bar';
-import { DarkTheme, Stack, ThemeProvider, type Theme } from 'expo-router';
-import { Platform, useColorScheme } from 'react-native';
+import { DefaultTheme, Stack, ThemeProvider, type Theme } from 'expo-router';
+import { useColorScheme } from 'react-native';
 
 import { useStackOptions } from '@/components/stack-options';
 import { Colors, font } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
 
 function navTheme(scheme: 'light' | 'dark'): Theme {
-  const base = DarkTheme;
+  const base = DefaultTheme;
   const c = Colors[scheme];
   const face = (w: 400 | 500 | 600 | 700) => font(w) as Theme['fonts']['regular'];
   return {
@@ -40,21 +32,10 @@ export default function RootLayout() {
   const colorScheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const role = useSession()?.role;
   const stackOptions = useStackOptions();
-  const [fontsLoaded, fontError] = useFonts({
-    OpenSans_400Regular,
-    OpenSans_500Medium,
-    OpenSans_600SemiBold,
-    OpenSans_700Bold,
-    OpenSans_800ExtraBold,
-  });
-
-  // On iPhone, wait for the font so text doesn't jump. On web the browser swaps it in.
-  if (!fontsLoaded && !fontError && Platform.OS !== 'web') return null;
-
   return (
     <ThemeProvider value={navTheme(colorScheme)}>
-      {/* White clock and battery over the black top bar. */}
-      <StatusBar style="light" />
+      {/* Dark clock and battery over the cream top bar. */}
+      <StatusBar style="dark" />
       <Stack screenOptions={stackOptions}>
         <Stack.Protected guard={!role}>
           <Stack.Screen name="index" options={{ title: 'MIBC Swim Lessons' }} />

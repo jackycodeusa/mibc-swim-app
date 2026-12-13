@@ -64,11 +64,11 @@ export function Button({
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
         styles.button,
         secondary
-          ? { backgroundColor: hovered || pressed ? theme.backgroundElement : 'transparent', borderColor: theme.backgroundSelected }
-          : { backgroundColor: hovered || pressed ? theme.tintHover : theme.tint, borderColor: '#3E42A6' },
+          ? { backgroundColor: hovered || pressed ? theme.tintSoft : 'transparent', borderColor: theme.link }
+          : { backgroundColor: hovered || pressed ? theme.tintHover : theme.tint, borderColor: theme.tint },
         disabled && { opacity: 0.5 },
       ]}>
-      <ThemedText style={[styles.buttonText, { color: secondary ? theme.text : theme.onTint }]}>
+      <ThemedText style={[styles.buttonText, { color: secondary ? theme.link : theme.onTint }]}>
         {title}
       </ThemedText>
     </Pressable>
@@ -135,7 +135,7 @@ export function Tabs<T extends string>({
 }) {
   const theme = useTheme();
   return (
-    <View style={[styles.tabs, { borderBottomColor: theme.backgroundSelected }]} accessibilityRole="tablist">
+    <View style={[styles.tabs, { backgroundColor: theme.backgroundElement }]} accessibilityRole="tablist">
       {tabs.map((t) => {
         const selected = t.value === value;
         return (
@@ -144,7 +144,7 @@ export function Tabs<T extends string>({
             accessibilityRole="tab"
             accessibilityState={{ selected }}
             onPress={() => onChange(t.value)}
-            style={[styles.tab, { borderBottomColor: selected ? theme.link : 'transparent' }]}>
+            style={[styles.tab, selected && [styles.tabSelected, { backgroundColor: theme.background }]]}>
             <ThemedText style={[styles.tabText, selected && styles.tabTextSelected]} themeColor={selected ? 'text' : 'textSecondary'}>
               {t.label}
             </ThemedText>
@@ -267,9 +267,9 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   content: {
     paddingHorizontal: Spacing.three,
-    paddingTop: Spacing.four,
-    paddingBottom: Spacing.five,
-    gap: Spacing.four,
+    paddingTop: Spacing.five,
+    paddingBottom: Spacing.six,
+    gap: Spacing.five - Spacing.one,
     width: '100%',
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
@@ -277,35 +277,36 @@ const styles = StyleSheet.create({
   contentWide: { maxWidth: 1100 },
   contentNarrow: { maxWidth: 440, paddingTop: Spacing.five },
   header: { gap: Spacing.one },
-  headerTitle: { fontSize: 24, lineHeight: 32, fontWeight: 700 },
-  raised: { borderWidth: 1 },
+  headerTitle: { fontSize: 34, lineHeight: 40, fontWeight: 600, letterSpacing: -0.6 },
+  raised: { borderWidth: 0 },
   stat: { flexGrow: 1, flexBasis: 0, minWidth: 90, gap: Spacing.half },
   statTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   statDot: { width: 8, height: 8, borderRadius: 4 },
-  statValue: { fontSize: 20, lineHeight: 26, fontWeight: 700 },
+  statValue: { fontSize: 24, lineHeight: 30, fontWeight: 600, letterSpacing: -0.3 },
   statRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: Spacing.three,
-    borderWidth: 1,
     borderRadius: Radius.card,
-    paddingVertical: Spacing.three - Spacing.one,
-    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.three + Spacing.one,
+    paddingHorizontal: Spacing.four,
   },
   pageTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: Spacing.three },
   pageTopText: { flexGrow: 1, flexShrink: 1, flexBasis: 260 },
   pageTopAction: { flexGrow: 0, minWidth: 200 },
-  tabs: { flexDirection: 'row', borderBottomWidth: 1, gap: Spacing.four },
+  tabs: { flexDirection: 'row', alignSelf: 'flex-start', maxWidth: '100%', padding: 3, borderRadius: Radius.pill },
   tab: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: Spacing.two,
-    paddingVertical: Spacing.two + Spacing.one,
-    borderBottomWidth: 2,
-    marginBottom: -1,
+    paddingVertical: Spacing.two,
+    paddingHorizontal: Spacing.three + Spacing.one,
+    borderRadius: Radius.pill,
   },
-  tabText: { fontSize: 15, lineHeight: 20, fontWeight: 500 },
-  tabTextSelected: { fontWeight: 700 },
+  tabSelected: { boxShadow: '0px 1px 4px rgba(59, 47, 39, 0.14)' },
+  tabText: { fontSize: 15, lineHeight: 20, fontWeight: 400 },
+  tabTextSelected: { fontWeight: 600 },
   tabCount: {
     fontSize: 12,
     lineHeight: 18,
@@ -313,16 +314,16 @@ const styles = StyleSheet.create({
     minWidth: 20,
     textAlign: 'center',
     paddingHorizontal: 6,
-    borderRadius: Radius.small,
+    borderRadius: Radius.pill,
     overflow: 'hidden',
   },
-  list: { borderWidth: 1, borderRadius: Radius.card, overflow: 'hidden' },
-  row: { paddingVertical: Spacing.three - Spacing.one, paddingHorizontal: Spacing.three, gap: Spacing.two + Spacing.one },
+  list: { borderRadius: Radius.card, overflow: 'hidden' },
+  row: { paddingVertical: Spacing.three, paddingHorizontal: Spacing.four, gap: Spacing.two + Spacing.one },
   rowMain: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three },
   rowText: { flexGrow: 1, flexShrink: 1, flexBasis: 220, gap: Spacing.half },
   section: { gap: Spacing.two + Spacing.one },
   sectionHead: { gap: Spacing.half },
-  sectionTitle: { fontSize: 17, lineHeight: 24, fontWeight: 700 },
+  sectionTitle: { fontSize: 20, lineHeight: 26, fontWeight: 600, letterSpacing: -0.2 },
   card: { padding: Spacing.three + Spacing.one, borderRadius: Radius.card, gap: Spacing.two },
   button: {
     minHeight: 44,
@@ -333,13 +334,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  buttonText: { fontWeight: 600, fontSize: 15, lineHeight: 20, letterSpacing: 0.2 },
+  buttonText: { fontWeight: 500, fontSize: 16, lineHeight: 20 },
   pill: {
     alignSelf: 'flex-start',
     paddingHorizontal: Spacing.two + Spacing.one,
     paddingVertical: Spacing.half,
     borderRadius: Radius.small,
     overflow: 'hidden',
-    color: '#F3F4F8',
+    color: '#3B2F27',
   },
 });
