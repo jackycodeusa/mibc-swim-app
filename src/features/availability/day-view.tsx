@@ -1,0 +1,171 @@
+import { useState, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
+
+import { Avatar } from '@/components/profile-menu';
+import { PressScale } from '@/components/motion';
+import { ThemedText } from '@/components/themed-text';
+import { Radius, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import type { AvailabilityWindow, Weekday } from '@/types/booking';
+
+import { formatTime, fromMinutes, toMinutes, WEEKDAYS } from './availability';
+
+/**
+ * The simple "who is free on this day" view shared by families (looking at
+ * coaches) and instructors (looking at families): pick a day, then one card
+ * per person with their 30-minute time slots that day.
+ */
+
+const JS_DAY: Weekday[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+
+/** Today's weekday, then the rest of the week in order. */
+export function weekFromToday(): Weekday[] {
+  const today = new Date().getDay();
+  return Array.from({ length: 7 }, (_, i) => JS_DAY[(today + i) % 7]);
+}
+
+/** The 30-minute start times inside a day's windows, e.g. ["15:30", "16:00"]. */
+export function slotsOn(day: Weekday, windows: AvailabilityWindow[] | undefined): string[] {
+  const out: string[] = [];
+  for (const w of windows ?? []) {
+    if (w.weekday !== day) continue;
+    for (let t = toMinutes(w.from); t + 30 <= toMinutes(w.to); t += 30) out.push(fromMinutes(t));
+  }
+  return [...new Set(out)].sort();
+}
+
+/** Is a 30-minute slot starting at `start` inside one of these windows? */
+export function slotFits(day: Weekday, start: string, windows: AvailabilityWindow[] | undefined) {
+  const s = toMinutes(start);
+  return !!windows?.some((w) => w.weekday === day && toMinutes(w.from) <= s && s + 30 <= toMinutes(w.to));
+}
+
+/** Seven day buttons, each with how many people are free that day. */
+export function DayPicker({
+  days,
+  value,
+  onChange,
+  countFor,
+}: {
+  days: Weekday[];
+  value: Weekday;
+  onChange: (day: Weekday) => void;
+  countFor: (day: Weekday) => number;
+}) {
+  const theme = useTheme();
+  return (
+    <View style={styles.days} accessibilityRole="tablist">
+      {days.map((d, i) => {
+        const on = d === value;
+        const count = countFor(d);
+        const label = WEEKDAYS.find((w) => w.value === d)!;
+        return (
+          <PressScale
+            key={d}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            accessibilityLabel={`${label.long}, ${count} free`}
+            onPress={() => onChange(d)}
+            containerStyle={styles.dayBox}
+            style={({ hovered }) => [
+              styles.day,
+              { borderColor: on ? theme.tint : theme.backgroundSelected, backgroundColor: on ? theme.tint : theme.background },
+              hovered && !on && { backgroundColor: theme.backgroundElement },
+            ]}>
+            <ThemedText type="small" style={{ color: on ? theme.onTint : theme.textSecondary }}>
+              {i === 0 ? 'Today' : label.short}
+            </ThemedText>
+            <ThemedText style={[styles.dayCount, { color: on ? theme.onTint : count ? theme.text : theme.textSecondary }]}>
+              {count}
+            </ThemedText>
+          </PressScale>
+        );
+      })}
+    </View>
+  );
+}
+
+/** Time slot pills. Ones that also fit your own times are filled in. */
+export function TimeSlots({ times, fits }: { times: string[]; fits?: (t: string) => boolean }) {
+  const theme = useTheme();
+  return (
+    <View style={styles.slots}>
+      {times.map((t) => {
+        const good = fits?.(t) ?? true;
+        return (
+          <View
+            key={t}
+            style={[
+              styles.slot,
+              good
+                ? { backgroundColor: theme.tintSoft, borderColor: theme.tint }
+                : { backgroundColor: theme.background, borderColor: theme.backgroundSelected },
+            ]}>
+            <ThemedText type="smallBold" style={{ color: good ? theme.link : theme.textSecondary }}>
+              {formatTime(t)}
+            </ThemedText>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+/** One person's card: picture, name, a line or two about them, then their times. */
+export function PersonCard({
+  name,
+  photo,
+  about,
+  children,
+}: {
+  name: string;
+  photo?: string;
+  about?: string;
+  children: ReactNode;
+}) {
+  const theme = useTheme();
+  return (
+    <Animated.View
+      entering={FadeIn.duration(220)}
+      style={[styles.card, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
+      <View style={styles.cardTop}>
+        <Avatar photo={photo} size={44} label={name} />
+        <View style={styles.cardText}>
+          <ThemedText style={styles.cardName}>{name}</ThemedText>
+          {!!about && (
+            <ThemedText type="small" themeColor="textSecondary">
+              {about}
+            </ThemedText>
+          )}
+        </View>
+      </View>
+      {children}
+    </Animated.View>
+  );
+}
+
+/** Picks the first day (from today) that has anyone free, so the page never opens empty. */
+export function useFirstBusyDay(days: Weekday[], countFor: (d: Weekday) => number, ready: boolean) {
+  const [picked, setPicked] = useState<Weekday>();
+  const fallback = ready ? (days.find((d) => countFor(d) > 0) ?? days[0]) : days[0];
+  return [picked ?? fallback, setPicked] as const;
+}
+
+const styles = StyleSheet.create({
+  days: { flexDirection: 'row', gap: Spacing.two, flexWrap: 'wrap' },
+  dayBox: { flexGrow: 1, flexBasis: 64, maxWidth: 120 },
+  day: {
+    borderWidth: 1,
+    borderRadius: Radius.input,
+    paddingVertical: Spacing.two,
+    alignItems: 'center',
+  },
+  dayCount: { fontSize: 18, fontWeight: 700, lineHeight: 22 },
+  slots: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  slot: { borderWidth: 1, borderRadius: Radius.pill, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one },
+  card: { borderWidth: 1, borderRadius: Radius.card, padding: Spacing.three, gap: Spacing.three },
+  cardTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  cardText: { flex: 1, gap: 2 },
+  cardName: { fontSize: 17, fontWeight: 600 },
+});

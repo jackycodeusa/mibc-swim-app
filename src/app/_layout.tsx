@@ -2,6 +2,7 @@ import { StatusBar } from 'expo-status-bar';
 import { DefaultTheme, Stack, ThemeProvider, type Theme } from 'expo-router';
 import { useColorScheme } from 'react-native';
 
+import { AuthBubble } from '@/components/auth-bubble';
 import { useStackOptions } from '@/components/stack-options';
 import { Colors, font } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
@@ -60,6 +61,7 @@ export default function RootLayout() {
           />
         </Stack.Protected>
       </Stack>
+      <AuthBubble />
     </ThemeProvider>
   );
 }
