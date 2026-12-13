@@ -25,6 +25,7 @@
 create extension if not exists pgcrypto with schema extensions;
 create extension if not exists btree_gist with schema extensions;
 
+drop table if exists public.email_codes cascade;
 drop table if exists public.manager_profiles cascade;
 drop table if exists public.account_photos cascade;
 drop table if exists public.offer_replies cascade;
@@ -169,6 +170,9 @@ create table public.profiles (
   display_name text not null,
   -- True until they finish first-time setup (details, swimmers, availability).
   needs_setup boolean not null default false,
+  -- The email they proved is theirs with an emailed code (lower case).
+  email text,
+  email_verified_at timestamptz,
   check (role <> 'family' or family_id is not null),
   check (role <> 'instructor' or instructor_id is not null)
 );
@@ -288,6 +292,17 @@ create table public.manager_profiles (
   updated_at timestamptz not null default now()
 );
 
+-- Emailed 6-digit codes waiting to be checked, one per login. Only a hash of
+-- the code is kept. No one can read this table from the app.
+create table public.email_codes (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  email text not null,
+  code_hash text not null,
+  expires_at timestamptz not null,
+  tries int not null default 0,
+  sent_at timestamptz not null default now()
+);
+
 create index lesson_records_family_idx on public.lesson_records (family_id);
 create index lesson_records_instructor_idx on public.lesson_records (instructor_id);
 
@@ -338,6 +353,7 @@ alter table public.offers enable row level security;
 alter table public.offer_replies enable row level security;
 alter table public.account_photos enable row level security;
 alter table public.manager_profiles enable row level security;
+alter table public.email_codes enable row level security; -- no policies: server only
 
 revoke all on public.instructors, public.families, public.swimmers,
   public.slots, public.requests, public.profiles, public.app_settings,
@@ -821,9 +837,58 @@ language sql stable security definer set search_path = public as $$
   select jsonb_build_object(
     'role', role,
     'accountId', coalesce(family_id, instructor_id, 'mgr-' || member_id),
-    'displayName', display_name, 'memberId', member_id, 'needsSetup', needs_setup)
+    'displayName', display_name, 'memberId', member_id, 'needsSetup', needs_setup,
+    'email', email, 'emailVerified', email_verified_at is not null)
   from public.profiles where user_id = auth.uid()
 $$;
+
+-- Makes a new 6-digit email code for a login and returns it, so the
+-- send-email-code Edge Function can email it. Server only (service role).
+-- One code a minute at most; each lasts 10 minutes and allows 5 tries.
+create or replace function public.issue_email_code(p_user_id uuid, p_email text) returns text
+language plpgsql security definer set search_path = public, extensions as $$
+declare code text; clean text := lower(trim(coalesce(p_email, '')));
+begin
+  if clean !~ '^[^\s@]+@[^\s@]+\.[^\s@]+$' then
+    raise exception 'That email doesn''t look right.' using errcode = '22023';
+  end if;
+  if exists (select 1 from public.email_codes where user_id = p_user_id and sent_at > now() - interval '1 minute') then
+    raise exception 'We just sent a code. Wait a minute before asking for another.' using errcode = '22023';
+  end if;
+  code := lpad((floor(random() * 1000000))::int::text, 6, '0');
+  insert into public.email_codes (user_id, email, code_hash, expires_at)
+  values (p_user_id, clean, extensions.crypt(code, extensions.gen_salt('bf')), now() + interval '10 minutes')
+  on conflict (user_id) do update set email = excluded.email, code_hash = excluded.code_hash,
+    expires_at = excluded.expires_at, tries = 0, sent_at = now();
+  return code;
+end $$;
+
+-- The signed-in person types the emailed code. On success their email is
+-- saved as verified (and on their family record). Returns whoami().
+create or replace function public.verify_email_code(p_email text, p_code text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare c public.email_codes; p public.profiles;
+begin
+  perform public.require_role('family', 'instructor', 'manager');
+  select * into c from public.email_codes where user_id = auth.uid() for update;
+  if not found or c.email <> lower(trim(coalesce(p_email, ''))) or c.expires_at < now() then
+    raise exception 'That code has expired. Send a new one.' using errcode = '22023';
+  end if;
+  if c.tries >= 5 then
+    raise exception 'Too many wrong tries. Send a new code.' using errcode = '22023';
+  end if;
+  if c.code_hash <> extensions.crypt(trim(coalesce(p_code, '')), c.code_hash) then
+    update public.email_codes set tries = tries + 1 where user_id = auth.uid();
+    -- Return instead of raising, so the extra try is saved; the app shows the message.
+    return jsonb_build_object('error', 'That code isn''t right. Check the email and try again.');
+  end if;
+  delete from public.email_codes where user_id = auth.uid();
+  update public.profiles set email = c.email, email_verified_at = now() where user_id = auth.uid() returning * into p;
+  if p.family_id is not null then
+    update public.families set email = c.email where id = p.family_id;
+  end if;
+  return public.whoami();
+end $$;
 
 -- Checks weekly availability: [{weekday, from, to}], times "HH:mm", end after
 -- start, at least 30 minutes, and no overlaps on the same day.
@@ -871,6 +936,9 @@ begin
   if p_setup ->> 'role' is distinct from p.role then
     raise exception 'That setup is for a different kind of account.' using errcode = '22023';
   end if;
+  if p.email_verified_at is null or p.email is distinct from lower(trim(coalesce(p_setup ->> 'email', ''))) then
+    raise exception 'Verify your email with the code we send you first.' using errcode = '22023';
+  end if;
 
   if p.role = 'family' then
     shown := trim(coalesce(p_setup ->> 'guardianName', ''));
@@ -880,7 +948,7 @@ begin
     end if;
     update public.families set
       guardian_name = shown,
-      email = trim(coalesce(p_setup ->> 'email', '')),
+      email = p.email,
       phone = trim(coalesce(p_setup ->> 'phone', '')),
       member_id = coalesce(nullif(trim(coalesce(p_setup ->> 'memberId', '')), ''), member_id)
     where id = p.family_id;
@@ -926,7 +994,7 @@ begin
     if shown = '' then raise exception 'Enter your name.' using errcode = '22023'; end if;
     insert into public.manager_profiles (account_id, name, title, email, phone, teaches, availability)
     values ('mgr-' || p.member_id, shown, trim(coalesce(p_setup ->> 'title', '')),
-      trim(coalesce(p_setup ->> 'email', '')), trim(coalesce(p_setup ->> 'phone', '')),
+      p.email, trim(coalesce(p_setup ->> 'phone', '')),
       coalesce((p_setup ->> 'teaches')::boolean, false),
       case when coalesce((p_setup ->> 'teaches')::boolean, false)
            then public.clean_availability(p_setup -> 'availability') else '[]'::jsonb end)
@@ -1440,8 +1508,11 @@ grant execute on function
   public.release_offer_fallback(text), public.answer_offer(text, text, text),
   public.withdraw_offer(text),
   public.set_my_photo(text),
-  public.complete_setup(jsonb)
+  public.complete_setup(jsonb),
+  public.verify_email_code(text, text)
 to authenticated;
+-- Only the send-email-code Edge Function (service role) makes codes.
+grant execute on function public.issue_email_code(uuid, text) to service_role;
 -- Only the Stripe webhook (service role) marks a lesson paid.
 revoke execute on function public.mark_request_paid(text, text, int) from authenticated;
 grant execute on function public.mark_request_paid(text, text, int) to service_role;

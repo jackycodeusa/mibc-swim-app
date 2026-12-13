@@ -85,7 +85,7 @@ begin
   update public.instructors i set photo_url = p.photo_url from public.account_photos p where p.account_id = i.id;
   update public.families f set photo_url = p.photo_url from public.account_photos p where p.account_id = f.id;
   -- The brand-new test accounts go back to needing first-time setup.
-  update public.profiles set needs_setup = true,
+  update public.profiles set needs_setup = true, email = null, email_verified_at = null,
     display_name = case member_id when '09' then 'New Family' when '10' then 'New Instructor' when '11' then 'New Manager' else display_name end
     where member_id in ('09', '10', '11');
   delete from public.manager_profiles

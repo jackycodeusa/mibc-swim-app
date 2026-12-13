@@ -9,6 +9,7 @@
 import { capacity, firstClash, occurrences, shortDay } from '@/features/scheduling/series';
 import { isEligible } from '@/features/scheduling/matching';
 import { checkAvailability, sortWindows } from '@/features/availability/availability';
+import { CODE_MINUTES, CODE_TRIES, looksLikeEmail, normalizeEmail } from '@/features/auth/email';
 import {
   lessonPriceCents,
   type LessonRecord,
@@ -52,9 +53,15 @@ export function createMemoryBackend(notify: () => void): DataBackend {
   /** Profile pictures by account id. Kept when the sample data is reset. */
   const photos: Record<string, string> = {};
   let me: (SignedInAccount & { memberId: string }) | null = null;
-  const logins = TEST_ACCOUNTS.map((a) => ({ ...a, password: TEST_PASSWORD, needsSetup: !!a.firstTime }));
+  const logins: (SignedInAccount & { memberId: string; password: string; firstTime?: boolean })[] = TEST_ACCOUNTS.map((a) => ({
+    ...a,
+    password: TEST_PASSWORD,
+    needsSetup: !!a.firstTime,
+  }));
   /** Managers' own profiles, by account id (mgr-03). Filled in on first sign-in. */
   const managers: Record<string, ManagerProfile> = {};
+  /** Emailed codes waiting to be checked, by account id. Sample data never sends real email. */
+  const codes: Record<string, { email: string; code: string; expires: number; tries: number }> = {};
 
   let idCounter = 100;
   const newId = (prefix: string) => `${prefix}-${(idCounter += 1)}`;
@@ -133,9 +140,36 @@ export function createMemoryBackend(notify: () => void): DataBackend {
     async signIn(memberId, password) {
       const login = logins.find((l) => l.memberId === memberId.trim());
       if (!login || login.password !== password) return reply(undefined);
-      const { memberId: id, role, accountId, displayName, needsSetup } = login;
-      me = { memberId: id, role, accountId, displayName, needsSetup };
-      return reply({ role, accountId, displayName, needsSetup });
+      const { memberId: id, role, accountId, displayName, needsSetup, email, emailVerified } = login;
+      me = { memberId: id, role, accountId, displayName, needsSetup, email, emailVerified };
+      return reply({ role, accountId, displayName, needsSetup, email, emailVerified });
+    },
+
+    async sendEmailCode(email) {
+      const who = requireRole('family', 'instructor', 'manager');
+      if (!looksLikeEmail(email)) throw new Error('That email doesn’t look right.');
+      const code = String(Math.floor(100000 + Math.random() * 900000));
+      codes[who.accountId] = { email: normalizeEmail(email), code, expires: Date.now() + CODE_MINUTES * 60_000, tries: 0 };
+      return reply({ sent: false, testCode: code });
+    },
+
+    async verifyEmailCode(email, code) {
+      const who = requireRole('family', 'instructor', 'manager');
+      const pending = codes[who.accountId];
+      if (!pending || pending.email !== normalizeEmail(email) || Date.now() > pending.expires) {
+        throw new Error('That code has expired. Send a new one.');
+      }
+      if (pending.tries >= CODE_TRIES) throw new Error('Too many wrong tries. Send a new code.');
+      if (pending.code !== code.trim()) {
+        pending.tries += 1;
+        throw new Error('That code isn’t right. Check the email and try again.');
+      }
+      delete codes[who.accountId];
+      const login = logins.find((l) => l.accountId === who.accountId);
+      if (login) Object.assign(login, { email: pending.email, emailVerified: true });
+      me = { ...who, email: pending.email, emailVerified: true };
+      const { memberId: _m, ...account } = me;
+      return reply(account);
     },
 
     async completeSetup(input) {
@@ -143,6 +177,9 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       if (input.role !== who.role) throw new Error('That setup is for a different kind of account.');
       const login = logins.find((l) => l.accountId === who.accountId);
       let displayName = who.displayName;
+      if (!who.emailVerified || !who.email || who.email !== normalizeEmail(input.email)) {
+        throw new Error('Verify your email with the code we send you first.');
+      }
 
       if (input.role === 'family') {
         const family = db.families.find((f) => f.id === who.accountId);
@@ -155,7 +192,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         }
         Object.assign(family, {
           guardianName: input.guardianName.trim(),
-          email: input.email.trim(),
+          email: normalizeEmail(input.email),
           phone: input.phone.trim(),
           memberId: input.memberId.trim() || family.memberId,
         });
@@ -205,7 +242,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
           id: who.accountId,
           name: input.name.trim(),
           title: input.title.trim(),
-          email: input.email.trim(),
+          email: normalizeEmail(input.email),
           phone: input.phone.trim(),
           teaches: input.teaches,
           availability: input.teaches ? sortWindows(input.availability) : [],
@@ -216,7 +253,8 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       if (login) Object.assign(login, { displayName, needsSetup: false });
       me = { ...who, displayName, needsSetup: false };
       notify();
-      return reply({ role: who.role, accountId: who.accountId, displayName, needsSetup: false });
+      const { memberId: _m, ...account } = me;
+      return reply(account);
     },
 
     getManagerProfile: async (id) => reply(managers[id]),
@@ -771,7 +809,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       for (const l of logins) {
         const sample = TEST_ACCOUNTS.find((a) => a.memberId === l.memberId);
         if (sample?.firstTime) {
-          Object.assign(l, { displayName: sample.displayName, needsSetup: true });
+          Object.assign(l, { displayName: sample.displayName, needsSetup: true, email: undefined, emailVerified: false });
           delete managers[l.accountId];
         }
       }

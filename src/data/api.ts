@@ -16,6 +16,7 @@ import type { Family, Instructor, LessonRecord, ManagerProfile, Offer, Request, 
 import type {
   AccountSetup,
   AppSettings,
+  EmailCodeSent,
   CheckoutStart,
   CreatedInstructorAccount,
   DataBackend,
@@ -39,6 +40,7 @@ import { TEST_PASSWORD } from './test-accounts';
 
 export type {
   AccountSetup,
+  EmailCodeSent,
   AppSettings,
   CheckoutStart,
   CreatedInstructorAccount,
@@ -126,6 +128,19 @@ export function signOutOfBackend(): Promise<void> {
  */
 export function completeSetup(input: AccountSetup): Promise<SignedInAccount> {
   return once('completeSetup', [input], () => backend.completeSetup(input));
+}
+
+/**
+ * Email the signed-in person a 6-digit code to prove the address is theirs.
+ * Setup can't be saved until the email is verified.
+ */
+export function sendEmailCode(email: string): Promise<EmailCodeSent> {
+  return once('sendEmailCode', [email], () => backend.sendEmailCode(email));
+}
+
+/** Check the emailed code. Returns the account with the email now verified. */
+export function verifyEmailCode(email: string, code: string): Promise<SignedInAccount> {
+  return once('verifyEmailCode', [email, code], () => backend.verifyEmailCode(email, code));
 }
 
 export function getManagerProfile(id: string): Promise<ManagerProfile | undefined> {

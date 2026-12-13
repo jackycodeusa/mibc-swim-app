@@ -8,6 +8,7 @@ import { checkAvailability, describeAvailability } from '@/features/availability
 import { Chips } from '@/features/lesson-records/chips';
 import type { AvailabilityWindow, ManagerProfile } from '@/types/booking';
 
+import { EmailVerify, useEmailVerified } from './email-verify';
 import { Labelled, PhotoPicker, ReviewLine, TextBox, Wizard } from './wizard';
 
 /**
@@ -26,6 +27,7 @@ export function ManagerSetup({
   const [name, setName] = useState(profile?.name ?? (isPlaceholderName(fallbackName) ? '' : fallbackName));
   const [title, setTitle] = useState(profile?.title ?? '');
   const [email, setEmail] = useState(profile?.email ?? '');
+  const emailVerified = useEmailVerified(email);
   const [phone, setPhone] = useState(profile?.phone ?? '');
   const [teaches, setTeaches] = useState(profile?.teaches ?? false);
   const [availability, setAvailability] = useState<AvailabilityWindow[]>(profile?.availability ?? []);
@@ -46,14 +48,15 @@ export function ManagerSetup({
           hint: 'Instructors see this when you approve their lessons and vouchers.',
           check: () => {
             if (!name.trim()) return 'Enter your name.';
-            if (email.trim() && !/^\S+@\S+\.\S+$/.test(email.trim())) return 'That email doesn’t look right.';
+            if (!email.trim()) return 'Enter your work email.';
+            if (!emailVerified) return 'Verify your email: tap Send code, then enter the code from the email.';
             return undefined;
           },
           content: (
             <>
               <TextBox label="Your name" value={name} onChangeText={setName} placeholder="First and last name" autoCapitalize="words" />
               <TextBox label="Job title" value={title} onChangeText={setTitle} placeholder="e.g. Aquatics Director" autoCapitalize="words" />
-              <TextBox label="Work email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} />
+              <EmailVerify label="Work email" email={email} onChangeEmail={setEmail} />
               <TextBox label="Work phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
               <PhotoPicker hint="Shows next to your name in the app." />
             </>
@@ -90,7 +93,7 @@ export function ManagerSetup({
             <Card>
               <ReviewLine label="Name" value={name} />
               <ReviewLine label="Title" value={title} />
-              <ReviewLine label="Email" value={email} />
+              <ReviewLine label="Email" value={`${email} (verified)`} />
               <ReviewLine label="Phone" value={phone} />
               <ReviewLine label="Teaches" value={teaches ? 'Yes' : 'No'} />
               {teaches && <ReviewLine label="Availability" value={describeAvailability(availability).join('\n')} />}

@@ -11,6 +11,7 @@ import { Chips } from '@/features/lesson-records/chips';
 import { useTheme } from '@/hooks/use-theme';
 import type { Family, SwimLevel, Swimmer } from '@/types/booking';
 
+import { EmailVerify, useEmailVerified } from './email-verify';
 import { Labelled, PhotoPicker, ReviewLine, TextBox, wholeNumber, Wizard } from './wizard';
 
 const LEVELS: SwimLevel[] = ['beginner', 'intermediate', 'advanced', 'swim-team'];
@@ -70,6 +71,7 @@ function checkSwimmers(swimmers: SwimmerDraft[]) {
 export function FamilySetup({ family, swimmers, onDone }: { family: Family; swimmers: Swimmer[]; onDone: (account: SignedInAccount) => void }) {
   const [guardianName, setGuardianName] = useState(isPlaceholderName(family.guardianName) ? '' : family.guardianName);
   const [email, setEmail] = useState(family.email);
+  const emailVerified = useEmailVerified(email);
   const [phone, setPhone] = useState(family.phone);
   const [memberId, setMemberId] = useState(family.memberId);
   const [drafts, setDrafts] = useState<SwimmerDraft[]>(() =>
@@ -102,14 +104,14 @@ export function FamilySetup({ family, swimmers, onDone }: { family: Family; swim
           hint: 'The parent or guardian the club contacts about lessons.',
           check: () => {
             if (!guardianName.trim()) return 'Enter your name.';
-            if (email.trim() && !/^\S+@\S+\.\S+$/.test(email.trim())) return 'That email doesn’t look right.';
-            if (!email.trim() && !phone.trim()) return 'Add an email or a phone number so the club can reach you.';
+            if (!email.trim()) return 'Enter your email.';
+            if (!emailVerified) return 'Verify your email: tap Send code, then enter the code from the email.';
             return undefined;
           },
           content: (
             <>
               <TextBox label="Your name" value={guardianName} onChangeText={setGuardianName} placeholder="First and last name" autoCapitalize="words" />
-              <TextBox label="Email" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} />
+              <EmailVerify label="Email" email={email} onChangeEmail={setEmail} />
               <TextBox label="Phone" value={phone} onChangeText={setPhone} placeholder="206-555-0100" keyboardType="phone-pad" />
               <TextBox
                 label="Club membership number"
@@ -152,7 +154,7 @@ export function FamilySetup({ family, swimmers, onDone }: { family: Family; swim
               <Card>
                 <ThemedText type="smallBold">You</ThemedText>
                 <ReviewLine label="Name" value={guardianName} />
-                <ReviewLine label="Email" value={email} />
+                <ReviewLine label="Email" value={`${email} (verified)`} />
                 <ReviewLine label="Phone" value={phone} />
                 <ReviewLine label="Membership no." value={memberId} />
               </Card>

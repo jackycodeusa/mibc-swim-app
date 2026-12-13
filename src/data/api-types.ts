@@ -34,6 +34,19 @@ export interface SignedInAccount {
   displayName: string;
   /** True until they finish the first-time setup (their details, swimmers, availability). */
   needsSetup?: boolean;
+  /** The email they verified with a code, if any. */
+  email?: string;
+  emailVerified?: boolean;
+}
+
+/**
+ * After asking for an email code. `sent` is true when a real email went out.
+ * When no email service is set up (sample data, or a test project without
+ * one), `testCode` holds the code so it can be shown on screen instead.
+ */
+export interface EmailCodeSent {
+  sent: boolean;
+  testCode?: string;
 }
 
 /** One swimmer on the family's first-time setup. Has an id when it already exists. */
@@ -65,6 +78,7 @@ export type AccountSetup =
   | {
       role: 'instructor';
       name: string;
+      email: string;
       gender: Gender;
       yearsExperience: number;
       bio: string;
@@ -199,6 +213,10 @@ export interface DataBackend {
 
   /** Save the signed-in person's first-time setup. Returns the account, now set up. */
   completeSetup(input: AccountSetup): Promise<SignedInAccount>;
+  /** Email the signed-in person a 6-digit code (10 minutes, 5 tries) to prove the address is theirs. */
+  sendEmailCode(email: string): Promise<EmailCodeSent>;
+  /** Check the code. On success the email is saved as verified and the updated account comes back. */
+  verifyEmailCode(email: string, code: string): Promise<SignedInAccount>;
   getManagerProfile(id: string): Promise<ManagerProfile | undefined>;
 
   getFamily(id: string): Promise<Family | undefined>;

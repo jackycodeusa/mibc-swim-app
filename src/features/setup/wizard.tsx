@@ -36,14 +36,16 @@ export function Wizard({
   const theme = useTheme();
   const session = useSession();
   const [index, setIndex] = useState(0);
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<{ message: string; fromCheck: boolean }>();
   const [busy, setBusy] = useState(false);
   const step = steps[index];
+  // A "fix this first" message goes away once it's fixed (e.g. the email got verified).
+  const shownError = error?.fromCheck && step.check?.() !== error.message ? undefined : error?.message;
   const last = index === steps.length - 1;
 
   async function next() {
     const problem = step.check?.();
-    setError(problem);
+    setError(problem ? { message: problem, fromCheck: true } : undefined);
     if (problem) return;
     if (!last) {
       setIndex(index + 1);
@@ -53,7 +55,7 @@ export function Wizard({
     try {
       await onFinish();
     } catch (e) {
-      setError((e as Error).message);
+      setError({ message: (e as Error).message, fromCheck: false });
     } finally {
       setBusy(false);
     }
@@ -86,9 +88,9 @@ export function Wizard({
         </View>
       </TabPanel>
 
-      {error && (
+      {shownError && (
         <ThemedText type="small" style={{ color: theme.danger }} accessibilityRole="alert">
-          {error}
+          {shownError}
         </ThemedText>
       )}
       <View style={styles.nav}>

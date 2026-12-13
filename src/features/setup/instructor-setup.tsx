@@ -4,12 +4,14 @@ import { Card } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
 import { completeSetup, type SignedInAccount } from '@/data/api';
 import { isPlaceholderName } from '@/data/test-accounts';
+import { useSession } from '@/features/auth/session';
 import { AvailabilityEditor } from '@/features/availability/availability-editor';
 import { checkAvailability, describeAvailability } from '@/features/availability/availability';
 import { LEVEL_LABEL } from '@/features/calendar/events';
 import { Chips } from '@/features/lesson-records/chips';
 import type { AvailabilityWindow, Gender, Instructor, SwimLevel } from '@/types/booking';
 
+import { EmailVerify, useEmailVerified } from './email-verify';
 import { Labelled, PhotoPicker, ReviewLine, TextBox, wholeNumber, Wizard } from './wizard';
 
 const LEVELS: SwimLevel[] = ['beginner', 'intermediate', 'advanced', 'swim-team'];
@@ -34,6 +36,8 @@ function checkAges(min: string, max: string) {
  */
 export function InstructorSetup({ instructor, onDone }: { instructor: Instructor; onDone: (account: SignedInAccount) => void }) {
   const [name, setName] = useState(isPlaceholderName(instructor.name) ? '' : instructor.name);
+  const [email, setEmail] = useState(useSession()?.email ?? '');
+  const emailVerified = useEmailVerified(email);
   const [gender, setGender] = useState<Gender>(instructor.gender);
   const [years, setYears] = useState(String(instructor.yearsExperience));
   const [bio, setBio] = useState(instructor.bio);
@@ -48,6 +52,7 @@ export function InstructorSetup({ instructor, onDone }: { instructor: Instructor
     const account = await completeSetup({
       role: 'instructor',
       name,
+      email,
       gender,
       yearsExperience: wholeNumber(years) || 0,
       bio,
@@ -69,6 +74,8 @@ export function InstructorSetup({ instructor, onDone }: { instructor: Instructor
           hint: 'Families see this on your profile.',
           check: () => {
             if (!name.trim()) return 'Enter your name.';
+            if (!email.trim()) return 'Enter your email.';
+            if (!emailVerified) return 'Verify your email: tap Send code, then enter the code from the email.';
             if (Number.isNaN(wholeNumber(years))) return 'Enter your years of teaching as a number (0 is fine).';
             if (bio.trim().length < 20) return 'Write a sentence or two about how you teach (at least 20 characters).';
             return undefined;
@@ -76,6 +83,7 @@ export function InstructorSetup({ instructor, onDone }: { instructor: Instructor
           content: (
             <>
               <TextBox label="Name families see" value={name} onChangeText={setName} placeholder="Coach First Last" autoCapitalize="words" />
+              <EmailVerify label="Email (managers use it to reach you)" email={email} onChangeEmail={setEmail} />
               <PhotoPicker hint="A friendly face helps swimmers feel at ease." />
               <TextBox
                 label="Short bio"
@@ -119,6 +127,7 @@ export function InstructorSetup({ instructor, onDone }: { instructor: Instructor
           content: (
             <Card>
               <ReviewLine label="Name" value={name} />
+              <ReviewLine label="Email" value={`${email} (verified)`} />
               <ReviewLine label="Bio" value={bio} />
               <ReviewLine label="Years teaching" value={years} />
               <ReviewLine label="Gender" value={GENDERS.find((g) => g.value === gender)?.label} />
