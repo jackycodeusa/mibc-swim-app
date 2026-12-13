@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { Button, Card, formatWhen, PageHeader, Screen, Section, StatRow, StatTile, StatusPill } from '@/components/basics';
+import { Button, formatWhen, List, ListRow, PageTop, Screen, StatRow, StatTile, StatusPill, Tabs } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
 import { createRequest, getInstructors, getRequests, getSlots, getSwimmers } from '@/data/api';
 import { useData } from '@/data/use-data';
@@ -11,8 +11,9 @@ import { EVENT_KINDS, shortName, type CalendarEvent } from '@/features/calendar/
 import { useCalendarEvents } from '@/features/calendar/use-calendar-events';
 
 /**
- * Family home. A calendar of open lesson times and your own lessons. Hover or
- * press and hold a time for a summary; open it to see the instructor and request it.
+ * Family home. A short summary, then two tabs: the calendar to book from, and
+ * your requests. Hover or press and hold a time for a summary; open it to see
+ * the instructor and request it.
  */
 export default function FamilyHome() {
   // The root layout only shows this screen to a signed-in family.
@@ -23,6 +24,7 @@ export default function FamilyHome() {
   const { data: instructors } = useData(() => getInstructors());
   const { data: myRequests } = useData(() => getRequests({ familyId }), [familyId]);
   const { events, loading } = useCalendarEvents('family', familyId);
+  const [tab, setTab] = useState<'book' | 'requests'>('book');
 
   const swimmer = swimmers?.[0];
   const instructorName = (id?: string) => instructors?.find((i) => i.id === id)?.name ?? 'Any instructor';
@@ -35,7 +37,7 @@ export default function FamilyHome() {
 
   return (
     <Screen wide>
-      <PageHeader
+      <PageTop
         title={`Hi, ${session?.displayName.split(' ')[0] ?? 'there'}`}
         subtitle={swimmer ? `Booking swim lessons for ${swimmer.name}` : 'Swim lessons'}
       />
@@ -46,11 +48,20 @@ export default function FamilyHome() {
           label={nextLesson ? `Next lesson, ${formatShortTime(nextLesson.start)}` : 'No lesson booked yet'}
           color={EVENT_KINDS.booked.color}
         />
-        <StatTile value={waiting} label="Requests waiting for review" color={EVENT_KINDS.pending.color} />
-        <StatTile value={openCount} label="Open times to choose from" color={EVENT_KINDS.open.color} />
+        <StatTile value={waiting} label="Waiting for review" color={EVENT_KINDS.pending.color} />
+        <StatTile value={openCount} label="Open times" color={EVENT_KINDS.open.color} />
       </StatRow>
 
-      <Section title="Lesson calendar" hint="Blue times are open. Click one to see the instructor and request it.">
+      <Tabs
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { value: 'book', label: 'Book a lesson' },
+          { value: 'requests', label: 'My requests', count: waiting },
+        ]}
+      />
+
+      {tab === 'book' ? (
         <EventCalendar
           events={events}
           loading={loading}
@@ -58,24 +69,22 @@ export default function FamilyHome() {
           showPeople={(e) => !!e.mine}
           actions={(e) => <FamilyActions event={e} swimmerName={swimmer?.name} onRequest={request} />}
         />
-      </Section>
-
-      <Section title="My requests">
-        {myRequests?.length === 0 && <ThemedText type="small">No requests yet. Pick an open time on the calendar.</ThemedText>}
-        {myRequests?.map((r) => {
-          const when = slotTime(r.slotId);
-          return (
-            <Card key={r.id}>
-              {when && <ThemedText type="smallBold">{formatWhen(when)}</ThemedText>}
-              <ThemedText type="small">
-                {instructorName(r.instructorId)} · {r.lengthMinutes} min · {r.bookingType === 'recurring' ? 'weekly' : 'one-time'}
-              </ThemedText>
-              <StatusPill status={r.status} />
-              {r.denialReason && <ThemedText type="small">Reason: {r.denialReason}</ThemedText>}
-            </Card>
-          );
-        })}
-      </Section>
+      ) : (
+        <List empty="No requests yet. Pick an open time under Book a lesson.">
+          {myRequests?.map((r, i) => {
+            const when = slotTime(r.slotId);
+            return (
+              <ListRow
+                key={r.id}
+                first={i === 0}
+                title={when ? formatWhen(when) : 'No set time'}
+                detail={`${instructorName(r.instructorId)} · ${r.lengthMinutes} min · ${r.bookingType === 'recurring' ? 'weekly' : 'one-time'}${r.denialReason ? ` · Reason: ${r.denialReason}` : ''}`}
+                right={<StatusPill status={r.status} />}
+              />
+            );
+          })}
+        </List>
+      )}
     </Screen>
   );
 

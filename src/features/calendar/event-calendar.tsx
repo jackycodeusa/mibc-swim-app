@@ -147,15 +147,14 @@ export function EventCalendar({ events, loading, kinds, initialMode = 'month', .
                 accessibilityState={{ checked: !off }}
                 accessibilityLabel={`Show ${label}`}
                 onPress={() => toggleKind(kind)}
-                style={[styles.legendItem, { borderColor: off ? theme.backgroundSelected : color, opacity: off ? 0.5 : 1 }]}>
+                style={[styles.legendItem, { opacity: off ? 0.45 : 1 }]}>
                 <View style={[styles.legendDot, { backgroundColor: off ? 'transparent' : color, borderColor: color }]} />
-                <ThemedText type="small">{label}</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary" style={off && styles.strike}>
+                  {label}
+                </ThemedText>
               </Pressable>
             );
           })}
-          <ThemedText type="small" themeColor="textSecondary" style={styles.legendHint}>
-            {Platform.OS === 'web' ? 'Hover a lesson for a summary, click it for details.' : 'Tap a lesson for details.'}
-          </ThemedText>
         </View>
       )}
 
@@ -627,18 +626,9 @@ const styles = StyleSheet.create({
   segment: { flexDirection: 'row', borderRadius: Radius.input + 2, padding: 3 },
   segmentItem: { flex: 1, paddingVertical: Spacing.one + Spacing.half, paddingHorizontal: Spacing.three, alignItems: 'center', borderRadius: Radius.input },
   segmentItemSelected: { boxShadow: '0px 1px 2px rgba(0, 0, 0, 0.5)' },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two },
-  legendItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.one + Spacing.half,
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: Spacing.two + Spacing.half,
-    paddingVertical: Spacing.half,
-  },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: Spacing.three, rowGap: Spacing.one },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one + Spacing.half, paddingVertical: Spacing.half },
   legendDot: { width: 10, height: 10, borderRadius: 5, borderWidth: 1.5 },
-  legendHint: { flexBasis: '100%' },
   month: { borderWidth: 1, borderRadius: Radius.card, overflow: 'hidden' },
   monthRow: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth },
   monthHead: { flex: 1, textAlign: 'center', paddingVertical: Spacing.two },

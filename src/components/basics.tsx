@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -85,25 +85,139 @@ export function PageHeader({ title, subtitle }: { title: string; subtitle?: stri
   );
 }
 
-/** A small number-and-label tile, e.g. "2  Waiting for review". */
+/** One figure in a SummaryBar, e.g. "2  Waiting for review". The dot matches the calendar color. */
 export function StatTile({ value, label, color }: { value: string | number; label: string; color?: string }) {
   const theme = useTheme();
   return (
-    <ThemedView style={[styles.stat, styles.raised, { borderColor: theme.backgroundSelected }]}>
-      <View style={[styles.statAccent, { backgroundColor: color ?? theme.tint }]} />
-      <ThemedText style={styles.statValue} numberOfLines={1}>
-        {value}
-      </ThemedText>
-      <ThemedText type="small" themeColor="textSecondary">
+    <View style={styles.stat}>
+      <View style={styles.statTop}>
+        <View style={[styles.statDot, { backgroundColor: color ?? theme.link }]} />
+        <ThemedText style={styles.statValue} numberOfLines={1}>
+          {value}
+        </ThemedText>
+      </View>
+      <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
         {label}
       </ThemedText>
-    </ThemedView>
+    </View>
   );
 }
 
-/** Row of StatTiles that wraps on narrow screens. */
+/** A single bordered strip of StatTiles, so the numbers read as one summary instead of separate boxes. */
 export function StatRow({ children }: { children: ReactNode }) {
-  return <View style={styles.statRow}>{children}</View>;
+  const theme = useTheme();
+  return (
+    <ThemedView style={[styles.statRow, { borderColor: theme.backgroundSelected }]}>{children}</ThemedView>
+  );
+}
+
+/** Page heading on the left, one main action on the right (stacks on a phone). */
+export function PageTop({ title, subtitle, action }: { title: string; subtitle?: string; action?: ReactNode }) {
+  return (
+    <View style={styles.pageTop}>
+      <View style={styles.pageTopText}>
+        <PageHeader title={title} subtitle={subtitle} />
+      </View>
+      {action && <View style={styles.pageTopAction}>{action}</View>}
+    </View>
+  );
+}
+
+/** Underlined tabs, so a screen shows one area at a time. */
+export function Tabs<T extends string>({
+  tabs,
+  value,
+  onChange,
+}: {
+  tabs: { value: T; label: string; count?: number }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.tabs, { borderBottomColor: theme.backgroundSelected }]} accessibilityRole="tablist">
+      {tabs.map((t) => {
+        const selected = t.value === value;
+        return (
+          <Pressable
+            key={t.value}
+            accessibilityRole="tab"
+            accessibilityState={{ selected }}
+            onPress={() => onChange(t.value)}
+            style={[styles.tab, { borderBottomColor: selected ? theme.link : 'transparent' }]}>
+            <ThemedText style={[styles.tabText, selected && styles.tabTextSelected]} themeColor={selected ? 'text' : 'textSecondary'}>
+              {t.label}
+            </ThemedText>
+            {!!t.count && (
+              <ThemedText style={[styles.tabCount, { backgroundColor: theme.tint, color: theme.onTint }]}>{t.count}</ThemedText>
+            )}
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** A bordered list; each child is a ListRow. Reads as one block instead of a stack of cards. */
+export function List({ children, empty }: { children?: ReactNode; empty?: string }) {
+  const theme = useTheme();
+  const items = Array.isArray(children) ? children.filter(Boolean) : children ? [children] : [];
+  if (items.length === 0 && empty) {
+    return (
+      <ThemedText type="small" themeColor="textSecondary">
+        {empty}
+      </ThemedText>
+    );
+  }
+  return <ThemedView style={[styles.list, { borderColor: theme.backgroundSelected }]}>{children}</ThemedView>;
+}
+
+/** One line in a List: title and detail on the left, a status or buttons on the right. */
+export function ListRow({
+  title,
+  detail,
+  right,
+  children,
+  first,
+}: {
+  title: string;
+  detail?: string;
+  right?: ReactNode;
+  children?: ReactNode;
+  first?: boolean;
+}) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.row, !first && { borderTopWidth: 1, borderTopColor: theme.backgroundSelected }]}>
+      <View style={styles.rowMain}>
+        <View style={styles.rowText}>
+          <ThemedText type="smallBold">{title}</ThemedText>
+          {detail && (
+            <ThemedText type="small" themeColor="textSecondary">
+              {detail}
+            </ThemedText>
+          )}
+        </View>
+        {right}
+      </View>
+      {children}
+    </View>
+  );
+}
+
+/** A heading that shows or hides what is under it. Closed by default. */
+export function Disclosure({ title, children }: { title: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={styles.section}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)}>
+        <ThemedText type="smallBold" themeColor="textSecondary">
+          {open ? '▾' : '▸'} {title}
+        </ThemedText>
+      </Pressable>
+      {open && children}
+    </View>
+  );
 }
 
 const STATUS_LABEL: Record<string, string> = {
@@ -165,18 +279,47 @@ const styles = StyleSheet.create({
   header: { gap: Spacing.one },
   headerTitle: { fontSize: 24, lineHeight: 32, fontWeight: 700 },
   raised: { borderWidth: 1 },
-  stat: {
-    flexGrow: 1,
-    flexBasis: 160,
-    paddingVertical: Spacing.three,
-    paddingHorizontal: Spacing.three + Spacing.one,
+  stat: { flexGrow: 1, flexBasis: 0, minWidth: 90, gap: Spacing.half },
+  statTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  statDot: { width: 8, height: 8, borderRadius: 4 },
+  statValue: { fontSize: 20, lineHeight: 26, fontWeight: 700 },
+  statRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.three,
+    borderWidth: 1,
     borderRadius: Radius.card,
-    gap: Spacing.one,
+    paddingVertical: Spacing.three - Spacing.one,
+    paddingHorizontal: Spacing.three,
+  },
+  pageTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: Spacing.three },
+  pageTopText: { flexGrow: 1, flexShrink: 1, flexBasis: 260 },
+  pageTopAction: { flexGrow: 0, minWidth: 200 },
+  tabs: { flexDirection: 'row', borderBottomWidth: 1, gap: Spacing.four },
+  tab: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    paddingVertical: Spacing.two + Spacing.one,
+    borderBottomWidth: 2,
+    marginBottom: -1,
+  },
+  tabText: { fontSize: 15, lineHeight: 20, fontWeight: 500 },
+  tabTextSelected: { fontWeight: 700 },
+  tabCount: {
+    fontSize: 12,
+    lineHeight: 18,
+    fontWeight: 700,
+    minWidth: 20,
+    textAlign: 'center',
+    paddingHorizontal: 6,
+    borderRadius: Radius.small,
     overflow: 'hidden',
   },
-  statAccent: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 3 },
-  statValue: { fontSize: 22, lineHeight: 28, fontWeight: 700 },
-  statRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two + Spacing.one },
+  list: { borderWidth: 1, borderRadius: Radius.card, overflow: 'hidden' },
+  row: { paddingVertical: Spacing.three - Spacing.one, paddingHorizontal: Spacing.three, gap: Spacing.two + Spacing.one },
+  rowMain: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three },
+  rowText: { flexGrow: 1, flexShrink: 1, flexBasis: 220, gap: Spacing.half },
   section: { gap: Spacing.two + Spacing.one },
   sectionHead: { gap: Spacing.half },
   sectionTitle: { fontSize: 17, lineHeight: 24, fontWeight: 700 },
