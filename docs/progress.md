@@ -1,6 +1,7 @@
 # What's already built
 
 Read this before you start a task, so you don't rebuild something that exists.
+Before a demo or launch, go through [before-launch.md](before-launch.md).
 Each teammate updates their own section when a pull request merges.
 
 Last updated: Dec 13, 2026.
