@@ -8,6 +8,7 @@ export default function InstructorLayout() {
     <Stack>
       <Stack.Screen name="index" options={{ title: 'Instructor', headerRight: () => <ProfileMenu /> }} />
       <Stack.Screen name="slot-editor" options={{ title: 'New one-time slot', presentation: 'modal' }} />
+      <Stack.Screen name="lesson-record" options={{ title: 'Lesson record' }} />
     </Stack>
   );
 }

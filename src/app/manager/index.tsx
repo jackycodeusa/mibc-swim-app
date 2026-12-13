@@ -18,6 +18,7 @@ import { EventCalendar } from '@/features/calendar/event-calendar';
 import { useCalendarEvents } from '@/features/calendar/use-calendar-events';
 import { ManagerCalendarActions } from '@/features/manager/calendar-actions';
 import { ErrorText, Field } from '@/features/manager/field';
+import { RecordsCard } from '@/features/records/records-card';
 import type { Request } from '@/types/booking';
 
 /** Manager home. Review the request queue: approve, or deny with a reason. */
@@ -93,6 +94,8 @@ export default function ManagerHome() {
       <Section title="Staff">
         <Button title="Add an instructor" variant="secondary" onPress={() => router.push('/manager/add-instructor')} />
       </Section>
+
+      <RecordsCard />
 
       <Section title="Testing">
         <ThemedText type="small">

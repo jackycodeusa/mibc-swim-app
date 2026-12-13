@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 
 import { Button, Card, formatWhen, PageHeader, Screen, Section, StatRow, StatTile, StatusPill } from '@/components/basics';
@@ -9,6 +10,8 @@ import { formatShortTime } from '@/features/calendar/dates';
 import { EventCalendar } from '@/features/calendar/event-calendar';
 import { EVENT_KINDS, shortName, type CalendarEvent } from '@/features/calendar/events';
 import { useCalendarEvents } from '@/features/calendar/use-calendar-events';
+import { openInGoogleCalendar } from '@/features/google/calendar-link';
+import { LessonsToSign } from '@/features/lesson-records/to-sign-list';
 
 /**
  * Family home. A calendar of open lesson times and your own lessons. Hover or
@@ -50,13 +53,15 @@ export default function FamilyHome() {
         <StatTile value={openCount} label="Open times to choose from" color={EVENT_KINDS.open.color} />
       </StatRow>
 
+      <LessonsToSign familyId={familyId} />
+
       <Section title="Lesson calendar" hint="Blue times are open. Click one to see the instructor and request it.">
         <EventCalendar
           events={events}
           loading={loading}
           kinds={['open', 'pending', 'approved', 'booked']}
           showPeople={(e) => !!e.mine}
-          actions={(e) => <FamilyActions event={e} swimmerName={swimmer?.name} onRequest={request} />}
+          actions={(e, close) => <FamilyActions event={e} swimmerName={swimmer?.name} onRequest={request} close={close} />}
         />
       </Section>
 
@@ -72,6 +77,7 @@ export default function FamilyHome() {
               </ThemedText>
               <StatusPill status={r.status} />
               {r.denialReason && <ThemedText type="small">Reason: {r.denialReason}</ThemedText>}
+              {r.status === 'approved' && <Button title="Pay and book" onPress={() => goToCheckout(r.id)} />}
             </Card>
           );
         })}
@@ -96,10 +102,12 @@ function FamilyActions({
   event,
   swimmerName,
   onRequest,
+  close,
 }: {
   event: CalendarEvent;
   swimmerName?: string;
   onRequest: (e: CalendarEvent) => Promise<unknown>;
+  close: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -133,8 +141,25 @@ function FamilyActions({
   if (event.kind === 'pending') {
     return <ThemedText type="small">You asked for this time. A manager will review it soon.</ThemedText>;
   }
-  if (event.kind === 'approved') {
-    return <ThemedText type="small">Approved. Finish the forms and payment to confirm the lesson.</ThemedText>;
+  if (event.kind === 'approved' && event.request) {
+    const id = event.request.id;
+    return (
+      <Button
+        title="Approved! Pay and book"
+        onPress={() => {
+          close();
+          // Let the details panel finish closing before the next screen opens.
+          setTimeout(() => goToCheckout(id), 300);
+        }}
+      />
+    );
+  }
+  if (event.kind === 'booked' && event.mine) {
+    return <Button title="Add to Google Calendar" variant="secondary" onPress={() => openInGoogleCalendar(event)} />;
   }
   return null;
+}
+
+function goToCheckout(requestId: string) {
+  router.push({ pathname: '/family/checkout', params: { requestId } });
 }

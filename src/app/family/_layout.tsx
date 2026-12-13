@@ -8,6 +8,8 @@ export default function FamilyLayout() {
     <Stack>
       <Stack.Screen name="index" options={{ title: 'Family', headerRight: () => <ProfileMenu /> }} />
       <Stack.Screen name="student" options={{ title: "Student's details", headerRight: () => <ProfileMenu /> }} />
+      <Stack.Screen name="checkout" options={{ title: 'Pay and book' }} />
+      <Stack.Screen name="sign-lesson" options={{ title: 'Lesson record' }} />
     </Stack>
   );
 }

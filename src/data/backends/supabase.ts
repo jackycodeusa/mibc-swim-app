@@ -8,9 +8,9 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-import type { Family, Instructor, Request, Slot, Swimmer } from '@/types/booking';
+import type { Family, Instructor, LessonRecord, Request, Slot, Swimmer } from '@/types/booking';
 
-import type { DataBackend, SignedInAccount } from '../api-types';
+import type { AppSettings, DataBackend, GoogleSyncResult, SignedInAccount } from '../api-types';
 
 /** Keep in sync with public.member_email() in supabase/schema.sql. */
 export function memberEmail(memberId: string) {
@@ -33,6 +33,18 @@ function toInstructor(r: Row): Instructor {
     preferredAges: { min: r.preferred_age_min, max: r.preferred_age_max },
     levelsTaught: r.levels_taught,
     active: r.active,
+  };
+}
+
+function toFamily(row: Row): Family {
+  return {
+    id: row.id,
+    memberId: row.member_id,
+    guardianName: row.guardian_name,
+    email: row.email,
+    phone: row.phone,
+    swimmerIds: (row.swimmers ?? []).map((s: Row) => s.id),
+    preferredInstructorGender: opt(row.preferred_instructor_gender),
   };
 }
 
@@ -80,9 +92,44 @@ function toRequest(r: Row): Request {
     status: r.status,
     denialReason: opt(r.denial_reason),
     paidAt: opt(r.paid_at),
+    paymentRef: opt(r.payment_ref),
+    amountCents: opt(r.amount_cents),
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   };
+}
+
+function toLessonRecord(r: Row): LessonRecord {
+  return {
+    id: r.id,
+    requestId: r.request_id,
+    slotId: opt(r.slot_id),
+    swimmerId: r.swimmer_id,
+    familyId: r.family_id,
+    instructorId: opt(r.instructor_id),
+    lessonAt: String(r.lesson_at).slice(0, 19),
+    lengthMinutes: r.length_minutes,
+    attendance: r.attendance,
+    levelWorkedOn: r.level_worked_on,
+    skills: r.skills ?? [],
+    notes: r.notes,
+    filledAt: r.filled_at,
+    signedName: opt(r.signed_name),
+    signaturePath: opt(r.signature_path),
+    signedAt: opt(r.signed_at),
+    signedVia: opt(r.signed_via),
+  };
+}
+
+/** Plain-English message from an Edge Function error (its JSON body says what went wrong). */
+async function functionError(error: any): Promise<Error> {
+  try {
+    const body = await error?.context?.json?.();
+    if (body?.error) return new Error(body.error);
+  } catch {
+    // not JSON
+  }
+  return new Error(error?.message ?? 'Something went wrong. Please try again.');
 }
 
 /** Database errors carry a plain-English message from schema.sql. */
@@ -99,16 +146,43 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     refreshTimer = setTimeout(notify, 100);
   };
 
+  // ---- Google Calendar + Sheet: sync by itself after every change ----
+  // A few seconds after the last write, ask the google-sync Edge Function to
+  // update the club calendar and the records sheet. If the function isn't
+  // deployed yet (no Google keys), stop asking until the app reloads.
+  let googleTimer: ReturnType<typeof setTimeout> | undefined;
+  let googleOff = false;
+  async function runGoogleSync(): Promise<GoogleSyncResult> {
+    const { data, error } = await supabase.functions.invoke('google-sync', { body: {} });
+    if (error) {
+      const status = error?.context?.status;
+      if (status === 404) {
+        googleOff = true;
+        return { configured: false, message: 'The google-sync function isn’t set up yet. See docs/payments-and-google.md.' };
+      }
+      throw await functionError(error);
+    }
+    return data as GoogleSyncResult;
+  }
+  function scheduleGoogleSync() {
+    if (googleOff) return;
+    clearTimeout(googleTimer);
+    googleTimer = setTimeout(() => {
+      runGoogleSync().catch(() => {}); // background; the manager can "Sync now" to see errors
+    }, 3000);
+  }
+
   async function rpc<T>(fn: string, args: Row = {}): Promise<T> {
     const data = check(await supabase.rpc(fn, args));
     notify();
+    scheduleGoogleSync();
     return data as T;
   }
 
   function listenForChanges() {
     supabase.removeAllChannels();
     const channel = supabase.channel('booking-changes');
-    for (const table of ['instructors', 'families', 'swimmers', 'slots', 'requests']) {
+    for (const table of ['instructors', 'families', 'swimmers', 'slots', 'requests', 'lesson_records']) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table }, notifySoon);
     }
     channel.subscribe();
@@ -168,17 +242,11 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
       const row: Row | null = check(
         await supabase.from('families').select('*, swimmers(id)').eq('id', id).maybeSingle(),
       );
-      if (!row) return undefined;
-      const family: Family = {
-        id: row.id,
-        memberId: row.member_id,
-        guardianName: row.guardian_name,
-        email: row.email,
-        phone: row.phone,
-        swimmerIds: (row.swimmers ?? []).map((s: Row) => s.id),
-        preferredInstructorGender: opt(row.preferred_instructor_gender),
-      };
-      return family;
+      return row ? toFamily(row) : undefined;
+    },
+
+    async getFamilies() {
+      return check(await supabase.from('families').select('*, swimmers(id)').order('guardian_name')).map(toFamily);
     },
 
     async getSwimmers(filter) {
@@ -236,6 +304,50 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     approveRequest: (id) => rpc<Request>('approve_request', { p_request_id: id }),
     denyRequest: (id, reason) => rpc<Request>('deny_request', { p_request_id: id, p_reason: reason }),
     confirmRequest: (id) => rpc<Request>('confirm_request', { p_request_id: id }),
+
+    async getSettings(): Promise<AppSettings> {
+      const row: Row | null = check(await supabase.from('app_settings').select('*').maybeSingle());
+      return { paymentsMode: row?.payments_mode ?? 'sample' };
+    },
+
+    async startCheckout(requestId, returnUrl) {
+      const { paymentsMode } = await this.getSettings();
+      if (paymentsMode === 'sample') {
+        return { kind: 'confirmed', request: await rpc<Request>('confirm_request', { p_request_id: requestId }) };
+      }
+      const { data, error } = await supabase.functions.invoke('create-checkout', {
+        body: { requestId, returnUrl },
+      });
+      if (error) throw await functionError(error);
+      return { kind: 'redirect', url: (data as { url: string }).url };
+    },
+
+    async getLessonRecords(filter) {
+      let q = supabase.from('lesson_records').select('*').order('lesson_at', { ascending: false });
+      if (filter.familyId) q = q.eq('family_id', filter.familyId);
+      if (filter.instructorId) q = q.eq('instructor_id', filter.instructorId);
+      if (filter.requestId) q = q.eq('request_id', filter.requestId);
+      return check(await q).map(toLessonRecord);
+    },
+
+    saveLessonRecord: (input) =>
+      rpc<LessonRecord>('save_lesson_record', {
+        p_request_id: input.requestId,
+        p_lesson_at: input.lessonAt,
+        p_attendance: input.attendance,
+        p_level: input.levelWorkedOn,
+        p_skills: input.skills,
+        p_notes: input.notes,
+      }),
+
+    signLessonRecord: (recordId, signature) =>
+      rpc<LessonRecord>('sign_lesson_record', {
+        p_record_id: recordId,
+        p_signed_name: signature.name,
+        p_signature_path: signature.path,
+      }),
+
+    syncGoogle: () => runGoogleSync(),
 
     async resetSampleData() {
       await rpc('reset_sample_data');

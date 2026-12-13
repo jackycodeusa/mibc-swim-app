@@ -12,8 +12,9 @@ The login screen and the manager's *Testing* section say which one is running.
 
 ## How data is stored
 
-- One Postgres database in Supabase holds five tables that match `src/types/booking.ts`:
-  `instructors`, `families`, `swimmers`, `slots` and `requests`. A sixth table,
+- One Postgres database in Supabase holds the tables that match `src/types/booking.ts`:
+  `instructors`, `families`, `swimmers`, `slots`, `requests` and `lesson_records`
+  (plus `app_settings` and `calendar_sync`, see [payments-and-google.md](payments-and-google.md)). A sixth table,
   `profiles`, links each login to its role (family, instructor or manager) and to
   its family or instructor record.
 - Logins are Supabase Auth accounts. You sign in with a **member ID** and a
@@ -48,6 +49,8 @@ database:
 | No overlaps | An instructor can't have two live slots at the same time. A swimmer can't be booked into two lessons at the same time. |
 | Denial reason | A request can't be denied without a reason. The family sees it. |
 | Checkout gating | Checkout (`confirmRequest`) only works after a manager approves. It records a sample payment time (`paidAt`); no real money moves. |
+| Online payment | With `app_settings.payments_mode` set to Stripe, a family can only book by paying on Stripe; the Stripe webhook books the lesson. See [payments-and-google.md](payments-and-google.md). |
+| Lesson records | Only the lesson's instructor (or a manager) fills one in, only for a booked lesson. The parent signs once; then it's locked. |
 | Instructor accounts | A manager adds an instructor on *Add an instructor*. The app gives back the new member ID (06, 07, ...) and the password the manager chose. |
 
 The in-memory backend follows the same rules, so the app behaves the same either way.

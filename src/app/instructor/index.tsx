@@ -10,6 +10,7 @@ import { useSession } from '@/features/auth/session';
 import { EventCalendar } from '@/features/calendar/event-calendar';
 import { EVENT_KINDS, type CalendarEvent } from '@/features/calendar/events';
 import { useCalendarEvents } from '@/features/calendar/use-calendar-events';
+import { openInGoogleCalendar } from '@/features/google/calendar-link';
 
 /**
  * Instructor home. A calendar of this instructor's lesson times. Click one to
@@ -41,7 +42,7 @@ export default function InstructorHome() {
           events={events}
           loading={loading}
           showPeople={() => true}
-          actions={(e) => <InstructorActions event={e} />}
+          actions={(e, close) => <InstructorActions event={e} close={close} />}
         />
       </Section>
 
@@ -61,8 +62,24 @@ export default function InstructorHome() {
   );
 }
 
-function InstructorActions({ event }: { event: CalendarEvent }) {
+function InstructorActions({ event, close }: { event: CalendarEvent; close: () => void }) {
   const [busy, setBusy] = useState(false);
+  if (event.kind === 'booked' && event.request) {
+    const requestId = event.request.id;
+    return (
+      <>
+        <Button
+          title="Fill out lesson record"
+          onPress={() => {
+            close();
+            // Let the details panel finish closing before the next screen opens.
+            setTimeout(() => router.push({ pathname: '/instructor/lesson-record', params: { requestId } }), 300);
+          }}
+        />
+        <Button title="Add to Google Calendar" variant="secondary" onPress={() => openInGoogleCalendar(event, true)} />
+      </>
+    );
+  }
   if (event.kind !== 'open') return null;
   return (
     <Button

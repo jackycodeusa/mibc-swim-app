@@ -25,6 +25,9 @@
 create extension if not exists pgcrypto with schema extensions;
 create extension if not exists btree_gist with schema extensions;
 
+drop table if exists public.calendar_sync cascade;
+drop table if exists public.lesson_records cascade;
+drop table if exists public.app_settings cascade;
 drop table if exists public.requests cascade;
 drop table if exists public.slots cascade;
 drop table if exists public.swimmers cascade;
@@ -114,6 +117,8 @@ create table public.requests (
   denial_reason text,
   decided_by uuid,
   paid_at timestamptz,
+  payment_ref text,     -- Stripe Checkout session id, or 'sample' / 'manager'
+  amount_cents int check (amount_cents >= 0),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   -- DENIAL RULE: a denied request always carries a reason for the family.
@@ -145,6 +150,56 @@ create table public.profiles (
   check (role <> 'family' or family_id is not null),
   check (role <> 'instructor' or instructor_id is not null)
 );
+
+-- Club-wide settings (one row).
+--   payments_mode: 'sample'      = the Pay button books the lesson, no money moves
+--                  'stripe-test' = families pay on Stripe Checkout in test mode
+--                  'stripe-live' = real payments (only after the club approves prices)
+-- Change it in the SQL Editor:  update public.app_settings set payments_mode = 'stripe-test';
+create table public.app_settings (
+  id boolean primary key default true check (id),
+  payments_mode text not null default 'sample'
+    check (payments_mode in ('sample', 'stripe-test', 'stripe-live'))
+);
+insert into public.app_settings default values;
+
+-- After-lesson record. Replaces the paper slip: the instructor fills it in
+-- (most of it is filled in for them from the booking), then the parent signs
+-- on the instructor's phone or later in their own app. Once signed it is locked.
+create table public.lesson_records (
+  id text primary key default 'rec-' || substr(gen_random_uuid()::text, 1, 8),
+  request_id text not null references public.requests (id) on delete cascade,
+  slot_id text references public.slots (id) on delete set null,
+  swimmer_id text not null references public.swimmers (id) on delete cascade,
+  family_id text not null references public.families (id) on delete cascade,
+  instructor_id text references public.instructors (id) on delete set null,
+  lesson_at timestamp not null, -- Pacific wall-clock time of this lesson
+  length_minutes int not null check (length_minutes in (30, 60)),
+  attendance text not null default 'attended' check (attendance in ('attended', 'no-show')),
+  level_worked_on text not null
+    check (level_worked_on in ('beginner', 'intermediate', 'advanced', 'swim-team')),
+  skills text[] not null default '{}',
+  notes text not null default '',
+  filled_at timestamptz not null default now(),
+  filled_by uuid,
+  signed_name text,
+  signature_path text,  -- the drawn signature as SVG path data
+  signed_at timestamptz,
+  signed_via text check (signed_via in ('in-person', 'family-app')),
+  unique (request_id, lesson_at),
+  check (signed_at is null or (length(trim(coalesce(signed_name, ''))) > 0 and signature_path is not null))
+);
+-- What the google-sync Edge Function last sent to Google Calendar for each
+-- booking, so it only updates events that changed. Only the server reads it.
+create table public.calendar_sync (
+  request_id text primary key,
+  event_id text not null,
+  content_hash text not null,
+  synced_at timestamptz not null default now()
+);
+
+create index lesson_records_family_idx on public.lesson_records (family_id);
+create index lesson_records_instructor_idx on public.lesson_records (instructor_id);
 
 -- ---- 2. Who-am-I helpers ----------------------------------------------------
 
@@ -185,11 +240,28 @@ alter table public.swimmers enable row level security;
 alter table public.slots enable row level security;
 alter table public.requests enable row level security;
 alter table public.profiles enable row level security;
+alter table public.app_settings enable row level security;
+alter table public.lesson_records enable row level security;
+alter table public.calendar_sync enable row level security; -- no policies: server only
 
 revoke all on public.instructors, public.families, public.swimmers,
-  public.slots, public.requests, public.profiles from anon, authenticated;
+  public.slots, public.requests, public.profiles, public.app_settings,
+  public.lesson_records, public.calendar_sync from anon, authenticated;
 grant select on public.instructors, public.families, public.swimmers,
-  public.slots, public.requests, public.profiles to authenticated;
+  public.slots, public.requests, public.profiles, public.app_settings,
+  public.lesson_records to authenticated;
+
+create policy "signed in can read settings" on public.app_settings
+  for select to authenticated using (public.my_role() is not null);
+
+-- Lesson records: the family, the lesson's instructor, and managers.
+create policy "lesson records by role" on public.lesson_records
+  for select to authenticated
+  using (
+    family_id = public.my_family_id()
+    or instructor_id = public.my_instructor_id()
+    or public.my_role() = 'manager'
+  );
 
 -- Everyone signed in sees instructors and the slot calendar.
 create policy "signed in can read instructors" on public.instructors
@@ -239,6 +311,7 @@ language sql stable as $$
     'slotId', r.slot_id, 'instructorId', r.instructor_id, 'path', r.path,
     'bookingType', r.booking_type, 'lengthMinutes', r.length_minutes,
     'status', r.status, 'denialReason', r.denial_reason, 'paidAt', r.paid_at,
+    'paymentRef', r.payment_ref, 'amountCents', r.amount_cents,
     'createdAt', r.created_at, 'updatedAt', r.updated_at))
 $$;
 
@@ -402,7 +475,14 @@ begin
     raise exception 'Checkout opens after a manager approves the request (this one is %).', q.status
       using errcode = '22023';
   end if;
-  update public.requests set status = 'confirmed', paid_at = now(), updated_at = now()
+  -- With online payments on, families pay through Stripe (mark_request_paid).
+  -- A manager can still mark a lesson paid by hand (cash or check).
+  if r = 'family' and (select payments_mode from public.app_settings) <> 'sample' then
+    raise exception 'Please pay online with the Pay button to book this lesson.' using errcode = '42501';
+  end if;
+  update public.requests
+    set status = 'confirmed', paid_at = now(), updated_at = now(),
+        payment_ref = case when r = 'manager' then 'manager' else 'sample' end
     where id = p_request_id returning * into q;
   if q.slot_id is not null then
     update public.slots set status = 'confirmed' where id = q.slot_id;
@@ -504,6 +584,116 @@ language sql stable security definer set search_path = public as $$
   from public.profiles where user_id = auth.uid()
 $$;
 
+-- ---- 4b. Payments and lesson records ----------------------------------------
+
+create or replace function public.lesson_record_json(x public.lesson_records) returns jsonb
+language sql stable as $$
+  select jsonb_strip_nulls(jsonb_build_object(
+    'id', x.id, 'requestId', x.request_id, 'slotId', x.slot_id,
+    'swimmerId', x.swimmer_id, 'familyId', x.family_id, 'instructorId', x.instructor_id,
+    'lessonAt', to_char(x.lesson_at, 'YYYY-MM-DD"T"HH24:MI:SS'),
+    'lengthMinutes', x.length_minutes, 'attendance', x.attendance,
+    'levelWorkedOn', x.level_worked_on, 'skills', to_jsonb(x.skills), 'notes', x.notes,
+    'filledAt', x.filled_at, 'signedName', x.signed_name,
+    'signaturePath', x.signature_path, 'signedAt', x.signed_at, 'signedVia', x.signed_via))
+$$;
+
+-- Stripe told us the family paid (called by the stripe-webhook Edge Function
+-- with the service role key; the app can't call it). Safe to call twice.
+create or replace function public.mark_request_paid(
+  p_request_id text, p_payment_ref text, p_amount_cents int
+) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare q public.requests;
+begin
+  select * into q from public.requests where id = p_request_id for update;
+  if not found then raise exception 'Request % not found', p_request_id using errcode = 'P0002'; end if;
+  if q.status = 'confirmed' then return public.request_json(q); end if; -- webhook retry
+  if q.status <> 'approved' then
+    raise exception 'Request % is %, so it was not booked. Refund it in Stripe.', p_request_id, q.status
+      using errcode = '22023';
+  end if;
+  update public.requests
+    set status = 'confirmed', paid_at = now(), updated_at = now(),
+        payment_ref = p_payment_ref, amount_cents = p_amount_cents
+    where id = p_request_id returning * into q;
+  if q.slot_id is not null then
+    update public.slots set status = 'confirmed' where id = q.slot_id;
+  end if;
+  return public.request_json(q);
+end $$;
+
+-- Instructor (for their own lesson) or manager fills in the after-lesson
+-- record. Saving again updates it, until the parent signs.
+create or replace function public.save_lesson_record(
+  p_request_id text, p_lesson_at timestamp, p_attendance text, p_level text,
+  p_skills text[], p_notes text
+) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  r text := public.require_role('instructor', 'manager');
+  q public.requests;
+  s public.slots;
+  x public.lesson_records;
+begin
+  select * into q from public.requests where id = p_request_id;
+  if not found then raise exception 'Request % not found', p_request_id using errcode = 'P0002'; end if;
+  if r = 'instructor' and q.instructor_id is distinct from public.my_instructor_id() then
+    raise exception 'You can only fill in records for your own lessons.' using errcode = '42501';
+  end if;
+  if q.status <> 'confirmed' then
+    raise exception 'Only booked lessons get a lesson record (this one is %).', q.status using errcode = '22023';
+  end if;
+  select * into s from public.slots where id = q.slot_id;
+
+  select * into x from public.lesson_records where request_id = p_request_id and lesson_at = p_lesson_at for update;
+  if found and x.signed_at is not null then
+    raise exception 'This record is already signed, so it can''t be changed.' using errcode = '22023';
+  end if;
+
+  insert into public.lesson_records (request_id, slot_id, swimmer_id, family_id, instructor_id,
+    lesson_at, length_minutes, attendance, level_worked_on, skills, notes, filled_by)
+  values (q.id, q.slot_id, q.swimmer_id, q.family_id, coalesce(q.instructor_id, s.instructor_id),
+    p_lesson_at, q.length_minutes, p_attendance, p_level, coalesce(p_skills, '{}'),
+    coalesce(trim(p_notes), ''), auth.uid())
+  on conflict (request_id, lesson_at) do update set
+    attendance = excluded.attendance, level_worked_on = excluded.level_worked_on,
+    skills = excluded.skills, notes = excluded.notes, filled_at = now(), filled_by = auth.uid()
+  returning * into x;
+  return public.lesson_record_json(x);
+end $$;
+
+-- The parent signs the record: on the instructor's phone at the pool
+-- ('in-person', instructor or manager signed in) or in their own app
+-- ('family-app', family signed in). Signing twice returns the signed record.
+create or replace function public.sign_lesson_record(
+  p_record_id text, p_signed_name text, p_signature_path text
+) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare r text := public.require_role('family', 'instructor', 'manager'); x public.lesson_records;
+begin
+  select * into x from public.lesson_records where id = p_record_id for update;
+  if not found then raise exception 'Lesson record % not found', p_record_id using errcode = 'P0002'; end if;
+  if r = 'family' and x.family_id is distinct from public.my_family_id() then
+    raise exception 'You can only sign your own lesson records.' using errcode = '42501';
+  end if;
+  if r = 'instructor' and x.instructor_id is distinct from public.my_instructor_id() then
+    raise exception 'You can only collect signatures for your own lessons.' using errcode = '42501';
+  end if;
+  if x.signed_at is not null then return public.lesson_record_json(x); end if;
+  if length(trim(coalesce(p_signed_name, ''))) = 0 then
+    raise exception 'Type the parent''s name to sign.' using errcode = '22023';
+  end if;
+  if length(coalesce(p_signature_path, '')) < 10 then
+    raise exception 'Please sign in the box first.' using errcode = '22023';
+  end if;
+  update public.lesson_records set
+    signed_name = trim(p_signed_name), signature_path = p_signature_path, signed_at = now(),
+    signed_via = case when r = 'family' then 'family-app' else 'in-person' end
+  where id = p_record_id returning * into x;
+  return public.lesson_record_json(x);
+end $$;
+
 -- Functions are callable only when signed in. Each one checks the role itself.
 revoke execute on all functions in schema public from public, anon;
 grant execute on function
@@ -513,8 +703,13 @@ grant execute on function
   public.create_request(text, text, text, text, text, text, int),
   public.approve_request(text), public.deny_request(text, text), public.confirm_request(text),
   public.update_swimmer(text, jsonb),
+  public.save_lesson_record(text, timestamp, text, text, text[], text),
+  public.sign_lesson_record(text, text, text),
   public.create_instructor_account(text, text, text, int, text, text[], int, int)
 to authenticated;
+-- Only the Stripe webhook (service role) marks a lesson paid.
+revoke execute on function public.mark_request_paid(text, text, int) from authenticated;
+grant execute on function public.mark_request_paid(text, text, int) to service_role;
 
 -- ---- 5. Realtime ------------------------------------------------------------
 -- Phones subscribe to these tables, so a change on one phone shows up on the
@@ -522,7 +717,7 @@ to authenticated;
 do $$
 declare t text;
 begin
-  foreach t in array array['instructors', 'families', 'swimmers', 'slots', 'requests'] loop
+  foreach t in array array['instructors', 'families', 'swimmers', 'slots', 'requests', 'lesson_records'] loop
     if not exists (
       select 1 from pg_publication_tables
       where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t
