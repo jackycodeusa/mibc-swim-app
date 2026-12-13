@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Animated, { SlideInDown, ZoomIn } from 'react-native-reanimated';
 
+import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { FloatingShadow, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { formatLongDate, formatTimeRange } from './dates';
@@ -49,8 +50,10 @@ function PersonCard({ role, name, children }: { role: string; name: string; chil
   return (
     <View style={[styles.person, { borderColor: theme.backgroundSelected }]}>
       <View style={styles.personTop}>
-        <View style={[styles.avatar, { backgroundColor: theme.backgroundSelected }]}>
-          <ThemedText type="smallBold">{initials}</ThemedText>
+        <View style={[styles.avatar, { backgroundColor: theme.tintSoft }]}>
+          <ThemedText type="smallBold" style={{ color: theme.link }}>
+            {initials}
+          </ThemedText>
         </View>
         <View style={{ flex: 1 }}>
           <ThemedText type="smallBold">{name}</ThemedText>
@@ -90,7 +93,13 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
       <View style={[styles.backdrop, wide ? styles.backdropCenter : styles.backdropBottom]}>
         <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Close details" onPress={onClose} />
         {event && (
-          <ThemedView style={[styles.sheet, wide ? styles.sheetWide : styles.sheetPhone]}>
+          <Animated.View
+            entering={
+              wide
+                ? ZoomIn.duration(220).withInitialValues({ transform: [{ scale: 0.94 }] })
+                : SlideInDown.duration(280)
+            }
+            style={[styles.sheet, wide ? styles.sheetWide : styles.sheetPhone, { backgroundColor: theme.background }]}>
             <View style={[styles.colorBar, { backgroundColor: EVENT_KINDS[event.kind].color }]} />
             <ScrollView contentContainerStyle={styles.sheetContent}>
               <View style={styles.headerRow}>
@@ -98,14 +107,14 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
                   <KindBadge event={event} />
                   <ThemedText style={styles.title}>{event.title}</ThemedText>
                 </View>
-                <Pressable
+                <PressScale
                   accessibilityRole="button"
                   accessibilityLabel="Close"
                   onPress={onClose}
                   hitSlop={10}
                   style={[styles.close, { backgroundColor: theme.backgroundElement }]}>
                   <ThemedText style={styles.closeText}>×</ThemedText>
-                </Pressable>
+                </PressScale>
               </View>
 
               <View style={[styles.block, { backgroundColor: theme.backgroundElement }]}>
@@ -198,7 +207,7 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
 
               {actions && <View style={styles.actions}>{actions(event)}</View>}
             </ScrollView>
-          </ThemedView>
+          </Animated.View>
         )}
       </View>
     </Modal>
@@ -206,17 +215,17 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(31, 42, 68, 0.35)' },
   backdropCenter: { alignItems: 'center', justifyContent: 'center', padding: Spacing.four },
   backdropBottom: { justifyContent: 'flex-end' },
-  sheet: { overflow: 'hidden', maxHeight: '90%' },
-  sheetWide: { width: '100%', maxWidth: 520, borderRadius: Spacing.three },
+  sheet: { overflow: 'hidden', maxHeight: '90%', boxShadow: FloatingShadow },
+  sheetWide: { width: '100%', maxWidth: 520, borderRadius: Radius.sheet },
   sheetPhone: { width: '100%', borderTopLeftRadius: Spacing.four, borderTopRightRadius: Spacing.four },
   colorBar: { height: 6 },
   sheetContent: { padding: Spacing.four, gap: Spacing.three },
   headerRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three },
-  title: { fontSize: 22, lineHeight: 28, fontWeight: 700 },
-  close: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 24, lineHeight: 30, fontWeight: 600, letterSpacing: -0.3 },
+  close: { width: 32, height: 32, borderRadius: Radius.button, alignItems: 'center', justifyContent: 'center' },
   closeText: { fontSize: 22, lineHeight: 24 },
   badge: {
     alignSelf: 'flex-start',
@@ -229,12 +238,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  block: { borderRadius: Spacing.two, padding: Spacing.three, gap: Spacing.one },
+  block: { borderRadius: Radius.card, padding: Spacing.three, gap: Spacing.one },
   detail: { flexDirection: 'row', gap: Spacing.two },
   detailLabel: { width: 90 },
   detailValue: { flex: 1 },
   sectionTitle: { marginTop: Spacing.one },
-  person: { borderWidth: 1, borderRadius: Spacing.two, padding: Spacing.three, gap: Spacing.two },
+  person: { borderWidth: 1, borderRadius: Radius.card, padding: Spacing.three, gap: Spacing.two },
   personTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   avatar: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   actions: { gap: Spacing.two, marginTop: Spacing.one },

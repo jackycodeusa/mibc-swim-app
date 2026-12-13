@@ -1,7 +1,7 @@
 import { StyleSheet, TextInput, type TextInputProps } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { font, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 /** Labelled text box used on the manager screens. */
@@ -14,7 +14,7 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
         {...props}
         accessibilityLabel={label}
         placeholderTextColor={theme.textSecondary}
-        style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }, props.style]}
+        style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }, props.style]}
       />
     </>
   );
@@ -32,10 +32,10 @@ export function ErrorText({ children }: { children?: string }) {
 const styles = StyleSheet.create({
   input: {
     borderWidth: 1,
-    borderRadius: Spacing.two,
+    borderRadius: Radius.input,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
-    fontSize: 16,
+    fontSize: 16, ...font(500),
   },
-  error: { color: '#D93025' },
+  error: { color: '#B4483C' },
 });

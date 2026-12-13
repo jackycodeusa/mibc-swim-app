@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
 import { useState, type ComponentProps } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 
 import { Button, Screen, Section } from '@/components/basics';
+import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { font, Radius, Spacing, TintText } from '@/constants/theme';
 import { getSwimmers, updateSwimmer } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { useSession } from '@/features/auth/session';
@@ -41,7 +42,7 @@ function check(form: Form): Errors {
   const errors: Errors = {};
   if (!form.name.trim()) errors.name = "Enter your student's name.";
   if (form.pronounChoice === 'other' && !form.otherPronouns.trim()) {
-    errors.otherPronouns = 'Type your student\'s pronouns, or pick one from the list.';
+    errors.otherPronouns = "Type your student's pronouns, or pick one from the list.";
   }
   const age = Number(form.age);
   if (!/^\d+$/.test(form.age.trim()) || age < 1 || age > 99) errors.age = 'Enter an age from 1 to 99.';
@@ -103,7 +104,10 @@ function StudentForm({ swimmer }: { swimmer: Swimmer }) {
     }
   }
 
-  const inputStyle = [styles.input, { color: theme.text, borderColor: theme.backgroundSelected }];
+  const inputStyle = [
+    styles.input,
+    { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background },
+  ];
   const field = (key: TextField, title: string, props: Partial<ComponentProps<typeof TextInput>>) => (
     <Section title={title}>
       <TextInput
@@ -129,7 +133,7 @@ function StudentForm({ swimmer }: { swimmer: Swimmer }) {
       </ThemedText>
       {field('name', 'Name', { placeholder: 'First and last name', autoCapitalize: 'words' })}
       <Section title="Pronouns (optional)">
-        <Pressable
+        <PressScale
           accessibilityRole="button"
           accessibilityLabel="Pronouns"
           accessibilityState={{ expanded: pronounsOpen }}
@@ -139,16 +143,17 @@ function StudentForm({ swimmer }: { swimmer: Swimmer }) {
             {form.pronounChoice === 'other' ? 'Other' : form.pronounChoice || 'Choose pronouns'}
           </ThemedText>
           <ThemedText themeColor="textSecondary">{pronounsOpen ? '▲' : '▼'}</ThemedText>
-        </Pressable>
+        </PressScale>
         {pronounsOpen && (
           <View style={[styles.options, { borderColor: theme.backgroundSelected }]}>
             {[...PRONOUN_OPTIONS, 'other' as const].map((option) => {
               const selected = form.pronounChoice === option;
               return (
-                <Pressable
+                <PressScale
                   key={option}
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
+                  scaleTo={0.99}
                   onPress={() => choosePronouns(option)}
                   style={({ pressed }) => [
                     styles.option,
@@ -157,7 +162,7 @@ function StudentForm({ swimmer }: { swimmer: Swimmer }) {
                   ]}>
                   <ThemedText>{option === 'other' ? 'Other' : option}</ThemedText>
                   {selected && <ThemedText style={styles.check}>✓</ThemedText>}
-                </Pressable>
+                </PressScale>
               );
             })}
           </View>
@@ -185,10 +190,11 @@ function StudentForm({ swimmer }: { swimmer: Swimmer }) {
 const styles = StyleSheet.create({
   input: {
     borderWidth: 1,
-    borderRadius: Spacing.two,
+    borderRadius: Radius.input,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two + Spacing.one,
     fontSize: 16,
+    ...font(500),
   },
   multiline: { minHeight: 110, textAlignVertical: 'top' },
   dropdown: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
@@ -200,6 +206,6 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two + Spacing.one,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  check: { color: '#208AEF' },
-  error: { color: '#D93025' },
+  check: { color: TintText },
+  error: { color: '#B4483C' },
 });

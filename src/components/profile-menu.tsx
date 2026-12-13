@@ -1,14 +1,16 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import Animated, { FadeInUp } from 'react-native-reanimated';
 
+import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { FloatingShadow, Radius, Spacing, Tint, TintText } from '@/constants/theme';
 import { signOut, useSession } from '@/features/auth/session';
 import { useTheme } from '@/hooks/use-theme';
 
-const BLUE = '#208AEF';
+const BLUE = Tint;
+const LINK = TintText;
 const ROLE_LABEL = { family: 'Family', instructor: 'Instructor', manager: 'Manager' } as const;
 
 /** Small person icon drawn with plain views, so it looks the same on iPhone and web. */
@@ -38,18 +40,20 @@ export function ProfileMenu() {
 
   return (
     <>
-      <Pressable
+      <PressScale
         accessibilityRole="button"
         accessibilityLabel="Account menu"
         onPress={() => setOpen(true)}
         hitSlop={8}
         style={styles.iconButton}>
         <PersonIcon />
-      </Pressable>
+      </PressScale>
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={styles.backdrop} accessibilityLabel="Close menu" onPress={() => setOpen(false)}>
-          <ThemedView style={[styles.menu, { borderColor: theme.backgroundSelected }]}>
+          <Animated.View
+            entering={FadeInUp.duration(180)}
+            style={[styles.menu, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
             <View style={styles.menuHeader}>
               <ThemedText type="smallBold">{session.displayName}</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
@@ -57,13 +61,10 @@ export function ProfileMenu() {
               </ThemedText>
             </View>
             {session.role === 'family' && (
-              <MenuItem
-                label="Edit student's details"
-                onPress={() => go(() => router.push('/family/student'))}
-              />
+              <MenuItem label="Edit student's details" onPress={() => go(() => router.push('/family/student'))} />
             )}
             <MenuItem label="Sign out" onPress={() => go(signOut)} danger />
-          </ThemedView>
+          </Animated.View>
         </Pressable>
       </Modal>
     </>
@@ -73,7 +74,7 @@ export function ProfileMenu() {
 function MenuItem({ label, onPress, danger }: { label: string; onPress: () => void; danger?: boolean }) {
   const theme = useTheme();
   return (
-    <Pressable
+    <PressScale
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => [
@@ -81,8 +82,8 @@ function MenuItem({ label, onPress, danger }: { label: string; onPress: () => vo
         { borderTopColor: theme.backgroundSelected },
         pressed && { backgroundColor: theme.backgroundElement },
       ]}>
-      <ThemedText style={{ color: danger ? '#D93025' : BLUE }}>{label}</ThemedText>
-    </Pressable>
+      <ThemedText style={{ color: danger ? '#B4483C' : LINK }}>{label}</ThemedText>
+    </PressScale>
   );
 }
 
@@ -93,6 +94,8 @@ const styles = StyleSheet.create({
     height: 32,
     borderRadius: 16,
     backgroundColor: BLUE,
+    borderWidth: 1.5,
+    borderColor: '#ffffff',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
@@ -100,12 +103,13 @@ const styles = StyleSheet.create({
   // Head plus shoulders is 20px tall, centered in the 32px bubble.
   head: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#ffffff' },
   body: { width: 18, height: 8, borderTopLeftRadius: 9, borderTopRightRadius: 9, backgroundColor: '#ffffff' },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.25)', alignItems: 'flex-end' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(31, 42, 68, 0.25)', alignItems: 'flex-end' },
   menu: {
     marginTop: 96,
     marginRight: Spacing.three,
-    width: 240,
-    borderRadius: Spacing.three,
+    width: 260,
+    borderRadius: Radius.card,
+    boxShadow: FloatingShadow,
     borderWidth: 1,
     overflow: 'hidden',
   },

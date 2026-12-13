@@ -3,7 +3,7 @@ import { StyleSheet, TextInput } from 'react-native';
 
 import { Button } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { font, Radius, Spacing } from '@/constants/theme';
 import { approveRequest, denyRequest } from '@/data/api';
 import { useTheme } from '@/hooks/use-theme';
 import type { CalendarEvent } from '@/features/calendar/events';
@@ -50,7 +50,7 @@ export function ManagerCalendarActions({ event }: { event: CalendarEvent }) {
         placeholder="e.g. The coach is full that week"
         placeholderTextColor={theme.textSecondary}
         multiline
-        style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
+        style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}
       />
       <Button
         title={busy ? 'Denying…' : 'Deny request'}
@@ -70,6 +70,6 @@ export function ManagerCalendarActions({ event }: { event: CalendarEvent }) {
 }
 
 const styles = StyleSheet.create({
-  input: { borderWidth: 1, borderRadius: Spacing.two, padding: Spacing.two, minHeight: 64, fontSize: 16 },
-  error: { color: '#D93025' },
+  input: { borderWidth: 1, borderRadius: Radius.input, padding: Spacing.two, minHeight: 64, fontSize: 16, ...font(500) },
+  error: { color: '#B4483C' },
 });
