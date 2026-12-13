@@ -36,14 +36,19 @@ Cash or check: the database already lets a manager mark an approved lesson
 paid (`confirmRequest` while signed in as a manager). A button for it on the
 manager screen can come later.
 
-### Lesson record and signature (replaces the paper slip)
+### Lesson record, signature and voucher (replaces the paper slip)
 
-1. After the lesson, the instructor opens the booked lesson on their calendar and taps **Fill out lesson record**.
-2. Date, swimmer, length and level are already filled in from the booking, and last lesson's skills are already ticked. Usually the instructor just taps a skill or two and adds a note.
-3. **Save and get signature**, then either:
-   - hand the phone to the parent, who signs with a finger and taps **Sign and confirm**, or
-   - tap **Send it to their app to sign later**. The parent sees it under **Lessons to sign** on their home screen.
-4. A signed record is locked. It shows the drawn signature, the parent's name, when, and whether it was signed at the pool or in the app.
+No codes or PINs to remember. It works like the slip: a signature, then the coach turns it in.
+
+1. After the lesson, the instructor opens the booked lesson on their calendar and taps **Fill out lesson record**. Date, swimmer, length and level are filled in from the booking, and last lesson's skills are already ticked.
+2. **Save and get signature** shows a **QR code**. The parent points their phone camera at it, it opens their own signed-in app (they log in first if needed), and they sign there. The coach's screen updates by itself. This is the strongest proof: the signature comes from the parent's own account.
+3. **No phone with them?** The parent signs with a finger on the coach's phone instead. Their app then shows it under **Signed at the pool** for 7 days with a **Not me** button. If they tap it, the record is marked *Reported*, taken off the coach's voucher, and shown to the manager.
+4. Or tap **They'll sign later in their app**: it shows under **Lessons to sign** on the parent's home screen.
+5. A signed record is locked. It keeps the drawn signature, the name, when, and whose phone it was signed on.
+6. **Voucher:** each signed lesson lands on the coach's **Voucher** tab. At the end of the pay period the coach taps **Turn in N lessons**. Unsigned and reported lessons can't be turned in.
+7. **Manager, Records tab:** turned-in vouchers with **Approve** and **Download for billing** (an Excel file listing every lesson, who signed and on whose phone). Below that: lessons **not signed after 48 hours** and lessons **reported by parents**.
+
+Not built yet: an automatic evening reminder to parents who haven't signed. It needs an email or push notification service.
 
 ### Google Calendar
 

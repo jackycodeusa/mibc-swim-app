@@ -77,12 +77,13 @@ Full guide and one-time setup: [payments-and-google.md](payments-and-google.md).
 | --- | --- | --- |
 | **Pay and book**: one-screen summary, Stripe Checkout (card, Apple Pay, Google Pay) in test mode, sample checkout until keys are added | `src/app/family/checkout.tsx`, `src/features/payments/`, `supabase/functions/create-checkout/`, `supabase/functions/stripe-webhook/` | In review |
 | **Lesson record + signature** instead of the paper slip: auto-filled form, parent signs on the instructor's phone or later in their app, locked once signed | `src/app/instructor/lesson-record.tsx`, `src/app/family/sign-lesson.tsx`, `src/features/lesson-records/`, `lesson_records` table | In review |
+| **Verification and vouchers**: QR code so the parent signs in their own app, *Not me* report for signatures on the coach's phone, coach **Turn in** voucher, manager **Approve** + **Download for billing**, 48-hour unsigned list | `src/features/lesson-records/qr-code.tsx`, `src/features/vouchers/`, `vouchers` table | In review |
 | **Google Calendar**: "Add to Google Calendar" on booked lessons, plus automatic detailed events on the club calendar | `src/features/google/calendar-link.ts`, `supabase/functions/google-sync/` | In review |
 | **Excel**: manager's *Download Excel*, plus an automatic Google Sheet with the same tabs | `src/features/records/`, `supabase/functions/_shared/records.ts` | In review |
 
 **What you can use from this:**
 
-- **Everyone:** new data functions `startCheckout()`, `getSettings()`, `getLessonRecords()`, `saveLessonRecord()`, `signLessonRecord()`, `getFamilies()` and `syncGoogle()`. New types `LessonRecord` and `LESSON_SKILLS` in `src/types/booking.ts`.
+- **Everyone:** new data functions `startCheckout()`, `getSettings()`, `getLessonRecords()`, `saveLessonRecord()`, `signLessonRecord()`, `disputeLessonRecord()`, `getVouchers()`, `turnInVoucher()`, `approveVoucher()`, `getFamilies()` and `syncGoogle()`. New types `LessonRecord` and `LESSON_SKILLS` in `src/types/booking.ts`.
 - **Calendar actions:** `actions` on `<EventCalendar>` now also gets a `close()` function. Call it before opening another screen so the details panel doesn't stay on top.
 - **Family teammate:** an approved request shows **Pay and book**; unsigned lesson records show under **Lessons to sign**.
-- **Instructor teammate:** booked lessons have **Fill out lesson record** and **Add to Google Calendar**.
+- **Instructor teammate:** booked lessons have **Fill out lesson record** and **Add to Google Calendar**; the new **Voucher** tab holds signed lessons to turn in.

@@ -6,7 +6,7 @@
  * behave the same on both: no overlapping slots, one live request per slot,
  * a reason for every denial, and checkout only after approval.
  */
-import type { LessonRecord, Request, RequestStatus, Role, Slot } from '@/types/booking';
+import type { LessonRecord, Request, RequestStatus, Role, Slot, Voucher } from '@/types/booking';
 
 import type { DataBackend, SignedInAccount } from '../api-types';
 import {
@@ -28,6 +28,7 @@ function freshData() {
     slots: structuredClone(sampleSlots),
     requests: structuredClone(sampleRequests),
     lessonRecords: [] as LessonRecord[],
+    vouchers: [] as Voucher[],
   };
 }
 
@@ -348,6 +349,60 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       });
       notify();
       return reply(x);
+    },
+
+    async disputeLessonRecord(recordId, reason) {
+      const who = requireRole('family');
+      const x = db.lessonRecords.find((y) => y.id === recordId && y.familyId === who.accountId);
+      if (!x) throw new Error(`Lesson record ${recordId} not found`);
+      if (x.disputedAt) return reply(x);
+      if (x.signedVia !== 'in-person') throw new Error('Only a signature made on the coach’s phone can be reported.');
+      x.disputedAt = now();
+      x.disputeReason = reason.trim() || undefined;
+      const v = db.vouchers.find((y) => y.id === x.voucherId);
+      if (v && v.status !== 'approved') {
+        v.recordIds = v.recordIds.filter((id) => id !== x.id);
+        x.voucherId = undefined;
+      }
+      notify();
+      return reply(x);
+    },
+
+    async getVouchers(filter) {
+      return reply(
+        db.vouchers
+          .filter((v) => !filter.instructorId || v.instructorId === filter.instructorId)
+          .sort((a, b) => b.turnedInAt.localeCompare(a.turnedInAt)),
+      );
+    },
+
+    async turnInVoucher() {
+      const who = requireRole('instructor');
+      const ready = db.lessonRecords.filter(
+        (x) => x.instructorId === who.accountId && x.signedAt && !x.disputedAt && !x.voucherId,
+      );
+      if (ready.length === 0) throw new Error('There are no signed lessons to turn in yet.');
+      const v: Voucher = {
+        id: newId('vch'),
+        instructorId: who.accountId,
+        recordIds: ready.sort((a, b) => a.lessonAt.localeCompare(b.lessonAt)).map((x) => x.id),
+        turnedInAt: now(),
+        status: 'turned-in',
+      };
+      ready.forEach((x) => (x.voucherId = v.id));
+      db.vouchers.push(v);
+      notify();
+      return reply(v);
+    },
+
+    async approveVoucher(voucherId) {
+      requireRole('manager');
+      const v = db.vouchers.find((y) => y.id === voucherId);
+      if (!v) throw new Error(`Voucher ${voucherId} not found`);
+      v.status = 'approved';
+      v.approvedAt ??= now();
+      notify();
+      return reply(v);
     },
 
     syncGoogle: async () =>

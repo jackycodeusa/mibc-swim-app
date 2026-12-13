@@ -35,6 +35,7 @@ import { useCalendarEvents } from '@/features/calendar/use-calendar-events';
 import { ManagerCalendarActions } from '@/features/manager/calendar-actions';
 import { ErrorText, Field } from '@/features/manager/field';
 import { RecordsCard } from '@/features/records/records-card';
+import { ManagerVouchers } from '@/features/vouchers/manager-vouchers';
 import { CardGrid, InstructorCard } from '@/features/manager/instructor-card';
 import { useTheme } from '@/hooks/use-theme';
 import type { Instructor, Request } from '@/types/booking';
@@ -160,7 +161,14 @@ export default function ManagerHome() {
           />
         )}
 
-        {tab === 'records' && <RecordsCard />}
+        {tab === 'records' && (
+          <View style={styles.records}>
+            <ManagerVouchers />
+            <Section title="All records">
+              <RecordsCard />
+            </Section>
+          </View>
+        )}
 
         {tab === 'settings' && (
           <>
@@ -270,6 +278,7 @@ function PendingRow({
 }
 
 const styles = StyleSheet.create({
+  records: { gap: Spacing.four },
   item: { gap: Spacing.one, paddingTop: Spacing.two + Spacing.one },
   actions: { flexDirection: 'row', gap: Spacing.two, justifyContent: 'flex-end', marginTop: Spacing.two },
   decided: { marginTop: Spacing.four },

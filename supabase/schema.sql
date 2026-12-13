@@ -27,6 +27,7 @@ create extension if not exists btree_gist with schema extensions;
 
 drop table if exists public.calendar_sync cascade;
 drop table if exists public.lesson_records cascade;
+drop table if exists public.vouchers cascade;
 drop table if exists public.app_settings cascade;
 drop table if exists public.requests cascade;
 drop table if exists public.slots cascade;
@@ -163,6 +164,16 @@ create table public.app_settings (
 );
 insert into public.app_settings default values;
 
+-- A coach's turn-in for a pay period (replaces handing in the signed slips).
+create table public.vouchers (
+  id text primary key default 'vch-' || substr(gen_random_uuid()::text, 1, 8),
+  instructor_id text not null references public.instructors (id) on delete cascade,
+  turned_in_at timestamptz not null default now(),
+  status text not null default 'turned-in' check (status in ('turned-in', 'approved')),
+  approved_at timestamptz,
+  approved_by uuid
+);
+
 -- After-lesson record. Replaces the paper slip: the instructor fills it in
 -- (most of it is filled in for them from the booking), then the parent signs
 -- on the instructor's phone or later in their own app. Once signed it is locked.
@@ -186,6 +197,10 @@ create table public.lesson_records (
   signature_path text,  -- the drawn signature as SVG path data
   signed_at timestamptz,
   signed_via text check (signed_via in ('in-person', 'family-app')),
+  -- The parent tapped "Not me" on a signature made on the coach's phone.
+  disputed_at timestamptz,
+  dispute_reason text,
+  voucher_id text references public.vouchers (id) on delete set null,
   unique (request_id, lesson_at),
   check (signed_at is null or (length(trim(coalesce(signed_name, ''))) > 0 and signature_path is not null))
 );
@@ -242,14 +257,19 @@ alter table public.requests enable row level security;
 alter table public.profiles enable row level security;
 alter table public.app_settings enable row level security;
 alter table public.lesson_records enable row level security;
+alter table public.vouchers enable row level security;
 alter table public.calendar_sync enable row level security; -- no policies: server only
 
 revoke all on public.instructors, public.families, public.swimmers,
   public.slots, public.requests, public.profiles, public.app_settings,
-  public.lesson_records, public.calendar_sync from anon, authenticated;
+  public.lesson_records, public.calendar_sync, public.vouchers from anon, authenticated;
 grant select on public.instructors, public.families, public.swimmers,
   public.slots, public.requests, public.profiles, public.app_settings,
-  public.lesson_records to authenticated;
+  public.lesson_records, public.vouchers to authenticated;
+
+create policy "vouchers by role" on public.vouchers
+  for select to authenticated
+  using (instructor_id = public.my_instructor_id() or public.my_role() = 'manager');
 
 create policy "signed in can read settings" on public.app_settings
   for select to authenticated using (public.my_role() is not null);
@@ -595,7 +615,8 @@ language sql stable as $$
     'lengthMinutes', x.length_minutes, 'attendance', x.attendance,
     'levelWorkedOn', x.level_worked_on, 'skills', to_jsonb(x.skills), 'notes', x.notes,
     'filledAt', x.filled_at, 'signedName', x.signed_name,
-    'signaturePath', x.signature_path, 'signedAt', x.signed_at, 'signedVia', x.signed_via))
+    'signaturePath', x.signature_path, 'signedAt', x.signed_at, 'signedVia', x.signed_via,
+    'disputedAt', x.disputed_at, 'disputeReason', x.dispute_reason, 'voucherId', x.voucher_id))
 $$;
 
 -- Stripe told us the family paid (called by the stripe-webhook Edge Function
@@ -694,6 +715,70 @@ begin
   return public.lesson_record_json(x);
 end $$;
 
+-- The parent says a signature made on the coach's phone wasn't them. The
+-- lesson comes off the coach's voucher (unless already approved) and a
+-- manager follows up.
+create or replace function public.dispute_lesson_record(p_record_id text, p_reason text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare x public.lesson_records;
+begin
+  perform public.require_role('family');
+  select * into x from public.lesson_records where id = p_record_id for update;
+  if not found or x.family_id is distinct from public.my_family_id() then
+    raise exception 'Lesson record % not found', p_record_id using errcode = 'P0002';
+  end if;
+  if x.disputed_at is not null then return public.lesson_record_json(x); end if;
+  if x.signed_via is distinct from 'in-person' then
+    raise exception 'Only a signature made on the coach''s phone can be reported.' using errcode = '22023';
+  end if;
+  update public.lesson_records set
+    disputed_at = now(), dispute_reason = nullif(trim(coalesce(p_reason, '')), ''),
+    voucher_id = case when exists (select 1 from public.vouchers v where v.id = x.voucher_id and v.status = 'approved')
+                      then voucher_id else null end
+  where id = p_record_id returning * into x;
+  return public.lesson_record_json(x);
+end $$;
+
+create or replace function public.voucher_json(v public.vouchers) returns jsonb
+language sql stable as $$
+  select jsonb_strip_nulls(jsonb_build_object(
+    'id', v.id, 'instructorId', v.instructor_id, 'turnedInAt', v.turned_in_at,
+    'status', v.status, 'approvedAt', v.approved_at,
+    'recordIds', coalesce((select jsonb_agg(x.id order by x.lesson_at)
+                           from public.lesson_records x where x.voucher_id = v.id), '[]'::jsonb)))
+$$;
+
+-- Coach turns in every signed, undisputed lesson not turned in yet.
+create or replace function public.turn_in_voucher() returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare me text; v public.vouchers;
+begin
+  perform public.require_role('instructor');
+  me := public.my_instructor_id();
+  if not exists (
+    select 1 from public.lesson_records
+    where instructor_id = me and signed_at is not null and disputed_at is null and voucher_id is null
+  ) then
+    raise exception 'There are no signed lessons to turn in yet.' using errcode = '22023';
+  end if;
+  insert into public.vouchers (instructor_id) values (me) returning * into v;
+  update public.lesson_records set voucher_id = v.id
+    where instructor_id = me and signed_at is not null and disputed_at is null and voucher_id is null;
+  return public.voucher_json(v);
+end $$;
+
+-- Manager approves a turned-in voucher for billing.
+create or replace function public.approve_voucher(p_voucher_id text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v public.vouchers;
+begin
+  perform public.require_role('manager');
+  update public.vouchers set status = 'approved', approved_at = coalesce(approved_at, now()), approved_by = auth.uid()
+    where id = p_voucher_id returning * into v;
+  if not found then raise exception 'Voucher % not found', p_voucher_id using errcode = 'P0002'; end if;
+  return public.voucher_json(v);
+end $$;
+
 -- Functions are callable only when signed in. Each one checks the role itself.
 revoke execute on all functions in schema public from public, anon;
 grant execute on function
@@ -705,6 +790,8 @@ grant execute on function
   public.update_swimmer(text, jsonb),
   public.save_lesson_record(text, timestamp, text, text, text[], text),
   public.sign_lesson_record(text, text, text),
+  public.dispute_lesson_record(text, text),
+  public.turn_in_voucher(), public.approve_voucher(text),
   public.create_instructor_account(text, text, text, int, text, text[], int, int)
 to authenticated;
 -- Only the Stripe webhook (service role) marks a lesson paid.
@@ -717,7 +804,7 @@ grant execute on function public.mark_request_paid(text, text, int) to service_r
 do $$
 declare t text;
 begin
-  foreach t in array array['instructors', 'families', 'swimmers', 'slots', 'requests', 'lesson_records'] loop
+  foreach t in array array['instructors', 'families', 'swimmers', 'slots', 'requests', 'lesson_records', 'vouchers'] loop
     if not exists (
       select 1 from pg_publication_tables
       where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t

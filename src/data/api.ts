@@ -11,7 +11,7 @@
  * Both enforce the same rules: role checks, no overlapping slots, one live
  * request per slot, a reason for every denial, checkout only after approval.
  */
-import type { Family, Instructor, LessonRecord, Request, Slot, Swimmer } from '@/types/booking';
+import type { Family, Instructor, LessonRecord, Request, Slot, Swimmer, Voucher } from '@/types/booking';
 
 import type {
   AppSettings,
@@ -223,6 +223,30 @@ export function saveLessonRecord(input: NewLessonRecord): Promise<LessonRecord> 
 /** The parent signs a lesson record, on the instructor's phone or in their own app. */
 export function signLessonRecord(recordId: string, signature: LessonSignature): Promise<LessonRecord> {
   return once('signLessonRecord', [recordId], () => backend.signLessonRecord(recordId, signature));
+}
+
+/**
+ * The parent says a signature made on the coach's phone wasn't them. The
+ * lesson leaves the coach's voucher until a manager sorts it out.
+ */
+export function disputeLessonRecord(recordId: string, reason: string): Promise<LessonRecord> {
+  return once('disputeLessonRecord', [recordId], () => backend.disputeLessonRecord(recordId, reason));
+}
+
+// ---- vouchers (turn-in for pay) ------------------------------------------------
+
+export function getVouchers(filter: { instructorId?: string } = {}): Promise<Voucher[]> {
+  return backend.getVouchers(filter);
+}
+
+/** Coach turns in every signed lesson not turned in yet. */
+export function turnInVoucher(): Promise<Voucher> {
+  return once('turnInVoucher', [], () => backend.turnInVoucher());
+}
+
+/** Manager approves a turned-in voucher for billing. */
+export function approveVoucher(voucherId: string): Promise<Voucher> {
+  return once('approveVoucher', [voucherId], () => backend.approveVoucher(voucherId));
 }
 
 // ---- Google Calendar and Google Sheet ------------------------------------------

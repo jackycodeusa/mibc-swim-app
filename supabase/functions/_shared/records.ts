@@ -76,6 +76,9 @@ export interface RecordSources {
     signedName?: string;
     signedAt?: string;
     signedVia?: string;
+    disputedAt?: string;
+    disputeReason?: string;
+    voucherId?: string;
   }[];
 }
 
@@ -228,7 +231,9 @@ export function buildRecordTables(src: RecordSources): RecordTable[] {
       x.notes,
       x.signedName ?? 'Waiting for signature',
       pacificDate(x.signedAt),
-      x.signedVia === 'in-person' ? 'In person at the pool' : x.signedVia === 'family-app' ? 'In the family app' : '',
+      x.signedVia === 'in-person' ? "On the coach's phone" : x.signedVia === 'family-app' ? "Parent's own phone" : '',
+      x.disputedAt ? `Yes${x.disputeReason ? `: ${x.disputeReason}` : ''}` : '',
+      x.voucherId ?? '',
       x.id,
     ]);
 
@@ -285,9 +290,9 @@ export function buildRecordTables(src: RecordSources): RecordTable[] {
     },
     {
       name: 'Lesson records',
-      header: ['Lesson date', 'Time', 'Swimmer', 'Instructor', 'Attendance', 'Level worked on', 'Skills', 'Notes', 'Signed by', 'Signed on', 'Signed how', 'Record ID'],
+      header: ['Lesson date', 'Time', 'Swimmer', 'Instructor', 'Attendance', 'Level worked on', 'Skills', 'Notes', 'Signed by', 'Signed on', 'Signed how', 'Reported by parent', 'Voucher', 'Record ID'],
       rows: records,
-      widths: [13, 9, 18, 20, 11, 15, 40, 40, 22, 13, 22, 13],
+      widths: [13, 9, 18, 20, 11, 15, 40, 40, 22, 13, 20, 24, 13, 13],
     },
     {
       name: 'Families',

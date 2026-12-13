@@ -180,6 +180,25 @@ export interface LessonRecord {
   signaturePath?: string;
   signedAt?: ISODateTime;
   signedVia?: SignedVia;
+  /** Set when the parent tapped "Not me" on a signature made on the coach's phone. */
+  disputedAt?: ISODateTime;
+  disputeReason?: string;
+  /** The voucher (pay period turn-in) this lesson was turned in on. */
+  voucherId?: string;
+}
+
+/**
+ * The coach's turn-in for a pay period, replacing the stack of signed slips.
+ * Holds the signed, undisputed lessons the coach turned in. A manager approves
+ * it and sends it to billing.
+ */
+export interface Voucher {
+  id: string;
+  instructorId: string;
+  recordIds: string[];
+  turnedInAt: ISODateTime;
+  status: 'turned-in' | 'approved';
+  approvedAt?: ISODateTime;
 }
 
 /** Skills an instructor can tick on the lesson record. */

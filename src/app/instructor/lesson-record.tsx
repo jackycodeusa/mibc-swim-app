@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
-import { Button, Card, PageHeader, Screen, Section } from '@/components/basics';
+import { Button, Card, Disclosure, PageHeader, Screen, Section } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { getFamily, getInstructors, getLessonRecords, getRequests, getSlots, getSwimmers, saveLessonRecord } from '@/data/api';
@@ -12,8 +12,10 @@ import { formatLongDate, formatShortTime } from '@/features/calendar/dates';
 import { EVENT_KINDS, LEVEL_LABEL } from '@/features/calendar/events';
 import { Chips } from '@/features/lesson-records/chips';
 import { defaultLessonDate, lessonDates } from '@/features/lesson-records/occurrences';
+import { QrCode } from '@/features/lesson-records/qr-code';
 import { RecordSummary } from '@/features/lesson-records/record-summary';
 import { SignForm } from '@/features/lesson-records/sign-form';
+import { signLink } from '@/features/lesson-records/sign-link';
 import { useTheme } from '@/hooks/use-theme';
 import { LESSON_SKILLS, type Attendance, type LessonRecord, type Request, type SwimLevel, type Swimmer } from '@/types/booking';
 
@@ -177,15 +179,28 @@ function RecordForDate({
           <RecordSummary record={record} swimmerName={swimmer.name} instructorName={instructorName} />
           <Button title="Edit" variant="secondary" onPress={() => setStep('fill')} />
         </Card>
-        <Section title="Parent signs here" hint="Hand your phone to the parent.">
-          <SignForm recordId={record.id} defaultName={guardianName ?? ''} statement={statement} />
+
+        <Section title="Parent signs on their phone" hint="They point their phone camera at this code and sign in their own app.">
+          <Card>
+            <View style={styles.qr}>
+              <QrCode value={signLink(record.id)} />
+              <ThemedText type="small" themeColor="textSecondary" style={styles.center}>
+                Waiting for {guardianName ?? 'the parent'} to sign… This page updates by itself.
+              </ThemedText>
+            </View>
+          </Card>
         </Section>
-        <View style={styles.or}>
-          <ThemedText type="small" themeColor="textSecondary">
-            Parent not here?
-          </ThemedText>
-          <Button title="Send it to their app to sign later" variant="secondary" onPress={() => setStep('sent')} />
-        </View>
+
+        <Disclosure title="No phone with them? Sign on this phone instead">
+          <View style={styles.or}>
+            <ThemedText type="small" themeColor="textSecondary">
+              The parent will see this signature in their app and can tap “Not me” if it wasn’t them.
+            </ThemedText>
+            <SignForm recordId={record.id} defaultName={guardianName ?? ''} statement={statement} />
+          </View>
+        </Disclosure>
+
+        <Button title="They’ll sign later in their app" variant="secondary" onPress={() => setStep('sent')} />
       </>
     );
   }
@@ -243,4 +258,6 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
   },
   or: { gap: Spacing.two },
+  qr: { alignItems: 'center', gap: Spacing.two },
+  center: { textAlign: 'center' },
 });

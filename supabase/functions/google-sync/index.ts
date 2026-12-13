@@ -173,6 +173,9 @@ async function load(admin: SupabaseClient): Promise<RecordSources> {
       signedName: opt(r.signed_name),
       signedAt: opt(r.signed_at),
       signedVia: opt(r.signed_via),
+      disputedAt: opt(r.disputed_at),
+      disputeReason: opt(r.dispute_reason),
+      voucherId: opt(r.voucher_id),
     })),
   };
 }

@@ -8,7 +8,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-import type { Family, Instructor, LessonRecord, Request, Slot, Swimmer } from '@/types/booking';
+import type { Family, Instructor, LessonRecord, Request, Slot, Swimmer, Voucher } from '@/types/booking';
 
 import type { AppSettings, DataBackend, GoogleSyncResult, SignedInAccount } from '../api-types';
 
@@ -118,6 +118,20 @@ function toLessonRecord(r: Row): LessonRecord {
     signaturePath: opt(r.signature_path),
     signedAt: opt(r.signed_at),
     signedVia: opt(r.signed_via),
+    disputedAt: opt(r.disputed_at),
+    disputeReason: opt(r.dispute_reason),
+    voucherId: opt(r.voucher_id),
+  };
+}
+
+function toVoucher(r: Row): Voucher {
+  return {
+    id: r.id,
+    instructorId: r.instructor_id,
+    recordIds: (r.lesson_records ?? []).map((x: Row) => x.id),
+    turnedInAt: r.turned_in_at,
+    status: r.status,
+    approvedAt: opt(r.approved_at),
   };
 }
 
@@ -198,7 +212,7 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
   function listenForChanges() {
     supabase.removeAllChannels();
     const channel = supabase.channel('booking-changes');
-    for (const table of ['instructors', 'families', 'swimmers', 'slots', 'requests', 'lesson_records']) {
+    for (const table of ['instructors', 'families', 'swimmers', 'slots', 'requests', 'lesson_records', 'vouchers']) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table }, notifySoon);
     }
     channel.subscribe();
@@ -365,6 +379,18 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
         p_signed_name: signature.name,
         p_signature_path: signature.path,
       }),
+
+    disputeLessonRecord: (recordId, reason) =>
+      rpc<LessonRecord>('dispute_lesson_record', { p_record_id: recordId, p_reason: reason }),
+
+    async getVouchers(filter) {
+      let q = supabase.from('vouchers').select('*, lesson_records(id)').order('turned_in_at', { ascending: false });
+      if (filter.instructorId) q = q.eq('instructor_id', filter.instructorId);
+      return check(await q).map(toVoucher);
+    },
+
+    turnInVoucher: () => rpc<Voucher>('turn_in_voucher'),
+    approveVoucher: (voucherId) => rpc<Voucher>('approve_voucher', { p_voucher_id: voucherId }),
 
     syncGoogle: () => runGoogleSync(),
 

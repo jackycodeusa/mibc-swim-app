@@ -9,6 +9,7 @@ import type {
   Instructor,
   LessonLength,
   LessonRecord,
+  Voucher,
   Recurrence,
   Request,
   RequestStatus,
@@ -151,6 +152,11 @@ export interface DataBackend {
   getLessonRecords(filter: LessonRecordFilter): Promise<LessonRecord[]>;
   saveLessonRecord(input: NewLessonRecord): Promise<LessonRecord>;
   signLessonRecord(recordId: string, signature: LessonSignature): Promise<LessonRecord>;
+
+  disputeLessonRecord(recordId: string, reason: string): Promise<LessonRecord>;
+  getVouchers(filter: { instructorId?: string }): Promise<Voucher[]>;
+  turnInVoucher(): Promise<Voucher>;
+  approveVoucher(voucherId: string): Promise<Voucher>;
 
   /** Push bookings to the club's Google Calendar and Google Sheet (if set up). */
   syncGoogle(requestId?: string): Promise<GoogleSyncResult>;
