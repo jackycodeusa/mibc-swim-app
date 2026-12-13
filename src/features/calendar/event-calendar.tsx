@@ -10,6 +10,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import { PressScale, SlidingHighlight, useFrames } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { FloatingShadow, Radius, Spacing, Tint, TintText } from '@/constants/theme';
@@ -80,7 +81,8 @@ export function EventCalendar({ events, loading, kinds, initialMode = 'month', .
   const wide = width >= WIDE;
   const visible = events.filter((e) => !hidden.has(e.kind));
   const byDay = groupByDay(visible);
-  const legendKinds = kinds ?? (Object.keys(EVENT_KINDS) as EventKind[]).filter((k) => events.some((e) => e.kind === k));
+  const legendKinds =
+    kinds ?? (Object.keys(EVENT_KINDS) as EventKind[]).filter((k) => events.some((e) => e.kind === k));
 
   // Until someone moves the calendar, start on the first upcoming lesson.
   const todayKey = dateKey(new Date());
@@ -121,12 +123,12 @@ export function EventCalendar({ events, loading, kinds, initialMode = 'month', .
       <View style={[styles.toolbar, !wide && styles.toolbarNarrow]}>
         <View style={styles.navRow}>
           <IconButton label="‹" accessibilityLabel="Previous" onPress={() => setPickedDate(step(anchor, mode, -1))} />
-          <Pressable
+          <PressScale
             accessibilityRole="button"
             onPress={() => setPickedDate(new Date())}
             style={[styles.todayButton, { borderColor: theme.backgroundSelected }]}>
             <ThemedText type="smallBold">Today</ThemedText>
-          </Pressable>
+          </PressScale>
           <IconButton label="›" accessibilityLabel="Next" onPress={() => setPickedDate(step(anchor, mode, 1))} />
           <ThemedText style={styles.rangeLabel} numberOfLines={1}>
             {rangeLabel(anchor, mode)}
@@ -141,18 +143,20 @@ export function EventCalendar({ events, loading, kinds, initialMode = 'month', .
             const off = hidden.has(kind);
             const { color, label } = EVENT_KINDS[kind];
             return (
-              <Pressable
+              <PressScale
                 key={kind}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: !off }}
                 accessibilityLabel={`Show ${label}`}
                 onPress={() => toggleKind(kind)}
                 style={[styles.legendItem, { opacity: off ? 0.45 : 1 }]}>
-                <View style={[styles.legendDot, { backgroundColor: off ? 'transparent' : color, borderColor: color }]} />
+                <View
+                  style={[styles.legendDot, { backgroundColor: off ? 'transparent' : color, borderColor: color }]}
+                />
                 <ThemedText type="small" themeColor="textSecondary" style={off && styles.strike}>
                   {label}
                 </ThemedText>
-              </Pressable>
+              </PressScale>
             );
           })}
         </View>
@@ -180,7 +184,14 @@ export function EventCalendar({ events, loading, kinds, initialMode = 'month', .
           <WeekColumns anchor={anchor} byDay={byDay} onOpenDay={(d) => pickDay(d, 'day')} {...chipHandlers} />
         ) : (
           weekDays(anchor).map((day) => (
-            <DayAgenda key={dateKey(day)} day={day} events={byDay.get(dateKey(day)) ?? []} onOpen={open} heading compact />
+            <DayAgenda
+              key={dateKey(day)}
+              day={day}
+              events={byDay.get(dateKey(day)) ?? []}
+              onOpen={open}
+              heading
+              compact
+            />
           ))
         ))}
 
@@ -206,17 +217,25 @@ export function EventCalendar({ events, loading, kinds, initialMode = 'month', .
 
 // ---- toolbar pieces ----------------------------------------------------------
 
-function IconButton({ label, accessibilityLabel, onPress }: { label: string; accessibilityLabel: string; onPress: () => void }) {
+function IconButton({
+  label,
+  accessibilityLabel,
+  onPress,
+}: {
+  label: string;
+  accessibilityLabel: string;
+  onPress: () => void;
+}) {
   const theme = useTheme();
   return (
-    <Pressable
+    <PressScale
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
       hitSlop={6}
       style={[styles.iconButton, { borderColor: theme.backgroundSelected }]}>
       <ThemedText style={styles.iconButtonText}>{label}</ThemedText>
-    </Pressable>
+    </PressScale>
   );
 }
 
@@ -228,21 +247,28 @@ export function ModeSwitch({ mode, onChange }: { mode: CalendarMode; onChange: (
     { value: 'week', label: 'Week' },
     { value: 'day', label: 'Day' },
   ];
+  const { frames, onLayoutAt } = useFrames(modes.length);
   return (
     <View style={[styles.segment, { backgroundColor: theme.backgroundElement }]}>
-      {modes.map(({ value, label }) => {
+      <SlidingHighlight
+        frames={frames}
+        index={modes.findIndex((m) => m.value === mode)}
+        style={[styles.segmentItemSelected, { backgroundColor: theme.background }]}
+      />
+      {modes.map(({ value, label }, i) => {
         const selected = value === mode;
         return (
-          <Pressable
-            key={value}
-            accessibilityRole="button"
-            accessibilityState={{ selected }}
-            onPress={() => onChange(value)}
-            style={[styles.segmentItem, selected && [styles.segmentItemSelected, { backgroundColor: theme.background }]]}>
-            <ThemedText type={selected ? 'smallBold' : 'small'} themeColor={selected ? 'text' : 'textSecondary'}>
-              {label}
-            </ThemedText>
-          </Pressable>
+          <View key={value} style={styles.segmentCell} onLayout={onLayoutAt(i)}>
+            <PressScale
+              accessibilityRole="button"
+              accessibilityState={{ selected }}
+              onPress={() => onChange(value)}
+              style={styles.segmentItem}>
+              <ThemedText type={selected ? 'smallBold' : 'small'} themeColor={selected ? 'text' : 'textSecondary'}>
+                {label}
+              </ThemedText>
+            </PressScale>
+          </View>
         );
       })}
     </View>
@@ -258,7 +284,13 @@ interface ChipHandlers {
 }
 
 /** A small colored block for one lesson: "4 PM Ellie". */
-function EventChip({ event, tall, onOpen, onHover, onPreview }: ChipHandlers & { event: CalendarEvent; tall?: boolean }) {
+function EventChip({
+  event,
+  tall,
+  onOpen,
+  onHover,
+  onPreview,
+}: ChipHandlers & { event: CalendarEvent; tall?: boolean }) {
   const theme = useTheme();
   const [hovered, setHovered] = useState(false);
   const { color } = EVENT_KINDS[event.kind];
@@ -297,9 +329,7 @@ function EventChip({ event, tall, onOpen, onHover, onPreview }: ChipHandlers & {
         },
         Platform.OS === 'web' && ({ cursor: 'pointer' } as ViewStyle),
       ]}>
-      <ThemedText
-        numberOfLines={1}
-        style={[styles.chipText, { color: theme.text }, faded && styles.strike]}>
+      <ThemedText numberOfLines={1} style={[styles.chipText, { color: theme.text }, faded && styles.strike]}>
         <ThemedText style={[styles.chipTime, { color }]}>{formatShortTime(event.start)} </ThemedText>
         {event.label}
       </ThemedText>
@@ -471,7 +501,10 @@ function MonthGrid({
                 ) : (
                   <View style={styles.dots} pointerEvents="none">
                     {dayEvents.slice(0, 4).map((event) => (
-                      <View key={event.id} style={[styles.cellDot, { backgroundColor: EVENT_KINDS[event.kind].color }]} />
+                      <View
+                        key={event.id}
+                        style={[styles.cellDot, { backgroundColor: EVENT_KINDS[event.kind].color }]}
+                      />
                     ))}
                   </View>
                 )}
@@ -572,12 +605,13 @@ function EventRow({ event, onOpen }: { event: CalendarEvent; onOpen: (e: Calenda
   const [hovered, setHovered] = useState(false);
   const { color } = EVENT_KINDS[event.kind];
   return (
-    <Pressable
+    <PressScale
       accessibilityRole="button"
       accessibilityLabel={`${formatShortTime(event.start)}, ${event.title}. Open details`}
       onPress={() => onOpen(event)}
       onHoverIn={() => setHovered(true)}
       onHoverOut={() => setHovered(false)}
+      scaleTo={0.98}
       style={[
         styles.row,
         { backgroundColor: hovered ? theme.backgroundSelected : theme.backgroundElement, borderLeftColor: color },
@@ -603,7 +637,7 @@ function EventRow({ event, onOpen }: { event: CalendarEvent; onOpen: (e: Calenda
         </View>
       </View>
       <ThemedText style={[styles.chevron, { color: theme.textSecondary }]}>›</ThemedText>
-    </Pressable>
+    </PressScale>
   );
 }
 
@@ -621,26 +655,76 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   iconButtonText: { fontSize: 24, lineHeight: 26 },
-  todayButton: { borderWidth: 1, borderRadius: Radius.button, paddingHorizontal: Spacing.three, height: 36, justifyContent: 'center' },
-  rangeLabel: { fontSize: 22, lineHeight: 28, fontWeight: 600, letterSpacing: -0.3, marginLeft: Spacing.two, flexShrink: 1 },
+  todayButton: {
+    borderWidth: 1,
+    borderRadius: Radius.button,
+    paddingHorizontal: Spacing.three,
+    height: 36,
+    justifyContent: 'center',
+  },
+  rangeLabel: {
+    fontSize: 22,
+    lineHeight: 28,
+    fontWeight: 600,
+    letterSpacing: -0.3,
+    marginLeft: Spacing.two,
+    flexShrink: 1,
+  },
   segment: { flexDirection: 'row', borderRadius: Radius.input + 2, padding: 3 },
-  segmentItem: { flex: 1, paddingVertical: Spacing.one + Spacing.half, paddingHorizontal: Spacing.three, alignItems: 'center', borderRadius: Radius.input },
-  segmentItemSelected: { boxShadow: '0px 1px 3px rgba(31, 42, 68, 0.15)' },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: Spacing.three, rowGap: Spacing.one },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one + Spacing.half, paddingVertical: Spacing.half },
+  segmentItem: {
+    flex: 1,
+    paddingVertical: Spacing.one + Spacing.half,
+    paddingHorizontal: Spacing.three,
+    alignItems: 'center',
+    borderRadius: Radius.input,
+  },
+  segmentCell: { flex: 1 },
+  segmentItemSelected: { borderRadius: Radius.input, boxShadow: '0px 1px 3px rgba(31, 42, 68, 0.15)' },
+  legend: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: Spacing.three,
+    rowGap: Spacing.one,
+  },
+  legendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one + Spacing.half,
+    paddingVertical: Spacing.half,
+  },
   legendDot: { width: 10, height: 10, borderRadius: 5, borderWidth: 1.5 },
   month: { borderWidth: 1, borderRadius: Radius.card, overflow: 'hidden' },
   monthRow: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth },
   monthHead: { flex: 1, textAlign: 'center', paddingVertical: Spacing.two },
-  monthCell: { flex: 1, flexBasis: 0, minWidth: 0, borderRightWidth: StyleSheet.hairlineWidth, padding: Spacing.one, gap: Spacing.half },
+  monthCell: {
+    flex: 1,
+    flexBasis: 0,
+    minWidth: 0,
+    borderRightWidth: StyleSheet.hairlineWidth,
+    padding: Spacing.one,
+    gap: Spacing.half,
+  },
   monthCellWide: { minHeight: 104 },
   monthCellNarrow: { minHeight: 52, alignItems: 'center' },
-  dateNumber: { minWidth: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', paddingHorizontal: Spacing.one },
+  dateNumber: {
+    minWidth: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.one,
+  },
   cellChips: { gap: 3 },
   more: { color: LINK, paddingHorizontal: Spacing.one },
   dots: { flexDirection: 'row', gap: 3, justifyContent: 'center' },
   cellDot: { width: 6, height: 6, borderRadius: 3 },
-  chip: { borderLeftWidth: 3, borderRadius: Radius.small, paddingHorizontal: Spacing.one + Spacing.half, paddingVertical: 2 },
+  chip: {
+    borderLeftWidth: 3,
+    borderRadius: Radius.small,
+    paddingHorizontal: Spacing.one + Spacing.half,
+    paddingVertical: 2,
+  },
   chipTall: { paddingVertical: Spacing.one },
   chipText: { fontSize: 12, lineHeight: 16, fontWeight: 600 },
   chipTime: { fontSize: 12, lineHeight: 16, fontWeight: 700 },
@@ -665,7 +749,12 @@ const styles = StyleSheet.create({
   rowBody: { flex: 1, gap: Spacing.one },
   rowMeta: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   chevron: { fontSize: 24, lineHeight: 26 },
-  previewBackdrop: { flex: 1, backgroundColor: 'rgba(31, 42, 68, 0.3)', justifyContent: 'center', padding: Spacing.four },
+  previewBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(31, 42, 68, 0.3)',
+    justifyContent: 'center',
+    padding: Spacing.four,
+  },
   summary: {
     borderRadius: Radius.card,
     borderWidth: 1,

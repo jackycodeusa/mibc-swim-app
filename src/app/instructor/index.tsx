@@ -1,7 +1,19 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 
-import { Button, formatWhen, List, ListRow, PageTop, Screen, StatRow, StatTile, StatusPill, Tabs } from '@/components/basics';
+import {
+  Button,
+  formatWhen,
+  List,
+  ListRow,
+  PageTop,
+  Screen,
+  StatRow,
+  StatTile,
+  StatusPill,
+  Tabs,
+} from '@/components/basics';
+import { TabPanel } from '@/components/motion';
 import { cancelSlot, getInstructor } from '@/data/api';
 import { SAMPLE_INSTRUCTOR_ID } from '@/data/session';
 import { useData } from '@/data/use-data';
@@ -47,26 +59,28 @@ export default function InstructorHome() {
         ]}
       />
 
-      {tab === 'schedule' ? (
-        <EventCalendar
-          events={events}
-          loading={loading}
-          showPeople={() => true}
-          actions={(e) => <InstructorActions event={e} />}
-        />
-      ) : (
-        <List empty="No requests yet.">
-          {requests.map((e, i) => (
-            <ListRow
-              key={e.id}
-              first={i === 0}
-              title={e.swimmer?.name ?? 'Swimmer'}
-              detail={`${formatWhen(e.start)} · ${e.lengthMinutes} min · ${e.slot.bookingType === 'recurring' ? 'weekly' : 'one-time'}`}
-              right={<StatusPill status={e.request!.status} />}
-            />
-          ))}
-        </List>
-      )}
+      <TabPanel index={tab === 'schedule' ? 0 : 1}>
+        {tab === 'schedule' ? (
+          <EventCalendar
+            events={events}
+            loading={loading}
+            showPeople={() => true}
+            actions={(e) => <InstructorActions event={e} />}
+          />
+        ) : (
+          <List empty="No requests yet.">
+            {requests.map((e, i) => (
+              <ListRow
+                key={e.id}
+                first={i === 0}
+                title={e.swimmer?.name ?? 'Swimmer'}
+                detail={`${formatWhen(e.start)} · ${e.lengthMinutes} min · ${e.slot.bookingType === 'recurring' ? 'weekly' : 'one-time'}`}
+                right={<StatusPill status={e.request!.status} />}
+              />
+            ))}
+          </List>
+        )}
+      </TabPanel>
     </Screen>
   );
 }

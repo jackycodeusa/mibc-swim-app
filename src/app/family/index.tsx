@@ -1,6 +1,18 @@
 import { useState } from 'react';
 
-import { Button, formatWhen, List, ListRow, PageTop, Screen, StatRow, StatTile, StatusPill, Tabs } from '@/components/basics';
+import {
+  Button,
+  formatWhen,
+  List,
+  ListRow,
+  PageTop,
+  Screen,
+  StatRow,
+  StatTile,
+  StatusPill,
+  Tabs,
+} from '@/components/basics';
+import { TabPanel } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { createRequest, getInstructors, getRequests, getSlots, getSwimmers } from '@/data/api';
 import { useData } from '@/data/use-data';
@@ -44,7 +56,14 @@ export default function FamilyHome() {
 
       <StatRow>
         <StatTile
-          value={nextLesson ? new Date(nextLesson.start).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—'}
+          value={
+            nextLesson
+              ? new Date(nextLesson.start).toLocaleDateString('en-US', {
+                  month: 'short',
+                  day: 'numeric',
+                })
+              : '—'
+          }
           label={nextLesson ? `Next lesson, ${formatShortTime(nextLesson.start)}` : 'No lesson booked yet'}
           color={EVENT_KINDS.booked.color}
         />
@@ -61,30 +80,32 @@ export default function FamilyHome() {
         ]}
       />
 
-      {tab === 'book' ? (
-        <EventCalendar
-          events={events}
-          loading={loading}
-          kinds={['open', 'pending', 'approved', 'booked']}
-          showPeople={(e) => !!e.mine}
-          actions={(e) => <FamilyActions event={e} swimmerName={swimmer?.name} onRequest={request} />}
-        />
-      ) : (
-        <List empty="No requests yet. Pick an open time under Book a lesson.">
-          {myRequests?.map((r, i) => {
-            const when = slotTime(r.slotId);
-            return (
-              <ListRow
-                key={r.id}
-                first={i === 0}
-                title={when ? formatWhen(when) : 'No set time'}
-                detail={`${instructorName(r.instructorId)} · ${r.lengthMinutes} min · ${r.bookingType === 'recurring' ? 'weekly' : 'one-time'}${r.denialReason ? ` · Reason: ${r.denialReason}` : ''}`}
-                right={<StatusPill status={r.status} />}
-              />
-            );
-          })}
-        </List>
-      )}
+      <TabPanel index={tab === 'book' ? 0 : 1}>
+        {tab === 'book' ? (
+          <EventCalendar
+            events={events}
+            loading={loading}
+            kinds={['open', 'pending', 'approved', 'booked']}
+            showPeople={(e) => !!e.mine}
+            actions={(e) => <FamilyActions event={e} swimmerName={swimmer?.name} onRequest={request} />}
+          />
+        ) : (
+          <List empty="No requests yet. Pick an open time under Book a lesson.">
+            {myRequests?.map((r, i) => {
+              const when = slotTime(r.slotId);
+              return (
+                <ListRow
+                  key={r.id}
+                  first={i === 0}
+                  title={when ? formatWhen(when) : 'No set time'}
+                  detail={`${instructorName(r.instructorId)} · ${r.lengthMinutes} min · ${r.bookingType === 'recurring' ? 'weekly' : 'one-time'}${r.denialReason ? ` · Reason: ${r.denialReason}` : ''}`}
+                  right={<StatusPill status={r.status} />}
+                />
+              );
+            })}
+          </List>
+        )}
+      </TabPanel>
     </Screen>
   );
 

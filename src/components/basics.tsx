@@ -1,6 +1,9 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
+import Animated from 'react-native-reanimated';
+
+import { Chevron, FadeInSoft, FadeOutSoft, PressScale, SlidingHighlight, useFrames } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
@@ -57,21 +60,25 @@ export function Button({
   const theme = useTheme();
   const secondary = variant === 'secondary';
   return (
-    <Pressable
+    <PressScale
       accessibilityRole="button"
       onPress={onPress}
       disabled={disabled}
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
         styles.button,
         secondary
-          ? { backgroundColor: hovered || pressed ? theme.tintSoft : 'transparent', borderColor: theme.link }
-          : { backgroundColor: hovered || pressed ? theme.tintHover : theme.tint, borderColor: theme.tint },
+          ? {
+              backgroundColor: hovered || pressed ? theme.tintSoft : 'transparent',
+              borderColor: theme.link,
+            }
+          : {
+              backgroundColor: hovered || pressed ? theme.tintHover : theme.tint,
+              borderColor: theme.tint,
+            },
         disabled && { opacity: 0.5 },
       ]}>
-      <ThemedText style={[styles.buttonText, { color: secondary ? theme.link : theme.onTint }]}>
-        {title}
-      </ThemedText>
-    </Pressable>
+      <ThemedText style={[styles.buttonText, { color: secondary ? theme.link : theme.onTint }]}>{title}</ThemedText>
+    </PressScale>
   );
 }
 
@@ -106,9 +113,7 @@ export function StatTile({ value, label, color }: { value: string | number; labe
 /** A single bordered strip of StatTiles, so the numbers read as one summary instead of separate boxes. */
 export function StatRow({ children }: { children: ReactNode }) {
   const theme = useTheme();
-  return (
-    <ThemedView style={[styles.statRow, { borderColor: theme.backgroundSelected }]}>{children}</ThemedView>
-  );
+  return <ThemedView style={[styles.statRow, { borderColor: theme.backgroundSelected }]}>{children}</ThemedView>;
 }
 
 /** Page heading on the left, one main action on the right (stacks on a phone). */
@@ -134,24 +139,36 @@ export function Tabs<T extends string>({
   onChange: (value: T) => void;
 }) {
   const theme = useTheme();
+  const { frames, onLayoutAt } = useFrames(tabs.length);
+  const index = tabs.findIndex((t) => t.value === value);
   return (
     <View style={[styles.tabs, { backgroundColor: theme.backgroundElement }]} accessibilityRole="tablist">
-      {tabs.map((t) => {
+      <SlidingHighlight
+        frames={frames}
+        index={index}
+        style={[styles.tabSelected, { backgroundColor: theme.background }]}
+      />
+      {tabs.map((t, i) => {
         const selected = t.value === value;
         return (
-          <Pressable
-            key={t.value}
-            accessibilityRole="tab"
-            accessibilityState={{ selected }}
-            onPress={() => onChange(t.value)}
-            style={[styles.tab, selected && [styles.tabSelected, { backgroundColor: theme.background }]]}>
-            <ThemedText style={[styles.tabText, selected && styles.tabTextSelected]} themeColor={selected ? 'text' : 'textSecondary'}>
-              {t.label}
-            </ThemedText>
-            {!!t.count && (
-              <ThemedText style={[styles.tabCount, { backgroundColor: theme.tint, color: theme.onTint }]}>{t.count}</ThemedText>
-            )}
-          </Pressable>
+          <View key={t.value} onLayout={onLayoutAt(i)}>
+            <PressScale
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
+              onPress={() => onChange(t.value)}
+              style={styles.tab}>
+              <ThemedText
+                style={[styles.tabText, selected && styles.tabTextSelected]}
+                themeColor={selected ? 'text' : 'textSecondary'}>
+                {t.label}
+              </ThemedText>
+              {!!t.count && (
+                <ThemedText style={[styles.tabCount, { backgroundColor: theme.tint, color: theme.onTint }]}>
+                  {t.count}
+                </ThemedText>
+              )}
+            </PressScale>
+          </View>
         );
       })}
     </View>
@@ -188,7 +205,14 @@ export function ListRow({
 }) {
   const theme = useTheme();
   return (
-    <View style={[styles.row, !first && { borderTopWidth: 1, borderTopColor: theme.backgroundSelected }]}>
+    <View
+      style={[
+        styles.row,
+        !first && {
+          borderTopWidth: 1,
+          borderTopColor: theme.backgroundSelected,
+        },
+      ]}>
       <View style={styles.rowMain}>
         <View style={styles.rowText}>
           <ThemedText type="smallBold">{title}</ThemedText>
@@ -207,15 +231,25 @@ export function ListRow({
 
 /** A heading that shows or hides what is under it. Closed by default. */
 export function Disclosure({ title, children }: { title: string; children: ReactNode }) {
+  const theme = useTheme();
   const [open, setOpen] = useState(false);
   return (
     <View style={styles.section}>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)}>
+      <PressScale
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen(!open)}
+        style={styles.disclosure}>
+        <Chevron open={open} color={theme.textSecondary} />
         <ThemedText type="smallBold" themeColor="textSecondary">
-          {open ? '▾' : '▸'} {title}
+          {title}
         </ThemedText>
-      </Pressable>
-      {open && children}
+      </PressScale>
+      {open && (
+        <Animated.View entering={FadeInSoft} exiting={FadeOutSoft}>
+          {children}
+        </Animated.View>
+      )}
     </View>
   );
 }
@@ -258,8 +292,15 @@ function pillColor(status: string) {
 /** "Tue, Jan 12 · 4:00 PM" */
 export function formatWhen(iso: string) {
   const d = new Date(iso);
-  const date = d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-  const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  const date = d.toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  });
+  const time = d.toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+  });
   return `${date} · ${time}`;
 }
 
@@ -277,12 +318,22 @@ const styles = StyleSheet.create({
   contentWide: { maxWidth: 1100 },
   contentNarrow: { maxWidth: 440, paddingTop: Spacing.five },
   header: { gap: Spacing.one },
-  headerTitle: { fontSize: 34, lineHeight: 40, fontWeight: 600, letterSpacing: -0.6 },
+  headerTitle: {
+    fontSize: 34,
+    lineHeight: 40,
+    fontWeight: 600,
+    letterSpacing: -0.6,
+  },
   raised: { borderWidth: 0 },
   stat: { flexGrow: 1, flexBasis: 0, minWidth: 90, gap: Spacing.half },
   statTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   statDot: { width: 8, height: 8, borderRadius: 4 },
-  statValue: { fontSize: 24, lineHeight: 30, fontWeight: 600, letterSpacing: -0.3 },
+  statValue: {
+    fontSize: 24,
+    lineHeight: 30,
+    fontWeight: 600,
+    letterSpacing: -0.3,
+  },
   statRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -291,10 +342,22 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.three + Spacing.one,
     paddingHorizontal: Spacing.four,
   },
-  pageTop: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: Spacing.three },
+  pageTop: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    gap: Spacing.three,
+  },
   pageTopText: { flexGrow: 1, flexShrink: 1, flexBasis: 260 },
   pageTopAction: { flexGrow: 0, minWidth: 200 },
-  tabs: { flexDirection: 'row', alignSelf: 'flex-start', maxWidth: '100%', padding: 3, borderRadius: Radius.pill },
+  tabs: {
+    flexDirection: 'row',
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+    padding: 3,
+    borderRadius: Radius.pill,
+  },
   tab: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -304,7 +367,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three + Spacing.one,
     borderRadius: Radius.pill,
   },
-  tabSelected: { boxShadow: '0px 1px 4px rgba(31, 42, 68, 0.14)' },
+  disclosure: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    alignSelf: 'flex-start',
+  },
+  tabSelected: {
+    borderRadius: Radius.pill,
+    boxShadow: '0px 1px 4px rgba(31, 42, 68, 0.14)',
+  },
   tabText: { fontSize: 15, lineHeight: 20, fontWeight: 400 },
   tabTextSelected: { fontWeight: 600 },
   tabCount: {
@@ -318,13 +390,31 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   list: { borderRadius: Radius.card, overflow: 'hidden' },
-  row: { paddingVertical: Spacing.three, paddingHorizontal: Spacing.four, gap: Spacing.two + Spacing.one },
-  rowMain: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three },
+  row: {
+    paddingVertical: Spacing.three,
+    paddingHorizontal: Spacing.four,
+    gap: Spacing.two + Spacing.one,
+  },
+  rowMain: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: Spacing.three,
+  },
   rowText: { flexGrow: 1, flexShrink: 1, flexBasis: 220, gap: Spacing.half },
   section: { gap: Spacing.two + Spacing.one },
   sectionHead: { gap: Spacing.half },
-  sectionTitle: { fontSize: 20, lineHeight: 26, fontWeight: 600, letterSpacing: -0.2 },
-  card: { padding: Spacing.three + Spacing.one, borderRadius: Radius.card, gap: Spacing.two },
+  sectionTitle: {
+    fontSize: 20,
+    lineHeight: 26,
+    fontWeight: 600,
+    letterSpacing: -0.2,
+  },
+  card: {
+    padding: Spacing.three + Spacing.one,
+    borderRadius: Radius.card,
+    gap: Spacing.two,
+  },
   button: {
     minHeight: 44,
     paddingVertical: Spacing.two + Spacing.one,

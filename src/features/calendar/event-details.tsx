@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Animated, { SlideInDown, ZoomIn } from 'react-native-reanimated';
 
+import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { FloatingShadow, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -50,7 +51,9 @@ function PersonCard({ role, name, children }: { role: string; name: string; chil
     <View style={[styles.person, { borderColor: theme.backgroundSelected }]}>
       <View style={styles.personTop}>
         <View style={[styles.avatar, { backgroundColor: theme.tintSoft }]}>
-          <ThemedText type="smallBold" style={{ color: theme.link }}>{initials}</ThemedText>
+          <ThemedText type="smallBold" style={{ color: theme.link }}>
+            {initials}
+          </ThemedText>
         </View>
         <View style={{ flex: 1 }}>
           <ThemedText type="smallBold">{name}</ThemedText>
@@ -90,7 +93,13 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
       <View style={[styles.backdrop, wide ? styles.backdropCenter : styles.backdropBottom]}>
         <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Close details" onPress={onClose} />
         {event && (
-          <ThemedView style={[styles.sheet, wide ? styles.sheetWide : styles.sheetPhone]}>
+          <Animated.View
+            entering={
+              wide
+                ? ZoomIn.duration(220).withInitialValues({ transform: [{ scale: 0.94 }] })
+                : SlideInDown.duration(280)
+            }
+            style={[styles.sheet, wide ? styles.sheetWide : styles.sheetPhone, { backgroundColor: theme.background }]}>
             <View style={[styles.colorBar, { backgroundColor: EVENT_KINDS[event.kind].color }]} />
             <ScrollView contentContainerStyle={styles.sheetContent}>
               <View style={styles.headerRow}>
@@ -98,14 +107,14 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
                   <KindBadge event={event} />
                   <ThemedText style={styles.title}>{event.title}</ThemedText>
                 </View>
-                <Pressable
+                <PressScale
                   accessibilityRole="button"
                   accessibilityLabel="Close"
                   onPress={onClose}
                   hitSlop={10}
                   style={[styles.close, { backgroundColor: theme.backgroundElement }]}>
                   <ThemedText style={styles.closeText}>×</ThemedText>
-                </Pressable>
+                </PressScale>
               </View>
 
               <View style={[styles.block, { backgroundColor: theme.backgroundElement }]}>
@@ -198,7 +207,7 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
 
               {actions && <View style={styles.actions}>{actions(event)}</View>}
             </ScrollView>
-          </ThemedView>
+          </Animated.View>
         )}
       </View>
     </Modal>

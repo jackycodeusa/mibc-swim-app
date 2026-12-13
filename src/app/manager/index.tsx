@@ -1,7 +1,7 @@
-import { router } from "expo-router";
-import { useState } from "react";
+import { router } from 'expo-router';
+import { useState } from 'react';
 
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View } from 'react-native';
 
 import {
   Button,
@@ -14,9 +14,10 @@ import {
   Section,
   StatusPill,
   Tabs,
-} from "@/components/basics";
-import { ThemedText } from "@/components/themed-text";
-import { Spacing } from "@/constants/theme";
+} from '@/components/basics';
+import { TabPanel } from '@/components/motion';
+import { ThemedText } from '@/components/themed-text';
+import { Spacing } from '@/constants/theme';
 import {
   approveRequest,
   BACKEND,
@@ -26,14 +27,14 @@ import {
   getSlots,
   getSwimmers,
   resetSampleData,
-} from "@/data/api";
-import { useData } from "@/data/use-data";
-import { useSession } from "@/features/auth/session";
-import { EventCalendar } from "@/features/calendar/event-calendar";
-import { useCalendarEvents } from "@/features/calendar/use-calendar-events";
-import { ManagerCalendarActions } from "@/features/manager/calendar-actions";
-import { ErrorText, Field } from "@/features/manager/field";
-import type { Request } from "@/types/booking";
+} from '@/data/api';
+import { useData } from '@/data/use-data';
+import { useSession } from '@/features/auth/session';
+import { EventCalendar } from '@/features/calendar/event-calendar';
+import { useCalendarEvents } from '@/features/calendar/use-calendar-events';
+import { ManagerCalendarActions } from '@/features/manager/calendar-actions';
+import { ErrorText, Field } from '@/features/manager/field';
+import type { Request } from '@/types/booking';
 
 /**
  * Manager home. Tabs keep one job on screen at a time: the request queue
@@ -44,25 +45,21 @@ export default function ManagerHome() {
   const { data: instructors } = useData(() => getInstructors());
   const { data: swimmers } = useData(() => getSwimmers());
   const { data: slots } = useData(() => getSlots());
-  const { events, loading: eventsLoading } = useCalendarEvents("manager", "");
+  const { events, loading: eventsLoading } = useCalendarEvents('manager', '');
   const session = useSession();
-  const [tab, setTab] = useState<"requests" | "calendar" | "settings">(
-    "requests",
-  );
+  const [tab, setTab] = useState<'requests' | 'calendar' | 'settings'>('requests');
   const [resetting, setResetting] = useState(false);
   const [resetError, setResetError] = useState<string>();
 
-  const name = (
-    list: { id: string; name: string }[] | undefined,
-    id?: string,
-  ) => list?.find((x) => x.id === id)?.name ?? "Any instructor";
+  const name = (list: { id: string; name: string }[] | undefined, id?: string) =>
+    list?.find((x) => x.id === id)?.name ?? 'Any instructor';
   const when = (r: Request) => {
     const slot = slots?.find((s) => s.id === r.slotId);
-    return slot ? formatWhen(slot.start) : "No set time";
+    return slot ? formatWhen(slot.start) : 'No set time';
   };
 
-  const pending = requests?.filter((r) => r.status === "pending") ?? [];
-  const decided = requests?.filter((r) => r.status !== "pending") ?? [];
+  const pending = requests?.filter((r) => r.status === 'pending') ?? [];
+  const decided = requests?.filter((r) => r.status !== 'pending') ?? [];
 
   async function reset() {
     setResetError(undefined);
@@ -79,11 +76,11 @@ export default function ManagerHome() {
   return (
     <Screen wide>
       <PageTop
-        title={`Hi, ${session?.displayName.split(" ")[0] ?? "there"}`}
+        title={`Hi, ${session?.displayName.split(' ')[0] ?? 'there'}`}
         subtitle={
           pending.length
-            ? `${pending.length} request${pending.length === 1 ? "" : "s"} waiting for review`
-            : "All caught up"
+            ? `${pending.length} request${pending.length === 1 ? '' : 's'} waiting for review`
+            : 'All caught up'
         }
       />
 
@@ -91,86 +88,86 @@ export default function ManagerHome() {
         value={tab}
         onChange={setTab}
         tabs={[
-          { value: "requests", label: "Requests", count: pending.length },
-          { value: "calendar", label: "All lessons" },
-          { value: "settings", label: "Staff & settings" },
+          { value: 'requests', label: 'Requests', count: pending.length },
+          { value: 'calendar', label: 'All lessons' },
+          { value: 'settings', label: 'Staff & settings' },
         ]}
       />
 
-      {tab === "requests" && (
-        <>
-          {loading && !requests && (
-            <ThemedText themeColor="textSecondary">Loading…</ThemedText>
-          )}
-          {!(loading && !requests) && (
-            <List empty="Nothing waiting for review.">
-              {pending.map((r, i) => (
-                <PendingRow
-                  key={r.id}
-                  first={i === 0}
-                  request={r}
-                  title={name(swimmers, r.swimmerId)}
-                  detail={`${name(instructors, r.instructorId)} · ${when(r)} · ${r.lengthMinutes} min · ${r.bookingType} · ${r.path}`}
-                />
-              ))}
-            </List>
-          )}
-          {decided.length > 0 && (
-            <Disclosure title={`Decided (${decided.length})`}>
-              <List>
-                {decided.map((r, i) => (
-                  <ListRow
+      <TabPanel index={['requests', 'calendar', 'settings'].indexOf(tab)}>
+        {tab === 'requests' && (
+          <>
+            {loading && !requests && <ThemedText themeColor="textSecondary">Loading…</ThemedText>}
+            {!(loading && !requests) && (
+              <List empty="Nothing waiting for review.">
+                {pending.map((r, i) => (
+                  <PendingRow
                     key={r.id}
                     first={i === 0}
+                    request={r}
                     title={name(swimmers, r.swimmerId)}
-                    detail={`${name(instructors, r.instructorId)} · ${when(r)}${r.denialReason ? ` · Reason: ${r.denialReason}` : ""}`}
-                    right={<StatusPill status={r.status} />}
+                    detail={`${name(instructors, r.instructorId)} · ${when(r)} · ${r.lengthMinutes} min · ${r.bookingType} · ${r.path}`}
                   />
                 ))}
               </List>
-            </Disclosure>
-          )}
-        </>
-      )}
+            )}
+            {decided.length > 0 && (
+              <Disclosure title={`Decided (${decided.length})`}>
+                <List>
+                  {decided.map((r, i) => (
+                    <ListRow
+                      key={r.id}
+                      first={i === 0}
+                      title={name(swimmers, r.swimmerId)}
+                      detail={`${name(instructors, r.instructorId)} · ${when(r)}${r.denialReason ? ` · Reason: ${r.denialReason}` : ''}`}
+                      right={<StatusPill status={r.status} />}
+                    />
+                  ))}
+                </List>
+              </Disclosure>
+            )}
+          </>
+        )}
 
-      {tab === "calendar" && (
-        <EventCalendar
-          events={events}
-          loading={eventsLoading}
-          showPeople={() => true}
-          actions={(e) => <ManagerCalendarActions event={e} />}
-        />
-      )}
+        {tab === 'calendar' && (
+          <EventCalendar
+            events={events}
+            loading={eventsLoading}
+            showPeople={() => true}
+            actions={(e) => <ManagerCalendarActions event={e} />}
+          />
+        )}
 
-      {tab === "settings" && (
-        <>
-          <Section title="Staff">
-            <View style={styles.narrowButton}>
-              <Button
-                title="Add an instructor"
-                variant="secondary"
-                onPress={() => router.push("/manager/add-instructor")}
-              />
-            </View>
-          </Section>
-          <Section title="Test data">
-            <ThemedText type="small" themeColor="textSecondary">
-              {BACKEND === "supabase"
-                ? "Connected to the shared test database. Changes are saved and everyone sees them."
-                : "Using in-memory sample data. Reloading the app resets it."}
-            </ThemedText>
-            <View style={styles.narrowButton}>
-              <Button
-                title={resetting ? "Resetting…" : "Reset sample data"}
-                variant="secondary"
-                disabled={resetting}
-                onPress={reset}
-              />
-            </View>
-            <ErrorText>{resetError}</ErrorText>
-          </Section>
-        </>
-      )}
+        {tab === 'settings' && (
+          <>
+            <Section title="Staff">
+              <View style={styles.narrowButton}>
+                <Button
+                  title="Add an instructor"
+                  variant="secondary"
+                  onPress={() => router.push('/manager/add-instructor')}
+                />
+              </View>
+            </Section>
+            <Section title="Test data">
+              <ThemedText type="small" themeColor="textSecondary">
+                {BACKEND === 'supabase'
+                  ? 'Connected to the shared test database. Changes are saved and everyone sees them.'
+                  : 'Using in-memory sample data. Reloading the app resets it.'}
+              </ThemedText>
+              <View style={styles.narrowButton}>
+                <Button
+                  title={resetting ? 'Resetting…' : 'Reset sample data'}
+                  variant="secondary"
+                  disabled={resetting}
+                  onPress={reset}
+                />
+              </View>
+              <ErrorText>{resetError}</ErrorText>
+            </Section>
+          </>
+        )}
+      </TabPanel>
     </Screen>
   );
 }
@@ -188,7 +185,7 @@ function PendingRow({
   first?: boolean;
 }) {
   const [denying, setDenying] = useState(false);
-  const [reason, setReason] = useState("");
+  const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -206,7 +203,7 @@ function PendingRow({
 
   function deny() {
     if (!reason.trim()) {
-      setError("Write a reason. The family will see it.");
+      setError('Write a reason. The family will see it.');
       return;
     }
     run(() => denyRequest(request.id, reason));
@@ -220,21 +217,11 @@ function PendingRow({
       right={
         !denying && (
           <View style={styles.actions}>
-            <Button
-              title="Deny…"
-              variant="secondary"
-              disabled={busy}
-              onPress={() => setDenying(true)}
-            />
-            <Button
-              title="Approve"
-              disabled={busy}
-              onPress={() => run(() => approveRequest(request.id))}
-            />
+            <Button title="Deny…" variant="secondary" disabled={busy} onPress={() => setDenying(true)} />
+            <Button title="Approve" disabled={busy} onPress={() => run(() => approveRequest(request.id))} />
           </View>
         )
-      }
-    >
+      }>
       {denying && (
         <>
           <Field
@@ -245,17 +232,8 @@ function PendingRow({
             multiline
           />
           <View style={styles.actions}>
-            <Button
-              title="Back"
-              variant="secondary"
-              disabled={busy}
-              onPress={() => setDenying(false)}
-            />
-            <Button
-              title={busy ? "Denying…" : "Deny request"}
-              disabled={busy}
-              onPress={deny}
-            />
+            <Button title="Back" variant="secondary" disabled={busy} onPress={() => setDenying(false)} />
+            <Button title={busy ? 'Denying…' : 'Deny request'} disabled={busy} onPress={deny} />
           </View>
         </>
       )}
@@ -266,9 +244,9 @@ function PendingRow({
 
 const styles = StyleSheet.create({
   actions: {
-    flexDirection: "row",
+    flexDirection: 'row',
     gap: Spacing.two,
-    justifyContent: "flex-end",
+    justifyContent: 'flex-end',
   },
-  narrowButton: { alignSelf: "flex-start", minWidth: 220 },
+  narrowButton: { alignSelf: 'flex-start', minWidth: 220 },
 });

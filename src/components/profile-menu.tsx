@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import Animated, { FadeInUp } from 'react-native-reanimated';
 
+import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { FloatingShadow, Radius, Spacing, Tint, TintText } from '@/constants/theme';
 import { signOut, useSession } from '@/features/auth/session';
 import { useTheme } from '@/hooks/use-theme';
@@ -39,18 +40,20 @@ export function ProfileMenu() {
 
   return (
     <>
-      <Pressable
+      <PressScale
         accessibilityRole="button"
         accessibilityLabel="Account menu"
         onPress={() => setOpen(true)}
         hitSlop={8}
         style={styles.iconButton}>
         <PersonIcon />
-      </Pressable>
+      </PressScale>
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={styles.backdrop} accessibilityLabel="Close menu" onPress={() => setOpen(false)}>
-          <ThemedView style={[styles.menu, { borderColor: theme.backgroundSelected }]}>
+          <Animated.View
+            entering={FadeInUp.duration(180)}
+            style={[styles.menu, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
             <View style={styles.menuHeader}>
               <ThemedText type="smallBold">{session.displayName}</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
@@ -58,13 +61,10 @@ export function ProfileMenu() {
               </ThemedText>
             </View>
             {session.role === 'family' && (
-              <MenuItem
-                label="Edit student's details"
-                onPress={() => go(() => router.push('/family/student'))}
-              />
+              <MenuItem label="Edit student's details" onPress={() => go(() => router.push('/family/student'))} />
             )}
             <MenuItem label="Sign out" onPress={() => go(signOut)} danger />
-          </ThemedView>
+          </Animated.View>
         </Pressable>
       </Modal>
     </>
@@ -74,7 +74,7 @@ export function ProfileMenu() {
 function MenuItem({ label, onPress, danger }: { label: string; onPress: () => void; danger?: boolean }) {
   const theme = useTheme();
   return (
-    <Pressable
+    <PressScale
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => [
@@ -83,7 +83,7 @@ function MenuItem({ label, onPress, danger }: { label: string; onPress: () => vo
         pressed && { backgroundColor: theme.backgroundElement },
       ]}>
       <ThemedText style={{ color: danger ? '#B4483C' : LINK }}>{label}</ThemedText>
-    </Pressable>
+    </PressScale>
   );
 }
 
