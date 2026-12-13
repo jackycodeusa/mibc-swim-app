@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, TextInput } from 'react-native';
+import { StyleSheet, TextInput } from 'react-native';
 
 import { Button, Card, formatWhen, Screen, Section } from '@/components/basics';
+import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { font, Radius, Spacing, Tint, TintText } from '@/constants/theme';
 import { createSlot, getSlots } from '@/data/api';
 import { SAMPLE_INSTRUCTOR_ID } from '@/data/session';
 import { useSession } from '@/features/auth/session';
@@ -62,7 +63,10 @@ export default function SlotEditor() {
     }
   }
 
-  const inputStyle = [styles.input, { color: theme.text, borderColor: theme.backgroundSelected }];
+  const inputStyle = [
+    styles.input,
+    { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background },
+  ];
   const preview = parseSlotForm(values, instructorId);
 
   return (
@@ -107,20 +111,15 @@ export default function SlotEditor() {
           {([30, 60] as LessonLength[]).map((len) => {
             const selected = values.lengthMinutes === len;
             return (
-              <Pressable
+              <PressScale
                 key={len}
                 accessibilityRole="button"
                 accessibilityState={{ selected }}
                 onPress={() => set('lengthMinutes', len)}
-                style={[
-                  styles.segmentItem,
-                  { borderColor: '#208AEF' },
-                  selected && { backgroundColor: '#208AEF' },
-                ]}>
-                <ThemedText style={selected ? styles.segmentTextSelected : styles.segmentText}>
-                  {len} min
-                </ThemedText>
-              </Pressable>
+                containerStyle={{ flex: 1 }}
+                style={[styles.segmentItem, { borderColor: Tint }, selected && { backgroundColor: Tint }]}>
+                <ThemedText style={selected ? styles.segmentTextSelected : styles.segmentText}>{len} min</ThemedText>
+              </PressScale>
             );
           })}
         </ThemedView>
@@ -165,20 +164,21 @@ function ErrorText({ children }: { children: string }) {
 const styles = StyleSheet.create({
   input: {
     borderWidth: 1,
-    borderRadius: Spacing.two,
+    borderRadius: Radius.input,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two + Spacing.one,
     fontSize: 16,
+    ...font(500),
   },
   segment: { flexDirection: 'row', gap: Spacing.two },
   segmentItem: {
     flex: 1,
     borderWidth: 1,
-    borderRadius: Spacing.two,
+    borderRadius: Radius.button,
     paddingVertical: Spacing.two,
     alignItems: 'center',
   },
-  segmentText: { color: '#208AEF' },
+  segmentText: { color: TintText },
   segmentTextSelected: { color: '#ffffff', fontWeight: 600 },
-  error: { color: '#D93025' },
+  error: { color: '#B4483C' },
 });

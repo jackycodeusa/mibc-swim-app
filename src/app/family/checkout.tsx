@@ -11,6 +11,7 @@ import { useSession } from '@/features/auth/session';
 import { formatLongDate, formatTimeRange } from '@/features/calendar/dates';
 import { openCheckout, type CheckoutOutcome } from '@/features/payments/open-checkout';
 import { dollars, lessonPrice } from '@/features/payments/price';
+import { useTheme } from '@/hooks/use-theme';
 
 /**
  * Pay for an approved lesson. One summary, one Pay button. Stripe's secure
@@ -18,6 +19,7 @@ import { dollars, lessonPrice } from '@/features/payments/price';
  * as soon as Stripe confirms the payment.
  */
 export default function Checkout() {
+  const theme = useTheme();
   const { requestId } = useLocalSearchParams<{ requestId: string }>();
   const familyId = useSession()?.accountId ?? '';
   const { data: requests } = useData(() => getRequests({ familyId }), [familyId]);
@@ -114,7 +116,7 @@ export default function Checkout() {
             </ThemedText>
           )}
           {error && (
-            <ThemedText type="small" style={{ color: '#D93025' }}>
+            <ThemedText type="small" style={{ color: theme.danger }}>
               {error}
             </ThemedText>
           )}

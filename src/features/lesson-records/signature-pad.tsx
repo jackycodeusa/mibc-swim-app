@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View, type GestureResponderEvent, type LayoutCha
 import Svg, { Path } from 'react-native-svg';
 
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 /** Signatures are stored in a 300 x 120 box, whatever the screen size. */
@@ -57,25 +57,25 @@ export function SignaturePad({ onChange }: { onChange: (path: string) => void })
     <View style={styles.wrap}>
       <View
         onLayout={(e: LayoutChangeEvent) => (width.current = e.nativeEvent.layout.width || BOX_W)}
-        style={[styles.box, { borderColor: theme.backgroundSelected, backgroundColor: '#FFFFFF' }]}
+        style={[styles.box, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}
         accessibilityLabel="Signature box. Sign with your finger."
         {...handlers}>
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
           <Svg width="100%" height="100%" viewBox={`0 0 ${BOX_W} ${BOX_H}`}>
-            <Path d={`M 16 ${BOX_H - 26} L ${BOX_W - 16} ${BOX_H - 26}`} stroke="#D0D3DA" strokeWidth={1} />
+            <Path d={`M 16 ${BOX_H - 26} L ${BOX_W - 16} ${BOX_H - 26}`} stroke={theme.backgroundSelected} strokeWidth={1} />
             {path ? (
-              <Path d={path} stroke="#0B1F44" strokeWidth={2.4} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+              <Path d={path} stroke={theme.text} strokeWidth={2.4} fill="none" strokeLinecap="round" strokeLinejoin="round" />
             ) : null}
           </Svg>
           {!path && (
-            <ThemedText type="small" style={styles.hint}>
+            <ThemedText type="small" themeColor="textSecondary" style={styles.hint}>
               Sign here
             </ThemedText>
           )}
         </View>
       </View>
       <Pressable accessibilityRole="button" onPress={clear} hitSlop={8} style={styles.clear} disabled={!path}>
-        <ThemedText type="small" style={{ color: path ? '#208AEF' : theme.textSecondary }}>
+        <ThemedText type="small" style={{ color: path ? theme.link : theme.textSecondary }}>
           Clear
         </ThemedText>
       </Pressable>
@@ -87,9 +87,9 @@ export function SignaturePad({ onChange }: { onChange: (path: string) => void })
 export function SignatureView({ path }: { path: string }) {
   const theme = useTheme();
   return (
-    <View style={[styles.box, { borderColor: theme.backgroundSelected, backgroundColor: '#FFFFFF' }]}>
+    <View style={[styles.box, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
       <Svg width="100%" height="100%" viewBox={`0 0 ${BOX_W} ${BOX_H}`}>
-        <Path d={path} stroke="#0B1F44" strokeWidth={2.4} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        <Path d={path} stroke={theme.text} strokeWidth={2.4} fill="none" strokeLinecap="round" strokeLinejoin="round" />
       </Svg>
     </View>
   );
@@ -102,12 +102,12 @@ const styles = StyleSheet.create({
     maxWidth: 520,
     aspectRatio: BOX_W / BOX_H,
     borderWidth: 1,
-    borderRadius: Spacing.two,
+    borderRadius: Radius.input,
     overflow: 'hidden',
     // Web: stop the browser from scrolling or selecting text while signing.
     touchAction: 'none',
     userSelect: 'none',
   } as object,
-  hint: { position: 'absolute', left: 18, bottom: 30, color: '#A0A4AC' },
+  hint: { position: 'absolute', left: 18, bottom: 30 },
   clear: { alignSelf: 'flex-start' },
 });

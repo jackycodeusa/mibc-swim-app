@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Button, Card, Section } from '@/components/basics';
+import { Button, Card } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { BACKEND, syncGoogle } from '@/data/api';
+import { useTheme } from '@/hooks/use-theme';
 
 import { downloadRecordsWorkbook } from './export';
 
@@ -14,6 +15,7 @@ import { downloadRecordsWorkbook } from './export';
  * Calendar and Google Sheet update by themselves after every change.
  */
 export function RecordsCard() {
+  const theme = useTheme();
   const [busy, setBusy] = useState<'excel' | 'google'>();
   const [message, setMessage] = useState<string>();
   const [error, setError] = useState<string>();
@@ -43,8 +45,7 @@ export function RecordsCard() {
   }
 
   return (
-    <Section title="Records">
-      <Card>
+    <Card>
         <ThemedText type="small" themeColor="textSecondary">
           {BACKEND === 'supabase'
             ? 'Lessons, signed lesson records, families, swimmers and instructors. The club’s Google Calendar and Sheet update by themselves after every change.'
@@ -67,12 +68,11 @@ export function RecordsCard() {
         </View>
         {message && <ThemedText type="small">{message}</ThemedText>}
         {error && (
-          <ThemedText type="small" style={{ color: '#D93025' }}>
+          <ThemedText type="small" style={{ color: theme.danger }}>
             {error}
           </ThemedText>
         )}
-      </Card>
-    </Section>
+    </Card>
   );
 }
 

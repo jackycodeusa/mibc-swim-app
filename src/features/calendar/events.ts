@@ -7,11 +7,11 @@ import type { Family, Instructor, Request, Slot, Swimmer, Weekday } from '@/type
 export type EventKind = 'open' | 'pending' | 'approved' | 'booked' | 'cancelled';
 
 export const EVENT_KINDS: Record<EventKind, { label: string; color: string; help: string }> = {
-  open: { label: 'Open', color: '#208AEF', help: 'Anyone eligible can request this time.' },
-  pending: { label: 'Waiting for review', color: '#E39B12', help: 'A family asked for this time. A manager reviews it next.' },
-  approved: { label: 'Approved', color: '#7A5AF8', help: 'Approved. The family finishes forms and payment next.' },
-  booked: { label: 'Booked', color: '#1F9D55', help: 'The lesson is confirmed.' },
-  cancelled: { label: 'Cancelled', color: '#8B8D98', help: 'This time was withdrawn.' },
+  open: { label: 'Open', color: '#4F86C6', help: 'Anyone eligible can request this time.' },
+  pending: { label: 'Waiting for review', color: '#C98A2E', help: 'A family asked for this time. A manager reviews it next.' },
+  approved: { label: 'Approved', color: '#9A6FA8', help: 'Approved. The family finishes forms and payment next.' },
+  booked: { label: 'Booked', color: '#5C8F5E', help: 'The lesson is confirmed.' },
+  cancelled: { label: 'Cancelled', color: '#A0958A', help: 'This time was withdrawn.' },
 };
 
 /** One lesson time on the calendar, with everything the details panel shows. */

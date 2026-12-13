@@ -4,12 +4,12 @@ import { StyleSheet, TextInput, View } from 'react-native';
 
 import { Button, Card, PageHeader, Screen, Section } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { getFamily, getInstructors, getLessonRecords, getRequests, getSlots, getSwimmers, saveLessonRecord } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { useSession } from '@/features/auth/session';
 import { formatLongDate, formatShortTime } from '@/features/calendar/dates';
-import { LEVEL_LABEL } from '@/features/calendar/events';
+import { EVENT_KINDS, LEVEL_LABEL } from '@/features/calendar/events';
 import { Chips } from '@/features/lesson-records/chips';
 import { defaultLessonDate, lessonDates } from '@/features/lesson-records/occurrences';
 import { RecordSummary } from '@/features/lesson-records/record-summary';
@@ -150,7 +150,7 @@ function RecordForDate({
   if (record?.signedAt) {
     return (
       <Card>
-        <ThemedText type="smallBold" style={{ color: '#1F9D55' }}>
+        <ThemedText type="smallBold" style={{ color: EVENT_KINDS.booked.color }}>
           ✓ Signed and complete
         </ThemedText>
         <RecordSummary record={record} swimmerName={swimmer.name} instructorName={instructorName} />
@@ -219,13 +219,13 @@ function RecordForDate({
           placeholder="e.g. Floated on her own for 5 seconds!"
           placeholderTextColor={theme.textSecondary}
           accessibilityLabel="Notes for the family"
-          style={[styles.notes, { color: theme.text, borderColor: theme.backgroundSelected }]}
+          style={[styles.notes, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}
         />
       </Section>
 
       <Button title={busy ? 'Saving…' : 'Save and get signature'} disabled={busy} onPress={save} />
       {error && (
-        <ThemedText type="small" style={{ color: '#D93025' }}>
+        <ThemedText type="small" style={{ color: theme.danger }}>
           {error}
         </ThemedText>
       )}
@@ -236,7 +236,7 @@ function RecordForDate({
 const styles = StyleSheet.create({
   notes: {
     borderWidth: 1,
-    borderRadius: Spacing.two,
+    borderRadius: Radius.input,
     padding: Spacing.three,
     minHeight: 80,
     fontSize: 16,

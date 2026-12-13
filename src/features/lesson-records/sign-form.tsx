@@ -3,7 +3,7 @@ import { StyleSheet, TextInput, View } from 'react-native';
 
 import { Button } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { signLessonRecord } from '@/data/api';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -56,11 +56,11 @@ export function SignForm({
         onChangeText={setName}
         accessibilityLabel="Parent or guardian's name"
         autoComplete="name"
-        style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
+        style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}
       />
       <Button title={busy ? 'Signing…' : 'Sign and confirm'} disabled={busy || !path || !name.trim()} onPress={sign} />
       {error && (
-        <ThemedText type="small" style={{ color: '#D93025' }}>
+        <ThemedText type="small" style={{ color: theme.danger }}>
           {error}
         </ThemedText>
       )}
@@ -72,7 +72,7 @@ const styles = StyleSheet.create({
   wrap: { gap: Spacing.two },
   input: {
     borderWidth: 1,
-    borderRadius: Spacing.two,
+    borderRadius: Radius.input,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
     fontSize: 16,

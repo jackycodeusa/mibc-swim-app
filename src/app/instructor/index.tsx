@@ -1,8 +1,19 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 
-import { Button, Card, formatWhen, PageHeader, Screen, Section, StatRow, StatTile, StatusPill } from '@/components/basics';
-import { ThemedText } from '@/components/themed-text';
+import {
+  Button,
+  formatWhen,
+  List,
+  ListRow,
+  PageTop,
+  Screen,
+  StatRow,
+  StatTile,
+  StatusPill,
+  Tabs,
+} from '@/components/basics';
+import { TabPanel } from '@/components/motion';
 import { cancelSlot, getInstructor } from '@/data/api';
 import { SAMPLE_INSTRUCTOR_ID } from '@/data/session';
 import { useData } from '@/data/use-data';
@@ -21,13 +32,18 @@ export default function InstructorHome() {
   const instructorId = session?.role === 'instructor' ? session.accountId : SAMPLE_INSTRUCTOR_ID;
   const { data: me } = useData(() => getInstructor(instructorId), [instructorId]);
   const { events, loading } = useCalendarEvents('instructor', instructorId);
+  const [tab, setTab] = useState<'schedule' | 'requests'>('schedule');
 
   const count = (kind: CalendarEvent['kind']) => events.filter((e) => e.kind === kind).length;
   const requests = events.filter((e) => e.request);
 
   return (
     <Screen wide>
-      <PageHeader title={`Hi, ${me?.name ?? '…'}`} subtitle="Your lesson times and who is booked into them." />
+      <PageTop
+        title={`Hi, ${me?.name ?? '…'}`}
+        subtitle="Your lesson times and who is booked into them."
+        action={<Button title="+ Open a time slot" onPress={() => router.push('/instructor/slot-editor')} />}
+      />
 
       <StatRow>
         <StatTile value={count('booked')} label="Booked lessons" color={EVENT_KINDS.booked.color} />
@@ -35,29 +51,37 @@ export default function InstructorHome() {
         <StatTile value={count('open')} label="Open times" color={EVENT_KINDS.open.color} />
       </StatRow>
 
-      <Button title="+ Open a one-time slot" onPress={() => router.push('/instructor/slot-editor')} />
+      <Tabs
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { value: 'schedule', label: 'My schedule' },
+          { value: 'requests', label: 'Requests', count: count('pending') },
+        ]}
+      />
 
-      <Section title="My schedule" hint="Click a lesson to see the swimmer, their guardian and the request.">
-        <EventCalendar
-          events={events}
-          loading={loading}
-          showPeople={() => true}
-          actions={(e, close) => <InstructorActions event={e} close={close} />}
-        />
-      </Section>
-
-      <Section title="Requests for me">
-        {requests.length === 0 && <ThemedText type="small">No requests yet.</ThemedText>}
-        {requests.map((e) => (
-          <Card key={e.id}>
-            <ThemedText type="smallBold">{e.swimmer?.name ?? 'Swimmer'}</ThemedText>
-            <ThemedText type="small">
-              {formatWhen(e.start)} · {e.lengthMinutes} min · {e.slot.bookingType === 'recurring' ? 'weekly' : 'one-time'}
-            </ThemedText>
-            <StatusPill status={e.request!.status} />
-          </Card>
-        ))}
-      </Section>
+      <TabPanel index={tab === 'schedule' ? 0 : 1}>
+        {tab === 'schedule' ? (
+          <EventCalendar
+            events={events}
+            loading={loading}
+            showPeople={() => true}
+            actions={(e, close) => <InstructorActions event={e} close={close} />}
+          />
+        ) : (
+          <List empty="No requests yet.">
+            {requests.map((e, i) => (
+              <ListRow
+                key={e.id}
+                first={i === 0}
+                title={e.swimmer?.name ?? 'Swimmer'}
+                detail={`${formatWhen(e.start)} · ${e.lengthMinutes} min · ${e.slot.bookingType === 'recurring' ? 'weekly' : 'one-time'}`}
+                right={<StatusPill status={e.request!.status} />}
+              />
+            ))}
+          </List>
+        )}
+      </TabPanel>
     </Screen>
   );
 }

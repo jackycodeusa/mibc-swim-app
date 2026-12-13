@@ -1,10 +1,10 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+
+import { PressScale } from '@/components/motion';
 
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-
-const BLUE = '#208AEF';
 
 /** A row of tappable options. One choice (`value`) or several (`values`). */
 export function Chips<T extends string>({
@@ -26,22 +26,24 @@ export function Chips<T extends string>({
       {options.map((o) => {
         const on = value === o.value || !!values?.includes(o.value);
         return (
-          <Pressable
+          <PressScale
             key={o.value}
             accessibilityRole={values ? 'checkbox' : 'radio'}
             accessibilityState={{ checked: on, disabled }}
             disabled={disabled}
             onPress={() => onChange(o.value)}
-            style={({ pressed }) => [
+            style={({ hovered }) => [
               styles.chip,
-              { borderColor: on ? BLUE : theme.backgroundSelected, backgroundColor: on ? `${BLUE}1F` : 'transparent' },
-              pressed && { opacity: 0.6 },
+              {
+                borderColor: on ? theme.tint : theme.backgroundSelected,
+                backgroundColor: on ? theme.tintSoft : hovered ? theme.page : theme.background,
+              },
             ]}>
-            <ThemedText type={on ? 'smallBold' : 'small'} style={on ? { color: BLUE } : undefined}>
+            <ThemedText type={on ? 'smallBold' : 'small'} style={on ? { color: theme.link } : undefined}>
               {on && values ? '✓ ' : ''}
               {o.label}
             </ThemedText>
-          </Pressable>
+          </PressScale>
         );
       })}
     </View>
@@ -52,7 +54,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   chip: {
     borderWidth: 1,
-    borderRadius: 999,
+    borderRadius: Radius.pill,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.one + 2,
   },

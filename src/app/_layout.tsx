@@ -1,18 +1,42 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { DefaultTheme, Stack, ThemeProvider, type Theme } from 'expo-router';
 import { useColorScheme } from 'react-native';
 
+import { useStackOptions } from '@/components/stack-options';
+import { Colors, font } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
+
+function navTheme(scheme: 'light' | 'dark'): Theme {
+  const base = DefaultTheme;
+  const c = Colors[scheme];
+  const face = (w: 400 | 500 | 600 | 700) => font(w) as Theme['fonts']['regular'];
+  return {
+    ...base,
+    colors: {
+      ...base.colors,
+      primary: c.link,
+      background: c.page,
+      card: c.header,
+      text: c.text,
+      border: c.backgroundSelected,
+    },
+    fonts: { regular: face(400), medium: face(500), bold: face(700), heavy: face(700) },
+  };
+}
 
 /**
  * Root navigation. Signed out, only the login screen is reachable. Signed in,
  * only the view for your role is reachable, so the member ID decides the view.
  */
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
+  const colorScheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const role = useSession()?.role;
+  const stackOptions = useStackOptions();
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
+    <ThemeProvider value={navTheme(colorScheme)}>
+      {/* Dark clock and battery over the pale top bar. */}
+      <StatusBar style="dark" />
+      <Stack screenOptions={stackOptions}>
         <Stack.Protected guard={!role}>
           <Stack.Screen name="index" options={{ title: 'MIBC Swim Lessons' }} />
         </Stack.Protected>
