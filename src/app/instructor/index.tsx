@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
+import { View } from 'react-native';
 
 import {
   Button,
@@ -14,14 +15,17 @@ import {
   Tabs,
 } from '@/components/basics';
 import { TabPanel } from '@/components/motion';
-import { cancelSlot, getInstructor } from '@/data/api';
+import { cancelSlot, getInstructor, getRequests, getSlots, getSwimmers } from '@/data/api';
 import { SAMPLE_INSTRUCTOR_ID } from '@/data/session';
 import { useData } from '@/data/use-data';
+import { Spacing } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
 import { EventCalendar } from '@/features/calendar/event-calendar';
 import { EVENT_KINDS, type CalendarEvent } from '@/features/calendar/events';
 import { useCalendarEvents } from '@/features/calendar/use-calendar-events';
 import { openInGoogleCalendar } from '@/features/google/calendar-link';
+import { OpenRequests } from '@/features/instructor/open-requests';
+import { WeeklySeries } from '@/features/instructor/weekly-series';
 import { CoachVoucher } from '@/features/vouchers/coach-voucher';
 
 /**
@@ -33,10 +37,15 @@ export default function InstructorHome() {
   const instructorId = session?.role === 'instructor' ? session.accountId : SAMPLE_INSTRUCTOR_ID;
   const { data: me } = useData(() => getInstructor(instructorId), [instructorId]);
   const { events, loading } = useCalendarEvents('instructor', instructorId);
-  const [tab, setTab] = useState<'schedule' | 'requests' | 'voucher'>('schedule');
+  const { data: myRequests } = useData(() => getRequests({ instructorId }), [instructorId]);
+  const { data: mySlots } = useData(() => getSlots({ instructorId }), [instructorId]);
+  const { data: swimmers } = useData(() => getSwimmers());
+  const [tab, setTab] = useState<'schedule' | 'weekly' | 'requests' | 'voucher'>('schedule');
 
-  const count = (kind: CalendarEvent['kind']) => events.filter((e) => e.kind === kind).length;
-  const requests = events.filter((e) => e.request);
+  // Count lessons by slot (a weekly series is one lesson time, not one per week).
+  const count = (kind: CalendarEvent['kind']) => new Set(events.filter((e) => e.kind === kind).map((e) => e.slot.id)).size;
+  const requests = myRequests ?? [];
+  const slotOf = (id?: string) => mySlots?.find((s) => s.id === id);
 
   return (
     <Screen wide>
@@ -57,14 +66,17 @@ export default function InstructorHome() {
         onChange={setTab}
         tabs={[
           { value: 'schedule', label: 'My schedule' },
+          { value: 'weekly', label: 'Weekly' },
           { value: 'requests', label: 'Requests', count: count('pending') },
           { value: 'voucher', label: 'Voucher' },
         ]}
       />
 
-      <TabPanel index={['schedule', 'requests', 'voucher'].indexOf(tab)}>
+      <TabPanel index={['schedule', 'weekly', 'requests', 'voucher'].indexOf(tab)}>
         {tab === 'voucher' ? (
           <CoachVoucher instructorId={instructorId} />
+        ) : tab === 'weekly' ? (
+          <WeeklySeries instructorId={instructorId} />
         ) : tab === 'schedule' ? (
           <EventCalendar
             events={events}
@@ -73,17 +85,29 @@ export default function InstructorHome() {
             actions={(e, close) => <InstructorActions event={e} close={close} />}
           />
         ) : (
-          <List empty="No requests yet.">
-            {requests.map((e, i) => (
-              <ListRow
-                key={e.id}
-                first={i === 0}
-                title={e.swimmer?.name ?? 'Swimmer'}
-                detail={`${formatWhen(e.start)} · ${e.lengthMinutes} min · ${e.slot.bookingType === 'recurring' ? 'weekly' : 'one-time'}`}
-                right={<StatusPill status={e.request!.status} />}
-              />
-            ))}
-          </List>
+          <>
+            <List empty="No requests yet.">
+              {requests.map((r, i) => {
+                const slot = slotOf(r.slotId);
+                return (
+                  <ListRow
+                    key={r.id}
+                    first={i === 0}
+                    title={swimmers?.find((s) => s.id === r.swimmerId)?.name ?? 'Swimmer'}
+                    detail={`${slot ? formatWhen(slot.start) : 'No set time'} · ${r.lengthMinutes} min · ${
+                      r.bookingType === 'recurring' ? 'weekly' : 'one-time'
+                    }${r.lessonType === 'semi-private' ? ' · semi-private' : ''}${r.pickedUpAt ? ' · you picked this up' : ''}${
+                      r.offerId ? ' · from a manager’s offer' : ''
+                    }`}
+                    right={<StatusPill status={r.status} />}
+                  />
+                );
+              })}
+            </List>
+            <View style={{ marginTop: Spacing.four }}>
+              <OpenRequests instructorId={instructorId} />
+            </View>
+          </>
         )}
       </TabPanel>
     </Screen>
@@ -92,18 +116,27 @@ export default function InstructorHome() {
 
 function InstructorActions({ event, close }: { event: CalendarEvent; close: () => void }) {
   const [busy, setBusy] = useState(false);
-  if (event.kind === 'booked' && event.request) {
-    const requestId = event.request.id;
+  const { data: swimmers } = useData(() => getSwimmers());
+  const paid = event.requests.filter((r) => r.status === 'confirmed');
+  const nameOf = (id: string) => swimmers?.find((s) => s.id === id)?.name.split(' ')[0] ?? 'swimmer';
+  if (paid.length > 0) {
     return (
       <>
-        <Button
-          title="Fill out lesson record"
-          onPress={() => {
-            close();
-            // Let the details panel finish closing before the next screen opens.
-            setTimeout(() => router.push({ pathname: '/instructor/lesson-record', params: { requestId } }), 300);
-          }}
-        />
+        {paid.map((r) => (
+          <Button
+            key={r.id}
+            title={paid.length > 1 ? `Lesson slip for ${nameOf(r.swimmerId)}` : 'Fill out lesson slip'}
+            onPress={() => {
+              close();
+              // Let the details panel finish closing before the next screen opens.
+              setTimeout(
+                () =>
+                  router.push({ pathname: '/instructor/lesson-record', params: { requestId: r.id, lessonAt: event.start } }),
+                300,
+              );
+            }}
+          />
+        ))}
         <Button title="Add to Google Calendar" variant="secondary" onPress={() => openInGoogleCalendar(event, true)} />
       </>
     );

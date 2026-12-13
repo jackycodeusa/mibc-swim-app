@@ -1,0 +1,122 @@
+import { useState } from 'react';
+import { View } from 'react-native';
+
+import { Button, Card, formatWhen, Section } from '@/components/basics';
+import { ThemedText } from '@/components/themed-text';
+import { Spacing } from '@/constants/theme';
+import { answerOffer, getInstructors, getOffers, getSlots, getSwimmers } from '@/data/api';
+import { useData } from '@/data/use-data';
+import { repeatText } from '@/features/calendar/events';
+import { dollars, lessonPrice } from '@/features/payments/price';
+import { occurrences, shortDay } from '@/features/scheduling/series';
+import { useTheme } from '@/hooks/use-theme';
+import type { Instructor, Offer, Slot, Swimmer } from '@/types/booking';
+
+/**
+ * Times a manager offered this family: a regular weekly time matched to a
+ * waitlist swimmer, or back-to-back times with the swimmer's own instructor.
+ * Accept one (it's approved already, so next is Pay and book) or decline.
+ * Hidden when there's nothing to answer.
+ */
+export function OffersForYou({ familyId }: { familyId: string }) {
+  const { data: offers } = useData(() => getOffers({ familyId }), [familyId]);
+  const { data: swimmers } = useData(() => getSwimmers({ familyId }), [familyId]);
+  const { data: slots } = useData(() => getSlots());
+  const { data: instructors } = useData(() => getInstructors());
+
+  const waiting = (offers ?? []).flatMap((o) =>
+    o.status !== 'open'
+      ? []
+      : (swimmers ?? [])
+          .filter((s) => o.swimmerIds.includes(s.id) && !o.replies.some((x) => x.swimmerId === s.id))
+          .map((swimmer) => ({ offer: o, swimmer })),
+  );
+  if (waiting.length === 0) return null;
+
+  return (
+    <Section title={`Offers for you (${waiting.length})`} hint="The club picked these times for you. Take one, or say no thanks.">
+      {waiting.map(({ offer, swimmer }) => (
+        <OfferCard
+          key={`${offer.id}:${swimmer.id}`}
+          offer={offer}
+          swimmer={swimmer}
+          slots={slots ?? []}
+          instructor={instructors?.find((i) => i.id === offer.instructorId)}
+        />
+      ))}
+    </Section>
+  );
+}
+
+function OfferCard({ offer, swimmer, slots, instructor }: { offer: Offer; swimmer: Swimmer; slots: Slot[]; instructor?: Instructor }) {
+  const theme = useTheme();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const ids = [...offer.slotIds, ...(offer.fallbackReleasedAt ? offer.fallbackSlotIds : [])];
+  const times = ids
+    .map((id) => slots.find((s) => s.id === id))
+    .filter((s): s is Slot => !!s)
+    .sort((a, b) => a.start.localeCompare(b.start));
+
+  async function answer(slotId: string | null) {
+    setError(undefined);
+    setBusy(true);
+    try {
+      await answerOffer(offer.id, swimmer.id, slotId);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card>
+      <ThemedText type="smallBold">
+        {offer.kind === 'recurring-match' ? 'A regular weekly time' : 'Back-to-back times'} for {swimmer.name} with{' '}
+        {instructor?.name ?? 'an instructor'}
+      </ThemedText>
+      {offer.note && (
+        <ThemedText type="small" themeColor="textSecondary">
+          “{offer.note}”
+        </ThemedText>
+      )}
+      {offer.fallbackReleasedAt && offer.fallbackSlotIds.length > 0 && (
+        <ThemedText type="small" themeColor="textSecondary">
+          More times were just added to this offer.
+        </ThemedText>
+      )}
+      <View style={{ gap: Spacing.two }}>
+        {times.map((slot) => {
+          const taken = slot.status !== 'open';
+          const weeks = occurrences(slot);
+          return (
+            <View key={slot.id} style={{ gap: Spacing.one }}>
+              <ThemedText type="small">
+                {formatWhen(slot.start)} · {slot.lengthMinutes} min ·{' '}
+                {dollars(lessonPrice(instructor, slot.lessonType, slot.lengthMinutes).cents)} per person
+                {slot.bookingType === 'recurring' ? ` · ${repeatText(slot)}` : ''}
+              </ThemedText>
+              {slot.bookingType === 'recurring' && (
+                <ThemedText type="small" themeColor="textSecondary">
+                  Dates: {weeks.map((w) => shortDay(w.start)).join(', ')}
+                </ThemedText>
+              )}
+              <Button
+                title={taken ? 'Taken by another family' : busy ? 'Saving…' : 'Take this time'}
+                disabled={busy || taken}
+                onPress={() => answer(slot.id)}
+              />
+            </View>
+          );
+        })}
+      </View>
+      <Button title="No thanks" variant="secondary" disabled={busy} onPress={() => answer(null)} />
+      {error && (
+        <ThemedText type="small" style={{ color: theme.danger }}>
+          {error}
+        </ThemedText>
+      )}
+    </Card>
+  );
+}

@@ -36,6 +36,7 @@ import { ManagerCalendarActions } from '@/features/manager/calendar-actions';
 import { ErrorText, Field } from '@/features/manager/field';
 import { RecordsCard } from '@/features/records/records-card';
 import { ManagerVouchers } from '@/features/vouchers/manager-vouchers';
+import { OffersPanel } from '@/features/manager/offers-panel';
 import { CardGrid, InstructorCard } from '@/features/manager/instructor-card';
 import { useTheme } from '@/hooks/use-theme';
 import type { Instructor, Request } from '@/types/booking';
@@ -51,7 +52,7 @@ export default function ManagerHome() {
   const { data: slots } = useData(() => getSlots());
   const { events, loading: eventsLoading } = useCalendarEvents('manager', '');
   const session = useSession();
-  const [tab, setTab] = useState<'requests' | 'calendar' | 'records' | 'settings'>('requests');
+  const [tab, setTab] = useState<'requests' | 'offers' | 'calendar' | 'records' | 'settings'>('requests');
   const [resetting, setResetting] = useState(false);
   const [resetError, setResetError] = useState<string>();
 
@@ -61,6 +62,15 @@ export default function ManagerHome() {
     const slot = slots?.find((s) => s.id === r.slotId);
     return slot ? formatWhen(slot.start) : 'No set time';
   };
+  const extra = (r: Request) =>
+    [
+      r.lessonType === 'semi-private' && 'semi-private',
+      r.pickedUpAt && `picked up by ${name(instructors, r.instructorId)}`,
+      !r.slotId && r.preferredTimes && `works for them: ${r.preferredTimes}`,
+    ]
+      .filter(Boolean)
+      .map((x) => ` · ${x}`)
+      .join('');
 
   const pending = requests?.filter((r) => r.status === 'pending') ?? [];
   const decided = requests?.filter((r) => r.status !== 'pending') ?? [];
@@ -105,13 +115,16 @@ export default function ManagerHome() {
         onChange={setTab}
         tabs={[
           { value: 'requests', label: 'Requests', count: pending.length },
+          { value: 'offers', label: 'Offers' },
           { value: 'calendar', label: 'All lessons' },
           { value: 'records', label: 'Records' },
           { value: 'settings', label: 'Staff' },
         ]}
       />
 
-      <TabPanel index={['requests', 'calendar', 'records', 'settings'].indexOf(tab)}>
+      <TabPanel index={['requests', 'offers', 'calendar', 'records', 'settings'].indexOf(tab)}>
+        {tab === 'offers' && <OffersPanel />}
+
         {tab === 'requests' && (
           <>
             {loading && !requests && <ThemedText themeColor="textSecondary">Loading…</ThemedText>}
@@ -125,7 +138,7 @@ export default function ManagerHome() {
                         first={i === 0}
                         request={r}
                         title={name(swimmers, r.swimmerId)}
-                        detail={`${when(r)} · ${r.lengthMinutes} min · ${r.bookingType === 'recurring' ? 'weekly' : 'one-time'}`}
+                        detail={`${when(r)} · ${r.lengthMinutes} min · ${r.bookingType === 'recurring' ? 'weekly' : 'one-time'}${extra(r)}`}
                       />
                     ))}
                   </InstructorCard>

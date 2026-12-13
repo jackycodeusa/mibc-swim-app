@@ -1,3 +1,4 @@
+import { capacity, occurrences, type Occurrence } from '@/features/scheduling/series';
 import type { Family, Instructor, Request, Slot, Swimmer, Weekday } from '@/types/booking';
 
 /**
@@ -16,7 +17,7 @@ export const EVENT_KINDS: Record<EventKind, { label: string; color: string; help
 
 /** One lesson time on the calendar, with everything the details panel shows. */
 export interface CalendarEvent {
-  /** The slot id. */
+  /** The slot id, plus "@date" for one week of a weekly series. */
   id: string;
   start: string;
   lengthMinutes: number;
@@ -27,10 +28,16 @@ export interface CalendarEvent {
   title: string;
   slot: Slot;
   instructor?: Instructor;
-  /** The live (not denied or cancelled) request for this slot, if any. */
+  /** The live (not denied or cancelled) request for this slot, if any. The family's own one first. */
   request?: Request;
   swimmer?: Swimmer;
   family?: Family;
+  /** Every live request on the slot (two for a full semi-private lesson). */
+  requests: Request[];
+  /** Places still free (a semi-private lesson holds two). */
+  spotsLeft: number;
+  /** Which week of a weekly series this is. */
+  occurrence: Occurrence;
   /** True when this is the signed-in family's own lesson. */
   mine?: boolean;
 }
@@ -53,19 +60,38 @@ export function shortName(name?: string): string {
   return name.replace(/^Coach\s+/i, '').split(/\s+/)[0];
 }
 
-/** Turn slots and the requests on them into calendar events. */
+/**
+ * Turn slots and the requests on them into calendar events. A weekly series
+ * becomes one event per week (with one-date changes applied), so each date
+ * shows on the calendar.
+ */
 export function buildEvents({ slots, requests = [], instructors = [], swimmers = [], families = [], myFamilyId }: EventSources) {
-  const liveBySlot = new Map<string, Request>();
+  const liveBySlot = new Map<string, Request[]>();
   for (const r of requests) {
-    if (r.slotId && LIVE_REQUEST.has(r.status)) liveBySlot.set(r.slotId, r);
+    if (r.slotId && LIVE_REQUEST.has(r.status)) liveBySlot.set(r.slotId, [...(liveBySlot.get(r.slotId) ?? []), r]);
   }
 
-  return slots.map((slot): CalendarEvent => {
-    const request = liveBySlot.get(slot.id);
+  return slots.flatMap((slot) => {
+    const live = (liveBySlot.get(slot.id) ?? []).sort(
+      (a, b) => Number(b.familyId === myFamilyId) - Number(a.familyId === myFamilyId),
+    );
+    const base = eventFor(slot, live);
+    if (slot.bookingType !== 'recurring') return [base];
+    return occurrences(slot).map((occurrence) => ({
+      ...base,
+      id: `${slot.id}@${occurrence.date}`,
+      start: occurrence.start,
+      occurrence,
+    }));
+  });
+
+  function eventFor(slot: Slot, live: Request[]): CalendarEvent {
+    const request = live[0];
     const instructor = instructors.find((i) => i.id === slot.instructorId);
     const swimmer = request ? swimmers.find((s) => s.id === request.swimmerId) : undefined;
     const family = request ? families.find((f) => f.id === request.familyId) : undefined;
-    const kind = kindOf(slot, request);
+    const spotsLeft = Math.max(0, capacity(slot) - live.length);
+    const kind = kindOf(slot, request, myFamilyId);
     const mine = !!myFamilyId && request?.familyId === myFamilyId;
     const coach = shortName(instructor?.name) || 'Coach';
     const who = swimmer?.name;
@@ -73,8 +99,10 @@ export function buildEvents({ slots, requests = [], instructors = [], swimmers =
     let label: string;
     let title: string;
     if (kind === 'open') {
-      label = myFamilyId ? coach : 'Open';
-      title = `Open lesson with ${instructor?.name ?? 'an instructor'}`;
+      label = myFamilyId ? coach : live.length ? `${shortName(swimmer?.name)} +1 spot` : 'Open';
+      title = `${capacity(slot) > 1 ? 'Semi-private' : 'Open'} lesson with ${instructor?.name ?? 'an instructor'}${
+        live.length ? ` (${spotsLeft} spot left)` : ''
+      }`;
     } else if (kind === 'cancelled') {
       label = 'Cancelled';
       title = `Cancelled time with ${instructor?.name ?? 'an instructor'}`;
@@ -96,13 +124,19 @@ export function buildEvents({ slots, requests = [], instructors = [], swimmers =
       request,
       swimmer,
       family,
+      requests: live,
+      spotsLeft,
+      occurrence: { start: slot.start, date: slot.start.slice(0, 10), moved: false },
       mine,
     };
-  });
+  }
 }
 
-function kindOf(slot: Slot, request?: Request): EventKind {
+function kindOf(slot: Slot, request?: Request, myFamilyId?: string): EventKind {
   if (slot.status === 'cancelled') return 'cancelled';
+  // A semi-private lesson with a place left is open to other families, but
+  // shows its own state to the family (or staff) already in it.
+  if (slot.status === 'open' && request && myFamilyId && request.familyId !== myFamilyId) return 'open';
   if (request?.status === 'confirmed' || slot.status === 'confirmed') return 'booked';
   if (request?.status === 'approved') return 'approved';
   if (request?.status === 'pending' || slot.status === 'pending') return 'pending';
@@ -119,7 +153,7 @@ const WEEKDAY_NAMES: Record<Weekday, string> = {
   sun: 'Sunday',
 };
 
-/** "One-time lesson" or "Every Thursday until Mar 11" */
+/** "One-time lesson" or "Every Thursday until Mar 11 (9 lessons)" */
 export function repeatText(slot: Slot): string {
   if (slot.bookingType !== 'recurring') return 'One-time lesson';
   const r = slot.recurrence;
@@ -127,7 +161,10 @@ export function repeatText(slot: Slot): string {
   const until = r.endDate
     ? ` until ${new Date(`${r.endDate}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
     : '';
-  return `Every ${WEEKDAY_NAMES[r.weekday]}${until}`;
+  const changes = Object.keys(r.exceptions ?? {}).length;
+  return `Every ${WEEKDAY_NAMES[r.weekday]}${until} (${occurrences(slot).length} lessons${
+    changes ? `, ${changes} date${changes === 1 ? '' : 's'} changed` : ''
+  })`;
 }
 
 export const LEVEL_LABEL: Record<string, string> = {

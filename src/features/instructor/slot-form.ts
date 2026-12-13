@@ -1,12 +1,19 @@
 import type { NewSlot } from '@/data/api';
-import type { LessonLength } from '@/types/booking';
+import { firstClash, weekdayOf } from '@/features/scheduling/series';
+import type { BookingType, LessonLength, LessonType, Slot } from '@/types/booking';
 
-/** What the instructor types into the one-time slot editor. */
+/** What the instructor types into the slot editor. */
 export interface SlotFormValues {
-  date: string; // YYYY-MM-DD
+  date: string; // YYYY-MM-DD (the first lesson, for a weekly series)
   time: string; // HH:mm, 24-hour
   lengthMinutes: LessonLength;
   note: string;
+  /** One-time, or the same time every week. One-time when unset. */
+  bookingType?: BookingType;
+  /** Last lesson date of a weekly series, YYYY-MM-DD. */
+  endDate?: string;
+  /** Private when unset. */
+  lessonType?: LessonType;
 }
 
 export type SlotFormErrors = Partial<Record<keyof SlotFormValues, string>>;
@@ -66,6 +73,15 @@ export function parseSlotForm(
 
   if (values.note.length > 120) errors.note = 'Keep the note under 120 characters.';
 
+  const weekly = values.bookingType === 'recurring';
+  const endDate = (values.endDate ?? '').trim();
+  if (weekly) {
+    const m = DATE_RE.exec(endDate);
+    if (!m) errors.endDate = 'Use the format YYYY-MM-DD for the last lesson.';
+    else if (dateMatch && endDate < values.date.trim()) errors.endDate = 'The last lesson is before the first one.';
+    else if (dateMatch && endDate > addYear(values.date.trim())) errors.endDate = 'Keep a series to one year or less.';
+  }
+
   let start: Date | undefined;
   if (dateMatch && validDate && timeMatch) {
     const [, y, m, d] = dateMatch.map(Number);
@@ -78,17 +94,39 @@ export function parseSlotForm(
   if (Object.keys(errors).length > 0 || !start) return { ok: false, errors };
 
   const pad = (n: number) => String(n).padStart(2, '0');
+  // Pacific wall-clock time, no timezone, matching the sample data format.
+  const startText = `${values.date.trim()}T${pad(hh)}:${pad(mm)}:00`;
   return {
     ok: true,
     slot: {
       instructorId,
-      // Local wall-clock time, no timezone, matching the sample data format.
-      start: `${values.date.trim()}T${pad(hh)}:${pad(mm)}:00`,
+      start: startText,
       lengthMinutes: values.lengthMinutes,
-      bookingType: 'one-time',
+      bookingType: weekly ? 'recurring' : 'one-time',
+      recurrence: weekly
+        ? { weekday: weekdayOf(startText), startTime: `${pad(hh)}:${pad(mm)}`, startDate: values.date.trim(), endDate }
+        : undefined,
+      lessonType: values.lessonType ?? 'private',
       note: values.note.trim() || undefined,
     },
   };
+}
+
+function addYear(date: string) {
+  return `${Number(date.slice(0, 4)) + 1}${date.slice(4)}`;
+}
+
+/**
+ * The first date the new slot overlaps one of the instructor's existing
+ * (not cancelled) slots, checking every week of a series. Undefined if none.
+ */
+export function firstOverlap(slot: NewSlot, existing: Slot[]) {
+  for (const x of existing) {
+    if (x.status === 'cancelled') continue;
+    const clash = firstClash(slot, x);
+    if (clash) return clash;
+  }
+  return undefined;
 }
 
 /** Does the new slot overlap one of the instructor's existing (not cancelled) slots? */

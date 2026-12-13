@@ -11,7 +11,7 @@
  * Both enforce the same rules: role checks, no overlapping slots, one live
  * request per slot, a reason for every denial, checkout only after approval.
  */
-import type { Family, Instructor, LessonRecord, Request, Slot, Swimmer, Voucher } from '@/types/booking';
+import type { Family, Instructor, LessonRecord, Offer, Request, Slot, Swimmer, Voucher } from '@/types/booking';
 
 import type {
   AppSettings,
@@ -23,6 +23,7 @@ import type {
   LessonSignature,
   NewLessonRecord,
   NewInstructorAccount,
+  NewOffer,
   NewRequest,
   NewSlot,
   RequestFilter,
@@ -44,6 +45,7 @@ export type {
   LessonSignature,
   NewLessonRecord,
   NewInstructorAccount,
+  NewOffer,
   NewRequest,
   NewSlot,
   RequestFilter,
@@ -231,6 +233,71 @@ export function signLessonRecord(recordId: string, signature: LessonSignature): 
  */
 export function disputeLessonRecord(recordId: string, reason: string): Promise<LessonRecord> {
   return once('disputeLessonRecord', [recordId], () => backend.disputeLessonRecord(recordId, reason));
+}
+
+/** The instructor signs their side of the slip. The record is complete once both sides sign. */
+export function instructorSignLessonRecord(recordId: string, signature: LessonSignature): Promise<LessonRecord> {
+  return once('instructorSignLessonRecord', [recordId], () => backend.instructorSignLessonRecord(recordId, signature));
+}
+
+// ---- weekly series, pickups and offers ------------------------------------------
+
+/**
+ * Change one date of a weekly series without touching the rest. `date` is the
+ * day it normally falls on ("2027-01-20"); `newStart` is the new start time, or
+ * null to skip that week. Fails if the new time overlaps another lesson.
+ */
+export function moveOccurrence(slotId: string, date: string, newStart: string | null): Promise<Slot> {
+  return once('moveOccurrence', [slotId, date, newStart], () => backend.moveOccurrence(slotId, date, newStart));
+}
+
+/**
+ * An instructor picks up a request a family opened to any eligible
+ * instructor, by putting it in one of their open times. It still goes to a
+ * manager for approval.
+ */
+export function pickUpRequest(requestId: string, slotId: string): Promise<Request> {
+  return once('pickUpRequest', [requestId, slotId], () => backend.pickUpRequest(requestId, slotId));
+}
+
+/** Offers a family can answer, an instructor's offers, or (manager) every offer. */
+export function getOffers(filter: { familyId?: string; instructorId?: string } = {}): Promise<Offer[]> {
+  return backend.getOffers(filter);
+}
+
+/** Manager sends times to families: a recurring match, or back-to-back times. */
+export function sendOffer(input: NewOffer): Promise<Offer> {
+  return once('sendOffer', [input], () => backend.sendOffer(input));
+}
+
+/** Manager releases the held-back times on an offer, when the first ones didn't work. */
+export function releaseOfferFallback(offerId: string): Promise<Offer> {
+  return once('releaseOfferFallback', [offerId], () => backend.releaseOfferFallback(offerId));
+}
+
+/**
+ * Family accepts one time from an offer (slotId), or declines it (null).
+ * Accepting books it as approved; the family then pays. First to accept a time gets it.
+ */
+export function answerOffer(offerId: string, swimmerId: string, slotId: string | null): Promise<Offer> {
+  return once('answerOffer', [offerId, swimmerId, slotId], () => backend.answerOffer(offerId, swimmerId, slotId));
+}
+
+/** Manager closes an offer nobody needs any more. */
+export function withdrawOffer(offerId: string): Promise<Offer> {
+  return once('withdrawOffer', [offerId], () => backend.withdrawOffer(offerId));
+}
+
+// ---- profile pictures -----------------------------------------------------------
+
+/** Every account's profile picture, keyed by account id (fam-1, ins-1, mgr-03). */
+export function getProfilePhotos(): Promise<Record<string, string>> {
+  return backend.getProfilePhotos();
+}
+
+/** Set (or remove, with null) the signed-in person's own profile picture. */
+export function setMyPhoto(photoUrl: string | null): Promise<void> {
+  return once('setMyPhoto', [photoUrl?.length ?? 0, photoUrl?.slice(-32)], () => backend.setMyPhoto(photoUrl));
 }
 
 // ---- vouchers (turn-in for pay) ------------------------------------------------

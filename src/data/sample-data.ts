@@ -1,5 +1,8 @@
 /**
- * Fictional sample data for the starter app. No real people or members.
+ * Sample data for the starter app. Families, swimmers and junior coaches are
+ * fictional. Stephanie Segovia (Aquatics Director) and Annie Moore (Aquatics
+ * Coordinator) are the club staff named on the white slip, so their lessons
+ * show the white slip and the higher price list.
  * Dates are in January 2027 so they sit ahead of the demo.
  */
 import type { Family, Instructor, Request, Slot, Swimmer } from '@/types/booking';
@@ -15,6 +18,7 @@ export const sampleInstructors: Instructor[] = [
     preferredAges: { min: 4, max: 9 },
     levelsTaught: ['beginner', 'intermediate'],
     active: true,
+    tier: 'junior',
   },
   {
     id: 'ins-2',
@@ -26,6 +30,7 @@ export const sampleInstructors: Instructor[] = [
     preferredAges: { min: 8, max: 17 },
     levelsTaught: ['intermediate', 'advanced', 'swim-team'],
     active: true,
+    tier: 'junior',
   },
   {
     id: 'ins-3',
@@ -37,6 +42,7 @@ export const sampleInstructors: Instructor[] = [
     preferredAges: { min: 5, max: 12 },
     levelsTaught: ['beginner'],
     active: false,
+    tier: 'junior',
   },
   {
     id: 'ins-4',
@@ -48,6 +54,7 @@ export const sampleInstructors: Instructor[] = [
     preferredAges: { min: 3, max: 7 },
     levelsTaught: ['beginner'],
     active: true,
+    tier: 'junior',
   },
   {
     id: 'ins-5',
@@ -59,6 +66,31 @@ export const sampleInstructors: Instructor[] = [
     preferredAges: { min: 6, max: 14 },
     levelsTaught: ['beginner', 'intermediate'],
     active: true,
+    tier: 'junior',
+  },
+  {
+    id: 'ins-6',
+    name: 'Stephanie Segovia',
+    title: 'Aquatics Director',
+    gender: 'female',
+    yearsExperience: 15,
+    bio: 'Aquatics Director. Teaches private lessons for every level, including swim-team skills.',
+    preferredAges: { min: 3, max: 17 },
+    levelsTaught: ['beginner', 'intermediate', 'advanced', 'swim-team'],
+    active: true,
+    tier: 'director',
+  },
+  {
+    id: 'ins-7',
+    name: 'Annie Moore',
+    title: 'Aquatics Coordinator',
+    gender: 'female',
+    yearsExperience: 10,
+    bio: 'Aquatics Coordinator. Teaches private and semi-private lessons.',
+    preferredAges: { min: 3, max: 14 },
+    levelsTaught: ['beginner', 'intermediate', 'advanced'],
+    active: true,
+    tier: 'coordinator',
   },
 ];
 
@@ -69,7 +101,7 @@ export const sampleFamilies: Family[] = [
     guardianName: 'Pat Example',
     email: 'pat@example.com',
     phone: '555-0101',
-    swimmerIds: ['sw-1'],
+    swimmerIds: ['sw-1', 'sw-3'],
   },
   {
     id: 'fam-2',
@@ -79,6 +111,14 @@ export const sampleFamilies: Family[] = [
     phone: '555-0102',
     swimmerIds: ['sw-2'],
     preferredInstructorGender: 'male',
+  },
+  {
+    id: 'fam-3',
+    memberId: 'TEST-1003',
+    guardianName: 'Casey Demo',
+    email: 'casey@example.com',
+    phone: '555-0103',
+    swimmerIds: ['sw-4'],
   },
 ];
 
@@ -106,6 +146,30 @@ export const sampleSwimmers: Swimmer[] = [
     experience: 'Swims freestyle and backstroke.',
     goals: 'Get ready for swim team tryouts.',
     onWaitlist: true,
+  },
+  {
+    id: 'sw-3',
+    familyId: 'fam-1',
+    name: 'Sam Example',
+    pronouns: 'he/him',
+    age: 8,
+    parentEstimatedLevel: 'beginner',
+    experience: 'One summer of group lessons.',
+    goals: 'Swim to the wall and back.',
+    assignedInstructorId: 'ins-1',
+    onWaitlist: false,
+  },
+  {
+    id: 'sw-4',
+    familyId: 'fam-3',
+    name: 'Lily Demo',
+    pronouns: 'she/her',
+    age: 7,
+    parentEstimatedLevel: 'beginner',
+    experience: 'Comfortable putting her face in.',
+    goals: 'Float on her back on her own.',
+    assignedInstructorId: 'ins-1',
+    onWaitlist: false,
   },
 ];
 
@@ -339,6 +403,62 @@ export const sampleSlots: Slot[] = [
     status: 'open',
     createdAt: '2026-12-10T12:00:00',
   },
+
+  // ---- Week 3: semi-private, weekly series and back-to-back (Jan 2027) ------
+  {
+    id: 'slot-24',
+    instructorId: 'ins-1',
+    start: '2027-01-12T17:00:00',
+    lengthMinutes: 30,
+    bookingType: 'one-time',
+    status: 'open',
+    note: 'Back-to-back with 16:00 and 16:30',
+    createdAt: '2026-12-21T12:00:00',
+  },
+  {
+    id: 'slot-25',
+    instructorId: 'ins-2',
+    start: '2027-01-12T17:30:00',
+    lengthMinutes: 60,
+    bookingType: 'recurring',
+    recurrence: { weekday: 'tue', startTime: '17:30', startDate: '2027-01-12', endDate: '2027-03-09' },
+    status: 'open',
+    note: 'Weekly stroke and swim-team prep',
+    createdAt: '2026-12-21T12:00:00',
+  },
+  {
+    id: 'slot-26',
+    instructorId: 'ins-6',
+    start: '2027-01-13T15:00:00',
+    lengthMinutes: 30,
+    bookingType: 'one-time',
+    status: 'open',
+    lessonType: 'semi-private',
+    note: 'Semi-private: two swimmers, priced per person',
+    createdAt: '2026-12-21T12:00:00',
+  },
+  {
+    id: 'slot-27',
+    instructorId: 'ins-7',
+    start: '2027-01-14T15:30:00',
+    lengthMinutes: 30,
+    bookingType: 'recurring',
+    recurrence: { weekday: 'thu', startTime: '15:30', startDate: '2027-01-14', endDate: '2027-03-11', exceptions: { '2027-02-11': '2027-02-12T15:30:00' } },
+    status: 'open',
+    note: 'Weekly. Feb 11 moves to Fri Feb 12',
+    createdAt: '2026-12-21T12:00:00',
+  },
+  {
+    id: 'slot-28',
+    instructorId: 'ins-1',
+    start: '2027-01-15T16:00:00',
+    lengthMinutes: 30,
+    bookingType: 'one-time',
+    status: 'open',
+    lessonType: 'semi-private',
+    note: 'Semi-private for siblings or friends',
+    createdAt: '2026-12-21T12:00:00',
+  },
 ];
 
 export const sampleRequests: Request[] = [
@@ -365,7 +485,22 @@ export const sampleRequests: Request[] = [
     bookingType: 'one-time',
     lengthMinutes: 30,
     status: 'confirmed',
+    paidAt: '2026-12-08T14:00:00',
+    paymentRef: 'sample',
     createdAt: '2026-12-08T13:30:00',
     updatedAt: '2026-12-08T14:00:00',
+  },
+  {
+    id: 'req-3',
+    familyId: 'fam-2',
+    swimmerId: 'sw-2',
+    path: 'waitlist-drop-in',
+    bookingType: 'one-time',
+    lengthMinutes: 60,
+    lessonType: 'private',
+    preferredTimes: 'Weekday afternoons after 4 PM',
+    status: 'pending',
+    createdAt: '2026-12-21T09:00:00',
+    updatedAt: '2026-12-21T09:00:00',
   },
 ];

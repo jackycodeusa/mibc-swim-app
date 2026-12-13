@@ -10,7 +10,8 @@ import { useData } from '@/data/use-data';
 import { useSession } from '@/features/auth/session';
 import { formatLongDate, formatTimeRange } from '@/features/calendar/dates';
 import { openCheckout, type CheckoutOutcome } from '@/features/payments/open-checkout';
-import { dollars, lessonPrice } from '@/features/payments/price';
+import { dollars, LESSON_TYPE_LABEL, lessonPrice } from '@/features/payments/price';
+import { lessonCount } from '@/features/scheduling/series';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
@@ -36,7 +37,7 @@ export default function Checkout() {
   const swimmer = swimmers?.find((s) => s.id === request?.swimmerId);
   const instructor = instructors?.find((i) => i.id === (request?.instructorId ?? slot?.instructorId));
   const mode = settings?.paymentsMode ?? 'sample';
-  const price = request ? lessonPrice(request.lengthMinutes) : undefined;
+  const price = request ? lessonPrice(instructor, request.lessonType, request.lengthMinutes) : undefined;
   const booked = request?.status === 'confirmed';
 
   if (!request) {
@@ -73,17 +74,24 @@ export default function Checkout() {
         <Line label="Instructor" value={instructor?.name} />
         {slot && <Line label="Date" value={formatLongDate(slot.start)} />}
         {slot && <Line label="Time" value={formatTimeRange(slot.start, slot.lengthMinutes)} />}
-        <Line label="Length" value={`${request.lengthMinutes} minutes`} />
-        <Line label="Repeats" value={request.bookingType === 'recurring' ? 'Weekly' : 'One-time lesson'} />
+        <Line label="Lesson" value={`${LESSON_TYPE_LABEL[request.lessonType ?? 'private']}, ${request.lengthMinutes} minutes`} />
+        <Line
+          label="Repeats"
+          value={request.bookingType === 'recurring' && slot ? `Weekly, ${lessonCount(slot)} lessons` : 'One-time lesson'}
+        />
         {price && (
           <View style={styles.total}>
             <ThemedText type="smallBold">Total</ThemedText>
             <ThemedText style={styles.amount}>{dollars(request.amountCents ?? price.cents)}</ThemedText>
           </View>
         )}
-        {price?.sample && !booked && (
+        {price && (
           <ThemedText type="small" themeColor="textSecondary">
-            Sample price. The club hasn’t set lesson prices yet.
+            Price per person{request.bookingType === 'recurring' ? ', per lesson' : ''}, from the club’s{' '}
+            {instructor?.tier === 'director' || instructor?.tier === 'coordinator'
+              ? 'Aquatics Director & Coordinator'
+              : 'Junior Instructor'}{' '}
+            rates.
           </ThemedText>
         )}
         <StatusPill status={request.status} />

@@ -23,4 +23,7 @@ export const TEST_ACCOUNTS: TestAccount[] = [
   { memberId: '03', role: 'manager', accountId: 'mgr-03', displayName: 'Sample Manager' },
   { memberId: '04', role: 'family', accountId: 'fam-2', displayName: 'Jordan Sample' },
   { memberId: '05', role: 'instructor', accountId: 'ins-2', displayName: 'Coach Milo Reef' },
+  { memberId: '06', role: 'family', accountId: 'fam-3', displayName: 'Casey Demo' },
+  { memberId: '07', role: 'instructor', accountId: 'ins-6', displayName: 'Stephanie Segovia' },
+  { memberId: '08', role: 'instructor', accountId: 'ins-7', displayName: 'Annie Moore' },
 ];

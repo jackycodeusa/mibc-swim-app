@@ -18,7 +18,7 @@ instructor view. The date is the day the build plan schedules it.
 | Create a profile: name, photo, gender, contact info, age, experience, short bio | Dec 17 | To do |
 | Set preferred swimmer ages and the levels they're comfortable teaching, including swim-team skills | Dec 17 | To do |
 | Open a one-time slot (date, time, 30 or 60 minutes, note) | Dec 9 to 10 | Done (PR 1) |
-| Set recurring weekly availability with start and end dates | Dec 21 | To do |
+| Set recurring weekly availability with start and end dates | Dec 21 | Done |
 
 ## Returning
 
@@ -33,9 +33,9 @@ instructor view. The date is the day the build plan schedules it.
 | Leave private feedback about a family that only managers can see | Dec 18 | To do |
 | Add swimmer notes for staff | Dec 18 | To do |
 | Read praise and feedback families leave about them | Dec 18 | To do |
-| See recurring lessons, separate from one-time slots | Dec 22 | To do |
-| Pick up open requests that families sent to any eligible instructor (goes to a manager for approval) | Dec 22 | To do |
-| Change one date in a recurring series without changing the rest | Dec 23 | To do |
+| See recurring lessons, separate from one-time slots | Dec 22 | Done |
+| Pick up open requests that families sent to any eligible instructor (goes to a manager for approval) | Dec 22 | Done |
+| Change one date in a recurring series without changing the rest | Dec 23 | Done |
 
 ## Who else is involved
 

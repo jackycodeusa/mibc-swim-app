@@ -9,6 +9,10 @@ import type {
   Instructor,
   LessonLength,
   LessonRecord,
+  LessonType,
+  InstructorTier,
+  Offer,
+  OfferKind,
   Voucher,
   Recurrence,
   Request,
@@ -42,6 +46,8 @@ export interface NewSlot {
   lengthMinutes: LessonLength;
   bookingType: BookingType;
   recurrence?: Recurrence;
+  /** Private when unset. */
+  lessonType?: LessonType;
   note?: string;
 }
 
@@ -49,6 +55,8 @@ export interface RequestFilter {
   familyId?: string;
   instructorId?: string;
   status?: RequestStatus;
+  /** Only pending requests a family opened to any eligible instructor (not picked up yet). */
+  openToAny?: boolean;
 }
 
 export interface NewRequest {
@@ -59,6 +67,19 @@ export interface NewRequest {
   path: SchedulingPath;
   bookingType: BookingType;
   lengthMinutes: LessonLength;
+  /** Private when unset. Taken from the slot when there is one. */
+  lessonType?: LessonType;
+  /** For "any instructor" requests: days and times that work. */
+  preferredTimes?: string;
+}
+
+/** A manager's offer (see Offer in src/types/booking.ts). */
+export interface NewOffer {
+  kind: OfferKind;
+  slotIds: string[];
+  fallbackSlotIds?: string[];
+  swimmerIds: string[];
+  note?: string;
 }
 
 /** What a manager fills in to add an instructor who can sign in. */
@@ -71,6 +92,8 @@ export interface NewInstructorAccount {
   bio?: string;
   levelsTaught?: SwimLevel[];
   preferredAges?: { min: number; max: number };
+  /** Junior when unset. Sets the price list and which slip they fill out. */
+  tier?: InstructorTier;
 }
 
 export interface CreatedInstructorAccount {
@@ -152,6 +175,21 @@ export interface DataBackend {
   getLessonRecords(filter: LessonRecordFilter): Promise<LessonRecord[]>;
   saveLessonRecord(input: NewLessonRecord): Promise<LessonRecord>;
   signLessonRecord(recordId: string, signature: LessonSignature): Promise<LessonRecord>;
+  instructorSignLessonRecord(recordId: string, signature: LessonSignature): Promise<LessonRecord>;
+
+  moveOccurrence(slotId: string, date: string, newStart: string | null): Promise<Slot>;
+  pickUpRequest(requestId: string, slotId: string): Promise<Request>;
+
+  getOffers(filter: { familyId?: string; instructorId?: string }): Promise<Offer[]>;
+  sendOffer(input: NewOffer): Promise<Offer>;
+  releaseOfferFallback(offerId: string): Promise<Offer>;
+  answerOffer(offerId: string, swimmerId: string, slotId: string | null): Promise<Offer>;
+  withdrawOffer(offerId: string): Promise<Offer>;
+
+  /** Profile pictures for every account, keyed by account id (fam-1, ins-1, mgr-03). */
+  getProfilePhotos(): Promise<Record<string, string>>;
+  /** Set (or clear, with null) the signed-in account's own profile picture. */
+  setMyPhoto(photoUrl: string | null): Promise<void>;
 
   disputeLessonRecord(recordId: string, reason: string): Promise<LessonRecord>;
   getVouchers(filter: { instructorId?: string }): Promise<Voucher[]>;

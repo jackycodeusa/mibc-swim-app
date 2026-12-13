@@ -1,0 +1,102 @@
+import { useState } from 'react';
+import { View } from 'react-native';
+
+import { Button, Card, formatWhen, Section } from '@/components/basics';
+import { ThemedText } from '@/components/themed-text';
+import { Spacing } from '@/constants/theme';
+import { getInstructor, getRequests, getSlots, getSwimmers, pickUpRequest } from '@/data/api';
+import { useData } from '@/data/use-data';
+import { LEVEL_LABEL } from '@/features/calendar/events';
+import { Chips } from '@/features/lesson-records/chips';
+import { isEligible, matchLevel } from '@/features/scheduling/matching';
+import { useTheme } from '@/hooks/use-theme';
+import type { Request, Slot, Swimmer } from '@/types/booking';
+
+/**
+ * Requests families opened to any eligible instructor. The instructor picks
+ * one up by choosing one of their open times; it then goes to a manager for
+ * approval, like any other request.
+ */
+export function OpenRequests({ instructorId }: { instructorId: string }) {
+  const { data: requests } = useData(() => getRequests({ openToAny: true }));
+  const { data: me } = useData(() => getInstructor(instructorId), [instructorId]);
+  const { data: swimmers } = useData(() => getSwimmers());
+  const { data: slots } = useData(() => getSlots({ instructorId, status: 'open' }), [instructorId]);
+
+  const eligible = (requests ?? [])
+    .map((r) => ({ r, swimmer: swimmers?.find((s) => s.id === r.swimmerId) }))
+    .filter((x): x is { r: Request; swimmer: Swimmer } => !!x.swimmer && !!me && isEligible(me, x.swimmer));
+
+  return (
+    <Section
+      title={`Open to any instructor (${eligible.length})`}
+      hint="Families asked for any eligible instructor. Pick one up into one of your open times; a manager approves it.">
+      {eligible.length === 0 ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          Nothing waiting that matches the levels you teach.
+        </ThemedText>
+      ) : (
+        eligible.map(({ r, swimmer }) => <PickUpCard key={r.id} request={r} swimmer={swimmer} slots={slots ?? []} />)
+      )}
+    </Section>
+  );
+}
+
+function PickUpCard({ request, swimmer, slots }: { request: Request; swimmer: Swimmer; slots: Slot[] }) {
+  const theme = useTheme();
+  const fits = slots.filter((s) => s.lengthMinutes === request.lengthMinutes && s.bookingType === request.bookingType);
+  const [slotId, setSlotId] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+
+  async function pickUp() {
+    if (!slotId) return;
+    setError(undefined);
+    setBusy(true);
+    try {
+      await pickUpRequest(request.id, slotId);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card>
+      <ThemedText type="smallBold">
+        {swimmer.name}, age {swimmer.age} · {LEVEL_LABEL[matchLevel(swimmer)]}
+        {swimmer.assessedLevel ? ' (assessed)' : ''}
+      </ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        {request.lengthMinutes} min · {request.bookingType === 'recurring' ? 'weekly' : 'one-time'} ·{' '}
+        {request.lessonType === 'semi-private' ? 'semi-private' : 'private'}
+        {request.preferredTimes ? ` · Works for them: ${request.preferredTimes}` : ''}
+      </ThemedText>
+      {fits.length === 0 ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          Open a {request.lengthMinutes}-minute {request.bookingType === 'recurring' ? 'weekly' : 'one-time'} time first,
+          then pick this up.
+        </ThemedText>
+      ) : (
+        <View style={{ gap: Spacing.two }}>
+          <Chips
+            options={fits.map((s) => ({ value: s.id, label: formatWhen(s.start) }))}
+            value={slotId}
+            onChange={setSlotId}
+          />
+          <Button
+            title={busy ? 'Sending…' : 'Pick up for manager review'}
+            disabled={busy || !slotId}
+            onPress={pickUp}
+          />
+        </View>
+      )}
+      {error && (
+        <ThemedText type="small" style={{ color: theme.danger }}>
+          {error}
+        </ThemedText>
+      )}
+    </Card>
+  );
+}
