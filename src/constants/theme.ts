@@ -12,28 +12,28 @@ import '@/global.css';
 import { Platform, type TextStyle } from 'react-native';
 
 const milk = {
-  /** Soft espresso brown instead of black. */
-  text: '#3B2F27',
-  textSecondary: '#8A7A6D',
+  /** Soft navy instead of black. */
+  text: '#1F2A44',
+  textSecondary: '#6B7A90',
   /** Cards, sheets, inputs. */
-  background: '#FFFCF8',
-  /** Behind the cards on every screen: warm cream. */
-  page: '#F6F0E8',
+  background: '#FFFFFF',
+  /** Behind the cards on every screen: a milky pale blue. */
+  page: '#F1F5FA',
   /** Quiet fills: segment controls, out-of-month days, hovered rows. */
-  backgroundElement: '#EFE6DA',
+  backgroundElement: '#E6EDF6',
   /** Borders and dividers. */
-  backgroundSelected: '#E2D6C6',
-  /** Latte brown, for button fills and highlights. */
-  tint: '#8C6A4F',
+  backgroundSelected: '#D5DFEC',
+  /** Soft club navy, for button fills and highlights. */
+  tint: '#3E5C8A',
   /** Hovered or pressed button fill. */
-  tintHover: '#795A41',
-  /** Brown for links and secondary buttons. */
-  link: '#7A5A40',
-  tintSoft: '#F1E6D8',
+  tintHover: '#334E78',
+  /** Blue for links and secondary buttons. */
+  link: '#36547F',
+  tintSoft: '#E3ECF7',
   onTint: '#FFFFFF',
   /** Top bar. */
-  header: '#F6F0E8',
-  onHeader: '#3B2F27',
+  header: '#F1F5FA',
+  onHeader: '#1F2A44',
   danger: '#B4483C',
 } as const;
 
@@ -107,7 +107,7 @@ export const Radius = {
 } as const;
 
 /** Only floating things (menus, popups) get a shadow. */
-export const FloatingShadow = '0px 10px 40px rgba(59, 47, 39, 0.18)';
+export const FloatingShadow = '0px 10px 40px rgba(31, 42, 68, 0.18)';
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;

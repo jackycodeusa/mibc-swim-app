@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
   // Head plus shoulders is 20px tall, centered in the 32px bubble.
   head: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#ffffff' },
   body: { width: 18, height: 8, borderTopLeftRadius: 9, borderTopRightRadius: 9, backgroundColor: '#ffffff' },
-  backdrop: { flex: 1, backgroundColor: 'rgba(59, 47, 39, 0.25)', alignItems: 'flex-end' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(31, 42, 68, 0.25)', alignItems: 'flex-end' },
   menu: {
     marginTop: 96,
     marginRight: Spacing.three,

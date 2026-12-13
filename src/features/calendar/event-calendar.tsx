@@ -625,7 +625,7 @@ const styles = StyleSheet.create({
   rangeLabel: { fontSize: 22, lineHeight: 28, fontWeight: 600, letterSpacing: -0.3, marginLeft: Spacing.two, flexShrink: 1 },
   segment: { flexDirection: 'row', borderRadius: Radius.input + 2, padding: 3 },
   segmentItem: { flex: 1, paddingVertical: Spacing.one + Spacing.half, paddingHorizontal: Spacing.three, alignItems: 'center', borderRadius: Radius.input },
-  segmentItemSelected: { boxShadow: '0px 1px 3px rgba(59, 47, 39, 0.15)' },
+  segmentItemSelected: { boxShadow: '0px 1px 3px rgba(31, 42, 68, 0.15)' },
   legend: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: Spacing.three, rowGap: Spacing.one },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one + Spacing.half, paddingVertical: Spacing.half },
   legendDot: { width: 10, height: 10, borderRadius: 5, borderWidth: 1.5 },
@@ -665,7 +665,7 @@ const styles = StyleSheet.create({
   rowBody: { flex: 1, gap: Spacing.one },
   rowMeta: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   chevron: { fontSize: 24, lineHeight: 26 },
-  previewBackdrop: { flex: 1, backgroundColor: 'rgba(59, 47, 39, 0.3)', justifyContent: 'center', padding: Spacing.four },
+  previewBackdrop: { flex: 1, backgroundColor: 'rgba(31, 42, 68, 0.3)', justifyContent: 'center', padding: Spacing.four },
   summary: {
     borderRadius: Radius.card,
     borderWidth: 1,

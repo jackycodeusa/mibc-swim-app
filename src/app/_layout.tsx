@@ -34,7 +34,7 @@ export default function RootLayout() {
   const stackOptions = useStackOptions();
   return (
     <ThemeProvider value={navTheme(colorScheme)}>
-      {/* Dark clock and battery over the cream top bar. */}
+      {/* Dark clock and battery over the pale top bar. */}
       <StatusBar style="dark" />
       <Stack screenOptions={stackOptions}>
         <Stack.Protected guard={!role}>

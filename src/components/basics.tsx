@@ -304,7 +304,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three + Spacing.one,
     borderRadius: Radius.pill,
   },
-  tabSelected: { boxShadow: '0px 1px 4px rgba(59, 47, 39, 0.14)' },
+  tabSelected: { boxShadow: '0px 1px 4px rgba(31, 42, 68, 0.14)' },
   tabText: { fontSize: 15, lineHeight: 20, fontWeight: 400 },
   tabTextSelected: { fontWeight: 600 },
   tabCount: {
@@ -341,6 +341,6 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.half,
     borderRadius: Radius.small,
     overflow: 'hidden',
-    color: '#3B2F27',
+    color: '#1F2A44',
   },
 });

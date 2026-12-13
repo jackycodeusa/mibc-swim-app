@@ -206,7 +206,7 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(59, 47, 39, 0.35)' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(31, 42, 68, 0.35)' },
   backdropCenter: { alignItems: 'center', justifyContent: 'center', padding: Spacing.four },
   backdropBottom: { justifyContent: 'flex-end' },
   sheet: { overflow: 'hidden', maxHeight: '90%', boxShadow: FloatingShadow },
