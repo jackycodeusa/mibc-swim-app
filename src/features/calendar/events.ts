@@ -13,7 +13,7 @@ export const EVENT_KINDS: Record<EventKind, { label: string; color: string; help
   approved: { label: 'Approved', color: '#8E44D6', help: 'Approved. The family finishes forms and payment next.' },
   booked: { label: 'Booked', color: '#1E9B55', help: 'The lesson is confirmed.' },
   cancelled: { label: 'Cancelled', color: '#98A1AD', help: 'This time was withdrawn.' },
-  trade: { label: 'Up for grabs', color: '#E0457B', help: 'Another instructor can’t teach this lesson. Take it, and a manager approves the trade.' },
+  trade: { label: 'Up for grabs', color: '#3A4FB8', help: 'Another instructor can’t teach this lesson. Take it, and a manager approves the trade.' },
 };
 
 /** One lesson time on the calendar, with everything the details panel shows. */

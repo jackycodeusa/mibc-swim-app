@@ -51,7 +51,9 @@ export function NewSlips({ instructorId }: { instructorId: string }) {
       <Section
         title="Create a new slip"
         hint="Paid lessons that have happened and don’t have a slip yet. Pick one to fill it out and get it signed.">
-        <List empty={todo ? 'You’re all caught up. Every lesson so far has a slip.' : 'Loading…'}>
+        <List
+          empty={todo ? 'You’re all caught up. Every lesson so far has a slip.' : 'Loading…'}
+          emptyHint={todo ? 'After your next paid lesson it shows up here, ready to fill out.' : undefined}>
           {todo?.due.slice(0, 30).map((t, i) => row(t, i, 'Fill out slip'))}
         </List>
       </Section>
@@ -106,7 +108,7 @@ export function SubmittedSlips({ instructorId }: { instructorId: string }) {
   const approved = new Set(vouchers?.filter((v) => v.status === 'approved').map((v) => v.id));
   return (
     <Section title="Submitted slips" hint="Signed by both sides. Turn in the ready ones under Turn in for pay.">
-      <List empty={done ? 'No signed slips yet.' : 'Loading…'}>
+      <List empty={done ? 'No signed slips yet.' : 'Loading…'} emptyHint={done ? 'Slips land here once the family signs them.' : undefined}>
         {done?.map((x, i) => (
           <SlipRow
             key={x.id}
