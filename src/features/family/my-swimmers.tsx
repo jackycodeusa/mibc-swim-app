@@ -20,7 +20,7 @@ export function MySwimmers({ familyId }: { familyId: string }) {
   return (
     <Section title="My swimmers" hint="Your kids, their level and their instructor. Open one to change their details.">
       {!swimmers && <ThemedText themeColor="textSecondary">Loading…</ThemedText>}
-      <BoxGrid min={240}>
+      <BoxGrid min={260}>
         {swimmers?.map((s) => {
           const level = s.assessedLevel ?? s.parentEstimatedLevel;
           const coach = instructors?.find((i) => i.id === s.assignedInstructorId)?.name;

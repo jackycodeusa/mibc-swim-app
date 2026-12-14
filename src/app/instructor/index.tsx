@@ -60,7 +60,7 @@ export default function InstructorHome() {
       {tab === 'schedule' && (
         <>
           <PageTop
-            title={`Hi, ${me?.name ?? '…'}`}
+            title={`Hi, ${me ? me.name.replace(/^Coach\s+/i, '').split(' ')[0] : '…'}`}
             subtitle="Your lesson times and who is booked into them."
             action={<Button title="+ Open a time slot" onPress={() => router.push('/instructor/slot-editor')} />}
           />
