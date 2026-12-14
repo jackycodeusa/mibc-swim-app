@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { StyleSheet, Switch, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 
-import { Button, Card, Disclosure, Section, StatRow, StatTile } from '@/components/basics';
-import { Box, BoxGrid, Fact, matchesSearch, SearchBox } from '@/components/controls';
+import { Button, Card, Disclosure, EmptyState, Section, StatRow, StatTile } from '@/components/basics';
+import { Box, BoxGrid, Fact, matchesSearch, SearchBox, Toggle } from '@/components/controls';
+import { Avatar } from '@/components/profile-menu';
 import { ThemedText } from '@/components/themed-text';
-import { font, Radius, Spacing } from '@/constants/theme';
+import { BorderWidth, font, Radius, Spacing } from '@/constants/theme';
 import { getClubMembers, saveClubMembers, setClubMemberStatus, type ClubMemberInput } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { ErrorText, Field } from '@/features/manager/field';
@@ -93,7 +94,7 @@ export function ClubMembersPanel() {
                 Members not in it are marked inactive (never deleted).
               </ThemedText>
             </View>
-            <Switch value={replace} onValueChange={setReplace} accessibilityLabel="This is the whole list" />
+            <Toggle value={replace} onChange={setReplace} accessibilityLabel="This is the whole list" />
           </View>
           <Button
             title={busy === 'paste' ? 'Saving…' : `Save ${parsed.length} member${parsed.length === 1 ? '' : 's'}`}
@@ -114,7 +115,7 @@ export function ClubMembersPanel() {
 
       <Section title="Members">
         <View style={styles.searchRow}>
-          <View style={{ flex: 1 }}>
+          <View style={styles.searchCell}>
             <SearchBox value={search} onChange={setSearch} placeholder="Search by number, name or email" />
           </View>
           <ThemedText type="smallBold" themeColor="textSecondary">
@@ -122,9 +123,16 @@ export function ClubMembersPanel() {
           </ThemedText>
         </View>
         {shown.length === 0 ? (
-          <ThemedText type="small" themeColor="textSecondary">
-            {members ? 'No members match.' : 'Loading…'}
-          </ThemedText>
+          members ? (
+            <EmptyState
+              title={list.length ? 'No members match.' : 'No members on the list yet.'}
+              hint={list.length ? 'Try a membership number or last name.' : 'Paste the club’s member list above to get started.'}
+            />
+          ) : (
+            <ThemedText type="small" themeColor="textSecondary">
+              Loading…
+            </ThemedText>
+          )
         ) : (
           <BoxGrid min={280} minHeight={170}>
             {shown.slice(0, 200).map((m) => {
@@ -133,9 +141,7 @@ export function ClubMembersPanel() {
               return (
                 <Box key={m.memberId}>
                   <View style={styles.boxTop}>
-                    <View style={[styles.avatar, { backgroundColor: theme.tintSoft }]}>
-                      <ThemedText style={[styles.avatarText, { color: theme.tint }]}>{(Array.from(name)[0] ?? '?').toUpperCase()}</ThemedText>
-                    </View>
+                    <Avatar size={44} name={name || m.memberId} label={name} />
                     <View style={{ flex: 1 }}>
                       <ThemedText type="smallBold" style={styles.name} numberOfLines={1}>
                         {name}
@@ -153,11 +159,11 @@ export function ClubMembersPanel() {
                     <ThemedText type="small" style={{ flex: 1 }}>
                       Can sign up and book
                     </ThemedText>
-                    <Switch
+                    <Toggle
                       value={active}
                       disabled={!!busy}
                       accessibilityLabel={`${m.memberId} active`}
-                      onValueChange={(on) => void run(m.memberId, () => setClubMemberStatus(m.memberId, on ? 'active' : 'inactive'))}
+                      onChange={(on) => void run(m.memberId, () => setClubMemberStatus(m.memberId, on ? 'active' : 'inactive'))}
                     />
                   </View>
                 </Box>
@@ -174,10 +180,9 @@ const styles = StyleSheet.create({
   wrap: { gap: Spacing.three },
   paste: { minHeight: 120, borderWidth: 1, borderRadius: Radius.input, padding: Spacing.three, fontSize: 15, textAlignVertical: 'top', ...font(400) },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  searchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  searchRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three },
+  searchCell: { flexGrow: 1, flexBasis: 340 },
   boxTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, marginBottom: Spacing.one },
-  avatar: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { fontSize: 18, lineHeight: 22, ...font(800) },
   name: { fontSize: 17, lineHeight: 22 },
-  boxFoot: { borderTopWidth: 1, paddingTop: Spacing.two, marginTop: Spacing.two },
+  boxFoot: { borderTopWidth: BorderWidth, paddingTop: Spacing.two, marginTop: Spacing.two },
 });

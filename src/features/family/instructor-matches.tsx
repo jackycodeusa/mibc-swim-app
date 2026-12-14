@@ -76,7 +76,7 @@ export function InstructorMatches({ familyId }: { familyId: string }) {
       </ThemedText>
 
       <View style={styles.filterRow}>
-        <View style={styles.filterCell}>
+        <View style={styles.searchCell}>
           <ThemedText type="smallBold">Search</ThemedText>
           <SearchBox value={query} onChange={setQuery} placeholder="Search by name" />
         </View>
@@ -108,7 +108,7 @@ export function InstructorMatches({ familyId }: { familyId: string }) {
           <SelectMenu
             title="Experience"
             options={[
-              { value: 'any', label: 'Any experience' },
+              { value: 'any', label: 'Any' },
               { value: '2', label: '2+ years' },
               { value: '5', label: '5+ years' },
               { value: '10', label: '10+ years' },
@@ -138,7 +138,7 @@ export function InstructorMatches({ familyId }: { familyId: string }) {
         </ThemedText>
       )}
 
-      <DayPicker days={days} value={day} onChange={setDay} countFor={(d) => freeOn(d).length} />
+      <DayPicker days={days} value={day} onChange={setDay} countFor={(d) => freeOn(d).length} noun={['coach', 'coaches']} />
 
       <ThemedText type="smallBold" themeColor="textSecondary" style={styles.heading}>
         {coaches.length
@@ -177,5 +177,7 @@ const styles = StyleSheet.create({
   page: { gap: Spacing.three },
   heading: { textTransform: 'uppercase', letterSpacing: 0.6, fontSize: 12, marginTop: Spacing.one },
   filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
-  filterCell: { flexGrow: 1, flexBasis: 170, gap: Spacing.one },
+  // Search gets its own full-width line on a phone; the filters sit two to a row under it.
+  searchCell: { flexGrow: 2, flexBasis: 320, gap: Spacing.one },
+  filterCell: { flexGrow: 1, flexBasis: 140, gap: Spacing.one },
 });

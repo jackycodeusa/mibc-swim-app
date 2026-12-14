@@ -38,7 +38,7 @@ export function MySwimmers({ familyId }: { familyId: string }) {
   return (
     <Section title="My swimmers" hint="Your kids, their level and their instructor. Open one to change their details.">
       {!swimmers && <ThemedText themeColor="textSecondary">Loading…</ThemedText>}
-      <BoxGrid min={240}>
+      <BoxGrid min={260}>
         {swimmers?.map((s) => {
           const level = s.assessedLevel ?? s.parentEstimatedLevel;
           const coach = instructors?.find((i) => i.id === s.assignedInstructorId)?.name;
@@ -46,7 +46,7 @@ export function MySwimmers({ familyId }: { familyId: string }) {
           return (
             <Box key={s.id}>
               <View style={styles.top}>
-                <Avatar photo={s.photoUrl} size={48} label={`${s.name}'s picture`} />
+                <Avatar photo={s.photoUrl} size={48} name={s.name} label={`${s.name}'s picture`} />
                 <View style={{ flex: 1 }}>
                   <ThemedText type="smallBold">{s.name}</ThemedText>
                   <View style={styles.tags}>

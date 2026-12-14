@@ -1,25 +1,14 @@
-import { Image } from 'expo-image';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { BoxGrid, Fact } from '@/components/controls';
+import { Avatar } from '@/components/profile-menu';
 import { ThemedText } from '@/components/themed-text';
-import { CardShadow, Radius, Spacing } from '@/constants/theme';
+import { BorderWidth, CardShadow, Radius, Spacing } from '@/constants/theme';
 import { describeAvailability } from '@/features/availability/availability';
 import { LEVEL_LABEL } from '@/features/calendar/events';
 import { useTheme } from '@/hooks/use-theme';
 import type { Instructor } from '@/types/booking';
-
-/** "Coach Rowan Tide" -> "RT" */
-function initials(name: string) {
-  return name
-    .replace(/^Coach\s+/i, '')
-    .split(/\s+/)
-    .map((w) => Array.from(w)[0] ?? '')
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
-}
 
 /**
  * One instructor on the manager's Requests tab: photo, name and profile at the
@@ -37,44 +26,36 @@ export function InstructorCard({
 }) {
   const theme = useTheme();
   const name = instructor?.name ?? 'Any instructor';
+  const inactive = !!instructor && !instructor.active;
 
   return (
     <View
       style={[
         styles.card,
-        { backgroundColor: theme.background, borderColor: theme.backgroundSelected, borderWidth: 1, boxShadow: CardShadow },
-        !instructor?.active && instructor && styles.inactive,
+        { backgroundColor: theme.background, borderColor: theme.backgroundSelected, boxShadow: CardShadow },
       ]}>
       <View style={styles.top}>
-        {instructor?.photoUrl ? (
-          <Image source={instructor.photoUrl} style={styles.avatar} contentFit="cover" accessibilityLabel={name} />
-        ) : (
-          <View style={[styles.avatar, { backgroundColor: theme.tintSoft }]}>
-            <ThemedText style={[styles.initials, { color: theme.link }]}>
-              {instructor ? initials(name) : '?'}
-            </ThemedText>
-          </View>
-        )}
+        <Avatar photo={instructor?.photoUrl} size={48} name={instructor ? name : undefined} label={name} />
         <View style={styles.who}>
           <ThemedText style={styles.name} numberOfLines={2}>
             {name.replace(/^Coach\s+/i, '')}
           </ThemedText>
-          {instructor && !instructor.active && (
-            <ThemedText type="small" themeColor="textSecondary">
-              Not taking new students
-            </ThemedText>
-          )}
+          <ThemedText
+            style={[
+              styles.badge,
+              waiting
+                ? { backgroundColor: theme.tint, color: theme.onTint }
+                : { backgroundColor: theme.backgroundElement, color: theme.text },
+            ]}>
+            {waiting ? `${waiting} waiting` : 'No requests'}
+          </ThemedText>
         </View>
-        <ThemedText
-          style={[
-            styles.badge,
-            waiting
-              ? { backgroundColor: theme.tint, color: theme.onTint }
-              : { backgroundColor: theme.backgroundElement, color: theme.textSecondary },
-          ]}>
-          {waiting ? `${waiting} waiting` : 'No requests'}
-        </ThemedText>
       </View>
+      {inactive && (
+        <View style={[styles.notice, { borderColor: theme.backgroundSelected, borderLeftColor: theme.tint, backgroundColor: theme.page }]}>
+          <ThemedText type="smallBold">Not taking students</ThemedText>
+        </View>
+      )}
 
       <View style={styles.profile}>
         {instructor ? (
@@ -82,7 +63,10 @@ export function InstructorCard({
             <Fact label="Experience" value={`${instructor.yearsExperience} year${instructor.yearsExperience === 1 ? '' : 's'}`} />
             <Fact label="Ages" value={`${instructor.preferredAges.min} to ${instructor.preferredAges.max}`} />
             <Fact label="Levels" value={instructor.levelsTaught.map((l) => LEVEL_LABEL[l] ?? l).join(', ')} />
-            <Fact label="Available" value={instructor.availability?.length ? describeAvailability(instructor.availability).join('\n') : ''} />
+            <Fact
+              label="Available"
+              value={instructor.availability?.length ? describeAvailability(instructor.availability).join('\n') : 'No set hours'}
+            />
           </>
         ) : (
           <ThemedText type="small" themeColor="textSecondary">
@@ -91,7 +75,17 @@ export function InstructorCard({
         )}
       </View>
 
-      {waiting > 0 && <View style={[styles.requests, { borderTopColor: theme.backgroundSelected }]}>{children}</View>}
+      {/* Requests and their Approve / Deny buttons sit at the bottom of every card, lined up across the row. */}
+      <View style={{ flex: 1 }} />
+      <View style={[styles.requests, { borderTopColor: theme.backgroundSelected }]}>
+        {waiting > 0 ? (
+          children
+        ) : (
+          <ThemedText type="small" themeColor="textSecondary" style={styles.none}>
+            Nothing waiting for review.
+          </ThemedText>
+        )}
+      </View>
     </View>
   );
 }
@@ -108,31 +102,30 @@ export function CardGrid({ children }: { children: ReactNode }) {
 const styles = StyleSheet.create({
   card: {
     flex: 1,
+    borderWidth: BorderWidth,
     borderRadius: Radius.card,
     padding: Spacing.four - Spacing.one,
     gap: Spacing.three - Spacing.one,
   },
-  inactive: { opacity: 0.75 },
   top: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three - Spacing.one },
-  avatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  initials: { fontSize: 17, lineHeight: 22, fontWeight: 600 },
-  who: { flex: 1, gap: Spacing.half },
+  who: { flex: 1, gap: Spacing.one, alignItems: 'flex-start' },
   name: { fontSize: 18, lineHeight: 24, fontWeight: 800, letterSpacing: -0.2 },
   badge: {
     fontSize: 12,
-    lineHeight: 18,
-    fontWeight: 600,
-    paddingHorizontal: Spacing.two + Spacing.half,
+    lineHeight: 20,
+    fontWeight: 700,
+    paddingHorizontal: Spacing.two,
     borderRadius: Radius.pill,
     overflow: 'hidden',
   },
+  notice: {
+    borderWidth: BorderWidth,
+    borderLeftWidth: 4,
+    borderRadius: Radius.small,
+    paddingVertical: Spacing.one + Spacing.half,
+    paddingHorizontal: Spacing.two + Spacing.one,
+  },
   profile: { gap: Spacing.half },
-  requests: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: Spacing.two, gap: Spacing.two },
+  requests: { borderTopWidth: BorderWidth, paddingTop: Spacing.two, gap: Spacing.two },
+  none: { paddingTop: Spacing.one },
 });

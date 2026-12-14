@@ -125,7 +125,7 @@ export function FamilyDirectory({ forManager }: { forManager?: boolean }) {
         {shown.map((f) => (
           <Box key={f.id}>
             <View style={styles.head}>
-              <Avatar photo={photos[f.id] ?? f.photoUrl} size={44} label={familyName(f)} />
+              <Avatar photo={photos[f.id] ?? f.photoUrl} size={44} name={familyName(f)} label={familyName(f)} />
               <View style={{ flex: 1 }}>
                 <ThemedText type="subtitle" style={styles.name}>
                   {familyName(f)}
@@ -198,7 +198,7 @@ export function InstructorDirectory({ forManager }: { forManager?: boolean }) {
         {shown.map((i) => (
           <Box key={i.id}>
             <View style={styles.head}>
-              <Avatar photo={photos[i.id] ?? i.photoUrl} size={44} label={i.name} />
+              <Avatar photo={photos[i.id] ?? i.photoUrl} size={44} name={i.name} label={i.name} />
               <View style={{ flex: 1 }}>
                 <ThemedText type="subtitle" style={styles.name}>
                   {i.name}

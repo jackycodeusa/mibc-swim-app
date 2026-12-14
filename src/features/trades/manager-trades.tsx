@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Button, formatWhen, Section } from '@/components/basics';
+import { Button, EmptyState, formatWhen, Section } from '@/components/basics';
 import { Box, BoxGrid, Fact } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
@@ -37,9 +37,7 @@ export function ManagerTrades() {
     <View style={styles.wrap}>
       <Section title={`Waiting for approval (${waiting.length})`}>
         {waiting.length === 0 ? (
-          <ThemedText type="small" themeColor="textSecondary">
-            No trades to approve.
-          </ThemedText>
+          <EmptyState title="No trades to approve." hint="When an instructor takes a lesson someone else put up, it waits here for you." />
         ) : (
           <BoxGrid min={300}>
             {waiting.map((t) => (
@@ -52,9 +50,7 @@ export function ManagerTrades() {
       </Section>
       <Section title={`On the board (${open.length})`} hint="Posted, nobody has taken them yet.">
         {open.length === 0 && (
-          <ThemedText type="small" themeColor="textSecondary">
-            Nothing on the board.
-          </ThemedText>
+          <EmptyState title="Nothing on the board." hint="Lessons instructors can’t teach show here until someone takes them." />
         )}
         <BoxGrid min={260}>
           {open.map((t) => {
@@ -76,9 +72,7 @@ export function ManagerTrades() {
       </Section>
       <Section title="Recently decided">
         {done.length === 0 && (
-          <ThemedText type="small" themeColor="textSecondary">
-            Nothing yet.
-          </ThemedText>
+          <EmptyState title="Nothing decided yet." hint="Trades you approve or that get taken down are listed here." />
         )}
         <BoxGrid min={260}>
           {done.map((t) => {

@@ -59,7 +59,7 @@ export function FamilyMatches({ instructorId }: { instructorId: string }) {
         </ThemedText>
       </ThemedText>
 
-      <DayPicker days={days} value={day} onChange={setDay} countFor={(d) => freeOn(d).length} />
+      <DayPicker days={days} value={day} onChange={setDay} countFor={(d) => freeOn(d).length} noun={['family', 'families']} />
 
       <ThemedText type="smallBold" themeColor="textSecondary" style={styles.heading}>
         {list.length ? `${list.length} famil${list.length === 1 ? 'y' : 'ies'} free on ${dayName}` : `No families free on ${dayName}`}

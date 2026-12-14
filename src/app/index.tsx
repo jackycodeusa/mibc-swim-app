@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Switch, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 
 import { Button, Screen } from '@/components/basics';
+import { Toggle } from '@/components/controls';
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { font, Radius, Spacing } from '@/constants/theme';
@@ -164,12 +165,7 @@ export default function Login() {
               Stay signed in on this device. Turn off on a shared computer.
             </ThemedText>
           </View>
-          <Switch
-            value={remember}
-            onValueChange={setRemember}
-            trackColor={{ true: theme.tint, false: theme.backgroundSelected }}
-            accessibilityLabel="Remember me"
-          />
+          <Toggle value={remember} onChange={setRemember} accessibilityLabel="Remember me" />
         </View>
         {!saved && <Button title={busy ? 'Signing in…' : 'Sign in'} onPress={() => submit()} disabled={busy} />}
         <PressScale accessibilityRole="link" onPress={() => router.push('/sign-up')} style={styles.signUp}>
@@ -248,7 +244,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.card,
     padding: Spacing.three,
   },
-  initial: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  initial: { width: 40, height: 40, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
   initialText: { fontSize: 18, lineHeight: 22, fontWeight: 700 },
   rememberRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   signUp: { paddingVertical: Spacing.one },

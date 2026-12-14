@@ -135,7 +135,15 @@ export function useFrames(count: number) {
  * Content that wipes in from the side when it first appears. Render it with a
  * `key` of the selected tab, and `from` set to the side the new tab is on.
  */
-export function WipeIn({ from = 'right', children }: { from?: 'left' | 'right'; children: ReactNode }) {
+export function WipeIn({
+  from = 'right',
+  children,
+  style,
+}: {
+  from?: 'left' | 'right';
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
   const progress = useSharedValue(0);
   useEffect(() => {
     progress.set(withTiming(1, { duration: 280, easing: EASE }));
@@ -145,7 +153,7 @@ export function WipeIn({ from = 'right', children }: { from?: 'left' | 'right'; 
     opacity: progress.get(),
     transform: [{ translateX: (1 - progress.get()) * offset }],
   }));
-  return <Animated.View style={animated}>{children}</Animated.View>;
+  return <Animated.View style={[animated, style]}>{children}</Animated.View>;
 }
 
 /**
@@ -160,7 +168,7 @@ export function TabPanel({ index, children }: { index: number; children: ReactNo
     setPrev(index);
   }
   return (
-    <WipeIn key={index} from={from}>
+    <WipeIn key={index} from={from} style={styles.panel}>
       {children}
     </WipeIn>
   );
@@ -184,6 +192,8 @@ export function Chevron({ open, color }: { open: boolean; color: string }) {
 
 const styles = StyleSheet.create({
   highlight: { position: 'absolute', top: 3, bottom: 3, left: 0 },
+  /** Blocks inside a tab (a search box, a calendar bar, a grid) never touch. */
+  panel: { gap: 24 },
   chevronBox: {
     width: 14,
     height: 14,

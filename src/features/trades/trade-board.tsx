@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
-import { Button, formatWhen, Section } from '@/components/basics';
+import { Button, EmptyState, formatWhen, Section } from '@/components/basics';
 import { Box, BoxGrid, Fact, Segmented, SelectMenu } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
-import { font, Radius, Spacing } from '@/constants/theme';
+import { BorderWidth, font, Radius, Spacing } from '@/constants/theme';
 import { claimTrade, getInstructors, getRequests, getSlots, getSwimmers, getTrades, postTrade, withdrawTrade } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { EventCalendar } from '@/features/calendar/event-calendar';
@@ -25,6 +25,7 @@ import { swimmerNames, TRADE_KIND, TRADE_STATUS } from './trade-text';
  * own lessons to put it up. A manager approves every trade before it moves.
  */
 export function TradeBoard({ instructorId }: { instructorId: string }) {
+  const theme = useTheme();
   const { data: trades } = useData(() => getTrades());
   const { data: slots } = useData(() => getSlots());
   const { data: requests } = useData(() => getRequests());
@@ -50,12 +51,14 @@ export function TradeBoard({ instructorId }: { instructorId: string }) {
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.summary}>
-        <ThemedText type="smallBold" style={{ color: EVENT_KINDS.trade.color }}>
-          {board.length} up for grabs
+      <View style={[styles.summary, { borderColor: theme.backgroundSelected, borderLeftColor: EVENT_KINDS.trade.color, backgroundColor: theme.background }]}>
+        <ThemedText type="smallBold" style={styles.summaryTitle}>
+          {board.length === 0 ? 'Nothing up for grabs right now' : `${board.length} lesson${board.length === 1 ? '' : 's'} up for grabs`}
         </ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
-          Pink lessons are up for grabs. Open one to see the details and take it. Open one of your own lessons to put it up. A manager approves every trade.
+          {board.length === 0
+            ? 'When another instructor can’t teach a lesson it shows up here. Open one of your own lessons to put it up. A manager approves every trade.'
+            : 'Lessons up for grabs are dark blue on the calendar. Open one to see the details and take it. Open one of your own lessons to put it up. A manager approves every trade.'}
         </ThemedText>
       </View>
       <EventCalendar
@@ -77,9 +80,7 @@ export function TradeBoard({ instructorId }: { instructorId: string }) {
 
       <Section title="My trades" hint="Lessons you posted or took, and where they stand.">
         {mine.length === 0 ? (
-          <ThemedText type="small" themeColor="textSecondary">
-            No trades yet.
-          </ThemedText>
+          <EmptyState title="No trades yet." hint="Open one of your lessons on the calendar above and choose “Put it up for trade”." />
         ) : (
           <BoxGrid min={260}>
             {mine.map((t) => (
@@ -199,6 +200,13 @@ const styles = StyleSheet.create({
   wrap: { gap: Spacing.four },
   rowTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.two },
   action: { gap: Spacing.two },
-  summary: { gap: Spacing.half },
+  summary: {
+    gap: Spacing.half,
+    borderWidth: BorderWidth,
+    borderLeftWidth: 6,
+    borderRadius: Radius.card,
+    padding: Spacing.three,
+  },
+  summaryTitle: { fontSize: 18, lineHeight: 24 },
   input: { borderWidth: 1, borderRadius: Radius.input, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, fontSize: 15, ...font(400) },
 });

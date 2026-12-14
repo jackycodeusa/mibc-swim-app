@@ -1,9 +1,10 @@
 import { StyleSheet, View } from 'react-native';
 
+import { ToggleTrack } from '@/components/controls';
 import { Icon } from '@/components/icons';
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { Radius, Spacing } from '@/constants/theme';
+import { BorderWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { AvailabilityWindow, Weekday } from '@/types/booking';
 
@@ -52,9 +53,7 @@ export function AvailabilityEditor({
               onPress={() => (on ? replace(d.value, []) : addWindow(d.value))}
               style={styles.dayHead}>
               <ThemedText type="smallBold">{d.long}</ThemedText>
-              <View style={[styles.toggle, { backgroundColor: on ? theme.tint : theme.backgroundSelected }]}>
-                <View style={[styles.knob, on && styles.knobOn]} />
-              </View>
+              <ToggleTrack on={on} />
             </PressScale>
             {windows.map((w, i) => (
               <View key={`${w.from}-${i}`} style={styles.window}>
@@ -75,9 +74,14 @@ export function AvailabilityEditor({
                   accessibilityRole="button"
                   accessibilityLabel={`Remove ${d.long} ${formatTime(w.from)} to ${formatTime(w.to)}`}
                   onPress={() => replace(d.value, windows.filter((_, j) => j !== i))}
-                  hitSlop={8}
-                  style={styles.remove}>
-                  <Icon name="close" size={16} color={theme.textSecondary} />
+                  style={({ hovered }) => [
+                    styles.remove,
+                    { borderColor: theme.backgroundSelected, backgroundColor: hovered ? theme.backgroundElement : theme.background },
+                  ]}>
+                  <Icon name="close" size={16} color={theme.danger} />
+                  <ThemedText type="smallBold" style={{ color: theme.danger }}>
+                    Remove
+                  </ThemedText>
                 </PressScale>
               </View>
             ))}
@@ -105,9 +109,8 @@ function TimeStepper({ label, value, onChange }: { label: string; value: string;
       accessibilityRole="button"
       accessibilityLabel={`${label}: ${sign < 0 ? 'earlier' : 'later'}`}
       onPress={() => onChange(stepTime(value, sign))}
-      hitSlop={6}
       style={[styles.stepButton, { backgroundColor: theme.backgroundElement }]}>
-      <ThemedText type="smallBold" style={{ color: theme.link }}>
+      <ThemedText style={[styles.stepSign, { color: theme.link }]}>
         {sign < 0 ? '−' : '+'}
       </ThemedText>
     </PressScale>
@@ -125,15 +128,24 @@ function TimeStepper({ label, value, onChange }: { label: string; value: string;
 
 const styles = StyleSheet.create({
   days: { gap: Spacing.two },
-  day: { borderWidth: 1, borderRadius: Radius.card, padding: Spacing.three, gap: Spacing.two },
-  dayHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  toggle: { width: 40, height: 24, borderRadius: 12, padding: 2 },
-  knob: { width: 20, height: 20, borderRadius: 10, backgroundColor: '#ffffff' },
-  knobOn: { transform: [{ translateX: 16 }] },
+  day: { borderWidth: BorderWidth, borderRadius: Radius.card, padding: Spacing.three, gap: Spacing.two },
+  dayHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
+  // The times on the left, a Remove button at the end of the same row (wraps under on a narrow phone).
   window: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
-  stepper: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: Radius.input, padding: 3, gap: Spacing.one },
-  stepButton: { width: 28, height: 28, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
-  time: { minWidth: 70, textAlign: 'center', fontVariant: ['tabular-nums'] },
-  remove: { paddingHorizontal: Spacing.one },
+  stepper: { flexDirection: 'row', alignItems: 'center', borderWidth: BorderWidth, borderRadius: Radius.input, padding: 2, gap: Spacing.one },
+  stepButton: { width: 40, height: 40, borderRadius: Radius.small, alignItems: 'center', justifyContent: 'center' },
+  stepSign: { fontSize: 20, lineHeight: 24, fontWeight: 800 },
+  time: { minWidth: 64, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  remove: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+    minHeight: 44,
+    minWidth: 44,
+    marginLeft: 'auto',
+    paddingHorizontal: Spacing.two + Spacing.half,
+    borderWidth: BorderWidth,
+    borderRadius: Radius.small,
+  },
   add: { fontSize: 14 },
 });

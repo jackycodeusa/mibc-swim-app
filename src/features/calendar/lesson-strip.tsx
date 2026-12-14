@@ -4,7 +4,7 @@ import Animated, { FadeInRight } from 'react-native-reanimated';
 
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { Radius, Spacing } from '@/constants/theme';
+import { BorderWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { formatShortTime } from './dates';
@@ -45,6 +45,8 @@ export function LessonStrip({
   const theme = useTheme();
   const [now] = useState(() => new Date());
   const scroller = useRef<ScrollViewInstance>(null);
+  const [boxW, setBoxW] = useState(0);
+  const [contentW, setContentW] = useState(0);
 
   const { items, firstUpcoming } = useMemo(() => {
     const from = new Date(now.getTime() - PAST_DAYS * 86_400_000).toISOString().slice(0, 16);
@@ -71,18 +73,25 @@ export function LessonStrip({
   const nowKey = now.toISOString().slice(0, 16);
   // "Next" is the next booked lesson, not one still waiting for review or payment.
   const nextBooked = items.findIndex((e, i) => i >= firstUpcoming && e.kind === 'booked');
+  // Only say "scroll sideways" when there is something off to the side.
+  const overflows = boxW > 0 && contentW > boxW + 1;
+  // One lesson on a phone fills the width instead of sitting in a small card.
+  const cardW = items.length === 1 && boxW > 0 && boxW < 600 ? boxW : CARD_W;
 
   return (
-    <View style={styles.wrap}>
+    <View style={styles.wrap} onLayout={(e) => setBoxW(e.nativeEvent.layout.width)}>
       <View style={styles.head}>
         <ThemedText type="smallBold">{title}</ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
-          {Platform.OS === 'web' ? 'Scroll sideways' : 'Swipe sideways'}
-        </ThemedText>
+        {overflows && (
+          <ThemedText type="small" themeColor="textSecondary">
+            {Platform.OS === 'web' ? 'Scroll sideways' : 'Swipe sideways'}
+          </ThemedText>
+        )}
       </View>
       <ScrollView
         ref={scroller}
         horizontal
+        onContentSizeChange={(w) => setContentW(w)}
         showsHorizontalScrollIndicator={Platform.OS === 'web'}
         snapToInterval={CARD_W + GAP}
         decelerationRate="fast"
@@ -106,10 +115,9 @@ export function LessonStrip({
                 style={({ hovered }) => [
                   styles.card,
                   {
-                    width: CARD_W,
+                    width: cardW,
                     borderColor: i === firstUpcoming ? theme.tint : theme.backgroundSelected,
-                    backgroundColor: hovered ? theme.page : theme.background,
-                    opacity: past ? 0.7 : 1,
+                    backgroundColor: hovered ? theme.page : past ? theme.backgroundElement : theme.background,
                   },
                 ]}>
                 <View style={[styles.bar, { backgroundColor: kind.color }]} />
@@ -121,7 +129,7 @@ export function LessonStrip({
                 <ThemedText type="smallBold" numberOfLines={1}>
                   {name}
                 </ThemedText>
-                <ThemedText type="small" style={{ color: kind.color }} numberOfLines={1}>
+                <ThemedText type="smallBold" themeColor="textSecondary" numberOfLines={1}>
                   {past ? 'Done' : kind.label}
                 </ThemedText>
                 <ThemedText type="small" themeColor="textSecondary">
@@ -139,9 +147,9 @@ export function LessonStrip({
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.two },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-  row: { gap: GAP, paddingVertical: Spacing.one, paddingRight: Spacing.three },
+  row: { gap: GAP, paddingVertical: Spacing.one },
   card: {
-    borderWidth: 1,
+    borderWidth: BorderWidth,
     borderRadius: Radius.card,
     padding: Spacing.three,
     paddingTop: Spacing.three + 4,

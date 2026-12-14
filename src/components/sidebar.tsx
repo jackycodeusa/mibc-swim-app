@@ -235,7 +235,7 @@ function SidebarPanel({ home, groups, defaultSection }: { home: string; groups: 
         {session && (
           <Stagger progress={progress} index={index++}>
             <View style={[styles.who, { backgroundColor: theme.page }]}>
-              <Avatar photo={photos[session.accountId]} size={40} label="Your profile picture" />
+              <Avatar photo={photos[session.accountId]} size={40} name={session.displayName} label="Your profile picture" />
               <View style={styles.whoText}>
                 <ThemedText type="smallBold" numberOfLines={1}>
                   {session.displayName}
@@ -335,7 +335,7 @@ const styles = StyleSheet.create({
   menuButton: {
     width: 40,
     height: 40,
-    borderRadius: 20,
+    borderRadius: Radius.small,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -371,7 +371,7 @@ const styles = StyleSheet.create({
     minWidth: 22,
     height: 22,
     lineHeight: 22,
-    borderRadius: 11,
+    borderRadius: Radius.small,
     paddingHorizontal: 6,
     textAlign: 'center',
     fontSize: 12,
