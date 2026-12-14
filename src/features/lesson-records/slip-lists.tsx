@@ -54,7 +54,13 @@ export function NewSlips({ instructorId }: { instructorId: string }) {
         title="Create a new slip"
         hint="Paid lessons that have happened and don’t have a slip yet. Pick one to fill it out and get it signed.">
         <List
-          empty={todo ? 'You’re all caught up. Every lesson so far has a slip.' : 'Loading…'}
+          empty={
+            !todo
+              ? 'Loading…'
+              : records?.length
+                ? 'You’re all caught up. Every lesson so far has a slip.'
+                : 'No lessons have happened yet. Slips open once a lesson starts.'
+          }
           emptyHint={todo ? 'After your next paid lesson it shows up here, ready to fill out.' : undefined}>
           {todo?.due.slice(0, 30).map((t, i) => row(t, i, 'Fill out slip'))}
         </List>
