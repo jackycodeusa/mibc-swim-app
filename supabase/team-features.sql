@@ -818,3 +818,9 @@ end $$;
 drop trigger if exists lesson_records_notify_family on public.lesson_records;
 create trigger lesson_records_notify_family after insert on public.lesson_records
   for each row execute function public.notify_slip_to_sign();
+
+-- These trigger functions are created after the grants in section 7, so they
+-- still have Postgres's default EXECUTE grant. Nobody needs to call them
+-- (a trigger fires without that privilege), so take it away.
+revoke execute on function public.require_lesson_time(), public.lesson_record_not_future(),
+  public.notify_slip_to_sign() from public, anon, authenticated;
