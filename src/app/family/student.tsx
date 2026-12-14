@@ -9,8 +9,13 @@ import { font, Radius, Spacing, TintText } from '@/constants/theme';
 import { getSwimmers, updateSwimmer } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { useSession } from '@/features/auth/session';
+import { LEVEL_LABEL } from '@/features/calendar/events';
+import { Chips } from '@/features/lesson-records/chips';
+import { checkSwimmerAge, SWIMMER_AGES } from '@/features/setup/checks';
 import { useTheme } from '@/hooks/use-theme';
-import type { Swimmer } from '@/types/booking';
+import type { SwimLevel, Swimmer } from '@/types/booking';
+
+const LEVELS: SwimLevel[] = ['beginner', 'intermediate', 'advanced', 'swim-team'];
 
 const PRONOUN_OPTIONS = ['he/him', 'she/her', 'they/them'] as const;
 type PronounChoice = '' | (typeof PRONOUN_OPTIONS)[number] | 'other';
@@ -21,10 +26,13 @@ interface Form {
   pronounChoice: PronounChoice;
   otherPronouns: string;
   age: string;
+  level: SwimLevel;
   experience: string;
+  goals: string;
+  notes: string;
 }
 
-type TextField = 'name' | 'otherPronouns' | 'age' | 'experience';
+type TextField = 'name' | 'otherPronouns' | 'age' | 'experience' | 'goals' | 'notes';
 type Errors = Partial<Record<TextField, string>>;
 
 function initialChoice(pronouns?: string): Pick<Form, 'pronounChoice' | 'otherPronouns'> {
@@ -40,16 +48,17 @@ function pronounsToSave(form: Form): string | undefined {
 
 function check(form: Form): Errors {
   const errors: Errors = {};
-  if (!form.name.trim()) errors.name = "Enter your student's name.";
+  if (!form.name.trim()) errors.name = 'Enter your swimmer’s name.';
   if (form.pronounChoice === 'other' && !form.otherPronouns.trim()) {
-    errors.otherPronouns = "Type your student's pronouns, or pick one from the list.";
+    errors.otherPronouns = 'Type your swimmer’s pronouns, or pick one from the list.';
   }
-  const age = Number(form.age);
-  if (!/^\d+$/.test(form.age.trim()) || age < 1 || age > 99) errors.age = 'Enter an age from 1 to 99.';
+  const age = /^\d+$/.test(form.age.trim()) ? Number(form.age.trim()) : Number.NaN;
+  const ageProblem = checkSwimmerAge(age, form.name.trim() || 'your swimmer');
+  if (ageProblem) errors.age = ageProblem;
   return errors;
 }
 
-/** Family edits their student's name, pronouns, age and swimming experience. */
+/** Family edits their swimmer's details: the same ones as in setup (name, pronouns, age, level, experience, goals and notes). */
 export default function StudentDetails() {
   const familyId = useSession()?.accountId ?? '';
   const { data: swimmers } = useData(() => getSwimmers({ familyId }), [familyId]);
@@ -62,7 +71,7 @@ export default function StudentDetails() {
       </Screen>
     );
   }
-  // Keyed by id so the boxes start fresh with this student's saved details.
+  // Keyed by id so the boxes start fresh with this swimmer's saved details.
   return <StudentForm key={swimmer.id} swimmer={swimmer} />;
 }
 
@@ -72,8 +81,12 @@ function StudentForm({ swimmer }: { swimmer: Swimmer }) {
     name: swimmer.name,
     ...initialChoice(swimmer.pronouns),
     age: String(swimmer.age),
+    level: swimmer.parentEstimatedLevel,
     experience: swimmer.experience,
+    goals: swimmer.goals,
+    notes: swimmer.notes ?? '',
   });
+  const [saveError, setSaveError] = useState<string>();
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
   const [pronounsOpen, setPronounsOpen] = useState(false);
@@ -92,14 +105,20 @@ function StudentForm({ swimmer }: { swimmer: Swimmer }) {
     setErrors(found);
     if (Object.keys(found).length > 0) return;
     setSaving(true);
+    setSaveError(undefined);
     try {
       await updateSwimmer(swimmer.id, {
         name: form.name.trim(),
         pronouns: pronounsToSave(form),
         age: Number(form.age),
+        parentEstimatedLevel: form.level,
         experience: form.experience.trim(),
+        goals: form.goals.trim(),
+        notes: form.notes.trim(),
       });
       router.back();
+    } catch (e) {
+      setSaveError((e as Error).message);
     } finally {
       setSaving(false);
     }
@@ -130,7 +149,7 @@ function StudentForm({ swimmer }: { swimmer: Swimmer }) {
   return (
     <Screen>
       <ThemedText themeColor="textSecondary">
-        These details help the club match your student with the right instructor.
+        These details help the club match your swimmer with the right instructor. Instructors see them.
       </ThemedText>
       {field('name', 'Name', { placeholder: 'First and last name', autoCapitalize: 'words' })}
       <Section title="Pronouns (optional)">
@@ -176,12 +195,39 @@ function StudentForm({ swimmer }: { swimmer: Swimmer }) {
           autoCorrect: false,
           autoFocus: true,
         })}
-      {field('age', 'Age', { placeholder: '6', keyboardType: 'number-pad', maxLength: 2 })}
-      {field('experience', 'Swimming experience', {
+      {field('age', `Age (${SWIMMER_AGES.min} to ${SWIMMER_AGES.max})`, { placeholder: '6', keyboardType: 'number-pad', maxLength: 2 })}
+      <Section title="Swim level (your best guess)">
+        <Chips
+          options={LEVELS.map((l) => ({ value: l, label: LEVEL_LABEL[l] }))}
+          value={form.level}
+          onChange={(level) => setForm({ ...form, level })}
+        />
+        {swimmer.assessedLevel && (
+          <ThemedText type="small" themeColor="textSecondary">
+            Your instructor assessed {swimmer.name.split(' ')[0]} as {LEVEL_LABEL[swimmer.assessedLevel]}. Lessons are matched to that.
+          </ThemedText>
+        )}
+      </Section>
+      {field('experience', 'Swimming experience (optional)', {
         placeholder: 'Lessons taken, strokes they know, comfort in deep water',
         multiline: true,
         maxLength: 500,
       })}
+      {field('goals', 'Goals (optional)', {
+        placeholder: 'Swim a width without a noodle',
+        multiline: true,
+        maxLength: 300,
+      })}
+      {field('notes', 'Notes for the instructor (optional)', {
+        placeholder: 'Allergies, medical needs, fears, anything that helps',
+        multiline: true,
+        maxLength: 500,
+      })}
+      {saveError && (
+        <ThemedText type="small" style={styles.error}>
+          {saveError}
+        </ThemedText>
+      )}
       <Button title={saving ? 'Saving…' : 'Save details'} onPress={save} disabled={saving} />
       <Button title="Cancel" variant="secondary" onPress={() => router.back()} />
     </Screen>

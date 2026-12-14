@@ -41,7 +41,7 @@ export function Avatar({ photo, size = 32, label }: { photo?: string; size?: num
 /**
  * Person icon (or profile picture) for the top right of every signed-in view.
  * Tapping it opens a menu with who is signed in, profile picture, the family's
- * student details, and Sign out.
+ * swimmer details, and Sign out.
  */
 export function ProfileMenu() {
   const session = useSession();
@@ -110,7 +110,7 @@ export function ProfileMenu() {
               onPress={() => go(() => router.push('/setup'))}
             />
             {session.role === 'family' && (
-              <MenuItem label="Edit student's details" onPress={() => go(() => router.push('/family/student'))} />
+              <MenuItem label="Edit swimmer’s details" onPress={() => go(() => router.push('/family/student'))} />
             )}
             <MenuItem label="Sign out" onPress={() => go(signOut)} danger />
           </Animated.View>

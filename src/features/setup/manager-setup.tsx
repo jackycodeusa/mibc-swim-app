@@ -8,6 +8,7 @@ import { checkAvailability, describeAvailability } from '@/features/availability
 import { Chips } from '@/features/lesson-records/chips';
 import type { AvailabilityWindow, ManagerProfile } from '@/types/booking';
 
+import { checkPhone } from './checks';
 import { EmailVerify, useEmailVerified } from './email-verify';
 import { Labelled, PhotoPicker, ReviewLine, TextBox, Wizard } from './wizard';
 
@@ -50,14 +51,14 @@ export function ManagerSetup({
             if (!name.trim()) return 'Enter your name.';
             if (!email.trim()) return 'Enter your work email.';
             if (!emailVerified) return 'Verify your email: tap Send code, then enter the code from the email.';
-            return undefined;
+            return checkPhone(phone);
           },
           content: (
             <>
               <TextBox label="Your name" value={name} onChangeText={setName} placeholder="First and last name" autoCapitalize="words" />
               <TextBox label="Job title" value={title} onChangeText={setTitle} placeholder="Aquatics Director" autoCapitalize="words" />
               <EmailVerify label="Work email" email={email} onChangeEmail={setEmail} />
-              <TextBox label="Work phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+              <TextBox label="Work phone (optional)" value={phone} onChangeText={setPhone} placeholder="206-555-0100" keyboardType="phone-pad" maxLength={25} />
               <PhotoPicker hint="Shows next to your name in the app." />
             </>
           ),
