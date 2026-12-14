@@ -5,12 +5,26 @@ Tick items off in a pull request when they're done.
 
 ## Must do
 
+### Security update (December 2026)
+
+These came out of a security review. Do them once, in this order.
+
+- [ ] **Re-run the SQL, in order.** In the Supabase SQL Editor run `supabase/schema.sql`, then `supabase/team-features.sql`, then `supabase/sample-data.sql`. (`schema.sql` wipes the test bookings, as always; `team-features.sql` must always run after it, because it sets which functions the app may call for both files.) This moves the live Excel token to a server-only table, limits what instructors can read about families, locks down the database functions, and adds the payment safety checks.
+- [ ] **Rotate the live Excel token.** Older versions kept it where every signed-in account could read it, so treat the old link as leaked. In the SQL Editor run:
+  `update public.app_secrets set records_link_token = replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '');`
+  Then copy the new link from *Manager → Records* and reconnect Excel (*Data → Get Data → From Web*).
+- [ ] **Redeploy every Edge Function** (they share new code in `_shared/`): `npx supabase functions deploy create-checkout`, `send-email-code`, and with `--no-verify-jwt`: `stripe-webhook`, `google-sync`, `live-excel`.
+- [ ] **Allowed web origins.** Add the secret `ALLOWED_ORIGINS` (comma-separated, e.g. `https://swim.yourclub.org`) or `APP_WEB_URL`. With neither set, any website may call the functions from a browser (fine for testing only). Add `http://localhost:8081` too while developing on the web.
+- [ ] **Test account buttons.** The login screen only shows the one-tap test accounts (and lets a blank password mean the test password) with sample data, or when `.env` has `EXPO_PUBLIC_SHOW_TEST_ACCOUNTS=1`. Turn it on for the shared test project only, never for the club's real app. Before real families sign in, also delete or change the passwords of the test logins (01 to 11) in Supabase **Authentication → Users**, since their password is in the repo.
+- [ ] **Sample payments are for sample families only.** While `payments_mode` is `sample`, the free "Pay and book" works only for the fictional families (membership numbers starting `TEST-`). A real member gets "Online payment isn't set up yet" and can charge the lesson to their member account instead. Switch to `stripe-test` / `stripe-live` before families should pay by card.
+- [ ] **Refunds to watch.** If a card payment can't book a lesson (paid twice, wrong amount, or cancelled meanwhile), the managers get a **Refund needed** notification, the request gets `refund_needed_ref`, and the `stripe-webhook` log says `REFUND NEEDED`. Refund those in the Stripe dashboard.
+
 - [ ] **Real email codes (Resend).** Right now, setup shows the email code on screen as "Test mode" instead of emailing it.
   1. Make a free account at resend.com and verify the club's email domain there.
   2. In Supabase, open **Edge Functions → Secrets** and add `RESEND_API_KEY` (from Resend) and `EMAIL_FROM` (for example `MIBC Swim <swim@yourclub.org>`, on the verified domain).
-  3. Add `EMAIL_TEST_CODES` = `off`, so a code is never shown on screen.
+  3. Add `EMAIL_TEST_CODES` = `off`, so a code is never shown on screen. (The code is only ever sent back to the app when `RESEND_API_KEY` is missing and `EMAIL_TEST_CODES` isn't `off`; that test mode keeps the demo working without an email service.)
   4. Try it: sign in as 09 (new family), tap **Send code** and check that the email arrives.
-- [ ] **Database up to date.** Re-run `supabase/schema.sql`, then `supabase/sample-data.sql`, in the Supabase SQL Editor. Then deploy the Edge Functions: `npx supabase functions deploy send-email-code` (plus `create-checkout`, `stripe-webhook` and `google-sync` if they changed). See [backend.md](backend.md).
+- [ ] **Database up to date.** Re-run `supabase/schema.sql`, then `supabase/team-features.sql`, then `supabase/sample-data.sql`, in the Supabase SQL Editor. Then deploy the Edge Functions: `npx supabase functions deploy send-email-code` (plus `create-checkout`, `stripe-webhook` and `google-sync` if they changed). See [backend.md](backend.md).
 - [ ] **Stripe keys.** Add `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`, and set `payments_mode` to `stripe-test` for a demo. Use `stripe-live` only after the club approves prices and the payment forms. See [payments-and-google.md](payments-and-google.md), step 3.
 - [ ] **Google Calendar and Sheet.** Add `GOOGLE_SERVICE_ACCOUNT_JSON`, `GOOGLE_CALENDAR_ID` and `GOOGLE_SHEET_ID` if the demo shows them. See [payments-and-google.md](payments-and-google.md), step 4.
 

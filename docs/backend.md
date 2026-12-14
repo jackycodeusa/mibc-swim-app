@@ -52,6 +52,12 @@ database:
 | Online payment | With `app_settings.payments_mode` set to Stripe, a family can only book by paying on Stripe; the Stripe webhook books the lesson. See [payments-and-google.md](payments-and-google.md). |
 | Lesson records | Only the lesson's instructor (or a manager) fills one in, only for a booked lesson. The parent signs once; then it's locked. |
 | Instructor accounts | A manager adds an instructor on *Add an instructor*. The app gives back the new member ID (06, 07, ...) and the password the manager chose. |
+| What instructors read | An instructor reads a family's full record (phone, email, swimmer notes) only when they work with them: a request or booking on one of their slots, a lesson record, an assigned swimmer, an offer, or an open "any instructor" request. For matching and search, every other family comes from `instructor_family_directory()` / `instructor_swimmer_directory()`: names, ages, levels and free times, no contact details, membership numbers or notes. |
+| Membership number | First-time setup never changes a family's membership number; it stays the one they signed up with. Sign-up only attaches to an existing family record that no login uses yet. |
+| Which functions the app may call | Supabase lets every signed-in account call every database function unless told otherwise. The end of `team-features.sql` takes that away and allows only the functions the app calls (and the who-am-I helpers the read rules use). Internal helpers and server-only functions (`issue_email_code`, `mark_request_paid`) can't be called from the app. **When you add a function the app calls, add it to that list.** |
+| Settings and secrets | Every signed-in account can read `app_settings` (payment mode, member billing). Secrets, like the live Excel token, live in `app_secrets`, which only the server can read. |
+| Weekly series | At most 52 weeks. |
+| Lesson records | Only for a real date of the booking (moved and skipped weeks applied), on the day of the lesson or after (Pacific time). |
 
 The in-memory backend follows the same rules, so the app behaves the same either way.
 
@@ -60,8 +66,11 @@ check the first lesson only) arrive with the recurring series work.
 
 ## Test logins
 
-Every test login uses the password `swim-test-2027`. The login screen's quick
-buttons fill it in for you. These are fictional people only.
+Every test login uses the password `swim-test-2027`. These are fictional people only.
+
+The login screen's quick buttons (and "leave the password blank") only appear
+with sample data, or when `.env` sets `EXPO_PUBLIC_SHOW_TEST_ACCOUNTS=1`. Turn
+that on for the shared test project only, never for the club's real app.
 
 | Member ID | Role | Who |
 | --- | --- | --- |
@@ -74,8 +83,12 @@ buttons fill it in for you. These are fictional people only.
 ## Reset the sample data
 
 Sign in as a manager (03) and tap **Reset sample data** at the bottom of the
-manager screen. All slots, requests, families and swimmers go back to
-`src/data/sample-data.ts`. Instructors a manager added are kept.
+manager screen. The fictional sample families, swimmers, instructors, slots and
+requests (and their charges, notes, trades, offers and notifications) go back
+to `src/data/sample-data.ts`. Only those sample ids are touched: families who
+signed up with a real membership number, instructors a manager added, and
+everything of theirs are kept. (A real family's request on one of the
+fictional sample instructors' slots is removed with that slot.)
 
 Changed `src/data/sample-data.ts`? Run `npm run db:sample-sql` to regenerate
 `supabase/sample-data.sql`, then run that file in the Supabase SQL Editor.
@@ -89,7 +102,9 @@ Changed `src/data/sample-data.ts`? Run `npm run db:sample-sql` to regenerate
    password. Save that password somewhere private. Don't put it in the app or the repo.
 2. When the project is ready, open **SQL Editor**, click **New query**, paste all
    of `supabase/schema.sql`, and click **Run**.
-3. Click **New query** again, paste all of `supabase/sample-data.sql`, and click **Run**.
+3. Click **New query** again, paste all of `supabase/team-features.sql`, and click **Run**.
+   Always run it after `schema.sql`: it also sets which functions the app may call.
+   Then do the same with `supabase/sample-data.sql`.
 4. Open **Project Settings → API Keys**. Copy the **Project URL** and the
    **Publishable key** (it starts with `sb_publishable_`). Both are safe to share.
 5. Create a file named `.env` in the repo folder (see `.env.example`):
@@ -105,4 +120,4 @@ Changed `src/data/sample-data.ts`? Run `npm run db:sample-sql` to regenerate
 6. Restart the app (`npm run ios`). The login screen should say *Connected to the shared test database*.
 
 Running `supabase/schema.sql` again wipes the app's tables and starts over.
-Run `supabase/sample-data.sql` after it.
+Run `supabase/team-features.sql` and then `supabase/sample-data.sql` after it.
