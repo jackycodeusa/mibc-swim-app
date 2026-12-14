@@ -560,7 +560,7 @@ begin
     case when new.status = 'approved' then 'Approved: ' else 'Not approved: ' end
       || coalesce(who, 'your swimmer') || '''s lesson' || when_text,
     case when new.status = 'approved'
-      then 'A manager approved it. Open it to charge it to your member account and book it.'
+      then 'A manager approved it. Book it from My requests to charge it to your member account.'
       else 'Reason: ' || coalesce(new.denial_reason, '') end,
     'request');
   return new;

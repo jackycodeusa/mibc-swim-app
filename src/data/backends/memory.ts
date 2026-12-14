@@ -214,7 +214,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       r.familyId,
       r.status === 'approved' ? `Approved: ${swimmer}’s lesson${when}` : `Not approved: ${swimmer}’s lesson${when}`,
       r.status === 'approved'
-        ? 'A manager approved it. Open it to charge it to your member account and book it.'
+        ? 'A manager approved it. Book it from My requests to charge it to your member account.'
         : `Reason: ${r.denialReason ?? ''}`,
       'request',
     );
