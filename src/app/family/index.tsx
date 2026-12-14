@@ -54,7 +54,7 @@ export default function FamilyHome() {
   const { data: instructors } = useData(() => getInstructors());
   const { data: myRequests } = useData(() => getRequests({ familyId }), [familyId]);
   const { events, loading, loaded } = useCalendarEvents('family', familyId);
-  const tab = useSection<FamilySection>('home');
+  const tab = useSection<FamilySection>('home', FAMILY_SECTIONS);
   const [swimmerId, setSwimmerId] = useState<string>();
 
   const swimmer = swimmers?.find((s) => s.id === swimmerId) ?? swimmers?.[0];

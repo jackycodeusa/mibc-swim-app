@@ -49,7 +49,7 @@ export default function InstructorHome() {
   const { data: myRequests } = useData(() => getRequests({ instructorId }), [instructorId]);
   const { data: mySlots } = useData(() => getSlots({ instructorId }), [instructorId]);
   const { data: swimmers } = useData(() => getSwimmers());
-  const tab = useSection<InstructorSection>('schedule');
+  const tab = useSection<InstructorSection>('schedule', INSTRUCTOR_SECTIONS);
 
   // Count lessons by slot (a weekly series is one lesson time, not one per week).
   const count = (kind: CalendarEvent['kind']) =>

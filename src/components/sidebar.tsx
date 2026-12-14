@@ -62,10 +62,13 @@ interface SidebarState {
 
 const SidebarContext = createContext<SidebarState | null>(null);
 
-/** The section of the home screen that is showing, from the address (?section=). */
-export function useSection<T extends string>(fallback: T): T {
+/**
+ * The section of the home screen that is showing, from the address (?section=).
+ * An unknown section (a mistyped or old link) shows the fallback.
+ */
+export function useSection<T extends string>(fallback: T, known: readonly { key: T }[]): T {
   const { section } = useGlobalSearchParams<{ section?: string }>();
-  return (section as T) || fallback;
+  return known.find((s) => s.key === section)?.key ?? fallback;
 }
 
 /** Wraps a role's screens and draws the sidebar over them. */
@@ -177,7 +180,11 @@ function SidebarPanel({ home, groups, defaultSection }: { home: string; groups: 
   const { width: screenWidth } = useWindowDimensions();
   const width = Math.min(312, Math.round(screenWidth * 0.84));
   const pathname = usePathname();
-  const section = useSection(defaultSection);
+  const sections = useMemo(
+    () => groups.flatMap((g) => g.items.filter((i) => i.section).map((i) => ({ key: i.section! }))),
+    [groups],
+  );
+  const section = useSection(defaultSection, sections);
   const session = useSession();
   const photos = useProfilePhotos();
 
