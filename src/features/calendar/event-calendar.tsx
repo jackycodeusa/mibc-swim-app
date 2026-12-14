@@ -152,7 +152,7 @@ export function EventCalendar({ events, loading, kinds, initialMode = 'month', .
                 containerStyle={styles.legendCell}
                 style={[styles.legendItem, { borderColor: off ? theme.backgroundSelected : color, backgroundColor: theme.background }]}>
                 <View style={[styles.legendSwatch, { backgroundColor: off ? 'transparent' : color, borderColor: color }]} />
-                <ThemedText type="small" themeColor={off ? 'textSecondary' : 'text'} numberOfLines={1} style={styles.legendLabel}>
+                <ThemedText type="small" themeColor={off ? 'textSecondary' : 'text'} style={styles.legendLabel}>
                   {off ? `${label} (hidden)` : label}
                 </ThemedText>
               </PressScale>
@@ -667,10 +667,10 @@ const styles = StyleSheet.create({
   },
   iconButtonText: { fontSize: 24, lineHeight: 26 },
   todayButton: {
-    borderWidth: 1,
+    borderWidth: BorderWidth,
     borderRadius: Radius.button,
     paddingHorizontal: Spacing.three,
-    height: 36,
+    height: 44,
     justifyContent: 'center',
   },
   rangeLabel: {
@@ -693,7 +693,7 @@ const styles = StyleSheet.create({
   segmentItemSelected: { borderRadius: Radius.input, boxShadow: '0px 1px 3px rgba(31, 42, 68, 0.15)' },
   // The legend is a grid of equal boxes (two across on a phone), so no label is left alone on a line.
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  legendCell: { flexGrow: 1, flexBasis: 150, maxWidth: 260 },
+  legendCell: { flexGrow: 1, flexBasis: 100 },
   legendItem: {
     flexDirection: 'row',
     alignItems: 'center',

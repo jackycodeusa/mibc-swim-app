@@ -106,7 +106,7 @@ export function InstructorMatches({ familyId }: { familyId: string }) {
           <SelectMenu
             title="Experience"
             options={[
-              { value: 'any', label: 'Any experience' },
+              { value: 'any', label: 'Any' },
               { value: '2', label: '2+ years' },
               { value: '5', label: '5+ years' },
               { value: '10', label: '10+ years' },
