@@ -12,13 +12,34 @@
  * Deploy with --no-verify-jwt (Stripe doesn't send a Supabase login).
  * Secrets: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET (whsec_...).
  */
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import Stripe from 'npm:stripe@23';
 
 import { env, json } from '../_shared/http.ts';
 import { lessonCharge } from '../_shared/lesson-charge.ts';
 
 const cryptoProvider = Stripe.createSubtleCryptoProvider();
+
+/** A payment that must not book the lesson: log it, flag the request, tell the managers. */
+async function flagRefund(
+  admin: SupabaseClient,
+  requestId: string,
+  sessionId: string,
+  why: string,
+  title = 'Payment needs a refund',
+) {
+  console.error(`REFUND NEEDED: payment ${sessionId} for ${requestId}: ${why}. Not booked.`);
+  await admin
+    .from('requests')
+    .update({ refund_needed_ref: sessionId, refund_needed_at: new Date().toISOString() })
+    .eq('id', requestId);
+  await admin.from('notifications').insert({
+    account_id: 'managers',
+    kind: 'payment',
+    title,
+    body: `Card payment ${sessionId} for request ${requestId}: ${why}. The lesson was not booked. Check it in Stripe and refund it.`,
+  });
+}
 
 Deno.serve(async (req) => {
   const stripe = new Stripe(env('STRIPE_SECRET_KEY'), { httpClient: Stripe.createFetchHttpClient() });
@@ -51,6 +72,33 @@ Deno.serve(async (req) => {
   const serviceKey = env('SUPABASE_SERVICE_ROLE_KEY');
   const admin = createClient(url, serviceKey);
 
+  // A test payment must never book a lesson in live mode, and a real payment
+  // while the app is in test mode is a setup mistake: don't book it, flag it
+  // for a refund. (Stripe sends test and live events to separate endpoints
+  // with separate secrets, so this only trips when the secrets are mixed up.)
+  const { data: settings, error: settingsError } = await admin
+    .from('app_settings')
+    .select('payments_mode')
+    .maybeSingle();
+  if (settingsError) {
+    console.error('stripe-webhook: could not read payments_mode', settingsError.message);
+    return json({ error: 'settings check failed' }, 500); // Stripe retries
+  }
+  const live = settings?.payments_mode === 'stripe-live';
+  if (event.livemode !== live) {
+    if (!event.livemode) {
+      console.error(`stripe-webhook: ignored test-mode payment ${session.id} for ${requestId}: payments_mode is stripe-live.`);
+      return json({ received: true, ignored: 'test payment in live mode' });
+    }
+    await flagRefund(
+      admin,
+      requestId,
+      session.id,
+      `a real (live) card payment arrived while payments_mode is ${settings?.payments_mode ?? 'sample'}`,
+    );
+    return json({ received: true, refundNeeded: true });
+  }
+
   // Stripe must have charged exactly what this lesson (or series) costs.
   const { data: q } = await admin.from('requests').select('*').eq('id', requestId).maybeSingle();
   if (!q) {
@@ -65,18 +113,13 @@ Deno.serve(async (req) => {
     return json({ error: 'price check failed' }, 500); // Stripe retries
   }
   if (session.amount_total !== expected) {
-    const why = `Stripe charged ${session.amount_total} cents but the lesson costs ${expected} cents`;
-    console.error(`REFUND NEEDED: payment ${session.id} for ${requestId}: ${why}. Not booked.`);
-    await admin
-      .from('requests')
-      .update({ refund_needed_ref: session.id, refund_needed_at: new Date().toISOString() })
-      .eq('id', requestId);
-    await admin.from('notifications').insert({
-      account_id: 'managers',
-      kind: 'payment',
-      title: 'Payment amount didn’t match',
-      body: `Card payment ${session.id} for request ${requestId}: ${why}. The lesson was not booked. Check it in Stripe and refund it.`,
-    });
+    await flagRefund(
+      admin,
+      requestId,
+      session.id,
+      `Stripe charged ${session.amount_total} cents but the lesson costs ${expected} cents`,
+      'Payment amount didn’t match',
+    );
     return json({ received: true, refundNeeded: true });
   }
 

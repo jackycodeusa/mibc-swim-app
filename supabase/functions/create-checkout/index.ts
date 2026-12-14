@@ -91,6 +91,11 @@ serve(async (req) => {
       console.error('create-checkout: payments_mode is stripe-test but STRIPE_SECRET_KEY is a live key');
       return json({ error: 'Online payments aren’t set up correctly yet. Please ask a manager.' }, 500);
     }
+    if (mode === 'stripe-live' && isTestKey) {
+      // A test key in live mode would let test cards (4242...) book real lessons.
+      console.error('create-checkout: payments_mode is stripe-live but STRIPE_SECRET_KEY is a test key');
+      return json({ error: 'Online payments aren’t set up correctly yet. Please ask a manager.' }, 500);
+    }
     const stripe = new Stripe(secret, { httpClient: Stripe.createFetchHttpClient() });
 
     // Already a payment page open for this request? Send them back to it.
