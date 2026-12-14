@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
+  Platform,
   Pressable,
   StyleSheet,
   View,
@@ -33,9 +34,13 @@ export const FadeOutSoft = FadeOut.duration(120);
 
 type PressStyle = StyleProp<ViewStyle> | ((state: { pressed: boolean; hovered?: boolean }) => StyleProp<ViewStyle>);
 
+/** Roles that Space should toggle. React Native Web only presses role=button on Space. */
+const SPACE_ROLES = ['checkbox', 'switch', 'radio'];
+
 /**
  * A Pressable that shrinks slightly while held and springs back on release.
  * Drop-in for Pressable; `style` can still be a function of pressed/hovered.
+ * On the web, Space presses a checkbox, switch or radio too (as in a browser).
  */
 export function PressScale({
   style,
@@ -57,10 +62,20 @@ export function PressScale({
   const animated = useAnimatedStyle(() => ({
     transform: [{ scale: scale.get() }],
   }));
+  const role = rest.role ?? rest.accessibilityRole;
+  const spaceToggles = Platform.OS === 'web' && !!role && SPACE_ROLES.includes(role);
+  const onKeyDown = spaceToggles
+    ? (e: { key: string; target: unknown; currentTarget: unknown; preventDefault: () => void }) => {
+        if (e.key !== ' ' || e.target !== e.currentTarget) return;
+        e.preventDefault(); // don't scroll the page
+        if (!disabled) rest.onPress?.(e as never);
+      }
+    : undefined;
   return (
     <Animated.View style={[containerStyle, animated]}>
       <Pressable
         {...rest}
+        {...(onKeyDown && ({ onKeyDown } as object))}
         disabled={disabled}
         onPressIn={(e) => {
           if (!disabled) scale.set(withSpring(scaleTo, SPRING));
