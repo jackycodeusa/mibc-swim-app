@@ -4,20 +4,20 @@ import Animated, { SlideInDown, ZoomIn } from 'react-native-reanimated';
 
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { FloatingShadow, Radius, Spacing } from '@/constants/theme';
+import { BorderWidth, FloatingShadow, Radius, Spacing } from '@/constants/theme';
 import { dollars, LESSON_TYPE_LABEL, lessonPrice } from '@/features/payments/price';
 import { useTheme } from '@/hooks/use-theme';
 
 import { formatLongDate, formatTimeRange } from './dates';
 import { EVENT_KINDS, LEVEL_LABEL, PATH_LABEL, repeatText, type CalendarEvent } from './events';
 
-/** Small colored label, e.g. "Booked". */
+/** Small label with a square colour edge, e.g. "Booked". Dark text so it stays readable on every colour. */
 export function KindBadge({ event }: { event: CalendarEvent }) {
+  const theme = useTheme();
   const { color, label } = EVENT_KINDS[event.kind];
   return (
-    <View style={[styles.badge, { backgroundColor: `${color}22`, borderColor: color }]}>
-      <View style={[styles.dot, { backgroundColor: color }]} />
-      <ThemedText type="smallBold" style={{ color }}>
+    <View style={[styles.badge, { backgroundColor: `${color}1F`, borderColor: color }]}>
+      <ThemedText type="smallBold" style={{ color: theme.text }}>
         {label}
       </ThemedText>
     </View>
@@ -51,8 +51,8 @@ function PersonCard({ role, name, children }: { role: string; name: string; chil
   return (
     <View style={[styles.person, { borderColor: theme.backgroundSelected }]}>
       <View style={styles.personTop}>
-        <View style={[styles.avatar, { backgroundColor: theme.tintSoft }]}>
-          <ThemedText type="smallBold" style={{ color: theme.link }}>
+        <View style={[styles.avatar, { backgroundColor: theme.tint }]}>
+          <ThemedText type="smallBold" style={{ color: theme.onTint }}>
             {initials}
           </ThemedText>
         </View>
@@ -244,17 +244,17 @@ const styles = StyleSheet.create({
     gap: Spacing.one,
     paddingHorizontal: Spacing.two,
     paddingVertical: Spacing.half,
-    borderRadius: 999,
-    borderWidth: 1,
+    borderRadius: Radius.small,
+    borderWidth: 0,
+    borderLeftWidth: 4,
   },
-  dot: { width: 8, height: 8, borderRadius: 4 },
   block: { borderRadius: Radius.card, padding: Spacing.three, gap: Spacing.one },
   detail: { flexDirection: 'row', gap: Spacing.two },
   detailLabel: { width: 90 },
   detailValue: { flex: 1 },
   sectionTitle: { marginTop: Spacing.one },
-  person: { borderWidth: 1, borderRadius: Radius.card, padding: Spacing.three, gap: Spacing.two },
+  person: { borderWidth: BorderWidth, borderRadius: Radius.card, padding: Spacing.three, gap: Spacing.two },
   personTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  avatar: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 36, height: 36, borderRadius: Radius.small, alignItems: 'center', justifyContent: 'center' },
   actions: { gap: Spacing.two, marginTop: Spacing.one },
 });
