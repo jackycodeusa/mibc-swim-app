@@ -4,7 +4,7 @@ import type { Request, ShiftTrade, Slot, Swimmer } from '@/types/booking';
 
 const LIVE = ['pending', 'approved', 'confirmed'];
 
-/** "Tue, Jan 12 · 4:00 PM · 30 min · One-time lesson · Ellie Example" */
+/** "Tue, Jan 12 · 4:00 PM · 30 min · One-time lesson · Ellie Morgan" */
 export function slotText(slot: Slot | undefined, requests: Request[] = [], swimmers: Swimmer[] = []) {
   if (!slot) return 'A lesson that was removed';
   const who = requests

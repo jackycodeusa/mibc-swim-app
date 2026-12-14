@@ -82,7 +82,7 @@ export function ClubMembersPanel() {
             multiline
             value={pasted}
             onChangeText={setPasted}
-            placeholder={'10452, Rivera, Sam, sam@example.com\n10453, Nguyen, Alex'}
+            placeholder={'10452, Okafor, Jamie, jamie@example.com\n10453, Patel, Priya'}
             placeholderTextColor={theme.textSecondary}
             style={[styles.paste, { color: theme.text, borderColor: theme.backgroundSelected }]}
           />

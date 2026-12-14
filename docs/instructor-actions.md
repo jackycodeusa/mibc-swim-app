@@ -51,11 +51,11 @@ Jan 11, 2027. The instructor teammate maintains it.
 
 | Slot | Instructor | When | Length | Type | Status |
 | --- | --- | --- | --- | --- | --- |
-| slot-4 | Coach Rowan Tide | Mon Jan 11, 3:30 PM | 30 min | one-time | confirmed (Ellie Example) |
+| slot-4 | Coach Rowan Tide | Mon Jan 11, 3:30 PM | 30 min | one-time | confirmed (Ellie Morgan) |
 | slot-1 | Coach Rowan Tide | Tue Jan 12, 4:00 PM | 30 min | one-time | open |
 | slot-2 | Coach Rowan Tide | Tue Jan 12, 4:30 PM | 30 min | one-time | open |
 | slot-5 | Coach Rowan Tide | Wednesdays from Jan 13 to Mar 10, 4:00 PM | 30 min | recurring | open |
-| slot-3 | Coach Milo Reef | Thursdays from Jan 14 to Mar 11, 5:00 PM | 60 min | recurring | pending (Max Sample) |
+| slot-3 | Coach Milo Reef | Thursdays from Jan 14 to Mar 11, 5:00 PM | 60 min | recurring | pending (Max Rivera) |
 | slot-6 | Coach Rowan Tide | Fri Jan 15, 5:00 PM | 60 min | one-time | open |
 | slot-7 | Coach Rowan Tide | Sat Jan 16, 9:00 AM | 60 min | one-time | open |
 | slot-9 | Coach Milo Reef | Sat Jan 16, 11:00 AM | 60 min | one-time | open |

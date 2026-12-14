@@ -65,10 +65,10 @@ buttons fill it in for you. These are fictional people only.
 
 | Member ID | Role | Who |
 | --- | --- | --- |
-| 01 | Family | Pat Example (`fam-1`, swimmer Ellie) |
+| 01 | Family | Pat Morgan (`fam-1`, swimmer Ellie) |
 | 02 | Instructor | Coach Rowan Tide (`ins-1`) |
-| 03 | Manager | Sample Manager |
-| 04 | Family | Jordan Sample (`fam-2`, swimmer Max) |
+| 03 | Manager | Alex Chen |
+| 04 | Family | Jordan Rivera (`fam-2`, swimmer Max) |
 | 05 | Instructor | Coach Milo Reef (`ins-2`) |
 
 ## Reset the sample data

@@ -3,7 +3,7 @@
  * fictional. Stephanie Segovia (Aquatics Director) and Annie Moore (Aquatics
  * Coordinator) are the club staff named on the white slip, so their lessons
  * show the white slip and the higher price list.
- * Dates are in January 2027 so they sit ahead of the demo.
+ * Dates are in January 2027 so they sit ahead of today.
  */
 import type { ClubMember, Family, Instructor, Request, Slot, Swimmer } from '@/types/booking';
 
@@ -131,9 +131,9 @@ export const sampleInstructors: Instructor[] = [
 export const sampleFamilies: Family[] = [
   {
     id: 'fam-1',
-    memberId: 'TEST-1001',
-    guardianName: 'Pat Example',
-    email: 'pat@example.com',
+    memberId: 'MIBC-1001',
+    guardianName: 'Pat Morgan',
+    email: 'pat.morgan@example.com',
     phone: '555-0101',
     swimmerIds: ['sw-1', 'sw-3'],
     preferredTimes: [
@@ -143,9 +143,9 @@ export const sampleFamilies: Family[] = [
   },
   {
     id: 'fam-2',
-    memberId: 'TEST-1002',
-    guardianName: 'Jordan Sample',
-    email: 'jordan@example.com',
+    memberId: 'MIBC-1002',
+    guardianName: 'Jordan Rivera',
+    email: 'jordan.rivera@example.com',
     phone: '555-0102',
     swimmerIds: ['sw-2'],
     preferredInstructorGender: 'male',
@@ -156,9 +156,9 @@ export const sampleFamilies: Family[] = [
   },
   {
     id: 'fam-3',
-    memberId: 'TEST-1003',
-    guardianName: 'Casey Demo',
-    email: 'casey@example.com',
+    memberId: 'MIBC-1003',
+    guardianName: 'Casey Nguyen',
+    email: 'casey.nguyen@example.com',
     phone: '555-0103',
     swimmerIds: ['sw-4'],
     preferredTimes: [{ weekday: 'thu', from: '16:00', to: '17:30' }],
@@ -166,7 +166,7 @@ export const sampleFamilies: Family[] = [
   {
     // A brand-new family (test account 09): adds parent details and swimmers on first sign-in.
     id: 'fam-4',
-    memberId: 'TEST-1004',
+    memberId: 'MIBC-1004',
     guardianName: 'New Family',
     email: '',
     phone: '',
@@ -178,7 +178,7 @@ export const sampleSwimmers: Swimmer[] = [
   {
     id: 'sw-1',
     familyId: 'fam-1',
-    name: 'Ellie Example',
+    name: 'Ellie Morgan',
     pronouns: 'she/her',
     age: 6,
     parentEstimatedLevel: 'beginner',
@@ -190,7 +190,7 @@ export const sampleSwimmers: Swimmer[] = [
   {
     id: 'sw-2',
     familyId: 'fam-2',
-    name: 'Max Sample',
+    name: 'Max Rivera',
     pronouns: 'he/him',
     age: 11,
     parentEstimatedLevel: 'intermediate',
@@ -202,7 +202,7 @@ export const sampleSwimmers: Swimmer[] = [
   {
     id: 'sw-3',
     familyId: 'fam-1',
-    name: 'Sam Example',
+    name: 'Sam Morgan',
     pronouns: 'he/him',
     age: 8,
     parentEstimatedLevel: 'beginner',
@@ -214,7 +214,7 @@ export const sampleSwimmers: Swimmer[] = [
   {
     id: 'sw-4',
     familyId: 'fam-3',
-    name: 'Lily Demo',
+    name: 'Lily Nguyen',
     pronouns: 'she/her',
     age: 7,
     parentEstimatedLevel: 'beginner',
@@ -539,6 +539,9 @@ export const sampleRequests: Request[] = [
     status: 'confirmed',
     paidAt: '2026-12-08T14:00:00',
     paymentRef: 'sample',
+    paymentMethod: 'sample',
+    // Coach Rowan Tide is a junior instructor: $40 for a 30-minute private lesson.
+    amountCents: 4000,
     createdAt: '2026-12-08T13:30:00',
     updatedAt: '2026-12-08T14:00:00',
   },
@@ -558,18 +561,18 @@ export const sampleRequests: Request[] = [
 ];
 
 /**
- * The club's member list (fictional). TEST-1001 to TEST-1004 belong to the
- * sample families. TEST-2001 to TEST-2003 haven't signed up yet: use one with
+ * The club's member list (fictional). MIBC-1001 to MIBC-1004 belong to the
+ * sample families. MIBC-2001 to MIBC-2003 haven't signed up yet: use one with
  * its last name on "New family? Create your account" to try sign-up.
- * TEST-2004 is inactive, so sign-up refuses it.
+ * MIBC-2004 is inactive, so sign-up refuses it.
  */
 export const sampleClubMembers: Omit<ClubMember, 'registered' | 'addedAt'>[] = [
-  { memberId: 'TEST-1001', lastName: 'Example', firstName: 'Pat', status: 'active' },
-  { memberId: 'TEST-1002', lastName: 'Sample', firstName: 'Jordan', status: 'active' },
-  { memberId: 'TEST-1003', lastName: 'Demo', firstName: 'Casey', status: 'active' },
-  { memberId: 'TEST-1004', lastName: 'Family', firstName: 'New', status: 'active' },
-  { memberId: 'TEST-2001', lastName: 'Rivera', firstName: 'Sam', status: 'active' },
-  { memberId: 'TEST-2002', lastName: 'Nguyen', firstName: 'Alex', status: 'active' },
-  { memberId: 'TEST-2003', lastName: 'Okafor', firstName: 'Jamie', status: 'active' },
-  { memberId: 'TEST-2004', lastName: 'Lee', firstName: 'Robin', status: 'inactive' },
+  { memberId: 'MIBC-1001', lastName: 'Morgan', firstName: 'Pat', status: 'active' },
+  { memberId: 'MIBC-1002', lastName: 'Rivera', firstName: 'Jordan', status: 'active' },
+  { memberId: 'MIBC-1003', lastName: 'Nguyen', firstName: 'Casey', status: 'active' },
+  { memberId: 'MIBC-1004', lastName: 'Brooks', firstName: 'Taylor', status: 'active' },
+  { memberId: 'MIBC-2001', lastName: 'Okafor', firstName: 'Jamie', status: 'active' },
+  { memberId: 'MIBC-2002', lastName: 'Patel', firstName: 'Priya', status: 'active' },
+  { memberId: 'MIBC-2003', lastName: 'Garcia', firstName: 'Diego', status: 'active' },
+  { memberId: 'MIBC-2004', lastName: 'Lee', firstName: 'Robin', status: 'inactive' },
 ];
