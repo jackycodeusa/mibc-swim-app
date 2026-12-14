@@ -24,6 +24,7 @@ import { EventCalendar } from '@/features/calendar/event-calendar';
 import { EVENT_KINDS, shortName, type CalendarEvent } from '@/features/calendar/events';
 import { useCalendarEvents } from '@/features/calendar/use-calendar-events';
 import { openInGoogleCalendar } from '@/features/google/calendar-link';
+import { InstructorDirectory } from '@/features/directory/directory';
 import { AskAnyInstructor } from '@/features/family/ask-any-instructor';
 import { InstructorMatches } from '@/features/family/instructor-matches';
 import { MySwimmers, PastLessons } from '@/features/family/my-swimmers';
@@ -108,6 +109,8 @@ export default function FamilyHome() {
           <MemberAccount familyId={familyId} />
         ) : tab === 'feedback' ? (
           <FamilyFeedback familyId={familyId} />
+        ) : tab === 'search-instructors' ? (
+          <InstructorDirectory />
         ) : tab === 'instructors' ? (
           <InstructorMatches familyId={familyId} />
         ) : tab === 'swimmers' ? (

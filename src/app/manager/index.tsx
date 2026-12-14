@@ -37,6 +37,7 @@ import { ErrorText, Field } from '@/features/manager/field';
 import { RecordsCard } from '@/features/records/records-card';
 import { ManagerBilling } from '@/features/billing/manager-billing';
 import { ClubMembersPanel } from '@/features/members/club-members';
+import { FamilyDirectory, InstructorDirectory } from '@/features/directory/directory';
 import { AllFeedback } from '@/features/notes/notes';
 import { ManagerTrades } from '@/features/trades/manager-trades';
 import { ManagerVouchers } from '@/features/vouchers/manager-vouchers';
@@ -126,6 +127,8 @@ export default function ManagerHome() {
         {tab === 'billing' && <ManagerBilling />}
         {tab === 'members' && <ClubMembersPanel />}
         {tab === 'feedback' && <AllFeedback />}
+        {tab === 'search-coaches' && <InstructorDirectory forManager />}
+        {tab === 'search-families' && <FamilyDirectory forManager />}
 
         {tab === 'requests' && (
           <>

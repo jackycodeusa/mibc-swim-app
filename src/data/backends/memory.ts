@@ -1059,6 +1059,23 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       return reply(t);
     },
 
+    async sosTrade(tradeId) {
+      const who = requireRole('instructor', 'manager');
+      const t = findTrade(tradeId);
+      if (who.role === 'instructor' && t.fromInstructorId !== who.accountId) throw new Error('Only the instructor who posted it, or a manager, can send an SOS.');
+      if (t.status !== 'open') throw new Error('Someone already took this lesson.');
+      if (t.sosAt && Date.now() - new Date(t.sosAt).getTime() < 60 * 60_000) throw new Error('An SOS already went out in the last hour.');
+      const slot = db.slots.find((s) => s.id === t.slotId);
+      const when = slot ? new Date(slot.start).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'a lesson';
+      const others = db.instructors.filter((i) => i.active && i.id !== t.fromInstructorId);
+      for (const i of others) {
+        pushNotification(i.id, 'SOS: a lesson needs an instructor', `${accountName(t.fromInstructorId)} can’t teach ${when}. Open the trading board to take it.`, 'trade');
+      }
+      t.sosAt = now();
+      notify();
+      return reply({ trade: t, notified: others.length });
+    },
+
     async withdrawTrade(tradeId) {
       const who = requireRole('instructor', 'manager');
       const t = findTrade(tradeId);

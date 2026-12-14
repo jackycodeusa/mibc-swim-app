@@ -345,6 +345,8 @@ export interface DataBackend {
   postTrade(input: NewTrade): Promise<ShiftTrade>;
   claimTrade(tradeId: string, swapSlotId?: string): Promise<ShiftTrade>;
   decideTrade(tradeId: string, approve: boolean, reason?: string): Promise<ShiftTrade>;
+  /** SOS: tell every other instructor this open lesson still needs someone. Once an hour. Returns how many were told. */
+  sosTrade(tradeId: string): Promise<{ trade: ShiftTrade; notified: number }>;
   withdrawTrade(tradeId: string): Promise<ShiftTrade>;
 
   getNotifications(): Promise<AppNotification[]>;

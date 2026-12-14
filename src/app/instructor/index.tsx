@@ -24,6 +24,7 @@ import { EventCalendar } from '@/features/calendar/event-calendar';
 import { EVENT_KINDS, type CalendarEvent } from '@/features/calendar/events';
 import { useCalendarEvents } from '@/features/calendar/use-calendar-events';
 import { openInGoogleCalendar } from '@/features/google/calendar-link';
+import { FamilyDirectory } from '@/features/directory/directory';
 import { FamilyMatches } from '@/features/instructor/family-matches';
 import { NewSlips, SavedSlips, SubmittedSlips } from '@/features/lesson-records/slip-lists';
 import { INSTRUCTOR_SECTIONS, type InstructorSection } from '@/features/navigation/role-nav';
@@ -89,6 +90,8 @@ export default function InstructorHome() {
           <SavedSlips instructorId={instructorId} />
         ) : tab === 'submitted-slips' ? (
           <SubmittedSlips instructorId={instructorId} />
+        ) : tab === 'search-families' ? (
+          <FamilyDirectory />
         ) : tab === 'requests' ? (
           <>
             {requests.length === 0 && (

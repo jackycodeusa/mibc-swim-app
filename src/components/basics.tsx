@@ -6,7 +6,7 @@ import Animated from 'react-native-reanimated';
 import { Chevron, FadeInSoft, FadeOutSoft, PressScale, SlidingHighlight, useFrames } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { CardShadow, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 /** Scrollable page with consistent padding. `wide` gives calendars more room on a computer; `narrow` suits a sign-in form. */
@@ -27,7 +27,7 @@ export function Section({ title, hint, children }: { title: string; hint?: strin
     <View style={styles.section}>
       <View style={styles.sectionHead}>
         <ThemedText style={styles.sectionTitle}>{title}</ThemedText>
-        {hint && (
+        {hint && hint.length <= 90 && (
           <ThemedText type="small" themeColor="textSecondary">
             {hint}
           </ThemedText>
@@ -40,7 +40,7 @@ export function Section({ title, hint, children }: { title: string; hint?: strin
 
 export function Card({ children }: { children: ReactNode }) {
   return (
-    <ThemedView style={[styles.card, styles.raised, { borderColor: useTheme().backgroundSelected }]}>
+    <ThemedView style={[styles.card, styles.raised, { borderColor: useTheme().backgroundSelected, boxShadow: CardShadow }]}>
       {children}
     </ThemedView>
   );
@@ -54,11 +54,12 @@ export function Button({
 }: {
   title: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary';
+  variant?: 'primary' | 'secondary' | 'danger';
   disabled?: boolean;
 }) {
   const theme = useTheme();
   const secondary = variant === 'secondary';
+  const fill = variant === 'danger' ? theme.danger : theme.tint;
   return (
     <PressScale
       accessibilityRole="button"
@@ -72,8 +73,9 @@ export function Button({
               borderColor: theme.link,
             }
           : {
-              backgroundColor: hovered || pressed ? theme.tintHover : theme.tint,
-              borderColor: theme.tint,
+              backgroundColor: variant === 'danger' ? fill : hovered || pressed ? theme.tintHover : theme.tint,
+              borderColor: fill,
+              opacity: variant === 'danger' && (hovered || pressed) ? 0.9 : 1,
             },
         disabled && { opacity: 0.5 },
       ]}>
@@ -113,7 +115,7 @@ export function StatTile({ value, label, color }: { value: string | number; labe
 /** A single bordered strip of StatTiles, so the numbers read as one summary instead of separate boxes. */
 export function StatRow({ children }: { children: ReactNode }) {
   const theme = useTheme();
-  return <ThemedView style={[styles.statRow, { borderColor: theme.backgroundSelected }]}>{children}</ThemedView>;
+  return <ThemedView style={[styles.statRow, { borderColor: theme.backgroundSelected, boxShadow: CardShadow }]}>{children}</ThemedView>;
 }
 
 /** Page heading on the left, one main action on the right (stacks on a phone). */
@@ -186,7 +188,7 @@ export function List({ children, empty }: { children?: ReactNode; empty?: string
       </ThemedText>
     );
   }
-  return <ThemedView style={[styles.list, { borderColor: theme.backgroundSelected }]}>{children}</ThemedView>;
+  return <ThemedView style={[styles.list, { borderColor: theme.backgroundSelected, boxShadow: CardShadow }]}>{children}</ThemedView>;
 }
 
 /** One line in a List: title and detail on the left, a status or buttons on the right. */
@@ -321,7 +323,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 34,
     lineHeight: 40,
-    fontWeight: 600,
+    fontWeight: 800,
     letterSpacing: -0.6,
   },
   raised: { borderWidth: 0 },
@@ -329,9 +331,9 @@ const styles = StyleSheet.create({
   statTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   statDot: { width: 8, height: 8, borderRadius: 4 },
   statValue: {
-    fontSize: 24,
-    lineHeight: 30,
-    fontWeight: 600,
+    fontSize: 26,
+    lineHeight: 32,
+    fontWeight: 800,
     letterSpacing: -0.3,
   },
   statRow: {
@@ -377,8 +379,8 @@ const styles = StyleSheet.create({
     borderRadius: Radius.pill,
     boxShadow: '0px 1px 4px rgba(31, 42, 68, 0.14)',
   },
-  tabText: { fontSize: 15, lineHeight: 20, fontWeight: 400 },
-  tabTextSelected: { fontWeight: 600 },
+  tabText: { fontSize: 15, lineHeight: 20, fontWeight: 500 },
+  tabTextSelected: { fontWeight: 700 },
   tabCount: {
     fontSize: 12,
     lineHeight: 18,
@@ -405,9 +407,9 @@ const styles = StyleSheet.create({
   section: { gap: Spacing.two + Spacing.one },
   sectionHead: { gap: Spacing.half },
   sectionTitle: {
-    fontSize: 20,
-    lineHeight: 26,
-    fontWeight: 600,
+    fontSize: 22,
+    lineHeight: 28,
+    fontWeight: 800,
     letterSpacing: -0.2,
   },
   card: {
@@ -424,7 +426,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  buttonText: { fontWeight: 500, fontSize: 16, lineHeight: 20 },
+  buttonText: { fontWeight: 700, fontSize: 16, lineHeight: 20 },
   pill: {
     alignSelf: 'flex-start',
     paddingHorizontal: Spacing.two + Spacing.one,

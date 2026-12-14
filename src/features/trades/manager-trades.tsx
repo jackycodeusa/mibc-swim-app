@@ -12,6 +12,7 @@ import { Tag } from '@/features/vouchers/tag';
 import { useAction } from '@/hooks/use-action';
 import type { Instructor, Request, ShiftTrade, Slot, Swimmer } from '@/types/booking';
 
+import { SosButton } from './sos-button';
 import { swimmerNames, TRADE_KIND, TRADE_STATUS } from './trade-text';
 
 /**
@@ -66,6 +67,7 @@ export function ManagerTrades() {
                 <Fact label="Swimmer" value={swimmerNames(slot, ctx.requests, ctx.swimmers)} />
                 <Fact label="Note" value={t.note ? `“${t.note}”` : ''} />
                 <View style={{ flex: 1 }} />
+                <SosButton trade={t} />
                 <TakeDown id={t.id} />
               </Box>
             );

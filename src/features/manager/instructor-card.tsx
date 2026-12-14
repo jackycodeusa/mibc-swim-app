@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { BoxGrid, Fact } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
-import { Radius, Spacing } from '@/constants/theme';
+import { CardShadow, Radius, Spacing } from '@/constants/theme';
 import { describeAvailability } from '@/features/availability/availability';
 import { LEVEL_LABEL } from '@/features/calendar/events';
 import { useTheme } from '@/hooks/use-theme';
@@ -42,7 +42,7 @@ export function InstructorCard({
     <View
       style={[
         styles.card,
-        { backgroundColor: theme.background },
+        { backgroundColor: theme.background, borderColor: theme.backgroundSelected, borderWidth: 1, boxShadow: CardShadow },
         !instructor?.active && instructor && styles.inactive,
       ]}>
       <View style={styles.top}>
@@ -124,7 +124,7 @@ const styles = StyleSheet.create({
   },
   initials: { fontSize: 17, lineHeight: 22, fontWeight: 600 },
   who: { flex: 1, gap: Spacing.half },
-  name: { fontSize: 18, lineHeight: 24, fontWeight: 600, letterSpacing: -0.2 },
+  name: { fontSize: 18, lineHeight: 24, fontWeight: 800, letterSpacing: -0.2 },
   badge: {
     fontSize: 12,
     lineHeight: 18,

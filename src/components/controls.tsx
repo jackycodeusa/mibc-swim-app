@@ -5,7 +5,7 @@ import Animated, { FadeIn, FadeInDown, FadeInUp } from 'react-native-reanimated'
 import { Icon } from '@/components/icons';
 import { PressScale, SlidingHighlight, useFrames } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { FloatingShadow, font, Radius, Spacing } from '@/constants/theme';
+import { CardShadow, FloatingShadow, font, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
@@ -339,7 +339,7 @@ export function Box({ children, onPress, highlight }: { children: ReactNode; onP
   const theme = useTheme();
   const base = [
     styles.box,
-    { backgroundColor: theme.background, borderColor: highlight ?? theme.backgroundSelected },
+    { backgroundColor: theme.background, borderColor: highlight ?? theme.backgroundSelected, boxShadow: CardShadow },
     highlight && { borderWidth: 2 },
   ];
   if (!onPress) return <View style={base}>{children}</View>;
@@ -360,10 +360,10 @@ export function Fact({ label, value }: { label: string; value?: string | number 
   if (value === undefined || value === '') return null;
   return (
     <View style={styles.fact}>
-      <ThemedText type="small" themeColor="textSecondary" style={styles.factLabel}>
+      <ThemedText type="small" themeColor="textSecondary" style={styles.factLabel} numberOfLines={1}>
         {label}
       </ThemedText>
-      <ThemedText type="small" style={{ flex: 1 }}>
+      <ThemedText type="smallBold" style={{ flex: 1, fontWeight: 600 }}>
         {value}
       </ThemedText>
     </View>

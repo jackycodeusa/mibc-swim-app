@@ -309,6 +309,8 @@ create table if not exists public.shift_trades (
   denial_reason text,
   created_at timestamptz not null default now()
 );
+-- When someone last sent an SOS to every instructor about this lesson (added later; safe to rerun).
+alter table public.shift_trades add column if not exists sos_at timestamptz;
 create unique index if not exists shift_trades_one_live_per_slot
   on public.shift_trades (slot_id) where status in ('open', 'claimed');
 
@@ -318,7 +320,7 @@ language sql stable as $$
     'id', t.id, 'slotId', t.slot_id, 'fromInstructorId', t.from_instructor_id, 'kind', t.kind,
     'note', t.note, 'status', t.status, 'takenByInstructorId', t.taken_by_instructor_id,
     'swapSlotId', t.swap_slot_id, 'claimedAt', t.claimed_at, 'decidedAt', t.decided_at,
-    'denialReason', t.denial_reason, 'createdAt', t.created_at))
+    'denialReason', t.denial_reason, 'sosAt', t.sos_at, 'createdAt', t.created_at))
 $$;
 
 -- First date the instructor already teaches during this slot, ignoring the slots being traded.
@@ -456,6 +458,39 @@ begin
   if t.status = 'approved' then raise exception 'This trade is already approved.' using errcode = '22023'; end if;
   update public.shift_trades set status = 'withdrawn' where id = t.id returning * into t;
   return public.trade_json(t);
+end $$;
+
+-- SOS: a posted lesson nobody has taken yet. Tells every other active instructor.
+-- The instructor who posted it or a manager can send it, at most once an hour.
+create or replace function public.sos_trade(p_trade_id text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  r text := public.require_role('instructor', 'manager');
+  t public.shift_trades;
+  s public.slots;
+  who text;
+  n int := 0;
+  i record;
+begin
+  select * into t from public.shift_trades where id = p_trade_id for update;
+  if not found then raise exception 'That trade was not found.' using errcode = 'P0002'; end if;
+  if r = 'instructor' and t.from_instructor_id is distinct from public.my_instructor_id() then
+    raise exception 'Only the instructor who posted it, or a manager, can send an SOS.' using errcode = '42501';
+  end if;
+  if t.status <> 'open' then raise exception 'Someone already took this lesson.' using errcode = '22023'; end if;
+  if t.sos_at is not null and t.sos_at > now() - interval '1 hour' then
+    raise exception 'An SOS already went out in the last hour.' using errcode = '22023';
+  end if;
+  select * into s from public.slots where id = t.slot_id;
+  select name into who from public.instructors where id = t.from_instructor_id;
+  for i in select id from public.instructors where active and id <> t.from_instructor_id loop
+    perform public.push_notification(i.id, 'SOS: a lesson needs an instructor',
+      coalesce(who, 'An instructor') || ' can''t teach ' || coalesce(to_char(s.start_at, 'Dy, Mon FMDD at FMHH12:MI AM'), 'a lesson')
+        || '. Open the trading board to take it.', 'trade');
+    n := n + 1;
+  end loop;
+  update public.shift_trades set sos_at = now() where id = t.id returning * into t;
+  return jsonb_build_object('trade', public.trade_json(t), 'notified', n);
 end $$;
 
 -- ---- 4. Notifications --------------------------------------------------------------
@@ -610,7 +645,7 @@ revoke execute on function
   public.my_account_id(), public.charge_to_member_account(text), public.mark_charges_billed(text),
   public.get_club_members(), public.save_club_members(jsonb, boolean), public.set_club_member_status(text, text),
   public.register_family(text, text, text), public.post_trade(text, text, text), public.claim_trade(text, text),
-  public.decide_trade(text, boolean, text), public.withdraw_trade(text), public.mark_notifications_read(),
+  public.decide_trade(text, boolean, text), public.withdraw_trade(text), public.sos_trade(text), public.mark_notifications_read(),
   public.add_note(text, text, text, text, text), public.get_records_link_token(),
   public.push_notification(text, text, text, text), public.trade_clash(text, text, text[]), public.club_member_json(public.club_members)
 from public, anon;
@@ -618,7 +653,7 @@ grant execute on function
   public.my_account_id(), public.charge_to_member_account(text), public.mark_charges_billed(text),
   public.get_club_members(), public.save_club_members(jsonb, boolean), public.set_club_member_status(text, text),
   public.post_trade(text, text, text), public.claim_trade(text, text),
-  public.decide_trade(text, boolean, text), public.withdraw_trade(text), public.mark_notifications_read(),
+  public.decide_trade(text, boolean, text), public.withdraw_trade(text), public.sos_trade(text), public.mark_notifications_read(),
   public.add_note(text, text, text, text, text), public.get_records_link_token()
 to authenticated;
 grant execute on function public.register_family(text, text, text) to anon, authenticated;

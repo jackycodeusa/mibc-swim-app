@@ -205,6 +205,7 @@ function toTrade(r: Row): ShiftTrade {
     claimedAt: opt(r.claimed_at),
     decidedAt: opt(r.decided_at),
     denialReason: opt(r.denial_reason),
+    sosAt: opt(r.sos_at),
     createdAt: r.created_at,
   };
 }
@@ -420,6 +421,7 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     decideTrade: (id, approve, reason) =>
       rpc<ShiftTrade>('decide_trade', { p_trade_id: id, p_approve: approve, p_reason: reason ?? null }),
     withdrawTrade: (id) => rpc<ShiftTrade>('withdraw_trade', { p_trade_id: id }),
+    sosTrade: (id) => rpc<{ trade: ShiftTrade; notified: number }>('sos_trade', { p_trade_id: id }),
 
     async getNotifications() {
       // An older test database has no notifications yet: show none instead of an error.

@@ -15,6 +15,7 @@ import { useAction } from '@/hooks/use-action';
 import { useTheme } from '@/hooks/use-theme';
 import type { Instructor, Request, ShiftTrade, Slot, Swimmer } from '@/types/booking';
 
+import { SosButton } from './sos-button';
 import { swimmerNames, TRADE_KIND, TRADE_STATUS } from './trade-text';
 
 /**
@@ -42,7 +43,10 @@ export function TradeBoard({ instructorId }: { instructorId: string }) {
   const events = buildEvents({ ...ctx })
     .filter((e) => e.kind !== 'cancelled')
     .filter((e) => e.slot.instructorId === instructorId || board.some((t) => t.slotId === e.slot.id))
-    .map((e) => (tradeFor(e.slot.id)?.status === 'open' ? { ...e, kind: 'trade' as const, label: `${shortName(e.instructor?.name ?? '')}` } : e));
+    .map((e) => {
+      const t = tradeFor(e.slot.id);
+      return t?.status === 'open' ? { ...e, kind: 'trade' as const, label: `${t.sosAt ? 'SOS ' : ''}${shortName(e.instructor?.name ?? '')}` } : e;
+    });
 
   return (
     <View style={styles.wrap}>
@@ -101,6 +105,7 @@ function TakeTrade({ trade, mySlots, instructors }: Ctx & { trade: ShiftTrade; m
       <Fact label="Posted by" value={from} />
       <Fact label="Trade" value={TRADE_KIND[trade.kind]} />
       <Fact label="Their note" value={trade.note ? `“${trade.note}”` : ''} />
+      {trade.sosAt && <Fact label="Urgent" value="SOS sent: they need someone soon" />}
       {trade.kind === 'swap' && (
         <>
           <ThemedText type="small" themeColor="textSecondary">
@@ -181,6 +186,7 @@ function MyTrade({ trade, instructorId, slots, requests, swimmers, instructors }
       <Fact label="In return" value={swap ? formatWhen(swap.start) : ''} />
       <Fact label="Status" value={who} />
       <Fact label="Last denied" value={trade.denialReason && trade.status === 'open' ? trade.denialReason : ''} />
+      {posted && <SosButton trade={trade} />}
       {posted && (trade.status === 'open' || trade.status === 'claimed') && (
         <Button title={busy ? 'Taking down…' : 'Take it off the board'} variant="secondary" disabled={!!busy} onPress={() => run('withdraw', () => withdrawTrade(trade.id))} />
       )}

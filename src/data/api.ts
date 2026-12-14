@@ -452,6 +452,11 @@ export function decideTrade(tradeId: string, approve: boolean, reason?: string):
   return once('decideTrade', [tradeId, approve], () => backend.decideTrade(tradeId, approve, reason));
 }
 
+/** SOS: notify every other instructor that this posted lesson still needs someone. */
+export function sosTrade(tradeId: string) {
+  return once('sosTrade', [tradeId], () => backend.sosTrade(tradeId));
+}
+
 export function withdrawTrade(tradeId: string): Promise<ShiftTrade> {
   return once('withdrawTrade', [tradeId], () => backend.withdrawTrade(tradeId));
 }

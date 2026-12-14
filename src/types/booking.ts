@@ -391,6 +391,8 @@ export interface ShiftTrade {
   claimedAt?: ISODateTime;
   decidedAt?: ISODateTime;
   denialReason?: string;
+  /** When someone last sent an SOS to every instructor about this lesson. */
+  sosAt?: ISODateTime;
   createdAt: ISODateTime;
 }
 

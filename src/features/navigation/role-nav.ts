@@ -21,7 +21,8 @@ export type InstructorSection =
   | 'requests'
   | 'families'
   | 'trades'
-  | 'feedback';
+  | 'feedback'
+  | 'search-families';
 
 export const INSTRUCTOR_SECTIONS: { key: InstructorSection; title: string }[] = [
   { key: 'schedule', title: 'My schedule' },
@@ -34,14 +35,16 @@ export const INSTRUCTOR_SECTIONS: { key: InstructorSection; title: string }[] = 
   { key: 'families', title: 'Matching families' },
   { key: 'trades', title: 'Trading board' },
   { key: 'feedback', title: 'Feedback and notes' },
+  { key: 'search-families', title: 'Search families' },
 ];
 
-export type FamilySection = 'home' | 'book' | 'instructors' | 'swimmers' | 'past' | 'to-sign' | 'requests' | 'account' | 'feedback';
+export type FamilySection = 'home' | 'book' | 'instructors' | 'search-instructors' | 'swimmers' | 'past' | 'to-sign' | 'requests' | 'account' | 'feedback';
 
 export const FAMILY_SECTIONS: { key: FamilySection; title: string }[] = [
   { key: 'home', title: 'Overview' },
   { key: 'book', title: 'Book a lesson' },
   { key: 'instructors', title: 'Instructors' },
+  { key: 'search-instructors', title: 'Search instructors' },
   { key: 'swimmers', title: 'My swimmers' },
   { key: 'past', title: 'Previous lessons' },
   { key: 'to-sign', title: 'Lessons to sign' },
@@ -62,6 +65,8 @@ export type ManagerSection =
   | 'staff'
   | 'members'
   | 'feedback'
+  | 'search-coaches'
+  | 'search-families'
   | 'test-data';
 
 export const MANAGER_SECTIONS: { key: ManagerSection; title: string }[] = [
@@ -76,6 +81,8 @@ export const MANAGER_SECTIONS: { key: ManagerSection; title: string }[] = [
   { key: 'staff', title: 'Staff' },
   { key: 'members', title: 'Club members' },
   { key: 'feedback', title: 'All feedback and notes' },
+  { key: 'search-coaches', title: 'Search coaches' },
+  { key: 'search-families', title: 'Search families' },
   { key: 'test-data', title: 'Test data' },
 ];
 
@@ -120,6 +127,7 @@ export function useInstructorNav(): NavGroup[] {
       title: 'Families',
       items: [
         { key: 'requests', section: 'requests', label: 'Requests', icon: 'inbox', count: pending },
+        { key: 'search-families', section: 'search-families', label: 'Search families', icon: 'search' },
         { key: 'families', section: 'families', label: 'Matching families', icon: 'people' },
         { key: 'feedback', section: 'feedback', label: 'Feedback and notes', icon: 'star' },
       ],
@@ -144,6 +152,7 @@ export function useFamilyNav(): NavGroup[] {
         { key: 'home', section: 'home', label: 'Overview', icon: 'home' },
         { key: 'book', section: 'book', label: 'Book a lesson', icon: 'calendar' },
         { key: 'instructors', section: 'instructors', label: 'Instructors', icon: 'people' },
+        { key: 'search-instructors', section: 'search-instructors', label: 'Search instructors', icon: 'search' },
       ],
     },
     {
@@ -182,6 +191,13 @@ export function useManagerNav(): NavGroup[] {
   const [weekAgo] = useState(() => new Date(Date.now() - 7 * 86_400_000).toISOString());
   const newFeedback = notes?.filter((n) => (n.kind === 'feedback' || n.kind === 'family-note') && n.createdAt > weekAgo).length ?? 0;
   return [
+    {
+      title: 'Search',
+      items: [
+        { key: 'search-coaches', section: 'search-coaches', label: 'Search coaches', icon: 'search' },
+        { key: 'search-families', section: 'search-families', label: 'Search families', icon: 'search' },
+      ],
+    },
     {
       title: 'Requests',
       items: [

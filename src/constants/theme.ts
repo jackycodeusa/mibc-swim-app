@@ -13,8 +13,8 @@ import { Platform, type TextStyle } from 'react-native';
 
 const milk = {
   /** Soft navy instead of black. */
-  text: '#1F2A44',
-  textSecondary: '#6B7A90',
+  text: '#141C2E',
+  textSecondary: '#4F5D73',
   /** Cards, sheets, inputs. */
   background: '#FFFFFF',
   /** Behind the cards on every screen: a milky pale blue. */
@@ -22,7 +22,7 @@ const milk = {
   /** Quiet fills: segment controls, out-of-month days, hovered rows. */
   backgroundElement: '#E6EDF6',
   /** Borders and dividers. */
-  backgroundSelected: '#D5DFEC',
+  backgroundSelected: '#CAD5E4',
   /** Soft club navy, for button fills and highlights. */
   tint: '#3E5C8A',
   /** Hovered or pressed button fill. */
@@ -108,6 +108,9 @@ export const Radius = {
 
 /** Only floating things (menus, popups) get a shadow. */
 export const FloatingShadow = '0px 10px 40px rgba(31, 42, 68, 0.18)';
+
+/** Cards and boxes sit slightly off the page, so the screen feels solid. */
+export const CardShadow = '0px 1px 2px rgba(20, 28, 46, 0.08), 0px 6px 18px rgba(20, 28, 46, 0.07)';
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;

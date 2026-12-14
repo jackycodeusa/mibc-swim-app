@@ -28,17 +28,17 @@ const styles = StyleSheet.create({
   small: {
     fontSize: 14,
     lineHeight: 20,
-    fontWeight: 400,
+    fontWeight: 500,
   },
   smallBold: {
     fontSize: 14,
     lineHeight: 20,
-    fontWeight: 600,
+    fontWeight: 700,
   },
   default: {
     fontSize: 17,
     lineHeight: 25,
-    fontWeight: 400,
+    fontWeight: 500,
   },
   title: {
     fontSize: 48,
@@ -49,7 +49,7 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 32,
     lineHeight: 38,
-    fontWeight: 600,
+    fontWeight: 700,
     letterSpacing: -0.5,
   },
   link: {
