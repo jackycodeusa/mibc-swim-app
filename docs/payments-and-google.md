@@ -27,7 +27,7 @@ Safety checks (server side):
 - A weekly series is charged once per lesson date (quantity = number of dates, skipped weeks left out), worked out on the server with `occurrences_of`, the same as charging it to the member account.
 - One payment page per request: the Stripe session id is saved on the request (`checkout_session_id`, open for 30 minutes). Tapping **Pay** again returns to the same page, and **Charge to member account** is blocked while it is open. A paid lesson can't be charged to the member account.
 - `stripe-webhook` checks Stripe charged exactly the expected amount before booking. A payment that can't book the lesson (wrong amount, already paid another way, cancelled or denied meanwhile) is flagged on the request (`refund_needed_ref`), sent to the managers as a **Refund needed** notification, and logged with `REFUND NEEDED`. Refund it in the Stripe dashboard.
-- `sample` mode books without money **only for the fictional sample families** (membership numbers starting `TEST-`).
+- `sample` mode books without money **only for the fictional sample families** (family ids `fam-1` to `fam-4`, set by `supabase/sample-data.sql` in `public.is_sample_family`). Real members use `MIBC-` numbers too, so the check is on the family id, not the number. A real member gets "Online payment isn't set up yet" and can charge the lesson to their member account.
 
 Prices: the club hasn't set prices yet (`LESSON_PRICES` in `src/types/booking.ts` is `null`), so the app shows and charges **sample prices** ($35 for 30 minutes, $65 for 60 minutes). The server decides the price, never the phone.
 

@@ -211,6 +211,15 @@ end $$;
 revoke execute on function public.reset_sample_data() from public, anon, authenticated;
 grant execute on function public.reset_sample_data() to authenticated;
 
+-- Sample checkout (confirm_request in payments_mode 'sample') books lessons
+-- with no money only for these fictional families. schema.sql has a version
+-- that says no to everyone; this one lists the sample family ids.
+create or replace function public.is_sample_family(p_family_id text) returns boolean
+language sql immutable set search_path = public as $$
+  select coalesce(p_family_id in ${sampleFamilyIds}, false)
+$$;
+revoke execute on function public.is_sample_family(text) from public, anon, authenticated;
+
 -- Test sign-ins (member ID + password ${TEST_PASSWORD}).
 do $$
 declare uid uuid;
