@@ -5,7 +5,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { Avatar } from '@/components/profile-menu';
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { CardShadow, Radius, Spacing } from '@/constants/theme';
+import { BorderWidth, CardShadow, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { AvailabilityWindow, Weekday } from '@/types/booking';
 
@@ -41,17 +41,20 @@ export function slotFits(day: Weekday, start: string, windows: AvailabilityWindo
   return !!windows?.some((w) => w.weekday === day && toMinutes(w.from) <= s && s + 30 <= toMinutes(w.to));
 }
 
-/** Seven day buttons, each with how many people are free that day. */
+/** Seven day buttons in one row (a compact 7-column grid on a phone), each with how many people are free that day. */
 export function DayPicker({
   days,
   value,
   onChange,
   countFor,
+  noun = ['free', 'free'],
 }: {
   days: Weekday[];
   value: Weekday;
   onChange: (day: Weekday) => void;
   countFor: (day: Weekday) => number;
+  /** What the count is, singular and plural: ["coach", "coaches"]. */
+  noun?: [string, string];
 }) {
   const theme = useTheme();
   return (
@@ -65,7 +68,7 @@ export function DayPicker({
             key={d}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
-            accessibilityLabel={`${label.long}, ${count} free`}
+            accessibilityLabel={`${label.long}, ${count} ${count === 1 ? noun[0] : noun[1]}`}
             onPress={() => onChange(d)}
             containerStyle={styles.dayBox}
             style={({ hovered }) => [
@@ -73,11 +76,14 @@ export function DayPicker({
               { borderColor: on ? theme.tint : theme.backgroundSelected, backgroundColor: on ? theme.tint : theme.background },
               hovered && !on && { backgroundColor: theme.backgroundElement },
             ]}>
-            <ThemedText type="small" style={{ color: on ? theme.onTint : theme.textSecondary }}>
+            <ThemedText type="small" numberOfLines={1} style={[styles.dayName, { color: on ? theme.onTint : theme.textSecondary }]}>
               {i === 0 ? 'Today' : label.short}
             </ThemedText>
             <ThemedText style={[styles.dayCount, { color: on ? theme.onTint : count ? theme.text : theme.textSecondary }]}>
               {count}
+            </ThemedText>
+            <ThemedText numberOfLines={1} style={[styles.dayNoun, { color: on ? theme.onTint : theme.textSecondary }]}>
+              {count === 1 ? noun[0] : noun[1]}
             </ThemedText>
           </PressScale>
         );
@@ -130,7 +136,7 @@ export function PersonCard({
       entering={FadeIn.duration(220)}
       style={[styles.card, { backgroundColor: theme.background, borderColor: theme.backgroundSelected, boxShadow: CardShadow }]}>
       <View style={styles.cardTop}>
-        <Avatar photo={photo} size={44} label={name} />
+        <Avatar photo={photo} size={44} name={name} label={name} />
         <View style={styles.cardText}>
           <ThemedText style={styles.cardName}>{name}</ThemedText>
           {!!about && (
@@ -153,18 +159,22 @@ export function useFirstBusyDay(days: Weekday[], countFor: (d: Weekday) => numbe
 }
 
 const styles = StyleSheet.create({
-  days: { flexDirection: 'row', gap: Spacing.two, flexWrap: 'wrap' },
-  dayBox: { flexGrow: 1, flexBasis: 64, maxWidth: 120 },
+  days: { flexDirection: 'row', gap: Spacing.one, maxWidth: 840 },
+  dayBox: { flex: 1, minWidth: 0 },
   day: {
-    borderWidth: 1,
-    borderRadius: Radius.input,
+    borderWidth: BorderWidth,
+    borderRadius: Radius.small,
     paddingVertical: Spacing.two,
+    paddingHorizontal: 2,
+    minHeight: 44,
     alignItems: 'center',
   },
-  dayCount: { fontSize: 18, fontWeight: 700, lineHeight: 22 },
+  dayName: { fontSize: 13, lineHeight: 18 },
+  dayCount: { fontSize: 18, fontWeight: 800, lineHeight: 22 },
+  dayNoun: { fontSize: 10, lineHeight: 13, fontWeight: 600 },
   slots: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  slot: { borderWidth: 1, borderRadius: Radius.small, paddingHorizontal: Spacing.two + 2, paddingVertical: Spacing.one },
-  card: { flex: 1, borderWidth: 1, borderRadius: Radius.card, padding: Spacing.three, gap: Spacing.three },
+  slot: { borderWidth: BorderWidth, borderRadius: Radius.small, paddingHorizontal: Spacing.two + 2, paddingVertical: Spacing.one },
+  card: { flex: 1, borderWidth: BorderWidth, borderRadius: Radius.card, padding: Spacing.three, gap: Spacing.three },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   cardText: { flex: 1, gap: 2 },
   cardName: { fontSize: 17, fontWeight: 600 },
