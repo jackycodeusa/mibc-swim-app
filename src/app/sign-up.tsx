@@ -75,7 +75,7 @@ export default function SignUp() {
       <ThemedText type="small" themeColor="textSecondary">
         After this, you sign in with your membership number and password.{' '}
         {BACKEND === 'sample'
-          ? 'To try it with sample data: TEST-2001 with last name Rivera (also TEST-2002 Nguyen, TEST-2003 Okafor).'
+          ? 'To try it with sample data: MIBC-2001 with last name Okafor (also MIBC-2002 Patel, MIBC-2003 Garcia).'
           : 'Not on the list yet? The front desk can add your membership number.'}
       </ThemedText>
     </Screen>

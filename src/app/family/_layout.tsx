@@ -20,7 +20,7 @@ export default function FamilyLayout() {
             headerRight: () => <HeaderActions />,
           })}
         />
-        <Stack.Screen name="student" options={{ title: "Student's details", headerRight: () => <HeaderActions /> }} />
+        <Stack.Screen name="student" options={{ title: 'Swimmer’s details', headerRight: () => <HeaderActions /> }} />
         <Stack.Screen name="checkout" options={{ title: 'Book a lesson' }} />
         <Stack.Screen name="sign-lesson" options={{ title: 'Lesson record' }} />
       </Stack>

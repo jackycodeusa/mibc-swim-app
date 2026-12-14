@@ -80,10 +80,14 @@ export default function Checkout() {
     request.paymentMethod === 'member-account'
       ? `Charged to member account ${family?.memberId ?? ''}. It will be on your next club statement.`
       : request.paymentMethod === 'card'
-        ? 'Paid by card.'
+        ? mode === 'sample'
+          ? 'Paid by card (sample checkout: no money moved).'
+          : 'Paid by card.'
         : request.paymentMethod === 'desk'
           ? 'Paid at the front desk.'
-          : undefined;
+          : request.paymentMethod === 'sample'
+            ? 'Paid by card (sample checkout: no money moved).'
+            : undefined;
 
   const waiting = !booked && (outcome === 'paid' || outcome === 'opened');
 
@@ -137,6 +141,11 @@ export default function Checkout() {
         </>
       ) : request.status !== 'approved' ? (
         <ThemedText type="small">Payment opens after a manager approves this request.</ThemedText>
+      ) : !request.slotId ? (
+        <ThemedText type="small">
+          This lesson doesn’t have a set time yet, so it can’t be booked. You can book it once an instructor and time
+          are picked.
+        </ThemedText>
       ) : waiting ? (
         <Card>
           <ThemedText type="smallBold">Waiting for Stripe to confirm…</ThemedText>

@@ -31,7 +31,7 @@ export function monthName(month: string): string {
   return `${long[m - 1] ?? month} ${y}`;
 }
 
-/** One lesson on the statement, e.g. "Ellie Example, 30-minute private lesson with Coach Rowan Tide, Mon Jan 11". */
+/** One lesson on the statement, e.g. "Ellie Morgan, 30-minute private lesson with Coach Rowan Tide, Mon Jan 11". */
 export function describeChargeLesson(
   swimmer: string | undefined,
   r: Pick<Request, 'lengthMinutes' | 'lessonType'>,

@@ -122,14 +122,14 @@ export function EventCalendar({ events, loading, kinds, initialMode = 'month', .
       {/* Toolbar: arrows, Today, the range, and the layout switch. */}
       <View style={[styles.toolbar, !wide && styles.toolbarNarrow]}>
         <View style={styles.navRow}>
-          <IconButton label="‹" accessibilityLabel="Previous" onPress={() => setPickedDate(step(anchor, mode, -1))} />
+          <IconButton label="‹" accessibilityLabel="Previous" onPress={() => setPickedDate((cur) => step(cur ?? anchor, mode, -1))} />
           <PressScale
             accessibilityRole="button"
             onPress={() => setPickedDate(new Date())}
             style={[styles.todayButton, { borderColor: theme.backgroundSelected }]}>
             <ThemedText type="smallBold">Today</ThemedText>
           </PressScale>
-          <IconButton label="›" accessibilityLabel="Next" onPress={() => setPickedDate(step(anchor, mode, 1))} />
+          <IconButton label="›" accessibilityLabel="Next" onPress={() => setPickedDate((cur) => step(cur ?? anchor, mode, 1))} />
           <ThemedText style={styles.rangeLabel} numberOfLines={1}>
             {rangeLabel(anchor, mode)}
           </ThemedText>
@@ -368,12 +368,15 @@ function EventSummary({
           {event.slot.bookingType === 'recurring' ? ', weekly' : ''}
         </ThemedText>
         {event.instructor && <ThemedText type="small">Instructor: {event.instructor.name}</ThemedText>}
-        {people && event.swimmer && (
-          <ThemedText type="small">
-            Swimmer: {event.swimmer.name}, age {event.swimmer.age}
-            {event.family ? `\nGuardian: ${event.family.guardianName}` : ''}
-          </ThemedText>
-        )}
+        {people &&
+          event.people
+            .filter((p) => !p.theirs && p.swimmer)
+            .map((p) => (
+              <ThemedText key={p.request.id} type="small">
+                Swimmer: {p.swimmer!.name}, age {p.swimmer!.age}
+                {p.family ? `\nGuardian: ${p.family.guardianName}` : ''}
+              </ThemedText>
+            ))}
         {!event.request && event.kind !== 'cancelled' && (
           <ThemedText type="small" themeColor="textSecondary">
             No swimmer enrolled yet

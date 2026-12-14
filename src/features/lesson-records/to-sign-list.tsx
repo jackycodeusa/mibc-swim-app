@@ -114,6 +114,16 @@ function SignedAtPool({ record, swimmerName, coachName }: { record: LessonRecord
             style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}
           />
           <Button title={busy ? 'Sending…' : 'Report: this wasn’t me'} disabled={busy} onPress={report} />
+          <Button
+            title="Cancel"
+            variant="secondary"
+            disabled={busy}
+            onPress={() => {
+              setReporting(false);
+              setReason('');
+              setError(undefined);
+            }}
+          />
           {error && (
             <ThemedText type="small" style={{ color: theme.danger }}>
               {error}

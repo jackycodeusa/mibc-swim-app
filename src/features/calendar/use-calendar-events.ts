@@ -42,5 +42,6 @@ export function useCalendarEvents(role: Role, accountId: string) {
     return events;
   }, [role, accountId]);
 
-  return { events: data ?? ([] as CalendarEvent[]), loading, error };
+  /** `loaded` stays false until the first load finishes, so screens can show a placeholder instead of zeros. */
+  return { events: data ?? ([] as CalendarEvent[]), loading, loaded: data !== undefined, error };
 }

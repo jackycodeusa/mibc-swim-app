@@ -18,7 +18,7 @@ Don't redo any of this. Just follow [SETUP.md](../SETUP.md) to get it on your Ma
   - Requests: `getRequests()`, `createRequest()`, `approveRequest()`, `denyRequest()`, `confirmRequest()`
   - People: `getInstructors()`, `getInstructor()`, `getFamily()`, `getSwimmers()`
 - **`useData()`** in `src/data/use-data.ts` loads data and refreshes the screen when any role changes it. For example, `const { data: slots } = useData(() => getSlots({ status: 'open' }))`.
-- **Login screen** is the first screen. The member ID picks the view: **01** Family (Pat Example, `fam-1`), **02** Instructor (Coach Rowan Tide, `ins-1`), **03** Manager. Each view has a person icon at the top right with *Sign out*. `signIn(memberId)` in `src/data/api.ts` does the check, and `useSession()` from `src/features/auth/session.ts` tells a screen who is signed in (`role`, `accountId`, `displayName`).
+- **Login screen** is the first screen. The member ID picks the view: **01** Family (Pat Morgan, `fam-1`), **02** Instructor (Coach Rowan Tide, `ins-1`), **03** Manager. Each view has a person icon at the top right with *Sign out*. `signIn(memberId)` in `src/data/api.ts` does the check, and `useSession()` from `src/features/auth/session.ts` tells a screen who is signed in (`role`, `accountId`, `displayName`).
 - **Shared UI pieces** in `src/components/basics.tsx`: `Screen`, `Section`, `Card`, `Button`, `StatusPill` and `formatWhen()`.
 - **The first flow works end to end.** An instructor opens a slot, a family requests it, and the manager approves or denies it.
 
@@ -102,7 +102,7 @@ Full guide and one-time setup: [payments-and-google.md](payments-and-google.md).
 **What you can use from this:**
 
 - **Everyone:** re-run `supabase/schema.sql` and then `supabase/sample-data.sql` in the Supabase SQL editor; profile pictures survive *Reset sample data*.
-- **New test logins:** 06 family (Casey Demo), 07 Stephanie Segovia (Aquatics Director), 08 Annie Moore (Aquatics Coordinator).
+- **New test logins:** 06 family (Casey Nguyen), 07 Stephanie Segovia (Aquatics Director), 08 Annie Moore (Aquatics Coordinator).
 - **New data functions:** `instructorSignLessonRecord()`, `moveOccurrence()`, `pickUpRequest()`, `getOffers()`, `sendOffer()`, `releaseOfferFallback()`, `answerOffer()`, `withdrawOffer()`, `getProfilePhotos()`, `setMyPhoto()`.
 - **Calendar:** weekly series now show one event per lesson date, with moved and skipped dates applied.
 
@@ -139,4 +139,4 @@ Full list, where each one saves, and setup steps: [team-features.md](team-featur
 
 - **Everyone:** run `supabase/team-features.sql`, then `supabase/sample-data.sql`, and deploy `live-excel` with `--no-verify-jwt`. Nothing is wiped.
 - **New data functions:** `restoreSession()`, `registerFamily()`, `chargeToMemberAccount()`, `getMemberCharges()`, `markChargesBilled()`, `getClubMembers()`, `saveClubMembers()`, `setClubMemberStatus()`, `getTrades()`, `postTrade()`, `claimTrade()`, `decideTrade()`, `withdrawTrade()`, `getNotifications()`, `markNotificationsRead()`, `getNotes()`, `addNote()`, `getLiveRecordLinks()`.
-- **Sample member numbers:** TEST-2001 Rivera, TEST-2002 Nguyen and TEST-2003 Okafor can sign up as new families; TEST-2004 Lee is inactive.
+- **Sample member numbers:** MIBC-2001 Okafor, MIBC-2002 Patel and MIBC-2003 Garcia can sign up as new families; MIBC-2004 Lee is inactive.

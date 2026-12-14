@@ -1,3 +1,4 @@
+import { pacificNow } from '@/features/calendar/dates';
 import { occurrences } from '@/features/scheduling/series';
 import type { Slot } from '@/types/booking';
 

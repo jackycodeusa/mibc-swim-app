@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
@@ -13,6 +13,7 @@ import { ThemedText } from '@/components/themed-text';
 export default function CheckoutDone() {
   const { checkout } = useLocalSearchParams<{ checkout?: string }>();
   const paid = checkout === 'success';
+  const cancelled = checkout === 'cancel' || checkout === 'cancelled';
 
   useEffect(() => {
     if (Platform.OS === 'web' && window.opener) {
@@ -23,12 +24,15 @@ export default function CheckoutDone() {
 
   return (
     <Screen>
+      <Stack.Screen options={{ title: 'Payment' }} />
       <PageHeader
-        title={paid ? 'Payment received' : 'Payment cancelled'}
+        title={paid ? 'Payment received' : cancelled ? 'Payment cancelled' : 'Payment'}
         subtitle={
           paid
             ? 'Thank you! Your lesson is being booked. You can close this window and go back to the app.'
-            : 'No money was taken. Go back to the app to try again.'
+            : cancelled
+              ? 'No money was taken. Go back to the app to try again.'
+              : 'You can close this window and go back to the app. Your lessons show there once a payment goes through.'
         }
       />
       <ThemedText type="small" themeColor="textSecondary">

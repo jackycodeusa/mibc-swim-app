@@ -68,7 +68,8 @@ export function RecordsCard() {
             </View>
           )}
         </View>
-        <LiveLinks />
+        {/* The live Excel link needs the shared database; with sample data, Download Excel is the way. */}
+        {BACKEND === 'supabase' && <LiveLinks />}
         {message && <ThemedText type="small">{message}</ThemedText>}
         {error && (
           <ThemedText type="small" style={{ color: theme.danger }}>

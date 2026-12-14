@@ -14,6 +14,7 @@ import { Chips } from '@/features/lesson-records/chips';
 import { useTheme } from '@/hooks/use-theme';
 import type { AvailabilityWindow, Family, SwimLevel, Swimmer } from '@/types/booking';
 
+import { checkPhone, checkSwimmerAge, SWIMMER_AGES } from './checks';
 import { EmailVerify, useEmailVerified } from './email-verify';
 import { Labelled, PhotoPicker, ReviewLine, TextBox, wholeNumber, Wizard } from './wizard';
 
@@ -61,8 +62,8 @@ function checkSwimmers(swimmers: SwimmerDraft[]) {
   for (const [i, s] of swimmers.entries()) {
     const who = s.name.trim() || `Swimmer ${i + 1}`;
     if (!s.name.trim()) return `Enter a name for swimmer ${i + 1}.`;
-    const age = wholeNumber(s.age);
-    if (!(age >= 1 && age <= 99)) return `Enter an age from 1 to 99 for ${who}.`;
+    const problem = checkSwimmerAge(wholeNumber(s.age), who);
+    if (problem) return problem;
   }
   return undefined;
 }
@@ -77,7 +78,10 @@ export function FamilySetup({ family, swimmers, onDone }: { family: Family; swim
   const emailVerified = useEmailVerified(email);
   const [phone, setPhone] = useState(family.phone);
   const [memberId, setMemberId] = useState(family.memberId);
-  // A family who signed up with their membership number keeps it: their lessons are billed to it.
+  // The membership number comes from the club's member list, and lessons are
+  // billed to it, so a family can't change it here. Only an account without
+  // one yet types it in.
+  const memberIdLocked = !!family.memberId.trim();
   const signedUpWith = useSession()?.memberId?.toUpperCase() === family.memberId.toUpperCase();
   const [times, setTimes] = useState<AvailabilityWindow[]>(family.preferredTimes ?? []);
   const [drafts, setDrafts] = useState<SwimmerDraft[]>(() =>
@@ -113,24 +117,29 @@ export function FamilySetup({ family, swimmers, onDone }: { family: Family; swim
             if (!guardianName.trim()) return 'Enter your name.';
             if (!email.trim()) return 'Enter your email.';
             if (!emailVerified) return 'Verify your email: tap Send code, then enter the code from the email.';
+            const phoneProblem = checkPhone(phone, true);
+            if (phoneProblem) return phoneProblem;
+            if (!memberId.trim()) return 'Enter your club membership number. It’s on your Beach Club membership card.';
             return undefined;
           },
           content: (
             <>
               <TextBox label="Your name" value={guardianName} onChangeText={setGuardianName} placeholder="First and last name" autoCapitalize="words" />
               <EmailVerify label="Email" email={email} onChangeEmail={setEmail} />
-              <TextBox label="Phone" value={phone} onChangeText={setPhone} placeholder="206-555-0100" keyboardType="phone-pad" />
+              <TextBox label="Phone" value={phone} onChangeText={setPhone} placeholder="206-555-0100" keyboardType="phone-pad" maxLength={25} />
               <TextBox
                 label="Club membership number"
                 value={memberId}
                 onChangeText={setMemberId}
                 autoCapitalize="characters"
                 autoCorrect={false}
-                editable={!signedUpWith}
+                editable={!memberIdLocked}
                 hint={
-                  signedUpWith
-                    ? 'You signed up with this number, and lessons you charge to your member account go on it.'
-                    : 'On your Beach Club membership card.'
+                  !memberIdLocked
+                    ? 'On your Beach Club membership card.'
+                    : signedUpWith
+                      ? 'You signed up with this number, and lessons you charge to your member account go on it.'
+                      : 'Lessons you charge to your member account go on this number. To change it, ask the front desk.'
                 }
               />
               <PhotoPicker hint="Helps your instructor recognize you at the pool." />
@@ -224,7 +233,15 @@ function SwimmerCard({
       </View>
       <View style={styles.fields}>
         <TextBox label="Name" value={draft.name} onChangeText={(name) => onChange({ name })} placeholder="First and last name" autoCapitalize="words" />
-        <TextBox label="Age" value={draft.age} onChangeText={(age) => onChange({ age })} placeholder="6" keyboardType="number-pad" maxLength={2} />
+        <TextBox
+          label="Age"
+          value={draft.age}
+          onChangeText={(age) => onChange({ age })}
+          placeholder="6"
+          keyboardType="number-pad"
+          maxLength={2}
+          hint={`Lessons are for swimmers aged ${SWIMMER_AGES.min} to ${SWIMMER_AGES.max}.`}
+        />
         <Labelled label="Pronouns (optional)">
           <Chips
             options={[...PRONOUNS.map((p) => ({ value: p as string, label: p })), { value: 'other', label: 'Other' }]}
@@ -254,7 +271,7 @@ function SwimmerCard({
           </ThemedText>
         </Labelled>
         <TextBox
-          label="Swimming experience"
+          label="Swimming experience (optional)"
           value={draft.experience}
           onChangeText={(experience) => onChange({ experience })}
           placeholder="Lessons taken, strokes they know, comfort in deep water"
@@ -262,7 +279,7 @@ function SwimmerCard({
           maxLength={500}
         />
         <TextBox
-          label="Goals"
+          label="Goals (optional)"
           value={draft.goals}
           onChangeText={(goals) => onChange({ goals })}
           placeholder="swim a width without a noodle"

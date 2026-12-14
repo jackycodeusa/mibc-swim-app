@@ -11,6 +11,7 @@ import { LEVEL_LABEL } from '@/features/calendar/events';
 import { Chips } from '@/features/lesson-records/chips';
 import type { AvailabilityWindow, Gender, Instructor, SwimLevel } from '@/types/booking';
 
+import { SWIMMER_AGES } from './checks';
 import { EmailVerify, useEmailVerified } from './email-verify';
 import { Labelled, PhotoPicker, ReviewLine, TextBox, wholeNumber, Wizard } from './wizard';
 
@@ -25,7 +26,9 @@ const GENDERS: { value: Gender; label: string }[] = [
 function checkAges(min: string, max: string) {
   const lo = wholeNumber(min);
   const hi = wholeNumber(max);
-  if (!(lo >= 1 && lo <= 99) || !(hi >= 1 && hi <= 99)) return 'Enter the youngest and oldest ages you like to teach (1 to 99).';
+  if (!(lo >= SWIMMER_AGES.min && lo <= SWIMMER_AGES.max) || !(hi >= SWIMMER_AGES.min && hi <= SWIMMER_AGES.max)) {
+    return `Enter the youngest and oldest ages you like to teach. The club teaches swimmers aged ${SWIMMER_AGES.min} to ${SWIMMER_AGES.max}.`;
+  }
   if (lo > hi) return 'The youngest age has to be at most the oldest.';
   return undefined;
 }

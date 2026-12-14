@@ -6,17 +6,35 @@ import { Box, BoxGrid, Fact } from '@/components/controls';
 import { Avatar } from '@/components/profile-menu';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
-import { getInstructors, getLessonRecords, getSwimmers } from '@/data/api';
+import { getInstructors, getLessonRecords, getRequests, getSlots, getSwimmers } from '@/data/api';
 import { useData } from '@/data/use-data';
-import { formatLongDate } from '@/features/calendar/dates';
+import { formatLongDate, pacificNow } from '@/features/calendar/dates';
 import { LEVEL_LABEL } from '@/features/calendar/events';
+import { occurrences } from '@/features/scheduling/series';
 import { Tag } from '@/features/vouchers/tag';
 
-/** One card per child: age, level, instructor and lessons so far, with a link to edit their details. */
+/**
+ * One card per child: age, level, instructor and lessons, with a link to edit
+ * their details. "Lessons" counts booked (paid) lesson dates: the ones already
+ * taken and the ones still coming up.
+ */
 export function MySwimmers({ familyId }: { familyId: string }) {
   const { data: swimmers } = useData(() => getSwimmers({ familyId }), [familyId]);
   const { data: instructors } = useData(() => getInstructors());
-  const { data: records } = useData(() => getLessonRecords({ familyId }), [familyId]);
+  const { data: requests } = useData(() => getRequests({ familyId }), [familyId]);
+  const { data: slots } = useData(() => getSlots());
+  const nowKey = pacificNow();
+  /** Booked lesson dates for a swimmer, split into taken and coming up. */
+  const lessonsOf = (swimmerId: string) => {
+    const dates = (requests ?? [])
+      .filter((r) => r.swimmerId === swimmerId && r.status === 'confirmed')
+      .flatMap((r) => {
+        const slot = slots?.find((s) => s.id === r.slotId);
+        return slot ? occurrences(slot).map((o) => o.start) : [];
+      });
+    const taken = dates.filter((d) => d <= nowKey).length;
+    return { taken, upcoming: dates.length - taken };
+  };
   return (
     <Section title="My swimmers" hint="Your kids, their level and their instructor. Open one to change their details.">
       {!swimmers && <ThemedText themeColor="textSecondary">Loading…</ThemedText>}
@@ -24,7 +42,7 @@ export function MySwimmers({ familyId }: { familyId: string }) {
         {swimmers?.map((s) => {
           const level = s.assessedLevel ?? s.parentEstimatedLevel;
           const coach = instructors?.find((i) => i.id === s.assignedInstructorId)?.name;
-          const lessons = records?.filter((x) => x.swimmerId === s.id && x.attendance === 'attended').length ?? 0;
+          const lessons = requests && slots ? lessonsOf(s.id) : undefined;
           return (
             <Box key={s.id}>
               <View style={styles.top}>
@@ -41,7 +59,10 @@ export function MySwimmers({ familyId }: { familyId: string }) {
                 <Fact label="Age" value={s.age} />
                 <Fact label="Pronouns" value={s.pronouns} />
                 <Fact label="Instructor" value={coach ?? 'Not assigned yet'} />
-                <Fact label="Lessons" value={`${lessons} so far`} />
+                <Fact
+                  label="Booked lessons"
+                  value={lessons ? `${lessons.taken} taken, ${lessons.upcoming} coming up` : '…'}
+                />
               </View>
               <View style={{ flex: 1 }} />
               <Button

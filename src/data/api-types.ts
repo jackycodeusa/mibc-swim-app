@@ -99,7 +99,7 @@ export type AccountSetup =
   | ({ role: 'manager' } & Omit<ManagerProfile, 'id'>);
 
 /** Fields a family can edit on their swimmer's details page. */
-export type SwimmerDetails = Pick<Swimmer, 'name' | 'pronouns' | 'age' | 'experience'>;
+export type SwimmerDetails = Pick<Swimmer, 'name' | 'pronouns' | 'age' | 'experience' | 'parentEstimatedLevel' | 'goals' | 'notes'>;
 
 export interface SlotFilter {
   instructorId?: string;
@@ -151,6 +151,8 @@ export interface NewOffer {
 /** What a manager fills in to add an instructor who can sign in. */
 export interface NewInstructorAccount {
   name: string;
+  /** Optional. Prefills their email in first-time setup (they still verify it). Sample data only for now. */
+  email?: string;
   /** At least 8 characters. The instructor signs in with it. */
   password: string;
   gender?: Gender;

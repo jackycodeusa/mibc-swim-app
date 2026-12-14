@@ -15,9 +15,9 @@ function initials(name: string) {
   return name
     .replace(/^Coach\s+/i, '')
     .split(/\s+/)
-    .map((w) => w[0])
-    .join('')
+    .map((w) => Array.from(w)[0] ?? '')
     .slice(0, 2)
+    .join('')
     .toUpperCase();
 }
 

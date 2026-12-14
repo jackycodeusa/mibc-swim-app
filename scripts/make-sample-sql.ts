@@ -191,6 +191,7 @@ ${insert(
     denial_reason: r.denialReason,
     paid_at: r.status === 'confirmed' ? (r.paidAt ?? r.updatedAt) : null,
     payment_ref: r.status === 'confirmed' ? (r.paymentRef ?? 'sample') : null,
+    amount_cents: r.amountCents,
     created_at: r.createdAt,
     updated_at: r.updatedAt,
   })),

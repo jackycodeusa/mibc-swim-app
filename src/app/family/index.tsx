@@ -53,7 +53,7 @@ export default function FamilyHome() {
   const { data: allSlots } = useData(() => getSlots());
   const { data: instructors } = useData(() => getInstructors());
   const { data: myRequests } = useData(() => getRequests({ familyId }), [familyId]);
-  const { events, loading } = useCalendarEvents('family', familyId);
+  const { events, loading, loaded } = useCalendarEvents('family', familyId);
   const tab = useSection<FamilySection>('home');
   const [swimmerId, setSwimmerId] = useState<string>();
 
@@ -81,18 +81,22 @@ export default function FamilyHome() {
           <StatRow>
             <StatTile
               value={
-                nextLesson
-                  ? new Date(nextLesson.start).toLocaleDateString('en-US', {
-                      month: 'short',
-                      day: 'numeric',
-                    })
-                  : '—'
+                !loaded
+                  ? '…'
+                  : nextLesson
+                    ? new Date(nextLesson.start).toLocaleDateString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                      })
+                    : '—'
               }
-              label={nextLesson ? `Next lesson, ${formatShortTime(nextLesson.start)}` : 'No lesson booked yet'}
+              label={
+                !loaded ? 'Next lesson' : nextLesson ? `Next lesson, ${formatShortTime(nextLesson.start)}` : 'No lesson booked yet'
+              }
               color={EVENT_KINDS.booked.color}
             />
-            <StatTile value={waiting} label="Waiting for review" color={EVENT_KINDS.pending.color} />
-            <StatTile value={openCount} label="Open times" color={EVENT_KINDS.open.color} />
+            <StatTile value={myRequests ? waiting : '…'} label="Waiting for review" color={EVENT_KINDS.pending.color} />
+            <StatTile value={loaded ? openCount : '…'} label="Open times" color={EVENT_KINDS.open.color} />
           </StatRow>
           <LessonStrip events={events.filter((e) => e.mine)} who="instructor" title="Your recent and upcoming lessons" />
         </>

@@ -23,12 +23,12 @@ export interface TestAccount {
 }
 
 export const TEST_ACCOUNTS: TestAccount[] = [
-  { memberId: '01', role: 'family', accountId: 'fam-1', displayName: 'Pat Example' },
+  { memberId: '01', role: 'family', accountId: 'fam-1', displayName: 'Pat Morgan' },
   { memberId: '02', role: 'instructor', accountId: 'ins-1', displayName: 'Coach Rowan Tide' },
-  { memberId: '03', role: 'manager', accountId: 'mgr-03', displayName: 'Sample Manager' },
-  { memberId: '04', role: 'family', accountId: 'fam-2', displayName: 'Jordan Sample' },
+  { memberId: '03', role: 'manager', accountId: 'mgr-03', displayName: 'Alex Chen' },
+  { memberId: '04', role: 'family', accountId: 'fam-2', displayName: 'Jordan Rivera' },
   { memberId: '05', role: 'instructor', accountId: 'ins-2', displayName: 'Coach Milo Reef' },
-  { memberId: '06', role: 'family', accountId: 'fam-3', displayName: 'Casey Demo' },
+  { memberId: '06', role: 'family', accountId: 'fam-3', displayName: 'Casey Nguyen' },
   { memberId: '07', role: 'instructor', accountId: 'ins-6', displayName: 'Stephanie Segovia' },
   { memberId: '08', role: 'instructor', accountId: 'ins-7', displayName: 'Annie Moore' },
   { memberId: '09', role: 'family', accountId: 'fam-4', displayName: 'New Family', firstTime: true },

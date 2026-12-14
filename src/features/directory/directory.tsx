@@ -10,6 +10,7 @@ import { useData } from '@/data/use-data';
 import { describeAvailability, WEEKDAYS } from '@/features/availability/availability';
 import { LEVEL_LABEL } from '@/features/calendar/events';
 import { useProfilePhotos } from '@/features/profile/photo';
+import { familySetupUnfinished, setupUnfinished } from '@/features/setup/checks';
 import { Tag } from '@/features/vouchers/tag';
 import { useTheme } from '@/hooks/use-theme';
 import type { AvailabilityWindow, Family, Swimmer, Weekday } from '@/types/booking';
@@ -25,7 +26,7 @@ const GENDER_LABEL: Record<string, string> = { female: 'Female', male: 'Male', n
 
 const freeOn = (day: DayFilter, windows?: AvailabilityWindow[]) => day === 'any' || !!windows?.some((w) => w.weekday === day);
 
-/** "Example family" from "Pat Example". */
+/** "Morgan family" from "Pat Morgan". */
 export function familyName(f: Family) {
   const last = f.guardianName.trim().split(/\s+/).pop();
   return last ? `${last} family` : 'Family';
@@ -101,6 +102,7 @@ export function FamilyDirectory({ forManager }: { forManager?: boolean }) {
 
   const kidsOf = (f: Family) => (swimmers ?? []).filter((s) => s.familyId === f.id);
   const shown = families
+    .filter((f) => forManager || !familySetupUnfinished(f))
     .filter((f) => freeOn(day, f.preferredTimes))
     .filter((f) =>
       matchesSearch(query, f.guardianName, f.memberId, familyName(f), f.email, ...kidsOf(f).map((s) => s.name)),
@@ -132,6 +134,7 @@ export function FamilyDirectory({ forManager }: { forManager?: boolean }) {
                   {f.memberId}
                 </ThemedText>
               </View>
+              {familySetupUnfinished(f) && <Tag label="Setup not finished" tone="waiting" />}
             </View>
             <Fact label="Parent" value={f.guardianName} />
             {forManager && <Fact label="Phone" value={f.phone} />}
@@ -176,7 +179,7 @@ export function InstructorDirectory({ forManager }: { forManager?: boolean }) {
   if (!instructors) return <ThemedText themeColor="textSecondary">Loading…</ThemedText>;
 
   const shown = instructors
-    .filter((i) => forManager || i.active)
+    .filter((i) => forManager || (i.active && !setupUnfinished(i)))
     .filter((i) => freeOn(day, i.availability))
     .filter((i) => matchesSearch(query, i.name, i.title, GENDER_LABEL[i.gender], ...i.levelsTaught.map((l) => LEVEL_LABEL[l])));
 
@@ -205,6 +208,7 @@ export function InstructorDirectory({ forManager }: { forManager?: boolean }) {
                 </ThemedText>
               </View>
               {forManager && !i.active && <Tag label="Inactive" tone="problem" />}
+              {forManager && setupUnfinished(i) && <Tag label="Setup not finished" tone="waiting" />}
             </View>
             <Fact label="Levels" value={i.levelsTaught.map((l) => LEVEL_LABEL[l]).join(', ')} />
             <Fact label="Ages" value={`${i.preferredAges.min} to ${i.preferredAges.max}`} />
@@ -215,7 +219,9 @@ export function InstructorDirectory({ forManager }: { forManager?: boolean }) {
         ))}
       </BoxGrid>
       {shown.length === 0 && (
-        <ThemedText themeColor="textSecondary">No instructors match. Try another name or day.</ThemedText>
+        <ThemedText themeColor="textSecondary">
+          {query.trim() ? `No instructors match “${query.trim()}”. Try another name or day.` : 'No instructors are free that day. Try another day.'}
+        </ThemedText>
       )}
     </View>
   );

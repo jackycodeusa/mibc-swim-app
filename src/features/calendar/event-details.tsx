@@ -46,7 +46,7 @@ function PersonCard({ role, name, children }: { role: string; name: string; chil
     .replace(/^Coach\s+/i, '')
     .split(/\s+/)
     .slice(0, 2)
-    .map((w) => w[0])
+    .map((w) => Array.from(w)[0] ?? '')
     .join('');
   return (
     <View style={[styles.person, { borderColor: theme.backgroundSelected }]}>
@@ -132,7 +132,7 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
                 {event.occurrence.moved && (
                   <Detail label="This week" value={`Moved from ${formatLongDate(event.occurrence.date)}`} />
                 )}
-                <Detail label="Note" value={event.slot.note} />
+                <Detail label="Coach’s note" value={event.slot.note} />
               </View>
               <ThemedText type="small" themeColor="textSecondary">
                 {EVENT_KINDS[event.kind].help}
@@ -160,29 +160,41 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
 
               {event.request && showPeople(event) ? (
                 <>
-                  <PersonCard role="Swimmer" name={event.swimmer?.name ?? 'Swimmer'}>
-                    {event.swimmer && (
-                      <>
-                        <Detail label="Pronouns" value={event.swimmer.pronouns} />
-                        <Detail label="Age" value={String(event.swimmer.age)} />
-                        <Detail
-                          label="Level"
-                          value={
-                            event.swimmer.assessedLevel
-                              ? `${LEVEL_LABEL[event.swimmer.assessedLevel]} (assessed)`
-                              : `${LEVEL_LABEL[event.swimmer.parentEstimatedLevel]} (parent's estimate)`
-                          }
-                        />
-                        <Detail label="Experience" value={event.swimmer.experience} />
-                        <Detail label="Goals" value={event.swimmer.goals} />
-                      </>
-                    )}
-                  </PersonCard>
-                  {event.family && (
-                    <PersonCard role="Parent or guardian" name={event.family.guardianName}>
-                      <Detail label="Phone" value={event.family.phone} />
-                      <Detail label="Email" value={event.family.email} />
-                    </PersonCard>
+                  {event.people
+                    .filter((p) => !p.theirs)
+                    .map(({ request, swimmer }) => (
+                      <PersonCard key={request.id} role="Swimmer" name={swimmer?.name ?? 'Swimmer'}>
+                        {swimmer && (
+                          <>
+                            <Detail label="Pronouns" value={swimmer.pronouns} />
+                            <Detail label="Age" value={String(swimmer.age)} />
+                            <Detail
+                              label="Level"
+                              value={
+                                swimmer.assessedLevel
+                                  ? `${LEVEL_LABEL[swimmer.assessedLevel]} (assessed)`
+                                  : `${LEVEL_LABEL[swimmer.parentEstimatedLevel]} (parent's estimate)`
+                              }
+                            />
+                            <Detail label="Experience" value={swimmer.experience} />
+                            <Detail label="Goals" value={swimmer.goals} />
+                          </>
+                        )}
+                      </PersonCard>
+                    ))}
+                  {/* One card per family (siblings in a semi-private lesson share a parent). */}
+                  {event.people
+                    .filter((p, i, all) => !p.theirs && p.family && all.findIndex((q) => q.family?.id === p.family?.id) === i)
+                    .map(({ family }) => (
+                      <PersonCard key={family!.id} role="Parent or guardian" name={family!.guardianName}>
+                        <Detail label="Phone" value={family!.phone} />
+                        <Detail label="Email" value={family!.email} />
+                      </PersonCard>
+                    ))}
+                  {event.people.some((p) => p.theirs) && (
+                    <ThemedText type="small" themeColor="textSecondary">
+                      Another family has the other place in this lesson.
+                    </ThemedText>
                   )}
                 </>
               ) : event.request ? (
@@ -202,7 +214,7 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
                   </ThemedText>
                   <View style={[styles.block, { backgroundColor: theme.backgroundElement }]}>
                     <Detail label="Status" value={EVENT_KINDS[event.kind].label} />
-                    <Detail label="Type" value={PATH_LABEL[event.request.path]} />
+                    <Detail label="Booked as" value={PATH_LABEL[event.request.path]} />
                     <Detail
                       label="Asked on"
                       value={new Date(event.request.createdAt).toLocaleDateString('en-US', {

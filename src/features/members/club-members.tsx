@@ -82,7 +82,7 @@ export function ClubMembersPanel() {
             multiline
             value={pasted}
             onChangeText={setPasted}
-            placeholder={'10452, Rivera, Sam, sam@example.com\n10453, Nguyen, Alex'}
+            placeholder={'10452, Okafor, Jamie, jamie@example.com\n10453, Patel, Priya'}
             placeholderTextColor={theme.textSecondary}
             style={[styles.paste, { color: theme.text, borderColor: theme.backgroundSelected }]}
           />
@@ -134,7 +134,7 @@ export function ClubMembersPanel() {
                 <Box key={m.memberId}>
                   <View style={styles.boxTop}>
                     <View style={[styles.avatar, { backgroundColor: theme.tintSoft }]}>
-                      <ThemedText style={[styles.avatarText, { color: theme.tint }]}>{(name[0] ?? '?').toUpperCase()}</ThemedText>
+                      <ThemedText style={[styles.avatarText, { color: theme.tint }]}>{(Array.from(name)[0] ?? '?').toUpperCase()}</ThemedText>
                     </View>
                     <View style={{ flex: 1 }}>
                       <ThemedText type="smallBold" style={styles.name} numberOfLines={1}>

@@ -69,6 +69,8 @@ export function LessonStrip({
 
   if (items.length === 0) return null;
   const nowKey = now.toISOString().slice(0, 16);
+  // "Next" is the next booked lesson, not one still waiting for review or payment.
+  const nextBooked = items.findIndex((e, i) => i >= firstUpcoming && e.kind === 'booked');
 
   return (
     <View style={styles.wrap}>
@@ -91,8 +93,8 @@ export function LessonStrip({
           const name =
             who === 'instructor'
               ? (e.instructor?.name ?? 'Instructor')
-              : e.requests.length > 1
-                ? e.requests.length + ' swimmers'
+              : e.people.length > 1
+                ? e.people.map((p) => shortName(p.swimmer?.name) || 'Swimmer').join(' & ')
                 : (e.swimmer?.name ?? e.label);
           return (
             <Animated.View key={e.id} entering={FadeInRight.delay(Math.min(i, 8) * 45).duration(260)}>
@@ -112,12 +114,12 @@ export function LessonStrip({
                 ]}>
                 <View style={[styles.bar, { backgroundColor: kind.color }]} />
                 <ThemedText type="small" themeColor="textSecondary">
-                  {i === firstUpcoming ? 'Next: ' : ''}
+                  {i === nextBooked ? 'Next: ' : ''}
                   {dayLabel(e.start, now)}
                 </ThemedText>
                 <ThemedText style={styles.time}>{formatShortTime(e.start)}</ThemedText>
                 <ThemedText type="smallBold" numberOfLines={1}>
-                  {who === 'instructor' ? shortName(name) : name}
+                  {name}
                 </ThemedText>
                 <ThemedText type="small" style={{ color: kind.color }} numberOfLines={1}>
                   {past ? 'Done' : kind.label}

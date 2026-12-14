@@ -13,7 +13,7 @@ import { useProfilePhotos } from '@/features/profile/photo';
 import { matchLevel } from '@/features/scheduling/matching';
 import type { Family, Swimmer, Weekday } from '@/types/booking';
 
-/** "Pat Example" -> "Example family". */
+/** "Pat Morgan" -> "Morgan family". */
 export function familyName(f: Family) {
   const last = f.guardianName.trim().split(/\s+/).pop();
   return last ? `${last} family` : 'Family';
