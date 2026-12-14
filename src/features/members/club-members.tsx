@@ -134,7 +134,7 @@ export function ClubMembersPanel() {
                 <Box key={m.memberId}>
                   <View style={styles.boxTop}>
                     <View style={[styles.avatar, { backgroundColor: theme.tintSoft }]}>
-                      <ThemedText style={[styles.avatarText, { color: theme.tint }]}>{(name[0] ?? '?').toUpperCase()}</ThemedText>
+                      <ThemedText style={[styles.avatarText, { color: theme.tint }]}>{(Array.from(name)[0] ?? '?').toUpperCase()}</ThemedText>
                     </View>
                     <View style={{ flex: 1 }}>
                       <ThemedText type="smallBold" style={styles.name} numberOfLines={1}>

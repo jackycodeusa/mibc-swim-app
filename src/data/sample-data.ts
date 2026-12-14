@@ -266,7 +266,7 @@ export const sampleSlots: Slot[] = [
     lengthMinutes: 30,
     bookingType: 'one-time',
     status: 'confirmed',
-    note: 'Ellie Example, assigned swimmer',
+    note: 'Regular time for an assigned swimmer',
     createdAt: '2026-12-08T12:00:00',
   },
   {

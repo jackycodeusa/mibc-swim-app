@@ -88,7 +88,7 @@ export default function Login() {
         {saved && (
           <View style={[styles.saved, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
             <View style={[styles.initial, { backgroundColor: theme.tintSoft }]}>
-              <ThemedText style={[styles.initialText, { color: theme.link }]}>{saved.displayName.slice(0, 1)}</ThemedText>
+              <ThemedText style={[styles.initialText, { color: theme.link }]}>{Array.from(saved.displayName)[0] ?? ''}</ThemedText>
             </View>
             <View style={{ flex: 1 }}>
               <ThemedText type="smallBold">{saved.displayName}</ThemedText>
