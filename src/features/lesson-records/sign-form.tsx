@@ -34,6 +34,16 @@ export function SignForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
+  // Say why the button can't be pressed yet.
+  const missing =
+    !path && !name.trim()
+      ? 'Sign in the box and type the name to continue.'
+      : !path
+        ? 'Sign in the box above to continue.'
+        : !name.trim()
+          ? 'Type the name to continue.'
+          : undefined;
+
   async function sign() {
     setError(undefined);
     setBusy(true);
@@ -66,6 +76,11 @@ export function SignForm({
         disabled={busy || !path || !name.trim()}
         onPress={sign}
       />
+      {!busy && missing && (
+        <ThemedText type="small" themeColor="textSecondary">
+          {missing}
+        </ThemedText>
+      )}
       {error && (
         <ThemedText type="small" style={{ color: theme.danger }}>
           {error}

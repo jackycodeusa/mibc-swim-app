@@ -1,3 +1,4 @@
+import { pacificNow } from '@/features/calendar/dates';
 import { occurrences } from '@/features/scheduling/series';
 import type { Slot } from '@/types/booking';
 
@@ -17,6 +18,6 @@ export function lessonDates(slot: Slot, now = new Date()): string[] {
 
 /** The lesson that most likely just happened: the latest one that has started. */
 export function defaultLessonDate(dates: string[], now = new Date()): string {
-  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
+  const local = pacificNow(now);
   return dates.find((d) => d <= local) ?? dates[dates.length - 1];
 }

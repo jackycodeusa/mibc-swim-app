@@ -11,11 +11,14 @@ import { isEligible } from '@/features/scheduling/matching';
 import { checkAvailability, sortWindows } from '@/features/availability/availability';
 import { CODE_MINUTES, CODE_TRIES, looksLikeEmail, normalizeEmail } from '@/features/auth/email';
 import { describeChargeLesson, billingMonthOf } from '@/features/payments/member-billing';
+import { lessonStarted } from '@/features/calendar/dates';
+import { checkPhone, checkSwimmerAge } from '@/features/setup/checks';
 import {
   lessonPriceCents,
   type AppNotification,
   type ClubMember,
   type MemberCharge,
+  type Instructor,
   type Note,
   type ShiftTrade,
   type LessonRecord,
@@ -199,6 +202,18 @@ export function createMemoryBackend(notify: () => void): DataBackend {
     }
   }
 
+  /** A request with no time yet (an "any instructor" request nobody picked up) can't be approved or paid for. */
+  function requireTime(r: Request, what: string) {
+    if (!r.slotId) {
+      throw new Error(`This request has no instructor and time yet, so it can’t be ${what}. An instructor picks it up first, or a manager sends the family an offer.`);
+    }
+  }
+
+  /** Marks instructors whose account still has first-time setup to do. */
+  function withSetupStatus(i: Instructor): Instructor {
+    return { ...i, setupPending: logins.some((l) => l.accountId === i.id && l.needsSetup) };
+  }
+
   function findOffer(id: string) {
     const o = db.offers.find((x) => x.id === id);
     if (!o) throw new Error(`Offer ${id} not found`);
@@ -259,15 +274,21 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         if (!input.preferredTimes.length) throw new Error('Add at least one day and time that works for lessons.');
         const timesProblem = checkAvailability(input.preferredTimes);
         if (timesProblem) throw new Error(timesProblem);
+        const phoneProblem = checkPhone(input.phone, true);
+        if (phoneProblem) throw new Error(phoneProblem);
         for (const sw of input.swimmers) {
           if (!sw.name.trim()) throw new Error('Every swimmer needs a name.');
-          if (!(sw.age >= 1 && sw.age <= 99)) throw new Error(`Enter an age from 1 to 99 for ${sw.name}.`);
+          const ageProblem = checkSwimmerAge(sw.age, sw.name.trim());
+          if (ageProblem) throw new Error(ageProblem);
         }
+        // The membership number comes from the club's list at sign-up. Lessons are billed to it, so it can't be changed here.
+        const memberId = family.memberId || input.memberId.trim().toUpperCase();
+        if (!memberId) throw new Error('Enter your club membership number.');
         Object.assign(family, {
           guardianName: input.guardianName.trim(),
           email: normalizeEmail(input.email),
           phone: input.phone.trim(),
-          memberId: input.memberId.trim() || family.memberId,
+          memberId,
           preferredTimes: sortWindows(input.preferredTimes),
         });
         for (const sw of input.swimmers) {
@@ -310,6 +331,8 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         displayName = ins.name;
       } else {
         if (!input.name.trim()) throw new Error('Enter your name.');
+        const phoneProblem = checkPhone(input.phone);
+        if (phoneProblem) throw new Error(phoneProblem);
         const problem = input.teaches ? checkAvailability(input.availability) : undefined;
         if (problem) throw new Error(problem);
         managers[who.accountId] = {
@@ -338,21 +361,31 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       sampleSignIn.set(null);
     },
 
-    getInstructors: async () => reply(db.instructors),
-    getInstructor: async (id) => reply(db.instructors.find((i) => i.id === id)),
+    getInstructors: async () => reply(db.instructors.map(withSetupStatus)),
+    getInstructor: async (id) => {
+      const i = db.instructors.find((x) => x.id === id);
+      return reply(i && withSetupStatus(i));
+    },
 
     async createInstructorAccount(input) {
       requireRole('manager');
       if (!input.name.trim()) throw new Error('Enter the instructor’s name.');
+      if (input.name.trim().length > 80) throw new Error('Keep the name under 80 characters.');
+      if (input.email?.trim() && !looksLikeEmail(input.email)) throw new Error('That email doesn’t look right.');
+      const years = input.yearsExperience ?? 0;
+      if (!Number.isInteger(years) || years < 0 || years > 70) throw new Error('Years teaching has to be a number from 0 to 70.');
+      if ((input.bio ?? '').length > 500) throw new Error('Keep the bio under 500 characters.');
+      const ages = input.preferredAges ?? { min: 3, max: 17 };
+      if (!(ages.min >= 3 && ages.max <= 17 && ages.min <= ages.max)) throw new Error('Enter the ages they teach, from 3 to 17.');
       if (input.password.length < 8) throw new Error('The password needs at least 8 characters.');
       const instructorId = newId('ins');
       db.instructors.push({
         id: instructorId,
         name: input.name.trim(),
         gender: input.gender ?? 'unspecified',
-        yearsExperience: input.yearsExperience ?? 0,
-        bio: input.bio ?? '',
-        preferredAges: input.preferredAges ?? { min: 3, max: 17 },
+        yearsExperience: years,
+        bio: input.bio?.trim() ?? '',
+        preferredAges: ages,
         levelsTaught: input.levelsTaught ?? ['beginner'],
         active: true,
         tier: input.tier ?? 'junior',
@@ -365,6 +398,9 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         accountId: instructorId,
         displayName: input.name.trim(),
         password: input.password,
+        // Prefills their email in setup; they still confirm it with a code.
+        email: input.email?.trim() ? normalizeEmail(input.email) : undefined,
+        emailVerified: false,
         // They fill in their own profile and weekly availability on first sign-in.
         needsSetup: true,
       });
@@ -392,7 +428,14 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       if (who.role === 'family' && swimmer.familyId !== who.accountId) {
         throw new Error('You can only edit your own swimmers.');
       }
-      Object.assign(swimmer, details);
+      if (details.name !== undefined && !details.name.trim()) throw new Error('Enter the swimmer’s name.');
+      if (details.age !== undefined) {
+        const ageProblem = checkSwimmerAge(details.age, details.name?.trim() || swimmer.name);
+        if (ageProblem) throw new Error(ageProblem);
+      }
+      // Only the fields on the details page (not the instructor or waitlist, which staff set).
+      const editable = ['name', 'pronouns', 'age', 'experience', 'parentEstimatedLevel', 'goals', 'notes'] as const;
+      for (const k of editable) if (k in details) Object.assign(swimmer, { [k]: details[k] });
       notify();
       return reply(swimmer);
     },
@@ -504,6 +547,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       const r = findRequest(requestId);
       if (r.status === 'approved') return reply(r);
       if (r.status !== 'pending') throw new Error(`Only pending requests can be approved (this one is ${r.status}).`);
+      requireTime(r, 'approved');
       return setStatus(r, 'approved');
     },
 
@@ -528,10 +572,23 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       if (r.status !== 'approved') {
         throw new Error(`Checkout opens after a manager approves the request (this one is ${r.status}).`);
       }
+      requireTime(r, 'booked');
       return setStatus(r, 'confirmed');
     },
 
     async startCheckout(requestId) {
+      // Sample mode: the card button books it straight away (no money moves).
+      const who = requireRole('family', 'manager');
+      const r = findRequest(requestId);
+      if (r.status === 'approved' && (who.role === 'manager' || r.familyId === who.accountId) && r.slotId) {
+        const slot = db.slots.find((s) => s.id === r.slotId);
+        const instructor = db.instructors.find((i) => i.id === (r.instructorId ?? slot?.instructorId));
+        Object.assign(r, {
+          paymentMethod: 'card',
+          paymentRef: 'sample',
+          amountCents: lessonPriceCents(instructor?.tier, r.lessonType, r.lengthMinutes),
+        });
+      }
       const request = await this.confirmRequest(requestId);
       return { kind: 'confirmed', request };
     },
@@ -556,6 +613,9 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       }
       if (r.status !== 'confirmed') {
         throw new Error(`Only booked lessons get a lesson record (this one is ${r.status}).`);
+      }
+      if (!lessonStarted(input.lessonAt)) {
+        throw new Error('This lesson hasn’t happened yet. Fill out the slip once it has started.');
       }
       let x = db.lessonRecords.find((y) => y.requestId === r.id && y.lessonAt === input.lessonAt);
       if (x?.signedAt) throw new Error('This record is already signed, so it can’t be changed.');
@@ -587,6 +647,14 @@ export function createMemoryBackend(notify: () => void): DataBackend {
           ...fields,
         };
         db.lessonRecords.push(x);
+        // Tell the family there's a slip waiting for their signature (same text as the database trigger).
+        const swimmer = db.swimmers.find((s) => s.id === r.swimmerId)?.name ?? 'your swimmer';
+        pushNotification(
+          r.familyId,
+          `Lesson slip to sign: ${swimmer}`,
+          `${accountName(x.instructorId ?? '')} filled out the slip for the lesson on ${shortDay(x.lessonAt)}. Check it and sign under Lessons to sign, unless you already signed at the pool.`,
+          'request',
+        );
       }
       notify();
       return reply(x);
@@ -910,6 +978,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       if (r.familyId !== who.accountId) throw new Error('You can only book your own requests.');
       if (r.status === 'confirmed') return reply(r);
       if (r.status !== 'approved') throw new Error(`Booking opens after a manager approves the request (this one is ${r.status}).`);
+      requireTime(r, 'booked');
       const family = db.families.find((f) => f.id === r.familyId)!;
       const member = db.clubMembers.find((m) => m.memberId === family.memberId);
       if (member && member.status !== 'active') {
@@ -1148,7 +1217,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
     },
 
     getLiveRecordLinks: async () =>
-      reply({ message: 'The live Excel link works with the shared Supabase database. With sample data, use Download Excel.' }, 0),
+      reply({ message: 'The live Excel link isn’t available with sample data. Use Download Excel instead.' }, 0),
 
     async resetSampleData() {
       requireRole('manager');

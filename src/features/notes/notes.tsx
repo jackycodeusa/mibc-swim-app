@@ -10,6 +10,7 @@ import { useData } from '@/data/use-data';
 import { SelectMenu } from '@/components/controls';
 import { Chips } from '@/features/lesson-records/chips';
 import { ErrorText } from '@/features/manager/field';
+import { setupUnfinished } from '@/features/setup/checks';
 import { Tag } from '@/features/vouchers/tag';
 import { useAction } from '@/hooks/use-action';
 import { useTheme } from '@/hooks/use-theme';
@@ -97,7 +98,7 @@ export function FamilyFeedback({ familyId }: { familyId: string }) {
   const { data: requests } = useData(() => getRequests({ familyId }), [familyId]);
   const { data: sent } = useData(() => getNotes({ familyId }), [familyId]);
   const mine = new Set((requests ?? []).filter((r) => r.status === 'confirmed').map((r) => r.instructorId));
-  const list = [...(instructors ?? [])].filter((i) => i.active).sort((a, b) => Number(mine.has(b.id)) - Number(mine.has(a.id)));
+  const list = [...(instructors ?? [])].filter((i) => i.active && !setupUnfinished(i)).sort((a, b) => Number(mine.has(b.id)) - Number(mine.has(a.id)));
   const [instructorId, setInstructorId] = useState<string>();
   const [kind, setKind] = useState<'praise' | 'feedback'>('praise');
   const pick = instructorId ?? list[0]?.id;

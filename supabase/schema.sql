@@ -761,7 +761,11 @@ begin
     name = case when p_details ? 'name' then p_details ->> 'name' else name end,
     pronouns = case when p_details ? 'pronouns' then nullif(p_details ->> 'pronouns', '') else pronouns end,
     age = case when p_details ? 'age' then (p_details ->> 'age')::int else age end,
-    experience = case when p_details ? 'experience' then coalesce(p_details ->> 'experience', '') else experience end
+    experience = case when p_details ? 'experience' then coalesce(p_details ->> 'experience', '') else experience end,
+    parent_estimated_level = case when p_details ? 'parentEstimatedLevel'
+      then p_details ->> 'parentEstimatedLevel' else parent_estimated_level end,
+    goals = case when p_details ? 'goals' then coalesce(p_details ->> 'goals', '') else goals end,
+    notes = case when p_details ? 'notes' then coalesce(p_details ->> 'notes', '') else notes end
   where id = p_swimmer_id returning * into sw;
   return to_jsonb(sw);
 end $$;
@@ -955,7 +959,8 @@ begin
       guardian_name = shown,
       email = p.email,
       phone = trim(coalesce(p_setup ->> 'phone', '')),
-      member_id = coalesce(nullif(trim(coalesce(p_setup ->> 'memberId', '')), ''), member_id),
+      -- From the club's member list at sign-up; lessons are billed to it, so only an empty one can be filled in.
+      member_id = coalesce(nullif(trim(member_id), ''), nullif(upper(trim(coalesce(p_setup ->> 'memberId', ''))), ''), member_id),
       preferred_times = public.clean_availability(p_setup -> 'preferredTimes')
     where id = p.family_id;
     for sw in select value from jsonb_array_elements(p_setup -> 'swimmers') loop

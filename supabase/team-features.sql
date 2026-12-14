@@ -675,12 +675,63 @@ end $$;
 
 -- ---- 9. Sample member list (fictional) ----------------------------------------------------
 -- Only added when the list is empty, so a real list is never touched.
--- TEST-2001 Rivera, TEST-2002 Nguyen and TEST-2003 Okafor can try sign-up.
+-- MIBC-2001 Okafor, MIBC-2002 Patel and MIBC-2003 Garcia can try sign-up.
+-- Same list as sampleClubMembers in src/data/sample-data.ts.
 insert into public.club_members (member_id, last_name, first_name, status)
 select * from (values
-  ('TEST-1001', 'Example', 'Pat', 'active'), ('TEST-1002', 'Sample', 'Jordan', 'active'),
-  ('TEST-1003', 'Demo', 'Casey', 'active'), ('TEST-1004', 'Family', 'New', 'active'),
-  ('TEST-2001', 'Rivera', 'Sam', 'active'), ('TEST-2002', 'Nguyen', 'Alex', 'active'),
-  ('TEST-2003', 'Okafor', 'Jamie', 'active'), ('TEST-2004', 'Lee', 'Robin', 'inactive')
+  ('MIBC-1001', 'Morgan', 'Pat', 'active'), ('MIBC-1002', 'Rivera', 'Jordan', 'active'),
+  ('MIBC-1003', 'Nguyen', 'Casey', 'active'), ('MIBC-1004', 'Brooks', 'Taylor', 'active'),
+  ('MIBC-2001', 'Okafor', 'Jamie', 'active'), ('MIBC-2002', 'Patel', 'Priya', 'active'),
+  ('MIBC-2003', 'Garcia', 'Diego', 'active'), ('MIBC-2004', 'Lee', 'Robin', 'inactive')
 ) v
 where not exists (select 1 from public.club_members);
+
+-- ---- 10. Booking and slip guards ---------------------------------------------------------
+-- Same rules as src/data/backends/memory.ts. Triggers, so the functions above
+-- stay as they are.
+
+-- A request needs a lesson time (an instructor picked it up, or it came from
+-- an offer) before it can be approved or booked.
+create or replace function public.require_lesson_time() returns trigger
+language plpgsql as $$
+begin
+  if new.status in ('approved', 'confirmed') and new.status is distinct from old.status and new.slot_id is null then
+    raise exception 'This request has no instructor and time yet, so it can''t be approved or booked. An instructor picks it up first, or a manager sends the family an offer.'
+      using errcode = '22023';
+  end if;
+  return new;
+end $$;
+drop trigger if exists requests_require_time on public.requests;
+create trigger requests_require_time before update of status on public.requests
+  for each row execute function public.require_lesson_time();
+
+-- No slip for a lesson that hasn't started yet (lesson times are Pacific wall-clock).
+create or replace function public.lesson_record_not_future() returns trigger
+language plpgsql as $$
+begin
+  if new.lesson_at > (now() at time zone 'America/Los_Angeles') then
+    raise exception 'This lesson hasn''t happened yet. Fill out the slip once it has started.' using errcode = '22023';
+  end if;
+  return new;
+end $$;
+drop trigger if exists lesson_records_not_future on public.lesson_records;
+create trigger lesson_records_not_future before insert on public.lesson_records
+  for each row execute function public.lesson_record_not_future();
+
+-- Tell the family when a new slip is waiting for their signature.
+create or replace function public.notify_slip_to_sign() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare who text; coach text;
+begin
+  select name into who from public.swimmers where id = new.swimmer_id;
+  select name into coach from public.instructors where id = new.instructor_id;
+  perform public.push_notification(new.family_id,
+    'Lesson slip to sign: ' || coalesce(who, 'your swimmer'),
+    coalesce(coach, 'Your instructor') || ' filled out the slip for the lesson on ' || public.day_text(new.lesson_at)
+      || '. Check it and sign under Lessons to sign, unless you already signed at the pool.',
+    'request');
+  return new;
+end $$;
+drop trigger if exists lesson_records_notify_family on public.lesson_records;
+create trigger lesson_records_notify_family after insert on public.lesson_records
+  for each row execute function public.notify_slip_to_sign();

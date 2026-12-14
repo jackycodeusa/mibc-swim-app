@@ -11,6 +11,7 @@ import { WEEKDAYS } from '@/features/availability/availability';
 import { DayPicker, PersonCard, slotFits, slotsOn, TimeSlots, useFirstBusyDay, weekFromToday } from '@/features/availability/day-view';
 import { LEVEL_LABEL } from '@/features/calendar/events';
 import { useProfilePhotos } from '@/features/profile/photo';
+import { setupUnfinished } from '@/features/setup/checks';
 import type { Gender, Instructor, SwimLevel, Weekday } from '@/types/booking';
 
 const GENDER_LABEL: Record<Gender, string> = { female: 'Female', male: 'Male', nonbinary: 'Nonbinary', unspecified: '' };
@@ -46,6 +47,7 @@ export function InstructorMatches({ familyId }: { familyId: string }) {
   const active = (instructors ?? []).filter(
     (i) =>
       i.active &&
+      !setupUnfinished(i) &&
       matchesSearch(query, i.name) &&
       (filters.gender === 'any' || i.gender === filters.gender) &&
       (filters.level === 'any' || i.levelsTaught.includes(filters.level)) &&
@@ -141,7 +143,11 @@ export function InstructorMatches({ familyId }: { familyId: string }) {
       <ThemedText type="smallBold" themeColor="textSecondary" style={styles.heading}>
         {coaches.length
           ? `${coaches.length} coach${coaches.length === 1 ? '' : 'es'} free on ${dayName}`
-          : filterCount
+          : query.trim() && active.length === 0
+            ? `No instructors match “${query.trim()}”`
+            : query.trim()
+              ? `No instructors matching “${query.trim()}” are free on ${dayName}`
+              : filterCount
             ? `No coaches match your filters on ${dayName}`
             : `No coaches free on ${dayName}`}
       </ThemedText>

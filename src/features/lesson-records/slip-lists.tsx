@@ -34,7 +34,7 @@ export function NewSlips({ instructorId }: { instructorId: string }) {
   const name = useNames();
   const todo = requests && slots && records ? slipsToWrite(requests, slots, records, now) : undefined;
 
-  const row = (t: SlipToWrite, i: number, label: string) => (
+  const row = (t: SlipToWrite, i: number, label?: string) => (
     <ListRow
       key={`${t.slotId}-${t.date}`}
       first={i === 0}
@@ -42,7 +42,9 @@ export function NewSlips({ instructorId }: { instructorId: string }) {
       detail={`${shortDate(t.date)}, ${formatShortTime(t.date)}, ${t.requests[0].lengthMinutes} min${
         t.requests.length > 1 ? ', semi-private' : ''
       }`}
-      right={<Button title={label} onPress={() => openSlip(t.requests[0].id, t.date)} />}
+      right={
+        label ? <Button title={label} onPress={() => openSlip(t.requests[0].id, t.date)} /> : <Tag label="After the lesson" tone="waiting" />
+      }
     />
   );
 
@@ -56,8 +58,8 @@ export function NewSlips({ instructorId }: { instructorId: string }) {
         </List>
       </Section>
       {!!todo?.upcoming.length && (
-        <Section title="Coming up" hint="Paid lessons in the next while. You can start the slip right after the lesson.">
-          <List>{todo.upcoming.slice(0, 10).map((t, i) => row(t, i, 'Start slip'))}</List>
+        <Section title="Coming up" hint="Paid lessons in the next while. The slip opens here once the lesson starts.">
+          <List>{todo.upcoming.slice(0, 10).map((t, i) => row(t, i))}</List>
         </Section>
       )}
     </View>

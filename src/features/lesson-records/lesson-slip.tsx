@@ -61,13 +61,13 @@ export function slipColors(tier?: InstructorTier) {
     : { paper: '#D3ECEE', edge: '#A9D2D6', label: 'Blue slip' };
 }
 
-/** "Pat Example" -> "Example" */
+/** "Pat Morgan" -> "Morgan" */
 export function lastNameOf(fullName?: string) {
   const parts = (fullName ?? '').trim().split(/\s+/);
   return parts[parts.length - 1] ?? '';
 }
 
-/** "Ellie Example" -> "Ellie" */
+/** "Ellie Morgan" -> "Ellie" */
 export function firstNameOf(fullName?: string) {
   return (fullName ?? '').trim().split(/\s+/)[0] ?? '';
 }

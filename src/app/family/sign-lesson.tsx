@@ -5,7 +5,7 @@ import { ThemedText } from '@/components/themed-text';
 import { getFamily, getInstructors, getLessonRecords, getSwimmers } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { useSession } from '@/features/auth/session';
-import { formatLongDate } from '@/features/calendar/dates';
+import { formatLongDate, lessonStarted } from '@/features/calendar/dates';
 import { LessonSlip, slipMembers, slipNotes, slipSignatures } from '@/features/lesson-records/lesson-slip';
 import { SignForm } from '@/features/lesson-records/sign-form';
 
@@ -37,6 +37,7 @@ export default function SignLesson() {
     (x) => x.slotId && x.slotId === record.slotId && x.lessonAt === record.lessonAt && x.id !== record.id,
   );
   const signatures = slipSignatures(record);
+  const happened = lessonStarted(record.lessonAt);
 
   return (
     <Screen>
@@ -45,7 +46,9 @@ export default function SignLesson() {
         subtitle={
           record.signedAt
             ? 'Signed and saved. Thank you!'
-            : `${instructor?.name ?? 'Your instructor'} filled this in after the lesson on ${formatLongDate(record.lessonAt)}.`
+            : happened
+              ? `${instructor?.name ?? 'Your instructor'} filled this in for ${swimmer?.name.split(' ')[0] ?? 'your swimmer'}’s lesson on ${formatLongDate(record.lessonAt)}. Check it, then sign below to confirm the lesson happened.`
+              : `This slip is for a lesson on ${formatLongDate(record.lessonAt)}, which hasn’t happened yet. You can sign it after the lesson.`
         }
       />
       <LessonSlip
@@ -65,11 +68,11 @@ export default function SignLesson() {
         }
         memberSignHere={
           <ThemedText type="small" style={{ color: '#4A5A66', fontStyle: 'italic' }}>
-            Sign below.
+            {happened ? 'Sign below.' : 'Sign after the lesson.'}
           </ThemedText>
         }
       />
-      {record.signedAt ? (
+      {record.signedAt || !happened ? (
         <Button title="Back" onPress={() => router.back()} />
       ) : (
         <Section title="Member signature">

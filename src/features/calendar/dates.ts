@@ -122,3 +122,31 @@ export function formatLongDate(d: Date | string): string {
   const date = typeof d === 'string' ? (d.length === 10 ? fromKey(d) : new Date(d)) : d;
   return date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 }
+
+/**
+ * The club's wall-clock time now, "2027-01-12T16:05:00". Lesson starts are
+ * stored as Pacific wall-clock times, so compare them with this, not the
+ * device clock (same as now() at time zone 'America/Los_Angeles' in SQL).
+ */
+export function pacificNow(now = new Date()): string {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Los_Angeles',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23',
+    })
+      .formatToParts(now)
+      .map((p) => [p.type, p.value]),
+  );
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}`;
+}
+
+/** True once a lesson (a wall-clock start like slot.start) has started. */
+export function lessonStarted(start: string, now = new Date()): boolean {
+  return start.slice(0, 19) <= pacificNow(now);
+}

@@ -9,7 +9,7 @@ import { getFamily, getInstructors, getLessonRecords, getRequests, getSlots, get
 import { LessonSlip, slipMembers, slipNotes, slipSignatures, type SlipMember } from '@/features/lesson-records/lesson-slip';
 import { useData } from '@/data/use-data';
 import { useSession } from '@/features/auth/session';
-import { formatLongDate, formatShortTime } from '@/features/calendar/dates';
+import { formatLongDate, formatShortTime, lessonStarted } from '@/features/calendar/dates';
 import { EVENT_KINDS, LEVEL_LABEL } from '@/features/calendar/events';
 import { Chips } from '@/features/lesson-records/chips';
 import { defaultLessonDate, lessonDates } from '@/features/lesson-records/occurrences';
@@ -204,7 +204,20 @@ function RecordForDate({
           Signed by both sides and complete
         </ThemedText>
         {slip()}
+        <Button title="Done" onPress={() => router.back()} />
       </>
+    );
+  }
+
+  if (!record && !lessonStarted(date)) {
+    return (
+      <Card>
+        <ThemedText type="smallBold">This lesson hasn’t happened yet</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          You can fill out the slip once it starts, on {formatLongDate(date)} at {formatShortTime(date)}.
+        </ThemedText>
+        <Button title="Back" variant="secondary" onPress={() => router.back()} />
+      </Card>
     );
   }
 
