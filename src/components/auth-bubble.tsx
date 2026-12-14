@@ -97,7 +97,7 @@ const styles = StyleSheet.create({
     boxShadow: FloatingShadow,
   },
   mark: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
-  check: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  check: { width: 32, height: 32, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
   tick: {
     width: 14,
     height: 8,

@@ -5,7 +5,7 @@ import Animated, { FadeIn, FadeInDown, FadeInUp } from 'react-native-reanimated'
 import { Icon } from '@/components/icons';
 import { PressScale, SlidingHighlight, useFrames } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { CardShadow, FloatingShadow, font, Radius, Spacing } from '@/constants/theme';
+import { BorderWidth, CardShadow, FloatingShadow, font, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
@@ -23,7 +23,11 @@ export interface Option<T extends string> {
   detail?: string;
 }
 
-/** A few choices in one bar. The selected one slides over. */
+/**
+ * A few choices in one bar. The selected one slides over. When the bar is too
+ * narrow for every label (a phone), the choices wrap into a grid of square
+ * boxes (2 x 2 for four) instead of cutting the words off.
+ */
 export function Segmented<T extends string>({
   options,
   value,
@@ -40,10 +44,48 @@ export function Segmented<T extends string>({
 }) {
   const theme = useTheme();
   const { frames, onLayoutAt } = useFrames(options.length);
+  const [width, setWidth] = useState(0);
   const index = options.findIndex((o) => o.value === value);
+  // About 8px per letter plus padding: wrap when the longest label won't fit its share.
+  const longest = Math.max(0, ...options.map((o) => o.label.length));
+  const needed = longest * 8.5 + Spacing.three * 2 + 6;
+  const wrap = stretch && options.length > 2 && width > 0 && width / options.length < needed;
+
+  if (wrap) {
+    const cols = Math.max(2, Math.min(options.length === 4 ? 2 : 3, Math.floor(width / needed)));
+    return (
+      <View accessibilityRole="radiogroup" style={styles.segmentGrid} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+        {options.map((o) => {
+          const on = o.value === value;
+          return (
+            <PressScale
+              key={o.value}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: on, disabled }}
+              disabled={disabled}
+              onPress={() => onChange(o.value)}
+              containerStyle={{ width: `${100 / cols - 2}%` as `${number}%`, flexGrow: 1 }}
+              style={({ hovered }) => [
+                styles.segmentBox,
+                {
+                  borderColor: on ? theme.tint : theme.backgroundSelected,
+                  backgroundColor: on ? theme.tint : hovered ? theme.tintSoft : theme.background,
+                },
+              ]}>
+              <ThemedText type="smallBold" style={[styles.segmentText, { color: on ? theme.onTint : theme.text }]}>
+                {o.label}
+              </ThemedText>
+            </PressScale>
+          );
+        })}
+      </View>
+    );
+  }
+
   return (
     <View
       accessibilityRole="radiogroup"
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       style={[styles.segmented, { backgroundColor: theme.backgroundElement }, !stretch && { alignSelf: 'flex-start' }]}>
       {index >= 0 && (
         <SlidingHighlight frames={frames} index={index} style={[styles.segmentOn, { backgroundColor: theme.background }]} />
@@ -69,6 +111,44 @@ export function Segmented<T extends string>({
           </View>
         );
       })}
+    </View>
+  );
+}
+
+/**
+ * An on/off switch with square corners and a square knob, in club navy.
+ * Same look everywhere (the platform switch is teal on the web).
+ */
+export function Toggle({
+  value,
+  onChange,
+  disabled,
+  accessibilityLabel,
+}: {
+  value: boolean;
+  onChange: (next: boolean) => void;
+  disabled?: boolean;
+  accessibilityLabel?: string;
+}) {
+  return (
+    <PressScale
+      accessibilityRole="switch"
+      accessibilityState={{ checked: value, disabled }}
+      accessibilityLabel={accessibilityLabel}
+      disabled={disabled}
+      onPress={() => onChange(!value)}
+      style={[styles.toggleHit, disabled && { opacity: 0.5 }]}>
+      <ToggleTrack on={value} />
+    </PressScale>
+  );
+}
+
+/** Just the look of a Toggle, for a row that is itself the button. */
+export function ToggleTrack({ on }: { on: boolean }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.toggle, { backgroundColor: on ? theme.tint : theme.backgroundSelected, borderColor: on ? theme.tint : theme.backgroundSelected }]}>
+      <View style={[styles.knob, on && styles.knobOn]} />
     </View>
   );
 }
@@ -382,6 +462,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   segmentText: { textAlign: 'center' },
+  segmentGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  segmentBox: {
+    minHeight: 44,
+    borderWidth: BorderWidth,
+    borderRadius: Radius.small,
+    paddingHorizontal: Spacing.two,
+    paddingVertical: Spacing.two,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  toggleHit: { minWidth: 48, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  toggle: { width: 48, height: 28, borderRadius: Radius.small, borderWidth: BorderWidth, padding: 2, justifyContent: 'center' },
+  knob: { width: 20, height: 20, borderRadius: 4, backgroundColor: '#ffffff' },
+  knobOn: { transform: [{ translateX: 20 }] },
   tick: { borderWidth: 1.5, borderRadius: 4, alignItems: 'center', justifyContent: 'center' },
   checkGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   checkCell: { flexGrow: 1, flexBasis: 160 },
@@ -389,7 +483,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
-    borderWidth: 1,
+    borderWidth: BorderWidth,
     borderRadius: Radius.button,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two + 2,
@@ -399,7 +493,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
-    borderWidth: 1,
+    borderWidth: BorderWidth,
     borderRadius: Radius.input,
     paddingHorizontal: Spacing.three,
   },
@@ -408,7 +502,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
-    borderWidth: 1,
+    borderWidth: BorderWidth,
     borderRadius: Radius.input,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two + Spacing.one,
@@ -440,7 +534,7 @@ const styles = StyleSheet.create({
   done: { borderRadius: Radius.button, paddingVertical: Spacing.two + 2, alignItems: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three, alignItems: 'stretch' },
   gridCell: { flexDirection: 'column' },
-  box: { flex: 1, borderWidth: 1, borderRadius: Radius.card, padding: Spacing.three + Spacing.one + Spacing.half, gap: Spacing.two },
+  box: { flex: 1, borderWidth: BorderWidth, borderRadius: Radius.card, padding: Spacing.three + Spacing.one + Spacing.half, gap: Spacing.two },
   fact: { flexDirection: 'row', gap: Spacing.two },
   factLabel: { width: 96 },
 });
