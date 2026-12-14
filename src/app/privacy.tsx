@@ -1,0 +1,80 @@
+import { ContactLink, Item, LegalPage, LegalSection, P } from '@/features/legal/legal-page';
+
+/** Privacy Policy. A plain-language DRAFT for the club to review; open signed in or out. */
+export default function Privacy() {
+  return (
+    <LegalPage title="Privacy Policy" updated="December 2026 (draft)">
+      <P>
+        MIBC Swim is the Mercer Island Beach Club’s app for booking swim lessons. This page explains what we collect,
+        why, who helps us run the service, and how you can see, fix or delete your information.
+      </P>
+
+      <LegalSection title="What we collect">
+        <Item>Parent or guardian details: name, club membership number, email, phone number, and the password you choose.</Item>
+        <Item>Your children’s details that you enter: first and last name, age, swimming level, pronouns if you add them, an optional photo, and notes you choose to share with instructors (for example allergies or how they feel about water).</Item>
+        <Item>Lessons: what you booked, attendance, the lesson slips instructors write, and what you sign.</Item>
+        <Item>Payments: the amount, status and a reference from our payment provider. We never see or store your full card number.</Item>
+        <Item>For staff: name, contact details, availability, lessons taught and pay vouchers.</Item>
+        <Item>Basic technical information needed to keep you signed in on this device, if you choose “Remember me”.</Item>
+      </LegalSection>
+
+      <LegalSection title="Why we use it">
+        <Item>To book, schedule and run lessons, and to match swimmers with the right instructor and level.</Item>
+        <Item>To keep you and instructors informed: confirmations, changes, reminders and lesson notes.</Item>
+        <Item>To take payment or add lessons to your member account, and to pay instructors.</Item>
+        <Item>To keep children safe in and around the water (for example notes about health or comfort).</Item>
+        <Item>We do not sell your information or use it for advertising.</Item>
+      </LegalSection>
+
+      <LegalSection title="Who we share it with">
+        <P>Only the services that help us run the app, and only what each needs:</P>
+        <Item>Supabase: hosts the app’s database and sign-in.</Item>
+        <Item>Stripe: handles card payments for lessons.</Item>
+        <Item>Google (Calendar and Sheets): lesson times on the club’s calendar and the club’s records spreadsheet.</Item>
+        <Item>Resend: sends the app’s emails.</Item>
+        <Item>Club staff and instructors see what they need to teach and manage lessons. We may also share information if the law requires it.</Item>
+      </LegalSection>
+
+      <LegalSection title="How long we keep it">
+        <P>
+          We keep account and lesson information while your family is an active club member, and for up to [to be
+          confirmed by the club] years afterwards for records and accounting. Payment records are kept as long as tax
+          law requires. When you delete your account, we delete or anonymise the rest within 30 days, unless we must
+          keep something by law.
+        </P>
+      </LegalSection>
+
+      <LegalSection title="Children’s information">
+        <P>
+          Children don’t make accounts. A parent or guardian enters and manages their children’s details, and can change
+          or remove them at any time. We collect only what helps us teach safely. In the United States, the Children’s
+          Online Privacy Protection Act (COPPA) protects children under 13; because a parent provides this information
+          and controls it, the parent’s account is where consent and requests happen.
+        </P>
+      </LegalSection>
+
+      <LegalSection title="Your choices and requests">
+        <P>
+          You can see and edit most of your details in the app (Account menu, then “Edit family and swimmers”). To get a
+          copy of your information, correct something you can’t edit, or delete your account and your children’s
+          information, email <ContactLink subject="Privacy request" /> or use “Request account deletion” in the Account
+          menu. We’ll reply within 30 days.
+        </P>
+      </LegalSection>
+
+      <LegalSection title="Security">
+        <P>
+          Information travels over encrypted connections, and access is limited by role: families see their own
+          information, instructors see the swimmers they teach, and managers see what they need to run the program.
+        </P>
+      </LegalSection>
+
+      <LegalSection title="Contact">
+        <P>
+          Questions about privacy: <ContactLink subject="Privacy question" />. If we change this policy in a meaningful
+          way, we’ll tell you in the app.
+        </P>
+      </LegalSection>
+    </LegalPage>
+  );
+}

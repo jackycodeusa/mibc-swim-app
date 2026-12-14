@@ -9,6 +9,7 @@ import { font, Radius, Spacing } from '@/constants/theme';
 import { BACKEND, signIn } from '@/data/api';
 import { saveLastMember, setRememberMe, useRememberedOnDevice } from '@/data/remember';
 import { finishSignIn, hideSigningIn, showSigningIn } from '@/features/auth/session';
+import { LegalFooter } from '@/features/legal/legal-page';
 import { QuoteRotator } from '@/features/quotes/quote-rotator';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -83,7 +84,7 @@ export default function Login() {
       </ThemedText>
 
       <View style={styles.form}>
-        <ThemedText style={styles.heading}>{saved ? 'Welcome back.' : 'Sign in.'}</ThemedText>
+        <ThemedText role="heading" aria-level={1} style={styles.heading}>{saved ? 'Welcome back.' : 'Sign in.'}</ThemedText>
 
         {saved && (
           <View style={[styles.saved, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
@@ -127,6 +128,7 @@ export default function Login() {
             placeholderTextColor={theme.textSecondary}
             autoCapitalize="characters"
             autoCorrect={false}
+            autoComplete="username"
             returnKeyType="go"
             onSubmitEditing={() => submit()}
             accessibilityLabel="Member ID"
@@ -144,6 +146,7 @@ export default function Login() {
             secureTextEntry
             autoCapitalize="none"
             autoCorrect={false}
+            autoComplete="current-password"
             returnKeyType="go"
             onSubmitEditing={() => submit()}
             accessibilityLabel="Password"
@@ -151,7 +154,7 @@ export default function Login() {
         </View>
 
         {error && (
-          <ThemedText type="small" style={{ color: theme.danger }}>
+          <ThemedText role="alert" aria-live="assertive" type="small" style={{ color: theme.danger }}>
             {error}
           </ThemedText>
         )}
@@ -213,6 +216,7 @@ export default function Login() {
       <View style={styles.quote}>
         <QuoteRotator compact />
       </View>
+      <LegalFooter />
     </Screen>
   );
 }
