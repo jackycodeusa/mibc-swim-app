@@ -51,9 +51,14 @@ export function ManagerBilling() {
   const { data: charges } = useData(() => getMemberCharges());
   const { data: families } = useData(() => getFamilies());
   const thisMonth = billingMonthOf(new Date().toISOString());
-  const [month, setMonth] = useState(thisMonth);
+  const [month, setMonthState] = useState(thisMonth);
   const { busy, error, run } = useAction();
   const [message, setMessage] = useState<string>();
+  // A "Saved …" or "… marked as billed" line belongs to the month it was for.
+  const setMonth = (next: string) => {
+    setMonthState(next);
+    setMessage(undefined);
+  };
 
   const all = charges ?? [];
   const months = [...new Set([thisMonth, month, ...all.map((c) => c.billingMonth)])].sort().reverse();
@@ -118,19 +123,21 @@ export function ManagerBilling() {
             <View style={styles.grow}>
               <Button title={busy === 'excel' ? 'Making the file…' : 'Download for billing (Excel)'} disabled={!!busy || rows.length === 0} onPress={() => run('excel', download)} />
             </View>
-            <View style={styles.grow}>
-              <Button
-                title={busy === 'bill' ? 'Saving…' : `Mark ${pending.length} ${pending.length === 1 ? 'charge' : 'charges'} as on the statement`}
-                variant="secondary"
-                disabled={!!busy || pending.length === 0}
-                onPress={() =>
-                  run('bill', async () => {
-                    const n = await markChargesBilled(month, pending.map((c) => c.id));
-                    setMessage(`${n} ${n === 1 ? 'charge' : 'charges'} marked as billed.`);
-                  })
-                }
-              />
-            </View>
+            {pending.length > 0 && (
+              <View style={styles.grow}>
+                <Button
+                  title={busy === 'bill' ? 'Saving…' : `Mark ${pending.length} ${pending.length === 1 ? 'charge' : 'charges'} as on the statement`}
+                  variant="secondary"
+                  disabled={!!busy}
+                  onPress={() =>
+                    run('bill', async () => {
+                      const n = await markChargesBilled(month, pending.map((c) => c.id));
+                      setMessage(`${n} ${n === 1 ? 'charge' : 'charges'} marked as billed.`);
+                    })
+                  }
+                />
+              </View>
+            )}
           </View>
           {pending.length === 0 && (
             <ThemedText type="small" themeColor="textSecondary">
