@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import { DefaultTheme, router, Stack, ThemeProvider, type Href, type Theme } from 'expo-router';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useColorScheme } from 'react-native';
 
 import { AuthBubble } from '@/components/auth-bubble';
@@ -47,11 +47,18 @@ export default function RootLayout() {
   // /family?section=book); anything else opens setup or their home.
   const opened = useRef(false);
   const address = useRef(initialAddress());
+  // The loading screen stays up until that first move has happened, so the
+  // sign-in page or a 404 doesn't flash on a reload.
+  const [landed, setLanded] = useState(false);
   useEffect(() => startRestore(), []);
   useEffect(() => {
     if (restoring || opened.current) return;
     opened.current = true;
-    if (session) setTimeout(() => router.replace(landingFor(address.current, session) as Href), 0);
+    setTimeout(() => {
+      if (session) router.replace(landingFor(address.current, session) as Href);
+      // One more tick so the new page has drawn before the cover lifts.
+      setTimeout(() => setLanded(true), 0);
+    }, 0);
   }, [restoring, session]);
   const stackOptions = useStackOptions();
   return (
@@ -87,7 +94,7 @@ export default function RootLayout() {
       <DocumentTitle />
       <NetworkNotice />
       <AuthBubble />
-      {restoring && <LoadingScreen />}
+      {(restoring || !landed) && <LoadingScreen />}
     </ThemeProvider>
   );
 }
