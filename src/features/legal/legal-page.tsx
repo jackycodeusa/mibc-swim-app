@@ -6,13 +6,22 @@ import { Screen } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
 import { CLUB_CONTACT_EMAIL, contactMailto } from '@/constants/club';
 import { Spacing } from '@/constants/theme';
+import { useSession } from '@/features/auth/session';
 import { useTheme } from '@/hooks/use-theme';
 
 /** A plain policy page: big heading, the draft notice, then numbered sections. */
 export function LegalPage({ title, updated, children }: { title: string; updated: string; children: ReactNode }) {
   const theme = useTheme();
+  const session = useSession();
+  // Opened from a link or a reload there is no back button, so always offer the way out.
+  const home = !session ? '/' : session.needsSetup ? '/setup' : `/${session.role}`;
   return (
     <Screen narrow>
+      <Link href={home as Href} replace>
+        <ThemedText type="small" style={{ color: theme.link }}>
+          {session ? 'Back home' : 'Back to sign in'}
+        </ThemedText>
+      </Link>
       <ThemedText role="heading" aria-level={1} style={styles.title}>
         {title}
       </ThemedText>
@@ -72,13 +81,13 @@ export function ContactLink({ subject }: { subject?: string }) {
   );
 }
 
-/** "Privacy · Terms · Contact", small, for the bottom of the sign-in, sign-up and checkout screens. */
+/** "Privacy | Terms | Contact", small, for the bottom of the sign-in, sign-up and checkout screens. */
 export function LegalFooter() {
   const theme = useTheme();
   const link = { color: theme.link };
   const dot = (
     <ThemedText type="small" themeColor="textSecondary" aria-hidden>
-      {' · '}
+      {'  |  '}
     </ThemedText>
   );
   return (

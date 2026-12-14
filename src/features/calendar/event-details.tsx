@@ -3,6 +3,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } f
 import Animated, { SlideInDown, ZoomIn } from 'react-native-reanimated';
 
 import { PressScale } from '@/components/motion';
+import { initialsOf } from '@/components/profile-menu';
 import { ThemedText } from '@/components/themed-text';
 import { BorderWidth, FloatingShadow, Radius, Spacing } from '@/constants/theme';
 import { dollars, LESSON_TYPE_LABEL, lessonPrice } from '@/features/payments/price';
@@ -42,12 +43,7 @@ function Detail({ label, value }: { label: string; value?: ReactNode }) {
 /** One person on the lesson: who they are and how to reach them. */
 function PersonCard({ role, name, children }: { role: string; name: string; children?: ReactNode }) {
   const theme = useTheme();
-  const initials = name
-    .replace(/^Coach\s+/i, '')
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((w) => Array.from(w)[0] ?? '')
-    .join('');
+  const initials = initialsOf(name);
   return (
     <View style={[styles.person, { borderColor: theme.backgroundSelected }]}>
       <View style={styles.personTop}>

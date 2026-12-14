@@ -19,7 +19,7 @@ import { ThemedText } from '@/components/themed-text';
 import { createRequest, getInstructors, getRequests, getSlots, getSwimmers } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { useSession } from '@/features/auth/session';
-import { formatShortTime } from '@/features/calendar/dates';
+import { formatShortTime, pacificNow } from '@/features/calendar/dates';
 import { EventCalendar } from '@/features/calendar/event-calendar';
 import { EVENT_KINDS, shortName, type CalendarEvent } from '@/features/calendar/events';
 import { useCalendarEvents } from '@/features/calendar/use-calendar-events';
@@ -54,7 +54,7 @@ export default function FamilyHome() {
   const { data: instructors } = useData(() => getInstructors());
   const { data: myRequests } = useData(() => getRequests({ familyId }), [familyId]);
   const { events, loading, loaded } = useCalendarEvents('family', familyId);
-  const tab = useSection<FamilySection>('home');
+  const tab = useSection<FamilySection>('home', FAMILY_SECTIONS);
   const [swimmerId, setSwimmerId] = useState<string>();
 
   const swimmer = swimmers?.find((s) => s.id === swimmerId) ?? swimmers?.[0];
@@ -62,7 +62,8 @@ export default function FamilyHome() {
   const instructorName = (id?: string) => instructors?.find((i) => i.id === id)?.name ?? 'Any instructor';
   const slotTime = (slotId?: string) => allSlots?.find((s) => s.id === slotId)?.start;
 
-  const nowKey = new Date().toISOString().slice(0, 16);
+  // Lesson starts are Pacific wall-clock times.
+  const nowKey = pacificNow().slice(0, 16);
   const nextLesson = events
     .filter((e) => e.mine && e.kind === 'booked' && e.start >= nowKey)
     .sort((a, b) => a.start.localeCompare(b.start))[0];
@@ -98,7 +99,15 @@ export default function FamilyHome() {
             <StatTile value={myRequests ? waiting : '…'} label="Waiting for review" color={EVENT_KINDS.pending.color} />
             <StatTile value={loaded ? openCount : '…'} label="Open times" color={EVENT_KINDS.open.color} />
           </StatRow>
-          <LessonStrip events={events.filter((e) => e.mine)} who="instructor" title="Your recent and upcoming lessons" />
+          <LessonStrip
+            events={events.filter((e) => e.mine)}
+            who="instructor"
+            title="Your recent and upcoming lessons"
+            // An approved lesson goes straight to checkout; the others open My requests.
+            onPress={(e) =>
+              e.kind === 'approved' && e.request ? goToCheckout(e.request.id) : router.setParams({ section: 'requests' })
+            }
+          />
         </>
       )}
 

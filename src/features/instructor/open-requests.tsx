@@ -44,7 +44,13 @@ export function OpenRequests({ instructorId }: { instructorId: string }) {
 
 function PickUpCard({ request, swimmer, slots }: { request: Request; swimmer: Swimmer; slots: Slot[] }) {
   const theme = useTheme();
-  const fits = slots.filter((s) => s.lengthMinutes === request.lengthMinutes && s.bookingType === request.bookingType);
+  const lessonType = request.lessonType ?? 'private';
+  const fits = slots.filter(
+    (s) =>
+      s.lengthMinutes === request.lengthMinutes &&
+      s.bookingType === request.bookingType &&
+      (s.lessonType ?? 'private') === lessonType,
+  );
   const [slotId, setSlotId] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -75,8 +81,8 @@ function PickUpCard({ request, swimmer, slots }: { request: Request; swimmer: Sw
       </ThemedText>
       {fits.length === 0 ? (
         <ThemedText type="small" themeColor="textSecondary">
-          Open a {request.lengthMinutes}-minute {request.bookingType === 'recurring' ? 'weekly' : 'one-time'} time first,
-          then pick this up.
+          Open a {request.lengthMinutes}-minute {request.bookingType === 'recurring' ? 'weekly' : 'one-time'}{' '}
+          {lessonType === 'semi-private' ? 'semi-private' : 'private'} time first, then pick this up.
         </ThemedText>
       ) : (
         <View style={{ gap: Spacing.two }}>

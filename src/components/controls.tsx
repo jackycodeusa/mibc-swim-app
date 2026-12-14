@@ -135,6 +135,8 @@ export function Toggle({
     <PressScale
       accessibilityRole="switch"
       accessibilityState={{ checked: value, disabled }}
+      aria-checked={value}
+      aria-disabled={disabled}
       accessibilityLabel={accessibilityLabel}
       disabled={disabled}
       onPress={() => onChange(!value)}

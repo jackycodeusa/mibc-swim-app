@@ -8,7 +8,7 @@ import { createInstructorAccount, type CreatedInstructorAccount } from '@/data/a
 import { looksLikeEmail } from '@/features/auth/email';
 import { LEVEL_LABEL } from '@/features/calendar/events';
 import { ErrorText, Field } from '@/features/manager/field';
-import { SWIMMER_AGES } from '@/features/setup/checks';
+import { NAME_MAX, SWIMMER_AGES, YEARS_MAX } from '@/features/setup/checks';
 import type { Gender, InstructorTier, SwimLevel } from '@/types/booking';
 
 const GENDERS: { value: Gender; label: string }[] = [
@@ -18,9 +18,7 @@ const GENDERS: { value: Gender; label: string }[] = [
   { value: 'unspecified', label: 'Prefer not to say' },
 ];
 const LEVELS: SwimLevel[] = ['beginner', 'intermediate', 'advanced', 'swim-team'];
-const NAME_MAX = 80;
 const BIO_MAX = 500;
-const YEARS_MAX = 70;
 /** A whole number as typed, or NaN. */
 const whole = (text: string) => (/^\d+$/.test(text.trim()) ? Number(text.trim()) : Number.NaN);
 const TIERS: { value: InstructorTier; label: string }[] = [

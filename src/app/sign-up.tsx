@@ -92,7 +92,14 @@ export default function SignUp() {
               style={styles.consentBox}>
               <TickBox on={agreed} />
             </PressScale>
-            <ThemedText type="small" style={{ flex: 1 }}>
+            {/* The sentence ticks the box too (a bigger target); its links still just open the page. */}
+            <ThemedText
+              type="small"
+              style={{ flex: 1 }}
+              onPress={(e) => {
+                const target = (e as unknown as { target?: { closest?: (selector: string) => unknown } }).target;
+                if (!target?.closest?.('a')) setAgreed((on) => !on);
+              }}>
               I agree to the{' '}
               <Link href={'/terms' as Href} style={{ color: theme.link, textDecorationLine: 'underline' }}>
                 Terms

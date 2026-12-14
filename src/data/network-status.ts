@@ -29,7 +29,7 @@ const getSnapshot = () => snapshot;
 /** True for errors that mean the request never got an answer (offline, server down, blocked). */
 export function isNetworkError(error: unknown) {
   const message = error instanceof Error ? error.message : String(error ?? '');
-  return /failed to fetch|network ?error|load failed|networkrequestfailed|fetch failed|timed? ?out|offline/i.test(message);
+  return /failed to fetch|network ?error|load failed|network ?request ?failed|fetch failed|timed? ?out|offline/i.test(message);
 }
 
 /** A new id for one useData call. */

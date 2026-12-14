@@ -1,10 +1,14 @@
-import { router } from 'expo-router';
+import { router, Stack } from 'expo-router';
+import { StyleSheet } from 'react-native';
 
 import { Screen } from '@/components/basics';
+import { Icon } from '@/components/icons';
+import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { getFamily, getInstructor, getManagerProfile, getSwimmers, type SignedInAccount } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { updateSession, useSession } from '@/features/auth/session';
+import { useTheme } from '@/hooks/use-theme';
 import { FamilySetup } from '@/features/setup/family-setup';
 import { InstructorSetup } from '@/features/setup/instructor-setup';
 import { ManagerSetup } from '@/features/setup/manager-setup';
@@ -19,6 +23,7 @@ import { ManagerSetup } from '@/features/setup/manager-setup';
  */
 export default function Setup() {
   const session = useSession();
+  const theme = useTheme();
   const role = session?.role;
   const id = session?.accountId ?? '';
   // Load once: the form keeps its own copy while it's being filled in.
@@ -40,7 +45,8 @@ export default function Setup() {
     );
   }
 
-  // First time: open the role's home. Editing later: go back to where they came from.
+  // First time: open the role's home. Editing later: go back to where they came from,
+  // or home when there is nowhere to go back to (opened by a reload or a link).
   const firstTime = !!session.needsSetup;
   const onDone = (account: SignedInAccount) => {
     updateSession(account);
@@ -49,17 +55,48 @@ export default function Setup() {
       setTimeout(() => router.replace(`/${account.role}`), 0);
     } else if (router.canGoBack()) {
       router.back();
+    } else {
+      router.replace(`/${account.role}`);
     }
   };
 
+  // Editing with no history (after a reload): the header has no back arrow, so offer the way home.
+  const homeButton = !firstTime && !router.canGoBack() && (
+    <Stack.Screen
+      options={{
+        headerLeft: () => (
+          <PressScale accessibilityRole="link" onPress={() => router.replace(`/${session.role}`)} hitSlop={8} style={styles.home}>
+            <Icon name="home" size={20} color={theme.link} />
+            <ThemedText type="linkPrimary">Home</ThemedText>
+          </PressScale>
+        ),
+      }}
+    />
+  );
+
   if (role === 'family' && data.family) {
-    return <FamilySetup family={data.family} swimmers={data.swimmers ?? []} onDone={onDone} />;
+    return (
+      <>
+        {homeButton}
+        <FamilySetup family={data.family} swimmers={data.swimmers ?? []} onDone={onDone} />
+      </>
+    );
   }
   if (role === 'instructor' && data.instructor) {
-    return <InstructorSetup instructor={data.instructor} onDone={onDone} />;
+    return (
+      <>
+        {homeButton}
+        <InstructorSetup instructor={data.instructor} onDone={onDone} />
+      </>
+    );
   }
   if (role === 'manager' && data.manager !== undefined) {
-    return <ManagerSetup profile={data.manager ?? undefined} fallbackName={session.displayName} onDone={onDone} />;
+    return (
+      <>
+        {homeButton}
+        <ManagerSetup profile={data.manager ?? undefined} fallbackName={session.displayName} onDone={onDone} />
+      </>
+    );
   }
   return (
     <Screen narrow>
@@ -67,3 +104,7 @@ export default function Setup() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  home: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingVertical: 8 },
+});

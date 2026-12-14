@@ -1,4 +1,5 @@
 import type { NewSlot } from '@/data/api';
+import { pacificNow } from '@/features/calendar/dates';
 import { firstClash, weekdayOf } from '@/features/scheduling/series';
 import type { BookingType, LessonLength, LessonType, Slot } from '@/types/booking';
 
@@ -125,20 +126,17 @@ export function parseSlotForm(
     else if (dateMatch && endDate > addYear(values.date.trim())) errors.endDate = 'Keep a series to one year or less.';
   }
 
-  let start: Date | undefined;
-  if (dateMatch && validDate && timeMatch) {
-    const [, y, m, d] = dateMatch.map(Number);
-    start = new Date(y, m - 1, d, hh, mm);
-    if (start.getTime() <= now.getTime() && !errors.time) {
-      errors.date = 'Pick a time in the future.';
-    }
-  }
-
-  if (Object.keys(errors).length > 0 || !start) return { ok: false, errors };
-
   const pad = (n: number) => String(n).padStart(2, '0');
   // Pacific wall-clock time, no timezone, matching the sample data format.
   const startText = `${values.date.trim()}T${pad(hh)}:${pad(mm)}:00`;
+  const hasStart = !!(dateMatch && validDate && timeMatch);
+  // Compare with the club's clock, not the device's, so it is right from any time zone.
+  if (hasStart && startText <= pacificNow(now) && !errors.time) {
+    errors.date = 'Pick a time in the future.';
+  }
+
+  if (Object.keys(errors).length > 0 || !hasStart) return { ok: false, errors };
+
   return {
     ok: true,
     slot: {

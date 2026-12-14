@@ -61,7 +61,7 @@ export default function ManagerHome() {
   const { data: slots } = useData(() => getSlots());
   const { events, loading: eventsLoading } = useCalendarEvents('manager', '');
   const session = useSession();
-  const tab = useSection<ManagerSection>('requests');
+  const tab = useSection<ManagerSection>('requests', MANAGER_SECTIONS);
   const [resetting, setResetting] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [resetDone, setResetDone] = useState(false);

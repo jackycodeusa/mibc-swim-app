@@ -1387,6 +1387,10 @@ begin
     raise exception '%', case when q.booking_type = 'recurring' then 'This family wants a weekly time.'
       else 'This family wants a one-time lesson.' end using errcode = '22023';
   end if;
+  if s.lesson_type <> q.lesson_type then
+    raise exception '%', case when q.lesson_type = 'semi-private' then 'This family wants a semi-private lesson.'
+      else 'This family wants a private lesson.' end using errcode = '22023';
+  end if;
   select * into ins from public.instructors where id = me;
   select * into w from public.swimmers where id = q.swimmer_id;
   if not (coalesce(w.assessed_level, w.parent_estimated_level) = any (ins.levels_taught)) then

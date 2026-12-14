@@ -37,6 +37,6 @@ const styles = StyleSheet.create({
   fill: { alignItems: 'center', justifyContent: 'center', padding: Spacing.four, gap: Spacing.four },
   wordmark: { fontSize: 22, lineHeight: 28, fontWeight: 700, letterSpacing: 2 },
   track: { width: 120, height: 6, alignItems: 'center', overflow: 'hidden' },
-  wave: { width: 60, height: 6, borderRadius: 3 },
+  wave: { width: 60, height: 6, borderRadius: 0 },
   quote: { maxWidth: 460, width: '100%' },
 });
