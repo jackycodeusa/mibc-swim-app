@@ -1,5 +1,5 @@
 import { StatusBar } from 'expo-status-bar';
-import { DefaultTheme, router, Stack, ThemeProvider, type Href, type Theme } from 'expo-router';
+import { DefaultTheme, router, Stack, ThemeProvider, usePathname, type Href, type Theme } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { useColorScheme } from 'react-native';
 
@@ -47,19 +47,28 @@ export default function RootLayout() {
   // /family?section=book); anything else opens setup or their home.
   const opened = useRef(false);
   const address = useRef(initialAddress());
-  // The loading screen stays up until that first move has happened, so the
-  // sign-in page or a 404 doesn't flash on a reload.
-  const [landed, setLanded] = useState(false);
+  // The loading screen stays up until that first move has arrived, so the
+  // sign-in page or a 404 doesn't flash on a reload. `landing` is the path
+  // being opened (null once there is nothing to wait for).
+  const [landing, setLanding] = useState<string | null>();
+  const pathname = usePathname();
+  const trim = (path: string) => path.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
   useEffect(() => startRestore(), []);
   useEffect(() => {
     if (restoring || opened.current) return;
     opened.current = true;
     setTimeout(() => {
-      if (session) router.replace(landingFor(address.current, session) as Href);
-      // One more tick so the new page has drawn before the cover lifts.
-      setTimeout(() => setLanded(true), 0);
+      if (!session) return setLanding(null);
+      const to = landingFor(address.current, session);
+      router.replace(to as Href);
+      setLanding(trim(to));
+      // Never hold the cover for long, whatever happens.
+      setTimeout(() => setLanding(null), 3000);
     }, 0);
   }, [restoring, session]);
+  // Arrived: stop waiting, so later moves never bring the cover back.
+  if (landing && trim(pathname) === landing) setLanding(null);
+  const covered = restoring || landing === undefined || !!landing;
   const stackOptions = useStackOptions();
   return (
     <ThemeProvider value={navTheme(colorScheme)}>
@@ -94,7 +103,7 @@ export default function RootLayout() {
       <DocumentTitle />
       <NetworkNotice />
       <AuthBubble />
-      {(restoring || !landed) && <LoadingScreen />}
+      {covered && <LoadingScreen />}
     </ThemeProvider>
   );
 }
