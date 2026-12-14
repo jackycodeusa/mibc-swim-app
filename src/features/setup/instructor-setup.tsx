@@ -11,7 +11,7 @@ import { LEVEL_LABEL } from '@/features/calendar/events';
 import { Chips } from '@/features/lesson-records/chips';
 import type { AvailabilityWindow, Gender, Instructor, SwimLevel } from '@/types/booking';
 
-import { SWIMMER_AGES } from './checks';
+import { NAME_MAX, SWIMMER_AGES, YEARS_MAX } from './checks';
 import { EmailVerify, useEmailVerified } from './email-verify';
 import { Labelled, PhotoPicker, ReviewLine, TextBox, wholeNumber, Wizard } from './wizard';
 
@@ -77,15 +77,17 @@ export function InstructorSetup({ instructor, onDone }: { instructor: Instructor
           hint: 'Families see this on your profile.',
           check: () => {
             if (!name.trim()) return 'Enter your name.';
+            if (name.trim().length > NAME_MAX) return `Keep the name under ${NAME_MAX} characters.`;
             if (!email.trim()) return 'Enter your email.';
             if (!emailVerified) return 'Verify your email: tap Send code, then enter the code from the email.';
-            if (Number.isNaN(wholeNumber(years))) return 'Enter your years of teaching as a number (0 is fine).';
+            const yearsNumber = wholeNumber(years);
+            if (!(yearsNumber >= 0 && yearsNumber <= YEARS_MAX)) return `Enter your years of teaching as a number from 0 to ${YEARS_MAX}.`;
             if (bio.trim().length < 20) return 'Write a sentence or two about how you teach (at least 20 characters).';
             return undefined;
           },
           content: (
             <>
-              <TextBox label="Name families see" value={name} onChangeText={setName} placeholder="Coach First Last" autoCapitalize="words" />
+              <TextBox label="Name families see" value={name} onChangeText={setName} placeholder="Coach First Last" autoCapitalize="words" maxLength={NAME_MAX} />
               <EmailVerify label="Email (managers use it to reach you)" email={email} onChangeEmail={setEmail} />
               <PhotoPicker hint="A friendly face helps swimmers feel at ease." />
               <TextBox
@@ -96,7 +98,7 @@ export function InstructorSetup({ instructor, onDone }: { instructor: Instructor
                 multiline
                 maxLength={400}
               />
-              <TextBox label="Years teaching swimming" value={years} onChangeText={setYears} keyboardType="number-pad" maxLength={2} />
+              <TextBox label={`Years teaching swimming (0 to ${YEARS_MAX})`} value={years} onChangeText={setYears} keyboardType="number-pad" maxLength={2} />
               <Labelled label="Gender (some families ask for one)">
                 <Chips options={GENDERS} value={gender} onChange={setGender} />
               </Labelled>

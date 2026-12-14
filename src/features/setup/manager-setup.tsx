@@ -3,12 +3,13 @@ import { useState } from 'react';
 import { Card } from '@/components/basics';
 import { completeSetup, type SignedInAccount } from '@/data/api';
 import { isPlaceholderName } from '@/data/test-accounts';
+import { useSession } from '@/features/auth/session';
 import { AvailabilityEditor } from '@/features/availability/availability-editor';
 import { checkAvailability, describeAvailability } from '@/features/availability/availability';
 import { Chips } from '@/features/lesson-records/chips';
 import type { AvailabilityWindow, ManagerProfile } from '@/types/booking';
 
-import { checkPhone } from './checks';
+import { checkPhone, NAME_MAX } from './checks';
 import { EmailVerify, useEmailVerified } from './email-verify';
 import { Labelled, PhotoPicker, ReviewLine, TextBox, Wizard } from './wizard';
 
@@ -27,7 +28,8 @@ export function ManagerSetup({
 }) {
   const [name, setName] = useState(profile?.name ?? (isPlaceholderName(fallbackName) ? '' : fallbackName));
   const [title, setTitle] = useState(profile?.title ?? '');
-  const [email, setEmail] = useState(profile?.email ?? '');
+  const sessionEmail = useSession()?.email;
+  const [email, setEmail] = useState(profile?.email ?? sessionEmail ?? '');
   const emailVerified = useEmailVerified(email);
   const [phone, setPhone] = useState(profile?.phone ?? '');
   const [teaches, setTeaches] = useState(profile?.teaches ?? false);
@@ -49,13 +51,14 @@ export function ManagerSetup({
           hint: 'Instructors see this when you approve their lessons and pay.',
           check: () => {
             if (!name.trim()) return 'Enter your name.';
+            if (name.trim().length > NAME_MAX) return `Keep the name under ${NAME_MAX} characters.`;
             if (!email.trim()) return 'Enter your work email.';
             if (!emailVerified) return 'Verify your email: tap Send code, then enter the code from the email.';
             return checkPhone(phone);
           },
           content: (
             <>
-              <TextBox label="Your name" value={name} onChangeText={setName} placeholder="First and last name" autoCapitalize="words" />
+              <TextBox label="Your name" value={name} onChangeText={setName} placeholder="First and last name" autoCapitalize="words" maxLength={NAME_MAX} />
               <TextBox label="Job title" value={title} onChangeText={setTitle} placeholder="Aquatics Director" autoCapitalize="words" />
               <EmailVerify label="Work email" email={email} onChangeEmail={setEmail} />
               <TextBox label="Work phone (optional)" value={phone} onChangeText={setPhone} placeholder="206-555-0100" keyboardType="phone-pad" maxLength={25} />

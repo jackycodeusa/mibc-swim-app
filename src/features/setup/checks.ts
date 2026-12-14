@@ -12,6 +12,12 @@ export const setupUnfinished = (i: Instructor) => i.setupPending ?? isPlaceholde
 /** A family account that hasn't finished first-time setup: no swimmers added yet. */
 export const familySetupUnfinished = (f: Family) => f.swimmerIds.length === 0 || isPlaceholderName(f.guardianName);
 
+/** Longest name (person or swimmer) the app takes. */
+export const NAME_MAX = 80;
+
+/** Most years of teaching an instructor can enter. */
+export const YEARS_MAX = 70;
+
 /** Swimmer ages the club's instructors teach. */
 export const SWIMMER_AGES = { min: 3, max: 17 } as const;
 

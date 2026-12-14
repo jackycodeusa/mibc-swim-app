@@ -14,7 +14,7 @@ import { Chips } from '@/features/lesson-records/chips';
 import { useTheme } from '@/hooks/use-theme';
 import type { AvailabilityWindow, Family, SwimLevel, Swimmer } from '@/types/booking';
 
-import { checkPhone, checkSwimmerAge, SWIMMER_AGES } from './checks';
+import { checkPhone, checkSwimmerAge, NAME_MAX, SWIMMER_AGES } from './checks';
 import { EmailVerify, useEmailVerified } from './email-verify';
 import { Labelled, PhotoPicker, ReviewLine, TextBox, wholeNumber, Wizard } from './wizard';
 
@@ -62,6 +62,7 @@ function checkSwimmers(swimmers: SwimmerDraft[]) {
   for (const [i, s] of swimmers.entries()) {
     const who = s.name.trim() || `Swimmer ${i + 1}`;
     if (!s.name.trim()) return `Enter a name for swimmer ${i + 1}.`;
+    if (s.name.trim().length > NAME_MAX) return `Keep ${who}’s name under ${NAME_MAX} characters.`;
     const problem = checkSwimmerAge(wholeNumber(s.age), who);
     if (problem) return problem;
   }
@@ -115,6 +116,7 @@ export function FamilySetup({ family, swimmers, onDone }: { family: Family; swim
           hint: 'The parent or guardian the club contacts about lessons.',
           check: () => {
             if (!guardianName.trim()) return 'Enter your name.';
+            if (guardianName.trim().length > NAME_MAX) return `Keep the name under ${NAME_MAX} characters.`;
             if (!email.trim()) return 'Enter your email.';
             if (!emailVerified) return 'Verify your email: tap Send code, then enter the code from the email.';
             const phoneProblem = checkPhone(phone, true);
@@ -124,7 +126,7 @@ export function FamilySetup({ family, swimmers, onDone }: { family: Family; swim
           },
           content: (
             <>
-              <TextBox label="Your name" value={guardianName} onChangeText={setGuardianName} placeholder="First and last name" autoCapitalize="words" />
+              <TextBox label="Your name" value={guardianName} onChangeText={setGuardianName} placeholder="First and last name" autoCapitalize="words" maxLength={NAME_MAX} />
               <EmailVerify label="Email" email={email} onChangeEmail={setEmail} />
               <TextBox label="Phone" value={phone} onChangeText={setPhone} placeholder="206-555-0100" keyboardType="phone-pad" maxLength={25} />
               <TextBox
@@ -232,7 +234,7 @@ function SwimmerCard({
         )}
       </View>
       <View style={styles.fields}>
-        <TextBox label="Name" value={draft.name} onChangeText={(name) => onChange({ name })} placeholder="First and last name" autoCapitalize="words" />
+        <TextBox label="Name" value={draft.name} onChangeText={(name) => onChange({ name })} placeholder="First and last name" autoCapitalize="words" maxLength={NAME_MAX} />
         <TextBox
           label="Age"
           value={draft.age}

@@ -11,8 +11,8 @@ import { isEligible } from '@/features/scheduling/matching';
 import { checkAvailability, sortWindows } from '@/features/availability/availability';
 import { CODE_MINUTES, CODE_TRIES, looksLikeEmail, normalizeEmail } from '@/features/auth/email';
 import { describeChargeLesson, billingMonthOf } from '@/features/payments/member-billing';
-import { lessonStarted } from '@/features/calendar/dates';
-import { checkPhone, checkSwimmerAge } from '@/features/setup/checks';
+import { lessonStarted, pacificNow } from '@/features/calendar/dates';
+import { checkPhone, checkSwimmerAge, NAME_MAX, YEARS_MAX } from '@/features/setup/checks';
 import {
   lessonPriceCents,
   type AppNotification,
@@ -45,13 +45,57 @@ import { TEST_ACCOUNTS, TEST_PASSWORD } from '../test-accounts';
 
 const LIVE: RequestStatus[] = ['pending', 'approved', 'confirmed'];
 
+/**
+ * One paid lesson that already happened: Ellie with Coach Rowan Tide, 3 days
+ * before today (Pacific) at 3 PM. The rest of the sample data is in January
+ * 2027, and a slip can only be filled once a lesson has started, so without
+ * this the slip, sign, voucher and approve screens would have nothing to show.
+ * Worked out each time the sample data loads, so it only lives here: the
+ * generated supabase/sample-data.sql keeps its fixed dates.
+ */
+function pastLesson(): { slot: Slot; request: Request } {
+  const [y, m, d] = pacificNow().slice(0, 10).split('-').map(Number);
+  const day = (offset: number) => new Date(Date.UTC(y, m - 1, d + offset)).toISOString().slice(0, 10);
+  const booked = `${day(-10)}T12:00:00`;
+  return {
+    slot: {
+      id: 'slot-past',
+      instructorId: 'ins-1',
+      start: `${day(-3)}T15:00:00`,
+      lengthMinutes: 30,
+      bookingType: 'one-time',
+      status: 'confirmed',
+      note: 'Already happened: fill out the slip',
+      createdAt: booked,
+    },
+    request: {
+      id: 'req-past',
+      familyId: 'fam-1',
+      swimmerId: 'sw-1',
+      slotId: 'slot-past',
+      instructorId: 'ins-1',
+      path: 'assigned-back-to-back',
+      bookingType: 'one-time',
+      lengthMinutes: 30,
+      status: 'confirmed',
+      paidAt: booked,
+      paymentRef: 'sample',
+      paymentMethod: 'sample',
+      amountCents: 4000,
+      createdAt: booked,
+      updatedAt: booked,
+    },
+  };
+}
+
 function freshData() {
+  const past = pastLesson();
   return {
     instructors: structuredClone(sampleInstructors),
     families: structuredClone(sampleFamilies),
     swimmers: structuredClone(sampleSwimmers),
-    slots: structuredClone(sampleSlots),
-    requests: structuredClone(sampleRequests),
+    slots: [past.slot, ...structuredClone(sampleSlots)],
+    requests: [past.request, ...structuredClone(sampleRequests)],
     lessonRecords: [] as LessonRecord[],
     vouchers: [] as Voucher[],
     offers: [] as Offer[],
@@ -76,10 +120,16 @@ export function createMemoryBackend(notify: () => void): DataBackend {
     password: TEST_PASSWORD,
     needsSetup: !!a.firstTime,
   }));
-  // The ready-made sample families already confirmed their email, so editing their profile needs no new code.
+  // The ready-made sample families and staff already confirmed their email, so editing their profile needs no new code.
+  const staffEmails: Record<string, string> = {
+    '02': 'rowan.tide@example.com',
+    '03': 'alex.chen@example.com',
+    '05': 'milo.reef@example.com',
+  };
   for (const l of logins) {
     const family = !l.needsSetup && l.role === 'family' ? db.families.find((f) => f.id === l.accountId) : undefined;
-    if (family?.email) Object.assign(l, { email: normalizeEmail(family.email), emailVerified: true });
+    const email = family?.email || staffEmails[l.memberId];
+    if (email) Object.assign(l, { email: normalizeEmail(email), emailVerified: true });
   }
   /** Managers' own profiles, by account id (mgr-03). Filled in on first sign-in. */
   const managers: Record<string, ManagerProfile> = {};
@@ -270,6 +320,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         const family = db.families.find((f) => f.id === who.accountId);
         if (!family) throw new Error('Your family record is missing. Ask a manager to check your account.');
         if (!input.guardianName.trim()) throw new Error('Enter the parent or guardian’s name.');
+        if (input.guardianName.trim().length > NAME_MAX) throw new Error(`Keep the name under ${NAME_MAX} characters.`);
         if (!input.swimmers.length) throw new Error('Add at least one swimmer.');
         if (!input.preferredTimes.length) throw new Error('Add at least one day and time that works for lessons.');
         const timesProblem = checkAvailability(input.preferredTimes);
@@ -278,6 +329,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         if (phoneProblem) throw new Error(phoneProblem);
         for (const sw of input.swimmers) {
           if (!sw.name.trim()) throw new Error('Every swimmer needs a name.');
+          if (sw.name.trim().length > NAME_MAX) throw new Error(`Keep each swimmer’s name under ${NAME_MAX} characters.`);
           const ageProblem = checkSwimmerAge(sw.age, sw.name.trim());
           if (ageProblem) throw new Error(ageProblem);
         }
@@ -315,6 +367,9 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         const ins = db.instructors.find((i) => i.id === who.accountId);
         if (!ins) throw new Error('Your instructor record is missing. Ask a manager to check your account.');
         if (!input.name.trim()) throw new Error('Enter your name.');
+        if (input.name.trim().length > NAME_MAX) throw new Error(`Keep the name under ${NAME_MAX} characters.`);
+        const years = input.yearsExperience;
+        if (!Number.isInteger(years) || years < 0 || years > YEARS_MAX) throw new Error(`Years teaching has to be a number from 0 to ${YEARS_MAX}.`);
         if (!input.levelsTaught.length) throw new Error('Pick at least one level you teach.');
         if (input.preferredAges.min > input.preferredAges.max) throw new Error('The youngest age has to be at most the oldest.');
         const problem = checkAvailability(input.availability);
@@ -331,6 +386,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         displayName = ins.name;
       } else {
         if (!input.name.trim()) throw new Error('Enter your name.');
+        if (input.name.trim().length > NAME_MAX) throw new Error(`Keep the name under ${NAME_MAX} characters.`);
         const phoneProblem = checkPhone(input.phone);
         if (phoneProblem) throw new Error(phoneProblem);
         const problem = input.teaches ? checkAvailability(input.availability) : undefined;
@@ -370,10 +426,10 @@ export function createMemoryBackend(notify: () => void): DataBackend {
     async createInstructorAccount(input) {
       requireRole('manager');
       if (!input.name.trim()) throw new Error('Enter the instructor’s name.');
-      if (input.name.trim().length > 80) throw new Error('Keep the name under 80 characters.');
+      if (input.name.trim().length > NAME_MAX) throw new Error(`Keep the name under ${NAME_MAX} characters.`);
       if (input.email?.trim() && !looksLikeEmail(input.email)) throw new Error('That email doesn’t look right.');
       const years = input.yearsExperience ?? 0;
-      if (!Number.isInteger(years) || years < 0 || years > 70) throw new Error('Years teaching has to be a number from 0 to 70.');
+      if (!Number.isInteger(years) || years < 0 || years > YEARS_MAX) throw new Error('Years teaching has to be a number from 0 to 70.');
       if ((input.bio ?? '').length > 500) throw new Error('Keep the bio under 500 characters.');
       const ages = input.preferredAges ?? { min: 3, max: 17 };
       if (!(ages.min >= 3 && ages.max <= 17 && ages.min <= ages.max)) throw new Error('Enter the ages they teach, from 3 to 17.');
