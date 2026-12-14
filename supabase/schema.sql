@@ -140,6 +140,14 @@ create table public.requests (
   paid_at timestamptz,
   payment_ref text,     -- Stripe Checkout session id, or 'sample' / 'manager'
   amount_cents int check (amount_cents >= 0),
+  -- The Stripe Checkout page made for this request, so tapping Pay again
+  -- reuses it instead of opening a second one (create-checkout).
+  checkout_session_id text,
+  checkout_session_expires_at timestamptz,
+  -- A Stripe payment that arrived when the lesson was already paid (or was
+  -- cancelled). A manager refunds it in Stripe. Set by mark_request_paid.
+  refund_needed_ref text,
+  refund_needed_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   -- DENIAL RULE: a denied request always carries a reason for the family.
@@ -413,13 +421,39 @@ create policy "signed in can read instructors" on public.instructors
 create policy "signed in can read slots" on public.slots
   for select to authenticated using (public.my_role() is not null);
 
--- Families see only their own family and swimmers. Staff see everyone.
+-- Does the signed-in instructor work with this family? True when they have a
+-- request or booking with them (on any of their slots), a lesson record, an
+-- assigned swimmer, an offer that went to one of their swimmers, or the family
+-- has an open "any instructor" request the instructor could pick up.
+create or replace function public.instructor_works_with_family(p_family_id text) returns boolean
+language sql stable security definer set search_path = public as $$
+  with me as (select public.my_instructor_id() as id)
+  select (select id from me) is not null and (
+    exists (
+      select 1 from public.requests q left join public.slots s on s.id = q.slot_id
+      where q.family_id = p_family_id
+        and (q.instructor_id = (select id from me) or s.instructor_id = (select id from me)
+             or (q.status = 'pending' and q.slot_id is null and q.instructor_id is null)))
+    or exists (select 1 from public.lesson_records x
+               where x.family_id = p_family_id and x.instructor_id = (select id from me))
+    or exists (select 1 from public.swimmers w
+               where w.family_id = p_family_id and w.assigned_instructor_id = (select id from me))
+    or exists (select 1 from public.offers o join public.swimmers w on w.id = any (o.swimmer_ids)
+               where w.family_id = p_family_id and o.instructor_id = (select id from me))
+  )
+$$;
+
+-- Families see only their own family and swimmers. Managers see everyone.
+-- Instructors see the full record (phone, email, swimmer notes) only for
+-- families they work with; for everyone else they get the short directory
+-- from instructor_family_directory() / instructor_swimmer_directory().
 create policy "family or staff reads families" on public.families
   for select to authenticated
-  using (id = public.my_family_id() or public.my_role() in ('instructor', 'manager'));
+  using (id = public.my_family_id() or public.my_role() = 'manager' or public.instructor_works_with_family(id));
 create policy "family or staff reads swimmers" on public.swimmers
   for select to authenticated
-  using (family_id = public.my_family_id() or public.my_role() in ('instructor', 'manager'));
+  using (family_id = public.my_family_id() or public.my_role() = 'manager'
+         or public.instructor_works_with_family(family_id));
 
 -- Requests: a family sees its own, an instructor sees the ones for them,
 -- a manager sees all.
@@ -480,7 +514,9 @@ language sql immutable as $$
     from generate_series(
       p_start,
       case when p_type = 'recurring'
-        then coalesce((p_rec ->> 'endDate')::date + time '23:59', p_start + interval '25 weeks')
+        -- At most 52 weekly lessons (same cap as create_slot and series.ts).
+        then least(coalesce((p_rec ->> 'endDate')::date + time '23:59', p_start + interval '25 weeks'),
+                   p_start + interval '51 weeks')
         else p_start end,
       interval '7 days') as g
   ), moved as (
@@ -579,6 +615,9 @@ begin
     if (p_recurrence ->> 'endDate')::date < p_start::date then
       raise exception 'The end date is before the first lesson.' using errcode = '22023';
     end if;
+    if (p_recurrence ->> 'endDate')::date > p_start::date + 357 then
+      raise exception 'A weekly series can be at most 52 weeks long.' using errcode = '22023';
+    end if;
   end if;
   -- Every date of a new series is checked, so one taken date blocks it.
   clash := public.instructor_clash(p_instructor_id, p_start, p_length_minutes, p_booking_type, p_recurrence);
@@ -624,6 +663,8 @@ declare
   q public.requests;
   instructor text := p_instructor_id;
   lesson text := coalesce(p_lesson_type, 'private');
+  kind text := p_booking_type;
+  minutes int := p_length_minutes;
   clash timestamp;
 begin
   if r = 'family' and p_family_id is distinct from public.my_family_id() then
@@ -657,8 +698,11 @@ begin
       raise exception 'This swimmer already has a lesson then (%).', public.day_text(clash) using errcode = '23P01';
     end if;
 
+    -- The slot decides what is booked, never what the app sent.
     instructor := s.instructor_id;
     lesson := s.lesson_type;
+    kind := s.booking_type;
+    minutes := s.length_minutes;
   else
     -- "Any instructor" request: block an identical open one from a double tap.
     select * into existing from public.requests
@@ -671,7 +715,7 @@ begin
 
   insert into public.requests (family_id, swimmer_id, slot_id, instructor_id, path, booking_type,
     length_minutes, lesson_type, preferred_times)
-  values (p_family_id, p_swimmer_id, p_slot_id, instructor, p_path, p_booking_type, p_length_minutes,
+  values (p_family_id, p_swimmer_id, p_slot_id, instructor, p_path, kind, minutes,
     lesson, nullif(trim(coalesce(p_preferred_times, '')), ''))
   returning * into q;
   perform public.refresh_slot_status(q.slot_id);
@@ -738,6 +782,16 @@ begin
   -- A manager can still mark a lesson paid by hand (cash or check).
   if r = 'family' and (select payments_mode from public.app_settings) <> 'sample' then
     raise exception 'Please pay online with the Pay button to book this lesson.' using errcode = '42501';
+  end if;
+  -- Sample checkout books a lesson with no money. It only works for the
+  -- fictional sample families (membership numbers starting TEST-), so a real
+  -- member who signs up while payments_mode is still 'sample' can't get free
+  -- lessons. See docs/before-launch.md.
+  if r = 'family' and not exists (
+    select 1 from public.families f where f.id = q.family_id and upper(f.member_id) like 'TEST-%'
+  ) then
+    raise exception 'Online payment isn''t set up yet. Charge the lesson to your member account, or ask the front desk.'
+      using errcode = '42501';
   end if;
   update public.requests
     set status = 'confirmed', paid_at = now(), updated_at = now(),
@@ -955,7 +1009,8 @@ begin
       guardian_name = shown,
       email = p.email,
       phone = trim(coalesce(p_setup ->> 'phone', '')),
-      member_id = coalesce(nullif(trim(coalesce(p_setup ->> 'memberId', '')), ''), member_id),
+      -- member_id is NOT taken from the setup form: it is the membership
+      -- number the account signed up with, and billing depends on it.
       preferred_times = public.clean_availability(p_setup -> 'preferredTimes')
     where id = p.family_id;
     for sw in select value from jsonb_array_elements(p_setup -> 'swimmers') loop
@@ -1034,25 +1089,44 @@ $$;
 
 -- Stripe told us the family paid (called by the stripe-webhook Edge Function
 -- with the service role key; the app can't call it). Safe to call twice.
+-- Returns {request, refundNeeded}. refundNeeded is true when this payment
+-- can't book the lesson: it was already paid another way (a second Checkout
+-- page, member account, front desk) or it was cancelled or denied meanwhile.
+-- The payment is then flagged on the request and managers are told to refund
+-- it in Stripe; the webhook logs it too.
 create or replace function public.mark_request_paid(
   p_request_id text, p_payment_ref text, p_amount_cents int
 ) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare q public.requests;
+declare q public.requests; why text;
 begin
   select * into q from public.requests where id = p_request_id for update;
   if not found then raise exception 'Request % not found', p_request_id using errcode = 'P0002'; end if;
-  if q.status = 'confirmed' then return public.request_json(q); end if; -- webhook retry
-  if q.status <> 'approved' then
-    raise exception 'Request % is %, so it was not booked. Refund it in Stripe.', p_request_id, q.status
-      using errcode = '22023';
+  if q.status = 'confirmed' and q.payment_ref is not distinct from p_payment_ref then
+    return jsonb_build_object('request', public.request_json(q), 'refundNeeded', false); -- webhook retry
+  end if;
+  if q.status = 'confirmed' then
+    why := 'it was already paid (' || coalesce(q.payment_ref, 'unknown') || ')';
+  elsif q.status <> 'approved' then
+    why := 'it is ' || q.status;
+  end if;
+  if why is not null then
+    update public.requests set refund_needed_ref = p_payment_ref, refund_needed_at = now(), updated_at = now()
+      where id = p_request_id returning * into q;
+    if to_regprocedure('public.push_notification(text, text, text, text)') is not null then
+      perform public.push_notification('managers', 'Refund needed',
+        'A card payment (' || p_payment_ref || ', $' || to_char(coalesce(p_amount_cents, 0) / 100.0, 'FM999990.00')
+          || ') came in for request ' || p_request_id || ', but ' || why
+          || '. Refund it in the Stripe dashboard.', 'payment');
+    end if;
+    return jsonb_build_object('request', public.request_json(q), 'refundNeeded', true, 'reason', why);
   end if;
   update public.requests
     set status = 'confirmed', paid_at = now(), updated_at = now(),
         payment_ref = p_payment_ref, amount_cents = p_amount_cents
     where id = p_request_id returning * into q;
   perform public.refresh_slot_status(q.slot_id);
-  return public.request_json(q);
+  return jsonb_build_object('request', public.request_json(q), 'refundNeeded', false);
 end $$;
 
 -- Instructor (for their own lesson) or manager fills in the after-lesson
@@ -1077,6 +1151,20 @@ begin
     raise exception 'Only booked lessons get a lesson record (this one is %).', q.status using errcode = '22023';
   end if;
   select * into s from public.slots where id = q.slot_id;
+  if not found then
+    raise exception 'This lesson has no time on the calendar yet.' using errcode = '22023';
+  end if;
+  -- The date must be a real lesson of this booking (moved and skipped weeks
+  -- applied), and not one that hasn't happened yet (Pacific time).
+  if not exists (
+    select 1 from public.occurrences_of(s.start_at, s.length_minutes, s.booking_type, s.recurrence) o
+    where o.start_at = p_lesson_at
+  ) then
+    raise exception 'That isn''t one of this lesson''s dates.' using errcode = '22023';
+  end if;
+  if p_lesson_at::date > (now() at time zone 'America/Los_Angeles')::date then
+    raise exception 'You can fill in the record on the day of the lesson or after.' using errcode = '22023';
+  end if;
 
   select * into x from public.lesson_records where request_id = p_request_id and lesson_at = p_lesson_at for update;
   if found and x.signed_at is not null then
@@ -1493,10 +1581,44 @@ begin
   return public.voucher_json(v);
 end $$;
 
--- Functions are callable only when signed in. Each one checks the role itself.
-revoke execute on all functions in schema public from public, anon;
+-- Staff directory for instructors: every family and swimmer, without contact
+-- details, membership numbers or swimmer notes. Used for "Families" matching
+-- and search. Full records come from the tables (see the policies above).
+create or replace function public.instructor_family_directory()
+returns table (id text, guardian_name text, photo_url text, preferred_instructor_gender text,
+               preferred_times jsonb, swimmer_ids text[])
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform public.require_role('instructor', 'manager');
+  return query
+    select f.id, f.guardian_name, f.photo_url, f.preferred_instructor_gender, f.preferred_times,
+           coalesce((select array_agg(w.id order by w.name) from public.swimmers w where w.family_id = f.id), '{}')
+    from public.families f order by f.guardian_name;
+end $$;
+
+create or replace function public.instructor_swimmer_directory()
+returns table (id text, family_id text, name text, pronouns text, photo_url text, age int,
+               parent_estimated_level text, assessed_level text, experience text, goals text,
+               assigned_instructor_id text, on_waitlist boolean)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform public.require_role('instructor', 'manager');
+  return query
+    select w.id, w.family_id, w.name, w.pronouns, w.photo_url, w.age, w.parent_estimated_level,
+           w.assessed_level, w.experience, w.goals, w.assigned_instructor_id, w.on_waitlist
+    from public.swimmers w order by w.name;
+end $$;
+
+-- Functions are callable only when signed in, and only the ones the app calls
+-- (plus the who-am-I helpers the read rules use). Each one checks the role
+-- itself. Supabase grants every new function to anon and authenticated by
+-- default, so take that away first. team-features.sql repeats this for the
+-- whole schema at its end.
+revoke execute on all functions in schema public from public, anon, authenticated;
 grant execute on function
   public.my_role(), public.my_family_id(), public.my_instructor_id(), public.whoami(),
+  public.instructor_works_with_family(text),
+  public.instructor_family_directory(), public.instructor_swimmer_directory(),
   public.create_slot(text, timestamp, int, text, jsonb, text, text),
   public.cancel_slot(text),
   public.create_request(text, text, text, text, text, text, int, text, text),
@@ -1520,8 +1642,9 @@ to authenticated;
 -- Only the send-email-code Edge Function (service role) makes codes.
 grant execute on function public.issue_email_code(uuid, text) to service_role;
 -- Only the Stripe webhook (service role) marks a lesson paid.
-revoke execute on function public.mark_request_paid(text, text, int) from authenticated;
 grant execute on function public.mark_request_paid(text, text, int) to service_role;
+-- create-checkout (service role) counts the lessons in a weekly series.
+grant execute on function public.occurrences_of(timestamp, int, text, jsonb) to service_role;
 
 -- ---- 5. Realtime ------------------------------------------------------------
 -- Phones subscribe to these tables, so a change on one phone shows up on the

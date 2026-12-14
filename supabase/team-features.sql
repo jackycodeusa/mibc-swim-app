@@ -19,6 +19,8 @@
 --   5. Praise and feedback for instructors, manager-only notes about
 --      families, staff-only notes about swimmers.
 --   6. A secret link for the live Excel file (live-excel Edge Function).
+--   7. Who can read what, and which functions the app may call (at the end,
+--      for BOTH files: always run this file after schema.sql).
 -- =============================================================================
 
 -- ---- 0. Who-am-I: the signed-in account's id (fam-1, ins-1, mgr-03) --------------
@@ -53,10 +55,36 @@ exception when duplicate_object then null; end $$;
 
 -- Families can charge lessons to their member account (on by default).
 alter table public.app_settings add column if not exists member_billing boolean not null default true;
--- Secret for the live Excel link. Change it to stop old links working:
---   update public.app_settings set records_link_token = replace(gen_random_uuid()::text, '-', '');
-alter table public.app_settings add column if not exists records_link_token text not null
-  default replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '');
+
+-- Server-only secrets (one row). Nobody can read this table from the app:
+-- Row Level Security is on with no policies, and anon/authenticated have no
+-- grants. Only security-definer functions and the service role read it.
+--   records_link_token: the secret in the live Excel link. To turn every old
+--   link off (do this once now if your project ran an older version of this
+--   file, where the token was readable by every signed-in account):
+--     update public.app_secrets set records_link_token =
+--       replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '');
+create table if not exists public.app_secrets (
+  id boolean primary key default true check (id),
+  records_link_token text not null
+    default replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '')
+);
+alter table public.app_secrets enable row level security;
+revoke all on public.app_secrets from public, anon, authenticated;
+-- Move the token out of app_settings (older versions kept it there, where
+-- every signed-in account could read it), keeping the same value so links
+-- already in Excel keep working until the club rotates it.
+do $$ begin
+  if exists (select 1 from information_schema.columns
+             where table_schema = 'public' and table_name = 'app_settings' and column_name = 'records_link_token') then
+    execute $q$
+      insert into public.app_secrets (id, records_link_token)
+      select true, records_link_token from public.app_settings where records_link_token is not null limit 1
+      on conflict (id) do nothing $q$;
+    alter table public.app_settings drop column records_link_token;
+  end if;
+end $$;
+insert into public.app_secrets default values on conflict (id) do nothing;
 
 -- One row per lesson charged to a member account (a weekly series has one row
 -- per lesson date, on the statement for the month it happens). The club's
@@ -115,9 +143,17 @@ begin
   if not found or q.family_id is distinct from public.my_family_id() then
     raise exception 'You can only book your own requests.' using errcode = '42501';
   end if;
-  if q.status = 'confirmed' then return public.request_json(q); end if; -- duplicate tap
+  if q.status = 'confirmed' then
+    if q.payment_method = 'member-account' then return public.request_json(q); end if; -- duplicate tap
+    raise exception 'This lesson is already paid and booked.' using errcode = '22023';
+  end if;
   if q.status <> 'approved' then
     raise exception 'Booking opens after a manager approves the request (this one is %).', q.status using errcode = '22023';
+  end if;
+  -- A card payment page is open for this lesson: don't let it be paid twice.
+  if q.checkout_session_id is not null and q.checkout_session_expires_at > now() then
+    raise exception 'A card payment for this lesson is still open. Finish it, or try again in about 30 minutes.'
+      using errcode = '22023';
   end if;
   if not coalesce((select member_billing from public.app_settings), true) then
     raise exception 'Charging lessons to member accounts is turned off. Please pay by card.' using errcode = '22023';
@@ -153,14 +189,17 @@ begin
   return public.request_json(q);
 end $$;
 
--- Manager: the month's charges went out with the club statement.
-create or replace function public.mark_charges_billed(p_month text) returns int
+-- Manager: these charges (the ones on screen for the month) went out with
+-- the club statement. Takes the charge ids, so a charge added after the
+-- manager downloaded the month is never marked billed by mistake.
+drop function if exists public.mark_charges_billed(text);
+create or replace function public.mark_charges_billed(p_month text, p_charge_ids text[]) returns int
 language plpgsql security definer set search_path = public as $$
 declare n int;
 begin
   perform public.require_role('manager');
   update public.member_charges set status = 'billed', billed_at = now()
-    where billing_month = p_month and status = 'pending';
+    where billing_month = p_month and status = 'pending' and id = any (coalesce(p_charge_ids, '{}'));
   get diagnostics n = row_count;
   return n;
 end $$;
@@ -281,7 +320,11 @@ begin
   if length(coalesce(p_password, '')) < 8 then
     raise exception 'The password needs at least 8 characters.' using errcode = '22023';
   end if;
-  select * into fam from public.families where upper(member_id) = v_id;
+  -- Attach to an existing family record only if no login uses it yet.
+  select * into fam from public.families f where upper(f.member_id) = v_id;
+  if found and exists (select 1 from public.profiles p where p.family_id = fam.id) then
+    raise exception 'An account already uses that membership number. Sign in with it instead.' using errcode = '23505';
+  end if;
   if not found then
     insert into public.families (member_id, guardian_name, email)
     values (m.member_id, concat_ws(' ', m.first_name, m.last_name), coalesce(m.email, ''))
@@ -600,7 +643,7 @@ create or replace function public.get_records_link_token() returns text
 language plpgsql stable security definer set search_path = public as $$
 begin
   perform public.require_role('manager');
-  return (select records_link_token from public.app_settings);
+  return (select records_link_token from public.app_secrets);
 end $$;
 
 -- ---- 7. Who can read what (Row Level Security) ---------------------------------------------
@@ -640,23 +683,63 @@ create policy "notes by role" on public.notes
           or (kind in ('praise', 'feedback') and instructor_id = public.my_instructor_id())))
   );
 
--- Functions: signed-in only, except sign-up (anyone, before signing in).
-revoke execute on function
-  public.my_account_id(), public.charge_to_member_account(text), public.mark_charges_billed(text),
-  public.get_club_members(), public.save_club_members(jsonb, boolean), public.set_club_member_status(text, text),
-  public.register_family(text, text, text), public.post_trade(text, text, text), public.claim_trade(text, text),
-  public.decide_trade(text, boolean, text), public.withdraw_trade(text), public.sos_trade(text), public.mark_notifications_read(),
-  public.add_note(text, text, text, text, text), public.get_records_link_token(),
-  public.push_notification(text, text, text, text), public.trade_clash(text, text, text[]), public.club_member_json(public.club_members)
-from public, anon;
+-- ---- Function permissions (for schema.sql AND this file) ----------------------
+-- Supabase lets anon and authenticated run every new function by default.
+-- Take that away for the whole schema, then allow only the functions the app
+-- calls with supabase.rpc() (src/data/backends/supabase.ts) and the who-am-I
+-- helpers the read rules above use. Internal helpers (push_notification,
+-- instructor_clash, swimmer_clash, occurrences_of, first_clash, make_login,
+-- club_member_json, ...) and server-only functions (issue_email_code,
+-- mark_request_paid: service role only) are NOT granted. Each granted
+-- function still checks the caller's role itself.
+-- When you add a function the app calls, add it here too.
+revoke execute on all functions in schema public from public, anon, authenticated;
 grant execute on function
-  public.my_account_id(), public.charge_to_member_account(text), public.mark_charges_billed(text),
+  -- helpers used by Row Level Security policies
+  public.my_role(), public.my_family_id(), public.my_instructor_id(), public.my_account_id(),
+  public.instructor_works_with_family(text),
+  -- called by the app (schema.sql)
+  public.whoami(),
+  public.create_slot(text, timestamp, int, text, jsonb, text, text),
+  public.cancel_slot(text),
+  public.create_request(text, text, text, text, text, text, int, text, text),
+  public.approve_request(text), public.deny_request(text, text), public.confirm_request(text),
+  public.update_swimmer(text, jsonb),
+  public.save_lesson_record(text, timestamp, text, text, text[], text),
+  public.sign_lesson_record(text, text, text),
+  public.dispute_lesson_record(text, text),
+  public.turn_in_voucher(), public.approve_voucher(text),
+  public.create_instructor_account(text, text, text, int, text, text[], int, int, text),
+  public.instructor_sign_lesson_record(text, text, text),
+  public.move_occurrence(text, text, timestamp),
+  public.pick_up_request(text, text),
+  public.send_offer(text, text[], text[], text[], text),
+  public.release_offer_fallback(text), public.answer_offer(text, text, text),
+  public.withdraw_offer(text),
+  public.set_my_photo(text),
+  public.complete_setup(jsonb),
+  public.verify_email_code(text, text),
+  public.instructor_family_directory(), public.instructor_swimmer_directory(),
+  -- called by the app (this file)
+  public.charge_to_member_account(text), public.mark_charges_billed(text, text[]),
   public.get_club_members(), public.save_club_members(jsonb, boolean), public.set_club_member_status(text, text),
   public.post_trade(text, text, text), public.claim_trade(text, text),
-  public.decide_trade(text, boolean, text), public.withdraw_trade(text), public.sos_trade(text), public.mark_notifications_read(),
+  public.decide_trade(text, boolean, text), public.withdraw_trade(text), public.sos_trade(text),
+  public.mark_notifications_read(),
   public.add_note(text, text, text, text, text), public.get_records_link_token()
 to authenticated;
+-- Sign-up happens before signing in.
 grant execute on function public.register_family(text, text, text) to anon, authenticated;
+-- Server only (Edge Functions with the service role key).
+grant execute on function public.issue_email_code(uuid, text), public.mark_request_paid(text, text, int),
+  public.occurrences_of(timestamp, int, text, jsonb) to service_role;
+-- Reset sample data (supabase/sample-data.sql), when it has been loaded.
+-- It checks inside that the caller is a manager.
+do $$ begin
+  if to_regprocedure('public.reset_sample_data()') is not null then
+    grant execute on function public.reset_sample_data() to authenticated;
+  end if;
+end $$;
 
 -- ---- 8. Realtime --------------------------------------------------------------------
 

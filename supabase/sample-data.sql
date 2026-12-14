@@ -7,32 +7,47 @@
 -- can reload the sample data any time from the app (Reset sample data).
 -- =============================================================================
 
--- Put every booking table back to the sample data. Manager only.
--- Instructors a manager added (with a login) are kept.
+-- Put the SAMPLE bookings back to how they started. Manager only.
+-- Only touches the fictional sample people and what belongs to them (the
+-- ids below come from src/data/sample-data.ts): sample families, swimmers,
+-- instructors, slots and requests, and their charges, notes, trades,
+-- offers and notifications. Families who signed up with a real membership
+-- number, instructors a manager added, and everything of theirs are kept.
+-- (A real family's request on a sample instructor's slot is removed with
+-- that slot: sample instructors are fictional.)
 create or replace function public.reset_sample_data() returns void
 language plpgsql security definer set search_path = public as $$
 begin
-  if auth.uid() is not null and public.my_role() is distinct from 'manager' then
+  -- From the app: managers only. The SQL Editor (no sign-in) may run it too.
+  if public.my_role() is distinct from 'manager'
+     and (auth.uid() is not null or coalesce(auth.role(), '') in ('anon', 'authenticated')) then
     raise exception 'Only a manager can reset the sample data.' using errcode = '42501';
   end if;
   -- Team features (supabase/team-features.sql), when that file has been run.
   -- The club member list is kept: it's the club's, not sample bookings.
   if to_regclass('public.shift_trades') is not null then
-    delete from public.shift_trades where true;
-    delete from public.notifications where true;
-    delete from public.notes where true;
-    delete from public.member_charges where true;
+    delete from public.shift_trades
+      where slot_id in ('slot-1', 'slot-2', 'slot-3', 'slot-4', 'slot-5', 'slot-6', 'slot-7', 'slot-8', 'slot-9', 'slot-10', 'slot-11', 'slot-12', 'slot-13', 'slot-14', 'slot-15', 'slot-16', 'slot-17', 'slot-18', 'slot-19', 'slot-20', 'slot-21', 'slot-22', 'slot-23', 'slot-24', 'slot-25', 'slot-26', 'slot-27', 'slot-28') or from_instructor_id in ('ins-1', 'ins-2', 'ins-3', 'ins-4', 'ins-5', 'ins-6', 'ins-7', 'ins-8')
+         or taken_by_instructor_id in ('ins-1', 'ins-2', 'ins-3', 'ins-4', 'ins-5', 'ins-6', 'ins-7', 'ins-8')
+         or slot_id in (select id from public.slots where instructor_id in ('ins-1', 'ins-2', 'ins-3', 'ins-4', 'ins-5', 'ins-6', 'ins-7', 'ins-8'));
+    delete from public.notifications where account_id in ('fam-1', 'fam-2', 'fam-3', 'fam-4', 'ins-1', 'ins-2', 'ins-3', 'ins-4', 'ins-5', 'ins-6', 'ins-7', 'ins-8', 'mgr-03', 'mgr-11');
+    delete from public.notes
+      where family_id in ('fam-1', 'fam-2', 'fam-3', 'fam-4') or swimmer_id in ('sw-1', 'sw-2', 'sw-3', 'sw-4')
+         or instructor_id in ('ins-1', 'ins-2', 'ins-3', 'ins-4', 'ins-5', 'ins-6', 'ins-7', 'ins-8');
+    delete from public.member_charges
+      where family_id in ('fam-1', 'fam-2', 'fam-3', 'fam-4') or request_id in ('req-1', 'req-2', 'req-3')
+         or request_id in (select q.id from public.requests q join public.slots s on s.id = q.slot_id
+                           where s.instructor_id in ('ins-1', 'ins-2', 'ins-3', 'ins-4', 'ins-5', 'ins-6', 'ins-7', 'ins-8'));
   end if;
-  delete from public.offers where true;
-  delete from public.requests where true;
-  delete from public.slots where true;
-  delete from public.swimmers where true;
-  -- Families who signed up with a membership number keep their account (but not their bookings).
-  delete from public.families
-    where id not in (select family_id from public.profiles where family_id is not null)
-       or id in ('fam-1', 'fam-2', 'fam-3', 'fam-4');
-  delete from public.instructors
-    where id not in (select instructor_id from public.profiles where instructor_id is not null);
+  delete from public.offers
+    where instructor_id in ('ins-1', 'ins-2', 'ins-3', 'ins-4', 'ins-5', 'ins-6', 'ins-7', 'ins-8') or swimmer_ids && array['sw-1', 'sw-2', 'sw-3', 'sw-4']::text[];
+  delete from public.requests
+    where id in ('req-1', 'req-2', 'req-3') or family_id in ('fam-1', 'fam-2', 'fam-3', 'fam-4') or swimmer_id in ('sw-1', 'sw-2', 'sw-3', 'sw-4')
+       or slot_id in (select id from public.slots where id in ('slot-1', 'slot-2', 'slot-3', 'slot-4', 'slot-5', 'slot-6', 'slot-7', 'slot-8', 'slot-9', 'slot-10', 'slot-11', 'slot-12', 'slot-13', 'slot-14', 'slot-15', 'slot-16', 'slot-17', 'slot-18', 'slot-19', 'slot-20', 'slot-21', 'slot-22', 'slot-23', 'slot-24', 'slot-25', 'slot-26', 'slot-27', 'slot-28') or instructor_id in ('ins-1', 'ins-2', 'ins-3', 'ins-4', 'ins-5', 'ins-6', 'ins-7', 'ins-8'));
+  delete from public.vouchers where instructor_id in ('ins-1', 'ins-2', 'ins-3', 'ins-4', 'ins-5', 'ins-6', 'ins-7', 'ins-8');
+  delete from public.slots where id in ('slot-1', 'slot-2', 'slot-3', 'slot-4', 'slot-5', 'slot-6', 'slot-7', 'slot-8', 'slot-9', 'slot-10', 'slot-11', 'slot-12', 'slot-13', 'slot-14', 'slot-15', 'slot-16', 'slot-17', 'slot-18', 'slot-19', 'slot-20', 'slot-21', 'slot-22', 'slot-23', 'slot-24', 'slot-25', 'slot-26', 'slot-27', 'slot-28') or instructor_id in ('ins-1', 'ins-2', 'ins-3', 'ins-4', 'ins-5', 'ins-6', 'ins-7', 'ins-8');
+  delete from public.swimmers where id in ('sw-1', 'sw-2', 'sw-3', 'sw-4') or family_id in ('fam-1', 'fam-2', 'fam-3', 'fam-4');
+  delete from public.families where id in ('fam-1', 'fam-2', 'fam-3', 'fam-4');
 
   insert into public.instructors (id, name, photo_url, gender, age, years_experience, bio, preferred_age_min, preferred_age_max, levels_taught, active, tier, title, availability) values
     ('ins-1', 'Coach Rowan Tide', null, 'female', 24, 5, 'Loves teaching first-time swimmers to float and kick with confidence.', 4, 9, array['beginner', 'intermediate']::text[], true, 'junior', null, '[{"weekday":"tue","from":"15:30","to":"18:30"},{"weekday":"wed","from":"15:30","to":"18:30"},{"weekday":"sat","from":"09:00","to":"12:00"}]'::jsonb),
@@ -95,9 +110,6 @@ begin
   -- Profile pictures belong to the account, so a reset keeps them.
   update public.instructors i set photo_url = p.photo_url from public.account_photos p where p.account_id = i.id;
   update public.families f set photo_url = p.photo_url from public.account_photos p where p.account_id = f.id;
-  -- Families who signed up lost their swimmers in the reset, so they add them again.
-  update public.profiles set needs_setup = true
-    where role = 'family' and family_id not in ('fam-1', 'fam-2', 'fam-3', 'fam-4');
   -- The brand-new test accounts go back to needing first-time setup.
   update public.profiles set needs_setup = true, email = null, email_verified_at = null,
     display_name = case member_id when '09' then 'New Family' when '10' then 'New Instructor' when '11' then 'New Manager' else display_name end
@@ -105,7 +117,7 @@ begin
   delete from public.manager_profiles
     where account_id in ('mgr-11');
 end $$;
-revoke execute on function public.reset_sample_data() from public, anon;
+revoke execute on function public.reset_sample_data() from public, anon, authenticated;
 grant execute on function public.reset_sample_data() to authenticated;
 
 -- Test sign-ins (member ID + password swim-test-2027).
