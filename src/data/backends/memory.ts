@@ -802,6 +802,10 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       if (slot.bookingType !== r.bookingType) {
         throw new Error(r.bookingType === 'recurring' ? 'This family wants a weekly time.' : 'This family wants a one-time lesson.');
       }
+      const wanted = r.lessonType ?? 'private';
+      if ((slot.lessonType ?? 'private') !== wanted) {
+        throw new Error(wanted === 'semi-private' ? 'This family wants a semi-private lesson.' : 'This family wants a private lesson.');
+      }
       const instructor = db.instructors.find((i) => i.id === who.accountId);
       const swimmer = db.swimmers.find((s) => s.id === r.swimmerId);
       if (instructor && swimmer && !isEligible(instructor, swimmer)) {
