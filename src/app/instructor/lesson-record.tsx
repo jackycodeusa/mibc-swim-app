@@ -318,7 +318,7 @@ function RecordForDate({
 
       <Button title={busy ? 'Saving…' : 'Save and get signature'} disabled={busy} onPress={save} />
       {error && (
-        <ThemedText type="small" style={{ color: theme.danger }}>
+        <ThemedText role="alert" type="small" style={{ color: theme.danger }}>
           {error}
         </ThemedText>
       )}

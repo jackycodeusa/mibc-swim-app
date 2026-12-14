@@ -29,6 +29,8 @@ These came out of a security review. Do them once, in this order.
 - [ ] **Google Calendar and Sheet.** Add `GOOGLE_SERVICE_ACCOUNT_JSON`, `GOOGLE_CALENDAR_ID` and `GOOGLE_SHEET_ID` if the demo shows them. See [payments-and-google.md](payments-and-google.md), step 4.
 
 - [ ] **Team features in Supabase.** Run `supabase/team-features.sql` (adds tables, wipes nothing), then `supabase/sample-data.sql`, then `npx supabase functions deploy live-excel --no-verify-jwt` and redeploy `google-sync`. See [team-features.md](team-features.md).
+- [ ] **Club contact, privacy and terms.** Replace the placeholder `CLUB_CONTACT_EMAIL` (`swim@yourclub.org`) in `src/constants/club.ts`, and have the club review the draft `/privacy` and `/terms` pages (`src/app/privacy.tsx`, `src/app/terms.tsx`), including the refund policy marked "to be confirmed by the club".
+- [ ] **Web security headers.** Add the full Content-Security-Policy for the production domain. See [web-hosting.md](web-hosting.md).
 - [ ] **Real member list.** Paste the club's member numbers and last names into the manager *Members* tab, so families can sign up.
 
 ## For the demo

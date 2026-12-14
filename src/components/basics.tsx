@@ -13,7 +13,7 @@ import { useTheme } from '@/hooks/use-theme';
 /** Scrollable page with consistent padding. `wide` gives calendars more room on a computer; `narrow` suits a sign-in form. */
 export function Screen({ children, wide, narrow }: { children: ReactNode; wide?: boolean; narrow?: boolean }) {
   return (
-    <ThemedView type="page" style={styles.fill}>
+    <ThemedView type="page" role="main" style={styles.fill}>
       <ScrollView
         contentContainerStyle={[styles.content, wide && styles.contentWide, narrow && styles.contentNarrow]}
         contentInsetAdjustmentBehavior="automatic">
@@ -27,7 +27,9 @@ export function Section({ title, hint, children }: { title: string; hint?: strin
   return (
     <View style={styles.section}>
       <View style={styles.sectionHead}>
-        <ThemedText style={styles.sectionTitle}>{title}</ThemedText>
+        <ThemedText role="heading" aria-level={2} style={styles.sectionTitle}>
+          {title}
+        </ThemedText>
         {hint && hint.length <= 90 && (
           <ThemedText type="small" themeColor="textSecondary">
             {hint}
@@ -52,11 +54,14 @@ export function Button({
   onPress,
   variant = 'primary',
   disabled,
+  accessibilityLabel,
 }: {
   title: string;
   onPress: () => void;
   variant?: 'primary' | 'secondary' | 'danger';
   disabled?: boolean;
+  /** A fuller name for screen readers when several buttons share a title. Start it with the title. */
+  accessibilityLabel?: string;
 }) {
   const theme = useTheme();
   const secondary = variant === 'secondary';
@@ -64,6 +69,7 @@ export function Button({
   return (
     <PressScale
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       onPress={onPress}
       disabled={disabled}
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
@@ -89,7 +95,9 @@ export function Button({
 export function PageHeader({ title, subtitle }: { title: string; subtitle?: string }) {
   return (
     <View style={styles.header}>
-      <ThemedText style={styles.headerTitle}>{title}</ThemedText>
+      <ThemedText role="heading" aria-level={1} style={styles.headerTitle}>
+        {title}
+      </ThemedText>
       {subtitle && <ThemedText themeColor="textSecondary">{subtitle}</ThemedText>}
     </View>
   );
@@ -177,6 +185,7 @@ export function Tabs<T extends string>({
             <PressScale
               accessibilityRole="tab"
               accessibilityState={{ selected }}
+              aria-selected={selected}
               onPress={() => onChange(t.value)}
               style={styles.tab}>
               <ThemedText
@@ -263,6 +272,7 @@ export function Disclosure({ title, children }: { title: string; children: React
       <PressScale
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
+        aria-expanded={open}
         onPress={() => setOpen(!open)}
         style={styles.disclosure}>
         <Chevron open={open} color={theme.textSecondary} />

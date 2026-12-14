@@ -8,6 +8,7 @@ import { Spacing } from '@/constants/theme';
 import { chargeToMemberAccount, getFamily, getInstructors, getRequests, getSettings, getSlots, getSwimmers } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { useSession } from '@/features/auth/session';
+import { LegalFooter } from '@/features/legal/legal-page';
 import { formatLongDate, formatTimeRange } from '@/features/calendar/dates';
 import { openCheckout, type CheckoutOutcome } from '@/features/payments/open-checkout';
 import { dollars, LESSON_TYPE_LABEL, lessonPrice } from '@/features/payments/price';
@@ -186,7 +187,7 @@ export default function Checkout() {
             </ThemedText>
           )}
           {error && (
-            <ThemedText type="small" style={{ color: theme.danger }}>
+            <ThemedText role="alert" aria-live="assertive" type="small" style={{ color: theme.danger }}>
               {error}
             </ThemedText>
           )}
@@ -202,6 +203,7 @@ export default function Checkout() {
           )}
         </>
       )}
+      <LegalFooter />
     </Screen>
   );
 }

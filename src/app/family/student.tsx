@@ -139,7 +139,7 @@ function StudentForm({ swimmer }: { swimmer: Swimmer }) {
         {...props}
       />
       {errors[key] && (
-        <ThemedText type="small" style={styles.error}>
+        <ThemedText role="alert" type="small" style={styles.error}>
           {errors[key]}
         </ThemedText>
       )}
@@ -157,6 +157,7 @@ function StudentForm({ swimmer }: { swimmer: Swimmer }) {
           accessibilityRole="button"
           accessibilityLabel="Pronouns"
           accessibilityState={{ expanded: pronounsOpen }}
+          aria-expanded={pronounsOpen}
           onPress={() => setPronounsOpen(!pronounsOpen)}
           style={[inputStyle, styles.dropdown]}>
           <ThemedText themeColor={form.pronounChoice ? 'text' : 'textSecondary'}>
@@ -173,6 +174,7 @@ function StudentForm({ swimmer }: { swimmer: Swimmer }) {
                   key={option}
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
+                  aria-pressed={selected}
                   scaleTo={0.99}
                   onPress={() => choosePronouns(option)}
                   style={({ pressed }) => [

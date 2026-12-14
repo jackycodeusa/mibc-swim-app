@@ -1,13 +1,16 @@
 import { StatusBar } from 'expo-status-bar';
-import { DefaultTheme, router, Stack, ThemeProvider, type Theme } from 'expo-router';
+import { DefaultTheme, router, Stack, ThemeProvider, type Href, type Theme } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { useColorScheme } from 'react-native';
 
 import { AuthBubble } from '@/components/auth-bubble';
+import { DocumentTitle } from '@/components/document-title';
+import { NetworkNotice } from '@/components/network-notice';
 import { useStackOptions } from '@/components/stack-options';
 import { Colors, font } from '@/constants/theme';
 import { LoadingScreen } from '@/components/loading-screen';
 import { startRestore, useRestoring, useSession } from '@/features/auth/session';
+import { initialAddress, landingFor } from '@/features/navigation/landing';
 
 function navTheme(scheme: 'light' | 'dark'): Theme {
   const base = DefaultTheme;
@@ -39,14 +42,16 @@ export default function RootLayout() {
   const restoring = useRestoring();
   const role = session?.needsSetup ? undefined : session?.role;
 
-  // Remember me: sign back in from this device's saved sign-in, then open
-  // the right first screen (setup for a brand-new account, otherwise home).
+  // Remember me: sign back in from this device's saved sign-in. A reload or
+  // deep link to a page their role may see stays there (e.g.
+  // /family?section=book); anything else opens setup or their home.
   const opened = useRef(false);
+  const address = useRef(initialAddress());
   useEffect(() => startRestore(), []);
   useEffect(() => {
     if (restoring || opened.current) return;
     opened.current = true;
-    if (session) setTimeout(() => router.replace(session.needsSetup ? '/setup' : `/${session.role}`), 0);
+    if (session) setTimeout(() => router.replace(landingFor(address.current, session) as Href), 0);
   }, [restoring, session]);
   const stackOptions = useStackOptions();
   return (
@@ -74,7 +79,13 @@ export default function RootLayout() {
             options={{ title: session?.needsSetup ? 'Welcome' : 'Your profile', headerBackVisible: !session?.needsSetup }}
           />
         </Stack.Protected>
+        {/* Open to everyone, signed in or out. */}
+        <Stack.Screen name="privacy" options={{ title: 'Privacy Policy' }} />
+        <Stack.Screen name="terms" options={{ title: 'Terms of Use' }} />
+        <Stack.Screen name="+not-found" options={{ title: 'Page not found' }} />
       </Stack>
+      <DocumentTitle />
+      <NetworkNotice />
       <AuthBubble />
       {restoring && <LoadingScreen />}
     </ThemeProvider>

@@ -1,11 +1,12 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Linking, Modal, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
+import { contactMailto } from '@/constants/club';
 import { FloatingShadow, Radius, Spacing, Tint, TintText } from '@/constants/theme';
 import { signOut, useSession } from '@/features/auth/session';
 import { pickAndSaveProfilePhoto, removeProfilePhoto, useProfilePhotos } from '@/features/profile/photo';
@@ -21,7 +22,7 @@ export function initialsOf(name?: string) {
     .replace(/^Coach\s+/i, '')
     .split(/\s+/)
     .filter(Boolean)
-    .map((w) => w[0])
+    .map((w) => Array.from(w)[0] ?? '')
     .join('')
     .slice(0, 2)
     .toUpperCase();
@@ -99,8 +100,12 @@ export function ProfileMenu() {
       </PressScale>
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <Pressable style={styles.backdrop} accessibilityLabel="Close menu" onPress={() => setOpen(false)}>
+        <View style={styles.backdrop}>
+          {/* Clicking outside closes; Escape does the same from the keyboard. */}
+          <Pressable style={StyleSheet.absoluteFill} aria-hidden focusable={false} onPress={() => setOpen(false)} />
           <Animated.View
+            role="dialog"
+            aria-label="Account menu"
             entering={FadeInUp.duration(180)}
             style={[styles.menu, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
             <View style={[styles.menuHeader, styles.headerRow]}>
@@ -118,7 +123,7 @@ export function ProfileMenu() {
             />
             {photo && !busy && <MenuItem label="Remove profile picture" onPress={() => changePhoto(removeProfilePhoto)} />}
             {error && (
-              <ThemedText type="small" style={styles.error}>
+              <ThemedText role="alert" type="small" style={styles.error}>
                 {error}
               </ThemedText>
             )}
@@ -129,9 +134,22 @@ export function ProfileMenu() {
             {session.role === 'family' && (
               <MenuItem label="Edit swimmer’s details" onPress={() => go(() => router.push('/family/student'))} />
             )}
+            <MenuItem
+              label="Request account deletion"
+              onPress={() =>
+                go(() =>
+                  Linking.openURL(
+                    contactMailto(
+                      'Account deletion request',
+                      `Please delete my MIBC Swim account${session.memberId ? ` (member ID ${session.memberId})` : ''} and the information in it.\n\nName: ${session.displayName}`,
+                    ),
+                  ),
+                )
+              }
+            />
             <MenuItem label="Sign out" onPress={() => go(signOut)} danger />
           </Animated.View>
-        </Pressable>
+        </View>
       </Modal>
     </>
   );
