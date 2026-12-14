@@ -8,30 +8,56 @@
  *
  * Secrets: STRIPE_SECRET_KEY (sk_test_... while testing), optional APP_WEB_URL.
  * Prices come from _shared/prices.ts (the club's slip prices, by instructor
- * tier and private / semi-private).
+ * tier and private / semi-private). A weekly series is charged once per lesson
+ * date (counted on the server with public.occurrences_of, skipped weeks left
+ * out), the same as charging it to the member account.
+ *
+ * One payment page per request: the session id is saved on the request
+ * (checkout_session_id), and tapping Pay again while it is open sends the
+ * family back to the same page instead of making a second one. While it is
+ * open, "Charge to member account" is blocked too.
  */
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import Stripe from 'npm:stripe@23';
 
-import { cors, env, json } from '../_shared/http.ts';
-import { lessonPriceCents } from '../_shared/prices.ts';
+import { env, failed, json, serve } from '../_shared/http.ts';
+import { lessonCharge } from '../_shared/lesson-charge.ts';
 import { addMinutes, dateText, timeText } from '../_shared/records.ts';
 
 /** Only send families back to the app itself, never to another site. */
 function safeReturnUrl(url: unknown): string | null {
   if (typeof url !== 'string') return null;
-  const allowed = ['mibcswim://', 'exp://', 'exps://', 'http://localhost', 'http://127.0.0.1'];
-  const web = Deno.env.get('APP_WEB_URL');
-  if (web) allowed.push(web.replace(/\/$/, ''));
-  return allowed.some((p) => url.startsWith(p)) ? url : null;
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return null;
+  }
+  // The app's own links (phone app, Expo Go while testing).
+  if (['mibcswim:', 'exp:', 'exps:'].includes(parsed.protocol)) return url;
+  // Web: the exact origin (scheme + host + port) must match, so
+  // "https://swim.club.org.evil.com" or "http://localhost.evil.com" don't pass.
+  const origins = ['http://localhost:8081', 'http://localhost:8082', 'http://localhost:19006', 'http://127.0.0.1:8081'];
+  for (const name of ['APP_WEB_URL', 'ALLOWED_ORIGINS']) {
+    for (const v of (Deno.env.get(name) ?? '').split(',')) {
+      try {
+        if (v.trim()) origins.push(new URL(v.trim()).origin);
+      } catch {
+        // not a URL: ignore
+      }
+    }
+  }
+  return origins.includes(parsed.origin) ? url : null;
 }
+
+/** Stripe's shortest allowed Checkout lifetime. */
+const SESSION_MINUTES = 30;
 
 function withParam(url: string, key: string, value: string) {
   return `${url}${url.includes('?') ? '&' : '?'}${key}=${value}`;
 }
 
-Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+serve(async (req) => {
   try {
     const authHeader = req.headers.get('Authorization');
     if (!authHeader) return json({ error: 'Please sign in first.' }, 401);
@@ -62,28 +88,36 @@ Deno.serve(async (req) => {
     const secret = env('STRIPE_SECRET_KEY');
     const isTestKey = secret.startsWith('sk_test_') || secret.startsWith('rk_test_');
     if (mode === 'stripe-test' && !isTestKey) {
-      return json({ error: 'Payments are in test mode, but the Stripe key is a live key. Use the sk_test_ key.' }, 500);
+      console.error('create-checkout: payments_mode is stripe-test but STRIPE_SECRET_KEY is a live key');
+      return json({ error: 'Online payments aren’t set up correctly yet. Please ask a manager.' }, 500);
+    }
+    const stripe = new Stripe(secret, { httpClient: Stripe.createFetchHttpClient() });
+
+    // Already a payment page open for this request? Send them back to it.
+    if (q.checkout_session_id && new Date(q.checkout_session_expires_at).getTime() > Date.now()) {
+      const existing = await stripe.checkout.sessions.retrieve(q.checkout_session_id);
+      if (existing.status === 'open' && existing.url) return json({ url: existing.url });
+      if (existing.status === 'complete') {
+        return json({ error: 'This lesson is already paid. It will show as booked in a moment.' }, 409);
+      }
     }
 
-    const [{ data: slot }, { data: swimmer }, { data: family }] = await Promise.all([
-      admin.from('slots').select('*').eq('id', q.slot_id ?? '').maybeSingle(),
+    const [{ data: swimmer }, { data: family }, charge] = await Promise.all([
       admin.from('swimmers').select('name').eq('id', q.swimmer_id).maybeSingle(),
       admin.from('families').select('email, guardian_name').eq('id', q.family_id).maybeSingle(),
+      // Price per lesson, and how many lessons this pays for (every date of a
+      // weekly series), worked out on the server.
+      lessonCharge(admin, q),
     ]);
-    const { data: instructor } = await admin
-      .from('instructors')
-      .select('name, tier')
-      .eq('id', q.instructor_id ?? slot?.instructor_id ?? '')
-      .maybeSingle();
-
+    const { slot, instructor, lessons } = charge;
+    const amount = charge.unitCents;
     const minutes = Number(q.length_minutes);
     const semi = q.lesson_type === 'semi-private';
-    const amount = lessonPriceCents(instructor?.tier, q.lesson_type, minutes);
     if (!Number.isInteger(amount) || amount < 50) return json({ error: 'The lesson price is not set up yet.' }, 500);
 
     const start = slot ? String(slot.start_at).slice(0, 19).replace(' ', 'T') : undefined;
     const when = start
-      ? `${dateText(start)}, ${timeText(start)}–${timeText(addMinutes(start, minutes))}${q.booking_type === 'recurring' ? ' (weekly)' : ''}`
+      ? `${dateText(start)}, ${timeText(start)}–${timeText(addMinutes(start, minutes))}${q.booking_type === 'recurring' ? ` (weekly, ${lessons} lessons)` : ''}`
       : '';
     const description = [
       swimmer?.name && `${swimmer.name}`,
@@ -93,12 +127,13 @@ Deno.serve(async (req) => {
       .filter(Boolean)
       .join(' ');
 
-    const stripe = new Stripe(secret, { httpClient: Stripe.createFetchHttpClient() });
+    const expiresAt = Math.floor(Date.now() / 1000) + SESSION_MINUTES * 60 + 60;
     const session = await stripe.checkout.sessions.create({
       mode: 'payment',
+      expires_at: expiresAt,
       line_items: [
         {
-          quantity: 1,
+          quantity: lessons,
           price_data: {
             currency: 'usd',
             unit_amount: amount,
@@ -111,7 +146,7 @@ Deno.serve(async (req) => {
       ],
       customer_email: family?.email || undefined,
       client_reference_id: q.id,
-      metadata: { request_id: q.id, family_id: q.family_id },
+      metadata: { request_id: q.id, family_id: q.family_id, lessons: String(lessons), unit_amount: String(amount) },
       payment_intent_data: {
         description: `MIBC swim lesson ${q.id}${description ? `: ${description}` : ''}`,
         metadata: { request_id: q.id },
@@ -120,9 +155,27 @@ Deno.serve(async (req) => {
       cancel_url: withParam(back, 'checkout', 'cancelled'),
     });
 
+    // Save it on the request, unless another tap saved one first (then use that one).
+    const now = new Date().toISOString();
+    const { data: saved } = await admin
+      .from('requests')
+      .update({ checkout_session_id: session.id, checkout_session_expires_at: new Date(expiresAt * 1000).toISOString() })
+      .eq('id', q.id)
+      .eq('status', 'approved')
+      .or(`checkout_session_id.is.null,checkout_session_expires_at.lt.${now}`)
+      .select('id');
+    if (!saved?.length) {
+      await stripe.checkout.sessions.expire(session.id).catch((e: unknown) => console.error('expire', e));
+      const { data: other } = await admin.from('requests').select('checkout_session_id').eq('id', q.id).maybeSingle();
+      if (other?.checkout_session_id) {
+        const existing = await stripe.checkout.sessions.retrieve(other.checkout_session_id);
+        if (existing.status === 'open' && existing.url) return json({ url: existing.url });
+      }
+      return json({ error: 'This lesson can’t be paid right now. Pull down to refresh and try again.' }, 409);
+    }
+
     return json({ url: session.url });
   } catch (e) {
-    console.error(e);
-    return json({ error: (e as Error).message ?? 'Payment could not start. Please try again.' }, 500);
+    return failed('create-checkout', e);
   }
 });

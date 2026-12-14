@@ -8,8 +8,14 @@
  *   Instructors are rewritten with the latest data, so new people show up
  *   right away. Same columns as the app's "Download Excel" button.
  *
- * The app calls this a few seconds after every change; stripe-webhook calls
- * it after a payment. Safe to call any number of times.
+ * Who may run it:
+ * - a manager, or the service role (stripe-webhook): a full sync of the
+ *   calendar and the sheet, or one booking with { requestId };
+ * - families and instructors: only one booking they can see, with
+ *   { requestId } (calendar only), so the app can update the calendar right
+ *   after they book or change something. Anything else is refused.
+ * The app calls this a few seconds after a change; stripe-webhook calls it
+ * after a payment. Safe to call any number of times.
  *
  * Deploy with --no-verify-jwt (it checks the caller itself).
  * Secrets: GOOGLE_SERVICE_ACCOUNT_JSON, GOOGLE_CALENDAR_ID, optional
@@ -18,7 +24,7 @@
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { importPKCS8, SignJWT } from 'npm:jose@6';
 
-import { cors, env, json } from '../_shared/http.ts';
+import { env, failed, json, serve } from '../_shared/http.ts';
 import { loadRecordSources as load } from '../_shared/load-records.ts';
 import {
   addMinutes,
@@ -46,15 +52,26 @@ const wall = (v: unknown) => String(v).slice(0, 19).replace(' ', 'T');
 
 // ---- who is calling -----------------------------------------------------------
 
-async function allowed(req: Request): Promise<boolean> {
+type Caller = { kind: 'full' } | { kind: 'one'; canSee: (requestId: string) => Promise<boolean> } | null;
+
+async function caller(req: Request): Promise<Caller> {
   const auth = req.headers.get('Authorization') ?? '';
-  if (auth === `Bearer ${env('SUPABASE_SERVICE_ROLE_KEY')}`) return true; // stripe-webhook
-  if (!auth) return false;
+  if (auth === `Bearer ${env('SUPABASE_SERVICE_ROLE_KEY')}`) return { kind: 'full' }; // stripe-webhook
+  if (!auth) return null;
   const asUser = createClient(env('SUPABASE_URL'), env('SUPABASE_ANON_KEY'), {
     global: { headers: { Authorization: auth } },
   });
   const { data } = await asUser.rpc('whoami');
-  return !!data; // any signed-in account; the sync only writes the club's own calendar
+  if (!data) return null;
+  if (data.role === 'manager') return { kind: 'full' };
+  // Row Level Security decides which bookings they can see.
+  return {
+    kind: 'one',
+    canSee: async (requestId) => {
+      const { data: row } = await asUser.from('requests').select('id').eq('id', requestId).maybeSingle();
+      return !!row;
+    },
+  };
 }
 
 // ---- Google sign-in with the service account ----------------------------------
@@ -103,6 +120,24 @@ function untilUtc(endDate: string) {
   const [y, m, d] = endDate.split('-').map(Number);
   const next = new Date(Date.UTC(y, m - 1, d + 1, 7, 59, 59)); // 11:59 PM Pacific
   return next.toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+}
+
+/** "2027-01-20T16:00:00" -> "20270120T160000" (Pacific wall clock, for TZID lines). */
+const icsLocal = (wallTime: string) => wallTime.slice(0, 19).replace(/[-:]/g, '');
+
+/**
+ * The recurrence lines for a weekly series: the weekly rule, plus EXDATE for
+ * each skipped or moved week and RDATE for the new time of each moved week.
+ */
+function recurrenceLines(slot: { start: string; recurrence?: Row }) {
+  const r = slot.recurrence ?? {};
+  const lines = [`RRULE:FREQ=WEEKLY${r.endDate ? `;UNTIL=${untilUtc(r.endDate)}` : ''}`];
+  const usualTime = slot.start.slice(10, 19); // "T16:00:00"
+  for (const [date, moved] of Object.entries((r.exceptions ?? {}) as Record<string, string | null>)) {
+    lines.push(`EXDATE;TZID=${TIME_ZONE}:${icsLocal(date + usualTime)}`);
+    if (moved) lines.push(`RDATE;TZID=${TIME_ZONE}:${icsLocal(moved)}`);
+  }
+  return lines;
 }
 
 /** Same coach, same color, so the calendar is easy to scan. */
@@ -161,7 +196,7 @@ function eventFor(src: RecordSources, r: RecordSources['requests'][number], test
     start: { dateTime: slot.start, timeZone: TIME_ZONE },
     end: { dateTime: addMinutes(slot.start, slot.lengthMinutes), timeZone: TIME_ZONE },
     ...(slot.bookingType === 'recurring'
-      ? { recurrence: [`RRULE:FREQ=WEEKLY${slot.recurrence?.endDate ? `;UNTIL=${untilUtc(slot.recurrence.endDate)}` : ''}`] }
+      ? { recurrence: recurrenceLines(slot) }
       : {}),
     colorId: colorFor(ins?.id),
     reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 60 }] },
@@ -186,6 +221,17 @@ async function syncCalendar(token: string, admin: SupabaseClient, src: RecordSou
   const synced = new Map((state ?? []).map((s: Row) => [s.request_id, s]));
 
   let changed = 0;
+  // A full sync also removes events whose booking is gone from the database.
+  if (!onlyRequestId) {
+    const live = new Set(src.requests.map((r) => r.id));
+    for (const [requestId, before] of synced) {
+      if (live.has(requestId)) continue;
+      const res = await google(token, 'DELETE', `${base}/${before.event_id}`);
+      if (!res.ok && res.status !== 404 && res.status !== 410) throw new Error(`Calendar: ${res.body.error?.message}`);
+      await admin.from('calendar_sync').delete().eq('request_id', requestId);
+      changed += 1;
+    }
+  }
   for (const r of src.requests) {
     if (onlyRequestId && r.id !== onlyRequestId) continue;
     const slot = src.slots.find((s) => s.id === r.slotId);
@@ -253,21 +299,26 @@ async function syncSheet(token: string, src: RecordSources) {
 
 // ---- entry point ----------------------------------------------------------------
 
-Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+serve(async (req) => {
   try {
-    if (!(await allowed(req))) return json({ error: 'Please sign in first.' }, 401);
+    const who = await caller(req);
+    if (!who) return json({ error: 'Please sign in first.' }, 401);
+    const body = await req.json().catch(() => ({}));
+    const requestId = typeof body?.requestId === 'string' && body.requestId ? (body.requestId as string) : undefined;
+    if (who.kind === 'one') {
+      if (!requestId) return json({ error: 'Only a manager can sync the whole calendar.' }, 403);
+      if (!(await who.canSee(requestId))) return json({ error: 'That booking isn’t one of yours.' }, 403);
+    }
     if (!Deno.env.get('GOOGLE_SERVICE_ACCOUNT_JSON')) {
       return json({ configured: false, message: 'Google sync isn’t set up yet. See docs/payments-and-google.md.' });
     }
-    const { requestId } = await req.json().catch(() => ({}));
     const admin = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'));
     const [token, src] = await Promise.all([googleToken(), load(admin)]);
     const calendarEvents = Deno.env.get('GOOGLE_CALENDAR_ID') ? await syncCalendar(token, admin, src, requestId) : 0;
-    const sheetRows = await syncSheet(token, src);
+    // The sheet is rewritten whole, so only managers and the server do that.
+    const sheetRows = who.kind === 'full' ? await syncSheet(token, src) : undefined;
     return json({ configured: true, calendarEvents, sheetRows });
   } catch (e) {
-    console.error(e);
-    return json({ error: (e as Error).message }, 500);
+    return failed('google-sync', e);
   }
 });

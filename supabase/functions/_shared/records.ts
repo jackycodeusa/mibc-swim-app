@@ -43,7 +43,7 @@ export interface RecordSources {
     start: string;
     lengthMinutes: number;
     bookingType: string;
-    recurrence?: { weekday: string; startDate: string; endDate?: string };
+    recurrence?: { weekday: string; startDate: string; endDate?: string; exceptions?: Record<string, string | null> };
     status: string;
     note?: string;
   }[];

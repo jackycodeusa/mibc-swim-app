@@ -13,17 +13,28 @@ const opt = <T>(v: T | null) => (v === null ? undefined : v);
 const wall = (v: unknown) => String(v).slice(0, 19).replace(' ', 'T');
 
 export async function loadRecordSources(admin: SupabaseClient): Promise<RecordSources> {
+  // Supabase returns at most 1,000 rows per request, so read in pages.
+  const PAGE = 1000;
+  const pages = async (table: string) => {
+    const rows: Row[] = [];
+    for (let from = 0; ; from += PAGE) {
+      const { data, error } = await admin.from(table).select('*').order('id').range(from, from + PAGE - 1);
+      if (error) return { rows, error };
+      rows.push(...(data as Row[]));
+      if (!data || data.length < PAGE) return { rows, error: null };
+    }
+  };
   const all = async (table: string) => {
-    const { data, error } = await admin.from(table).select('*');
+    const { rows, error } = await pages(table);
     if (error) throw new Error(`${table}: ${error.message}`);
-    return data as Row[];
+    return rows;
   };
   const [ins, fam, sw, sl, rq, rec] = await Promise.all(
     ['instructors', 'families', 'swimmers', 'slots', 'requests', 'lesson_records'].map(all),
   );
   // Member billing exists once supabase/team-features.sql has been run.
-  const { data: chargeRows, error: chargeError } = await admin.from('member_charges').select('*');
-  const charges = chargeError ? undefined : (chargeRows as Row[]);
+  const { rows: chargeRows, error: chargeError } = await pages('member_charges');
+  const charges = chargeError ? undefined : chargeRows;
   return {
     instructors: ins.map((r) => ({
       id: r.id,

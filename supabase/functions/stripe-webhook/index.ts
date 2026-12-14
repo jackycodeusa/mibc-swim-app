@@ -3,6 +3,12 @@
  * checks Stripe's signature, then books the lesson (mark_request_paid) and
  * asks google-sync to put it on the club calendar.
  *
+ * Before booking it checks that Stripe charged exactly what the lesson costs
+ * (price per lesson x number of lesson dates, worked out again here). A
+ * payment that can't book the lesson (wrong amount, already paid another way,
+ * cancelled meanwhile) is logged with "REFUND NEEDED", flagged on the request
+ * and sent to the managers' notifications, so a manager refunds it in Stripe.
+ *
  * Deploy with --no-verify-jwt (Stripe doesn't send a Supabase login).
  * Secrets: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET (whsec_...).
  */
@@ -10,6 +16,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import Stripe from 'npm:stripe@23';
 
 import { env, json } from '../_shared/http.ts';
+import { lessonCharge } from '../_shared/lesson-charge.ts';
 
 const cryptoProvider = Stripe.createSubtleCryptoProvider();
 
@@ -43,7 +50,37 @@ Deno.serve(async (req) => {
   const url = env('SUPABASE_URL');
   const serviceKey = env('SUPABASE_SERVICE_ROLE_KEY');
   const admin = createClient(url, serviceKey);
-  const { error } = await admin.rpc('mark_request_paid', {
+
+  // Stripe must have charged exactly what this lesson (or series) costs.
+  const { data: q } = await admin.from('requests').select('*').eq('id', requestId).maybeSingle();
+  if (!q) {
+    console.error(`REFUND NEEDED: payment ${session.id} is for request ${requestId}, which doesn't exist.`);
+    return json({ received: true, refundNeeded: true });
+  }
+  let expected: number;
+  try {
+    expected = (await lessonCharge(admin, q)).totalCents;
+  } catch (e) {
+    console.error('stripe-webhook: could not work out the price', e);
+    return json({ error: 'price check failed' }, 500); // Stripe retries
+  }
+  if (session.amount_total !== expected) {
+    const why = `Stripe charged ${session.amount_total} cents but the lesson costs ${expected} cents`;
+    console.error(`REFUND NEEDED: payment ${session.id} for ${requestId}: ${why}. Not booked.`);
+    await admin
+      .from('requests')
+      .update({ refund_needed_ref: session.id, refund_needed_at: new Date().toISOString() })
+      .eq('id', requestId);
+    await admin.from('notifications').insert({
+      account_id: 'managers',
+      kind: 'payment',
+      title: 'Payment amount didn’t match',
+      body: `Card payment ${session.id} for request ${requestId}: ${why}. The lesson was not booked. Check it in Stripe and refund it.`,
+    });
+    return json({ received: true, refundNeeded: true });
+  }
+
+  const { data: paid, error } = await admin.rpc('mark_request_paid', {
     p_request_id: requestId,
     p_payment_ref: session.id,
     p_amount_cents: session.amount_total ?? 0,
@@ -52,7 +89,15 @@ Deno.serve(async (req) => {
     // 22023 = the request was cancelled or denied meanwhile. Retrying won't
     // help; a manager refunds it in Stripe. Anything else: let Stripe retry.
     console.error(`Could not book ${requestId} after payment ${session.id}: ${error.message}`);
-    if (error.code !== '22023') return json({ error: error.message }, 500);
+    if (error.code !== '22023') return json({ error: 'not booked yet' }, 500);
+    return json({ received: true, refundNeeded: true });
+  }
+  if ((paid as { refundNeeded?: boolean } | null)?.refundNeeded) {
+    // Already paid another way, or cancelled/denied meanwhile. mark_request_paid
+    // flagged it on the request and told the managers.
+    console.error(
+      `REFUND NEEDED: payment ${session.id} for ${requestId} did not book it (${(paid as { reason?: string }).reason}). Refund it in Stripe.`,
+    );
     return json({ received: true, refundNeeded: true });
   }
 
