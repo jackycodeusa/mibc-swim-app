@@ -6,7 +6,7 @@ import { Button, Screen } from '@/components/basics';
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { font, Radius, Spacing } from '@/constants/theme';
-import { BACKEND, signIn } from '@/data/api';
+import { BACKEND, SHOW_TEST_ACCOUNTS, signIn } from '@/data/api';
 import { saveLastMember, setRememberMe, useRememberedOnDevice } from '@/data/remember';
 import { finishSignIn, hideSigningIn, showSigningIn } from '@/features/auth/session';
 import { QuoteRotator } from '@/features/quotes/quote-rotator';
@@ -139,7 +139,9 @@ export default function Login() {
             style={inputStyle}
             value={password}
             onChangeText={setPassword}
-            placeholder={saved ? 'Password (blank for test accounts)' : 'Leave blank for test accounts'}
+            placeholder={
+              !SHOW_TEST_ACCOUNTS ? 'Password' : saved ? 'Password (blank for test accounts)' : 'Leave blank for test accounts'
+            }
             placeholderTextColor={theme.textSecondary}
             secureTextEntry
             autoCapitalize="none"
@@ -180,35 +182,38 @@ export default function Login() {
         </PressScale>
       </View>
 
-      <View style={[styles.divider, { borderTopColor: theme.backgroundSelected }]}>
-        <ThemedText type="small" themeColor="textSecondary" style={styles.center}>
-          Or use a test account
-        </ThemedText>
-        <View style={styles.testGrid}>
-          {TEST_IDS.map(({ id, label: name }) => (
-            <View key={id} style={styles.testButton}>
-              <Button
-                title={`${id}: ${name}`}
-                variant="secondary"
-                disabled={busy}
-                onPress={() => {
-                  setForgot(true);
-                  setMemberId(id);
-                  setPassword('');
-                  submit(id, '');
-                }}
-              />
-            </View>
-          ))}
+      {/* Test accounts: sample data, or the shared test project with EXPO_PUBLIC_SHOW_TEST_ACCOUNTS=1 only. */}
+      {SHOW_TEST_ACCOUNTS && (
+        <View style={[styles.divider, { borderTopColor: theme.backgroundSelected }]}>
+          <ThemedText type="small" themeColor="textSecondary" style={styles.center}>
+            Or use a test account
+          </ThemedText>
+          <View style={styles.testGrid}>
+            {TEST_IDS.map(({ id, label: name }) => (
+              <View key={id} style={styles.testButton}>
+                <Button
+                  title={`${id}: ${name}`}
+                  variant="secondary"
+                  disabled={busy}
+                  onPress={() => {
+                    setForgot(true);
+                    setMemberId(id);
+                    setPassword('');
+                    submit(id, '');
+                  }}
+                />
+              </View>
+            ))}
+          </View>
+          <ThemedText type="small" themeColor="textSecondary" style={styles.center}>
+            01 family, 02 instructor, 03 manager, 04 and 05 are a second family and instructor. 09, 10 and 11
+            are brand-new accounts that go through first-time setup (a manager can reset them).{' '}
+            {BACKEND === 'supabase'
+              ? 'Connected to the shared test database; changes are saved for everyone.'
+              : 'Using sample data; reloading resets the bookings (you stay signed in).'}
+          </ThemedText>
         </View>
-        <ThemedText type="small" themeColor="textSecondary" style={styles.center}>
-          01 family, 02 instructor, 03 manager, 04 and 05 are a second family and instructor. 09, 10 and 11
-          are brand-new accounts that go through first-time setup (a manager can reset them).{' '}
-          {BACKEND === 'supabase'
-            ? 'Connected to the shared test database; changes are saved for everyone.'
-            : 'Using sample data; reloading resets the bookings (you stay signed in).'}
-        </ThemedText>
-      </View>
+      )}
 
       <View style={styles.quote}>
         <QuoteRotator compact />

@@ -269,7 +269,30 @@ function check<T>(result: { data: T | null; error: { message: string; code?: str
   return result.data as T;
 }
 
+/** Supabase returns at most 1,000 rows per request: read every page. */
+const PAGE = 1000;
+async function allPages(query: (from: number, to: number) => PromiseLike<{ data: Row[] | null; error: any }>): Promise<Row[]> {
+  const rows: Row[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const page = check(await query(from, from + PAGE - 1)) ?? [];
+    rows.push(...page);
+    if (page.length < PAGE) return rows;
+  }
+}
+
+/** The sign-in itself is bad (expired or revoked), not just a network or database hiccup. */
+function isAuthError(result: { error: { message: string; code?: string } | null; status?: number }) {
+  return (
+    result.status === 401 ||
+    result.error?.code === 'PGRST301' ||
+    result.error?.code === 'PGRST302' ||
+    /jwt|token is expired|invalid claim/i.test(result.error?.message ?? '')
+  );
+}
+
 export function createSupabaseBackend(supabase: SupabaseClient, notify: () => void): DataBackend {
+  /** The signed-in account's role, set by loadAccount(). */
+  let myRole: SignedInAccount['role'] | undefined;
   let refreshTimer: ReturnType<typeof setTimeout> | undefined;
   // Many rows can change at once (e.g. a reset); refresh screens once.
   const notifySoon = () => {
@@ -283,8 +306,11 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
   // deployed yet (no Google keys), stop asking until the app reloads.
   let googleTimer: ReturnType<typeof setTimeout> | undefined;
   let googleOff = false;
-  async function runGoogleSync(): Promise<GoogleSyncResult> {
-    const { data, error } = await supabase.functions.invoke('google-sync', { body: {} });
+  // Families and instructors may only sync the bookings they just changed;
+  // a manager syncs everything (calendar and sheet).
+  const googlePending = new Set<string>();
+  async function runGoogleSync(requestId?: string): Promise<GoogleSyncResult> {
+    const { data, error } = await supabase.functions.invoke('google-sync', { body: requestId ? { requestId } : {} });
     if (error) {
       const status = error?.context?.status;
       if (status === 404) {
@@ -295,18 +321,31 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     }
     return data as GoogleSyncResult;
   }
-  function scheduleGoogleSync() {
+  function scheduleGoogleSync(result: unknown) {
     if (googleOff) return;
+    if (myRole !== 'manager') {
+      // The booking this write touched: a request, or the request behind a lesson record.
+      const r = (result ?? {}) as Row;
+      const id = typeof r.requestId === 'string' ? r.requestId : r.swimmerId && r.path ? r.id : undefined;
+      if (typeof id !== 'string') return;
+      googlePending.add(id);
+    }
     clearTimeout(googleTimer);
     googleTimer = setTimeout(() => {
-      runGoogleSync().catch(() => {}); // background; the manager can "Sync now" to see errors
+      // background; the manager can "Sync now" to see errors
+      if (myRole === 'manager') runGoogleSync().catch(() => {});
+      else {
+        const ids = [...googlePending];
+        googlePending.clear();
+        for (const id of ids) runGoogleSync(id).catch(() => {});
+      }
     }, 3000);
   }
 
   async function rpc<T>(fn: string, args: Row = {}): Promise<T> {
     const data = check(await supabase.rpc(fn, args));
     notify();
-    scheduleGoogleSync();
+    scheduleGoogleSync(data);
     return data as T;
   }
 
@@ -339,7 +378,9 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
   async function loadAccount(): Promise<SignedInAccount> {
     const who = await supabase.rpc('whoami');
     if (who.error) {
-      await supabase.auth.signOut();
+      // Only a bad sign-in ends the session. A network or database problem
+      // keeps it, so Remember me still works once things are back.
+      if (isAuthError(who)) await supabase.auth.signOut();
       throw new Error(
         `The test database isn't set up yet (${who.error.message}). Run supabase/schema.sql and supabase/sample-data.sql in the Supabase SQL Editor.`,
       );
@@ -349,6 +390,7 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
       await supabase.auth.signOut();
       throw new Error('This account has no role yet. Ask a manager to set it up.');
     }
+    myRole = account.role;
     listenForChanges();
     return {
       memberId: account.memberId,
@@ -379,7 +421,8 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
       try {
         return await loadAccount();
       } catch {
-        await supabase.auth.signOut().catch(() => {});
+        // loadAccount() already signed out if the saved sign-in is bad or has
+        // no profile. Anything else (offline, server hiccup): keep it for next time.
         return undefined;
       }
     },
@@ -397,13 +440,17 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     chargeToMemberAccount: (id) => rpc<Request>('charge_to_member_account', { p_request_id: id }),
 
     async getMemberCharges(filter) {
-      let q = supabase.from('member_charges').select('*').order('created_at', { ascending: false });
-      if (filter.familyId) q = q.eq('family_id', filter.familyId);
-      if (filter.billingMonth) q = q.eq('billing_month', filter.billingMonth);
-      return check(await q).map(toCharge);
+      const rows = await allPages((from, to) => {
+        let q = supabase.from('member_charges').select('*').order('created_at', { ascending: false }).order('id');
+        if (filter.familyId) q = q.eq('family_id', filter.familyId);
+        if (filter.billingMonth) q = q.eq('billing_month', filter.billingMonth);
+        return q.range(from, to);
+      });
+      return rows.map(toCharge);
     },
 
-    markChargesBilled: (month) => rpc<number>('mark_charges_billed', { p_month: month }),
+    markChargesBilled: (month, chargeIds) =>
+      rpc<number>('mark_charges_billed', { p_month: month, p_charge_ids: chargeIds }),
 
     async getClubMembers() {
       return check(await supabase.rpc('get_club_members')) as ClubMember[];
@@ -507,6 +554,7 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     },
 
     async signOut() {
+      myRole = undefined;
       await supabase.removeAllChannels();
       await supabase.auth.signOut();
     },
@@ -538,17 +586,37 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
       const row: Row | null = check(
         await supabase.from('families').select('*, swimmers(id)').eq('id', id).maybeSingle(),
       );
-      return row ? toFamily(row) : undefined;
+      if (row || myRole !== 'instructor') return row ? toFamily(row) : undefined;
+      return (await this.getFamilies()).find((f) => f.id === id);
     },
 
     async getFamilies() {
-      return check(await supabase.from('families').select('*, swimmers(id)').order('guardian_name')).map(toFamily);
+      const full = check(await supabase.from('families').select('*, swimmers(id)').order('guardian_name')).map(toFamily);
+      if (myRole !== 'instructor') return full;
+      // Instructors read full records only for families they work with. Everyone
+      // else comes from the short directory (no phone, email or membership number).
+      const { data, error } = await supabase.rpc('instructor_family_directory');
+      if (error) return full;
+      const have = new Set(full.map((f) => f.id));
+      const rest = ((data ?? []) as Row[])
+        .filter((r) => !have.has(r.id))
+        .map((r) => ({ ...toFamily({ ...r, member_id: '', email: '', phone: '' }), swimmerIds: r.swimmer_ids ?? [] }));
+      return [...full, ...rest].sort((a, b) => a.guardianName.localeCompare(b.guardianName));
     },
 
     async getSwimmers(filter) {
       let q = supabase.from('swimmers').select('*').order('name');
       if (filter.familyId) q = q.eq('family_id', filter.familyId);
-      return check(await q).map(toSwimmer);
+      const full = check(await q).map(toSwimmer);
+      if (myRole !== 'instructor') return full;
+      // Same as getFamilies(): other families' swimmers without the notes.
+      const { data, error } = await supabase.rpc('instructor_swimmer_directory');
+      if (error) return full;
+      const have = new Set(full.map((x) => x.id));
+      const rest = ((data ?? []) as Row[])
+        .filter((r) => !have.has(r.id) && (!filter.familyId || r.family_id === filter.familyId))
+        .map((r) => toSwimmer({ ...r, notes: null }));
+      return [...full, ...rest].sort((a, b) => a.name.localeCompare(b.name));
     },
 
     async updateSwimmer(swimmerId, details) {
@@ -607,7 +675,8 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
 
     async getSettings(): Promise<AppSettings> {
       // An older test database has no settings table yet: that means sample payments.
-      const { data, error } = await supabase.from('app_settings').select('*').maybeSingle();
+      // Only the columns the app needs (never select('*') on settings).
+      const { data, error } = await supabase.from('app_settings').select('payments_mode, member_billing').maybeSingle();
       if (error) return { paymentsMode: 'sample', memberBilling: true };
       const row = data as Row | null;
       return { paymentsMode: row?.payments_mode ?? 'sample', memberBilling: row?.member_billing !== false };
@@ -711,7 +780,7 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     turnInVoucher: () => rpc<Voucher>('turn_in_voucher'),
     approveVoucher: (voucherId) => rpc<Voucher>('approve_voucher', { p_voucher_id: voucherId }),
 
-    syncGoogle: () => runGoogleSync(),
+    syncGoogle: (requestId) => runGoogleSync(requestId),
 
     async resetSampleData() {
       await rpc('reset_sample_data');

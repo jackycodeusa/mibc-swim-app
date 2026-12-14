@@ -6,7 +6,7 @@
  * behave the same on both: no overlapping slots, one live request per slot,
  * a reason for every denial, and checkout only after approval.
  */
-import { capacity, firstClash, occurrences, shortDay } from '@/features/scheduling/series';
+import { addDaysTo, capacity, firstClash, MAX_SERIES_WEEKS, occurrences, shortDay } from '@/features/scheduling/series';
 import { isEligible } from '@/features/scheduling/matching';
 import { checkAvailability, sortWindows } from '@/features/availability/availability';
 import { CODE_MINUTES, CODE_TRIES, looksLikeEmail, normalizeEmail } from '@/features/auth/email';
@@ -267,7 +267,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
           guardianName: input.guardianName.trim(),
           email: normalizeEmail(input.email),
           phone: input.phone.trim(),
-          memberId: input.memberId.trim() || family.memberId,
+          // The membership number is never taken from the form (same as complete_setup).
           preferredTimes: sortWindows(input.preferredTimes),
         });
         for (const sw of input.swimmers) {
@@ -415,6 +415,9 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         const r = input.recurrence;
         if (!r?.endDate) throw new Error('A weekly series needs a start and an end date.');
         if (r.endDate < input.start.slice(0, 10)) throw new Error('The end date is before the first lesson.');
+        if (r.endDate > addDaysTo(input.start, 7 * (MAX_SERIES_WEEKS - 1)).slice(0, 10)) {
+          throw new Error(`A weekly series can be at most ${MAX_SERIES_WEEKS} weeks long.`);
+        }
       }
       checkInstructorFree(input);
       const slot: Slot = { lessonType: 'private', ...input, id: newId('slot'), status: 'open', createdAt: now() };
@@ -949,9 +952,10 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       );
     },
 
-    async markChargesBilled(month) {
+    async markChargesBilled(month, chargeIds) {
       requireRole('manager');
-      const due = db.charges.filter((c) => c.billingMonth === month && c.status === 'pending');
+      const ids = new Set(chargeIds);
+      const due = db.charges.filter((c) => c.billingMonth === month && c.status === 'pending' && ids.has(c.id));
       for (const c of due) Object.assign(c, { status: 'billed', billedAt: now() });
       notify();
       return reply(due.length);

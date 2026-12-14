@@ -85,7 +85,7 @@ export function ManagerBilling() {
               title={busy === 'bill' ? 'Saving…' : `Mark ${pending.length} as on the statement`}
               variant="secondary"
               disabled={!!busy || pending.length === 0}
-              onPress={() => run('bill', async () => setMessage(`${await markChargesBilled(month)} charges marked as billed.`))}
+              onPress={() => run('bill', async () => setMessage(`${await markChargesBilled(month, pending.map((c) => c.id))} charges marked as billed.`))}
             />
           </View>
         </View>
