@@ -10,8 +10,14 @@ import { capacity, firstClash, occurrences, shortDay } from '@/features/scheduli
 import { isEligible } from '@/features/scheduling/matching';
 import { checkAvailability, sortWindows } from '@/features/availability/availability';
 import { CODE_MINUTES, CODE_TRIES, looksLikeEmail, normalizeEmail } from '@/features/auth/email';
+import { describeChargeLesson, billingMonthOf } from '@/features/payments/member-billing';
 import {
   lessonPriceCents,
+  type AppNotification,
+  type ClubMember,
+  type MemberCharge,
+  type Note,
+  type ShiftTrade,
   type LessonRecord,
   type ManagerProfile,
   type Offer,
@@ -23,7 +29,9 @@ import {
 } from '@/types/booking';
 
 import type { DataBackend, SignedInAccount } from '../api-types';
+import { sampleSignIn } from '../remember';
 import {
+  sampleClubMembers,
   sampleFamilies,
   sampleInstructors,
   sampleRequests,
@@ -44,6 +52,13 @@ function freshData() {
     lessonRecords: [] as LessonRecord[],
     vouchers: [] as Voucher[],
     offers: [] as Offer[],
+    charges: [] as MemberCharge[],
+    trades: [] as ShiftTrade[],
+    notifications: [] as AppNotification[],
+    notes: [] as Note[],
+    clubMembers: sampleClubMembers.map(
+      (m): ClubMember => ({ ...m, registered: sampleFamilies.some((f) => f.memberId === m.memberId), addedAt: '2026-12-01T00:00:00Z' }),
+    ),
   };
 }
 
@@ -89,8 +104,10 @@ export function createMemoryBackend(notify: () => void): DataBackend {
     r.updatedAt = now();
     if (status === 'confirmed') {
       r.paidAt = now();
-      r.paymentRef = me?.role === 'manager' ? 'manager' : 'sample';
+      r.paymentRef ??= me?.role === 'manager' ? 'manager' : 'sample';
+      r.paymentMethod ??= me?.role === 'manager' ? 'desk' : 'sample';
     }
+    if (status === 'approved' || status === 'denied') notifyRequestDecision(r);
     refreshSlot(r.slotId);
     notify();
     return reply(r);
@@ -130,6 +147,53 @@ export function createMemoryBackend(notify: () => void): DataBackend {
     }
   }
 
+  /** Tell the family a manager approved or denied their request (same text as the database trigger). */
+  function notifyRequestDecision(r: Request) {
+    const swimmer = db.swimmers.find((x) => x.id === r.swimmerId)?.name ?? 'your swimmer';
+    const slot = db.slots.find((x) => x.id === r.slotId);
+    const when = slot ? ` on ${shortDay(slot.start)}` : '';
+    pushNotification(
+      r.familyId,
+      r.status === 'approved' ? `Approved: ${swimmer}’s lesson${when}` : `Not approved: ${swimmer}’s lesson${when}`,
+      r.status === 'approved'
+        ? 'A manager approved it. Open it to charge it to your member account and book it.'
+        : `Reason: ${r.denialReason ?? ''}`,
+      'request',
+    );
+  }
+
+  function pushNotification(accountId: string, title: string, body: string, kind: AppNotification['kind']) {
+    db.notifications.push({ id: newId('ntf'), accountId, title, body, kind, createdAt: now() });
+  }
+
+  /** Name shown for an account id (fam-1, ins-1, mgr-03). */
+  function accountName(accountId: string) {
+    return (
+      db.families.find((f) => f.id === accountId)?.guardianName ??
+      db.instructors.find((i) => i.id === accountId)?.name ??
+      managers[accountId]?.name ??
+      logins.find((l) => l.accountId === accountId)?.displayName ??
+      'Someone'
+    );
+  }
+
+  function findTrade(id: string) {
+    const t = db.trades.find((x) => x.id === id);
+    if (!t) throw new Error('That trade was not found.');
+    return t;
+  }
+
+  /** Throws if any of the instructor's other slots overlaps this one (ignoring the ones being traded). */
+  function checkFreeFor(instructorId: string, slot: Slot, ignore: string[]) {
+    for (const other of db.slots) {
+      if (other.instructorId !== instructorId || other.status === 'cancelled' || ignore.includes(other.id)) continue;
+      const clash = firstClash(slot, other);
+      if (clash) {
+        throw new Error(`${accountName(instructorId)} already teaches then (${shortDay(clash.start)}).`);
+      }
+    }
+  }
+
   function findOffer(id: string) {
     const o = db.offers.find((x) => x.id === id);
     if (!o) throw new Error(`Offer ${id} not found`);
@@ -142,7 +206,8 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       if (!login || login.password !== password) return reply(undefined);
       const { memberId: id, role, accountId, displayName, needsSetup, email, emailVerified } = login;
       me = { memberId: id, role, accountId, displayName, needsSetup, email, emailVerified };
-      return reply({ role, accountId, displayName, needsSetup, email, emailVerified });
+      sampleSignIn.set(id);
+      return reply({ role, accountId, displayName, needsSetup, email, emailVerified, memberId: id });
     },
 
     async sendEmailCode(email) {
@@ -265,6 +330,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
 
     async signOut() {
       me = null;
+      sampleSignIn.set(null);
     },
 
     getInstructors: async () => reply(db.instructors),
@@ -465,7 +531,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       return { kind: 'confirmed', request };
     },
 
-    getSettings: async () => reply({ paymentsMode: 'sample' as const }, 0),
+    getSettings: async () => reply({ paymentsMode: 'sample' as const, memberBilling: true }, 0),
 
     async getLessonRecords(filter) {
       return reply(
@@ -803,11 +869,275 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         message: 'Google Calendar and Sheet sync run with the shared test database, not the in-memory sample data.',
       }),
 
+    async restoreSession() {
+      // Sample data has no sign-in tokens: remember the member ID instead.
+      const saved = sampleSignIn.get();
+      const login = saved ? logins.find((l) => l.memberId === saved) : undefined;
+      if (!login) return undefined;
+      return this.signIn(login.memberId, login.password);
+    },
+
+    async registerFamily({ memberId, lastName, password }) {
+      const id = memberId.trim().toUpperCase();
+      const member = db.clubMembers.find((m) => m.memberId.toUpperCase() === id);
+      if (!member || member.lastName.trim().toLowerCase() !== lastName.trim().toLowerCase()) {
+        throw new Error('We couldn’t find that membership number with that last name. Check your club statement, or ask the front desk.');
+      }
+      if (member.status !== 'active') throw new Error('That membership isn’t active. Please check with the front desk.');
+      if (member.registered || logins.some((l) => l.memberId.toUpperCase() === id)) {
+        throw new Error('An account already uses that membership number. Sign in with it instead.');
+      }
+      if (password.length < 8) throw new Error('The password needs at least 8 characters.');
+      const familyId = newId('fam');
+      const guardianName = [member.firstName, member.lastName].filter(Boolean).join(' ');
+      db.families.push({ id: familyId, memberId: member.memberId, guardianName, email: member.email ?? '', phone: '', swimmerIds: [] });
+      logins.push({ memberId: member.memberId, role: 'family', accountId: familyId, displayName: guardianName, password, needsSetup: true });
+      member.registered = true;
+      notify();
+      const account = await this.signIn(member.memberId, password);
+      if (!account) throw new Error('Your account was made, but signing in failed. Try signing in.');
+      return account;
+    },
+
+    async chargeToMemberAccount(requestId) {
+      const who = requireRole('family');
+      const r = findRequest(requestId);
+      if (r.familyId !== who.accountId) throw new Error('You can only book your own requests.');
+      if (r.status === 'confirmed') return reply(r);
+      if (r.status !== 'approved') throw new Error(`Booking opens after a manager approves the request (this one is ${r.status}).`);
+      const family = db.families.find((f) => f.id === r.familyId)!;
+      const member = db.clubMembers.find((m) => m.memberId === family.memberId);
+      if (member && member.status !== 'active') {
+        throw new Error('Your club membership isn’t active, so lessons can’t go on it. Please check with the front desk.');
+      }
+      const slot = db.slots.find((s) => s.id === r.slotId);
+      const instructor = db.instructors.find((i) => i.id === (r.instructorId ?? slot?.instructorId));
+      const amount = lessonPriceCents(instructor?.tier, r.lessonType, r.lengthMinutes);
+      const swimmer = db.swimmers.find((s) => s.id === r.swimmerId);
+      // One charge per lesson date, on the statement for the month it happens.
+      const dates = slot ? occurrences(slot).map((o) => o.start) : [now().slice(0, 19)];
+      for (const start of dates) {
+        db.charges.push({
+          id: newId('chg'),
+          familyId: r.familyId,
+          memberId: family.memberId,
+          requestId: r.id,
+          lessonAt: slot ? start : undefined,
+          amountCents: amount,
+          description: describeChargeLesson(swimmer?.name, r, instructor?.name, slot ? start : undefined),
+          billingMonth: slot ? start.slice(0, 7) : billingMonthOf(now()),
+          status: 'pending',
+          createdAt: now(),
+        });
+      }
+      Object.assign(r, { paymentRef: 'member-account', paymentMethod: 'member-account', amountCents: amount });
+      return setStatus(r, 'confirmed');
+    },
+
+    async getMemberCharges(filter) {
+      const who = requireRole('family', 'manager');
+      const familyId = who.role === 'family' ? who.accountId : filter.familyId;
+      return reply(
+        db.charges
+          .filter((c) => (!familyId || c.familyId === familyId) && (!filter.billingMonth || c.billingMonth === filter.billingMonth))
+          .sort((a, b) => (a.lessonAt ?? a.createdAt).localeCompare(b.lessonAt ?? b.createdAt)),
+      );
+    },
+
+    async markChargesBilled(month) {
+      requireRole('manager');
+      const due = db.charges.filter((c) => c.billingMonth === month && c.status === 'pending');
+      for (const c of due) Object.assign(c, { status: 'billed', billedAt: now() });
+      notify();
+      return reply(due.length);
+    },
+
+    async getClubMembers() {
+      requireRole('manager');
+      return reply([...db.clubMembers].sort((a, b) => a.memberId.localeCompare(b.memberId)));
+    },
+
+    async saveClubMembers(rows, replace) {
+      requireRole('manager');
+      const clean = rows
+        .map((r) => ({ ...r, memberId: r.memberId.trim().toUpperCase(), lastName: r.lastName.trim() }))
+        .filter((r) => r.memberId && r.lastName);
+      if (!clean.length) throw new Error('Add at least one member with a membership number and last name.');
+      for (const r of clean) {
+        const existing = db.clubMembers.find((m) => m.memberId === r.memberId);
+        const fields = { lastName: r.lastName, firstName: r.firstName?.trim() || undefined, email: r.email?.trim() || undefined, status: r.status ?? 'active' };
+        if (existing) Object.assign(existing, fields);
+        else db.clubMembers.push({ memberId: r.memberId, ...fields, registered: false, addedAt: now() });
+      }
+      if (replace) {
+        const keep = new Set(clean.map((r) => r.memberId));
+        for (const m of db.clubMembers) if (!keep.has(m.memberId)) m.status = 'inactive';
+      }
+      notify();
+      return reply(clean.length);
+    },
+
+    async setClubMemberStatus(memberId, status) {
+      requireRole('manager');
+      const m = db.clubMembers.find((x) => x.memberId === memberId);
+      if (!m) throw new Error('That member isn’t on the list.');
+      m.status = status;
+      notify();
+    },
+
+    async getTrades() {
+      requireRole('instructor', 'manager');
+      return reply([...db.trades].sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+    },
+
+    async postTrade(input) {
+      const who = requireRole('instructor');
+      const slot = db.slots.find((s) => s.id === input.slotId);
+      if (!slot || slot.instructorId !== who.accountId) throw new Error('You can only trade your own lessons.');
+      if (slot.status === 'cancelled') throw new Error('That lesson was cancelled.');
+      const live = db.trades.find((t) => t.slotId === slot.id && (t.status === 'open' || t.status === 'claimed'));
+      if (live) return reply(live);
+      const t: ShiftTrade = { id: newId('trd'), slotId: slot.id, fromInstructorId: who.accountId, kind: input.kind, note: input.note?.trim() || undefined, status: 'open', createdAt: now() };
+      db.trades.push(t);
+      notify();
+      return reply(t);
+    },
+
+    async claimTrade(tradeId, swapSlotId) {
+      const who = requireRole('instructor');
+      const t = findTrade(tradeId);
+      if (t.status === 'claimed' && t.takenByInstructorId === who.accountId) return reply(t);
+      if (t.status !== 'open') throw new Error('Someone already took this one.');
+      if (t.fromInstructorId === who.accountId) throw new Error('This is your own lesson.');
+      const slot = db.slots.find((s) => s.id === t.slotId)!;
+      if (t.kind === 'swap') {
+        const mine = db.slots.find((s) => s.id === swapSlotId);
+        if (!mine || mine.instructorId !== who.accountId || mine.status === 'cancelled') throw new Error('Pick one of your own times to swap.');
+        checkFreeFor(t.fromInstructorId, mine, [slot.id]);
+      }
+      checkFreeFor(who.accountId, slot, swapSlotId ? [swapSlotId] : []);
+      Object.assign(t, { status: 'claimed', takenByInstructorId: who.accountId, swapSlotId, claimedAt: now() });
+      pushNotification('managers', 'Trade waiting for approval', `${accountName(who.accountId)} wants to take ${accountName(t.fromInstructorId)}’s lesson on ${shortDay(slot.start)}.`, 'trade');
+      pushNotification(t.fromInstructorId, 'Someone took your trade', `${accountName(who.accountId)} took your lesson on ${shortDay(slot.start)}. A manager will approve it.`, 'trade');
+      notify();
+      return reply(t);
+    },
+
+    async decideTrade(tradeId, approve, reason) {
+      requireRole('manager');
+      const t = findTrade(tradeId);
+      if (t.status === (approve ? 'approved' : 'open') && t.decidedAt) return reply(t);
+      if (t.status !== 'claimed') throw new Error('Only trades someone took can be approved or denied.');
+      const slot = db.slots.find((s) => s.id === t.slotId)!;
+      const taker = t.takenByInstructorId!;
+      if (approve) {
+        const swap = t.swapSlotId ? db.slots.find((s) => s.id === t.swapSlotId) : undefined;
+        checkFreeFor(taker, slot, swap ? [swap.id] : []);
+        if (swap) checkFreeFor(t.fromInstructorId, swap, [slot.id]);
+        slot.instructorId = taker;
+        for (const r of db.requests) if (r.slotId === slot.id) r.instructorId = taker;
+        if (swap) {
+          swap.instructorId = t.fromInstructorId;
+          for (const r of db.requests) if (r.slotId === swap.id) r.instructorId = t.fromInstructorId;
+        }
+        Object.assign(t, { status: 'approved', decidedAt: now() });
+        for (const id of [taker, t.fromInstructorId]) {
+          pushNotification(id, 'Trade approved', `The lesson on ${shortDay(slot.start)} now belongs to ${accountName(taker)}.`, 'trade');
+        }
+      } else {
+        if (!reason?.trim()) throw new Error('A denial reason is required.');
+        // Back on the board for someone else.
+        Object.assign(t, { status: 'open', takenByInstructorId: undefined, swapSlotId: undefined, claimedAt: undefined, denialReason: reason.trim(), decidedAt: now() });
+        pushNotification(taker, 'Trade not approved', `The lesson on ${shortDay(slot.start)} stays with ${accountName(t.fromInstructorId)}. Reason: ${reason.trim()}`, 'trade');
+      }
+      notify();
+      return reply(t);
+    },
+
+    async withdrawTrade(tradeId) {
+      const who = requireRole('instructor', 'manager');
+      const t = findTrade(tradeId);
+      if (who.role === 'instructor' && t.fromInstructorId !== who.accountId) throw new Error('Only the instructor who posted it can take it down.');
+      if (t.status === 'approved') throw new Error('This trade is already approved.');
+      t.status = 'withdrawn';
+      notify();
+      return reply(t);
+    },
+
+    async getNotifications() {
+      const who = requireRole('family', 'instructor', 'manager');
+      return reply(
+        db.notifications
+          .filter((n) => n.accountId === who.accountId || (who.role === 'manager' && n.accountId === 'managers'))
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+        0,
+      );
+    },
+
+    async markNotificationsRead() {
+      const who = requireRole('family', 'instructor', 'manager');
+      for (const n of db.notifications) {
+        if (!n.readAt && (n.accountId === who.accountId || (who.role === 'manager' && n.accountId === 'managers'))) n.readAt = now();
+      }
+      notify();
+    },
+
+    async getNotes(filter) {
+      const who = requireRole('family', 'instructor', 'manager');
+      const canRead = (n: Note) => {
+        if (who.role === 'manager') return true;
+        if (n.authorId === who.accountId) return true;
+        if (who.role === 'instructor') return n.kind === 'swimmer-note' || ((n.kind === 'praise' || n.kind === 'feedback') && n.instructorId === who.accountId);
+        return false;
+      };
+      return reply(
+        db.notes
+          .filter(canRead)
+          .filter((n) => (!filter.kind || n.kind === filter.kind) && (!filter.instructorId || n.instructorId === filter.instructorId) && (!filter.familyId || n.familyId === filter.familyId) && (!filter.swimmerId || n.swimmerId === filter.swimmerId))
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+      );
+    },
+
+    async addNote(input) {
+      const who = requireRole('family', 'instructor', 'manager');
+      const body = input.body.trim();
+      if (!body) throw new Error('Write something first.');
+      if (body.length > 2000) throw new Error('Keep it under 2,000 characters.');
+      const note: Note = { id: newId('note'), kind: input.kind, authorId: who.accountId, authorName: accountName(who.accountId), body, createdAt: now() };
+      if (input.kind === 'praise' || input.kind === 'feedback') {
+        if (who.role !== 'family') throw new Error('Praise and feedback come from families.');
+        if (!db.instructors.some((i) => i.id === input.instructorId)) throw new Error('Pick an instructor.');
+        Object.assign(note, { instructorId: input.instructorId, familyId: who.accountId });
+        pushNotification(input.instructorId!, input.kind === 'praise' ? 'New praise from a family' : 'New feedback from a family', body.slice(0, 140), 'note');
+        pushNotification('managers', `New ${input.kind} for ${accountName(input.instructorId!)}`, body.slice(0, 140), 'note');
+      } else if (input.kind === 'family-note') {
+        if (who.role === 'family') throw new Error('Only staff can write notes about families.');
+        if (!db.families.some((f) => f.id === input.familyId)) throw new Error('Pick a family.');
+        note.familyId = input.familyId;
+      } else {
+        if (who.role === 'family') throw new Error('Only staff can write swimmer notes.');
+        const sw = db.swimmers.find((s) => s.id === input.swimmerId);
+        if (!sw) throw new Error('Pick a swimmer.');
+        Object.assign(note, { swimmerId: sw.id, familyId: sw.familyId });
+      }
+      db.notes.push(note);
+      notify();
+      return reply(note);
+    },
+
+    getLiveRecordLinks: async () =>
+      reply({ message: 'The live Excel link works with the shared Supabase database. With sample data, use Download Excel.' }, 0),
+
     async resetSampleData() {
       requireRole('manager');
       const added = db.instructors.filter((i) => logins.some((l) => l.accountId === i.id) && !sampleInstructors.some((s) => s.id === i.id));
+      const signedUp = db.families.filter((f) => logins.some((l) => l.accountId === f.id) && !sampleFamilies.some((s) => s.id === f.id));
+      const members = db.clubMembers;
       db = freshData();
       db.instructors.push(...added);
+      // Families who signed up keep their account; the member list stays as the manager left it.
+      db.families.push(...signedUp.map((f) => ({ ...f, swimmerIds: [] })));
+      db.clubMembers = members;
       for (const x of [...db.instructors, ...db.families]) if (photos[x.id]) x.photoUrl = photos[x.id];
       // The brand-new test accounts go back to needing first-time setup.
       for (const l of logins) {

@@ -19,6 +19,7 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { importPKCS8, SignJWT } from 'npm:jose@6';
 
 import { cors, env, json } from '../_shared/http.ts';
+import { loadRecordSources as load } from '../_shared/load-records.ts';
 import {
   addMinutes,
   buildRecordTables,
@@ -88,96 +89,6 @@ async function google(token: string, method: string, url: string, body?: unknown
   });
   const text = await res.text();
   return { status: res.status, ok: res.ok, body: text ? JSON.parse(text) : {} };
-}
-
-// ---- load everything ----------------------------------------------------------
-
-async function load(admin: SupabaseClient): Promise<RecordSources> {
-  const all = async (table: string) => {
-    const { data, error } = await admin.from(table).select('*');
-    if (error) throw new Error(`${table}: ${error.message}`);
-    return data as Row[];
-  };
-  const [ins, fam, sw, sl, rq, rec] = await Promise.all(
-    ['instructors', 'families', 'swimmers', 'slots', 'requests', 'lesson_records'].map(all),
-  );
-  return {
-    instructors: ins.map((r) => ({
-      id: r.id,
-      name: r.name,
-      gender: r.gender,
-      yearsExperience: r.years_experience,
-      bio: r.bio,
-      preferredAges: { min: r.preferred_age_min, max: r.preferred_age_max },
-      levelsTaught: r.levels_taught,
-      active: r.active,
-    })),
-    families: fam.map((r) => ({
-      id: r.id,
-      memberId: r.member_id,
-      guardianName: r.guardian_name,
-      email: r.email,
-      phone: r.phone,
-      preferredInstructorGender: opt(r.preferred_instructor_gender),
-    })),
-    swimmers: sw.map((r) => ({
-      id: r.id,
-      familyId: r.family_id,
-      name: r.name,
-      pronouns: opt(r.pronouns),
-      age: r.age,
-      parentEstimatedLevel: r.parent_estimated_level,
-      assessedLevel: opt(r.assessed_level),
-      experience: r.experience,
-      goals: r.goals,
-      assignedInstructorId: opt(r.assigned_instructor_id),
-      onWaitlist: r.on_waitlist,
-    })),
-    slots: sl.map((r) => ({
-      id: r.id,
-      instructorId: r.instructor_id,
-      start: wall(r.start_at),
-      lengthMinutes: r.length_minutes,
-      bookingType: r.booking_type,
-      recurrence: opt(r.recurrence),
-      status: r.status,
-      note: opt(r.note),
-    })),
-    requests: rq.map((r) => ({
-      id: r.id,
-      familyId: r.family_id,
-      swimmerId: r.swimmer_id,
-      slotId: opt(r.slot_id),
-      instructorId: opt(r.instructor_id),
-      path: r.path,
-      bookingType: r.booking_type,
-      lengthMinutes: r.length_minutes,
-      status: r.status,
-      paidAt: opt(r.paid_at),
-      paymentRef: opt(r.payment_ref),
-      amountCents: opt(r.amount_cents),
-      createdAt: r.created_at,
-    })),
-    lessonRecords: rec.map((r) => ({
-      id: r.id,
-      requestId: r.request_id,
-      swimmerId: r.swimmer_id,
-      instructorId: opt(r.instructor_id),
-      lessonAt: wall(r.lesson_at),
-      lengthMinutes: r.length_minutes,
-      attendance: r.attendance,
-      levelWorkedOn: r.level_worked_on,
-      skills: r.skills ?? [],
-      notes: r.notes,
-      filledAt: r.filled_at,
-      signedName: opt(r.signed_name),
-      signedAt: opt(r.signed_at),
-      signedVia: opt(r.signed_via),
-      disputedAt: opt(r.disputed_at),
-      disputeReason: opt(r.dispute_reason),
-      voucherId: opt(r.voucher_id),
-    })),
-  };
 }
 
 // ---- Google Calendar ----------------------------------------------------------

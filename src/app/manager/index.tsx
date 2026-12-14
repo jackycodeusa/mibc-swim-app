@@ -35,6 +35,10 @@ import { useCalendarEvents } from '@/features/calendar/use-calendar-events';
 import { ManagerCalendarActions } from '@/features/manager/calendar-actions';
 import { ErrorText, Field } from '@/features/manager/field';
 import { RecordsCard } from '@/features/records/records-card';
+import { ManagerBilling } from '@/features/billing/manager-billing';
+import { ClubMembersPanel } from '@/features/members/club-members';
+import { AllFeedback } from '@/features/notes/notes';
+import { ManagerTrades } from '@/features/trades/manager-trades';
 import { ManagerVouchers } from '@/features/vouchers/manager-vouchers';
 import { OffersPanel } from '@/features/manager/offers-panel';
 import { CardGrid, InstructorCard } from '@/features/manager/instructor-card';
@@ -116,6 +120,10 @@ export default function ManagerHome() {
 
       <TabPanel index={MANAGER_SECTIONS.findIndex((s) => s.key === tab)}>
         {tab === 'offers' && <OffersPanel />}
+        {tab === 'trades' && <ManagerTrades />}
+        {tab === 'billing' && <ManagerBilling />}
+        {tab === 'members' && <ClubMembersPanel />}
+        {tab === 'feedback' && <AllFeedback />}
 
         {tab === 'requests' && (
           <>

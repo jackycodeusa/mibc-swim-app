@@ -21,6 +21,7 @@ export interface RecordSources {
     preferredAges: { min: number; max: number };
     levelsTaught: Level[];
     active: boolean;
+    tier?: string;
   }[];
   families: { id: string; memberId: string; guardianName: string; email: string; phone: string; preferredInstructorGender?: string }[];
   swimmers: {
@@ -79,6 +80,18 @@ export interface RecordSources {
     disputedAt?: string;
     disputeReason?: string;
     voucherId?: string;
+  }[];
+  /** Lessons charged to club member accounts (when the database has them). */
+  charges?: {
+    familyId: string;
+    memberId: string;
+    requestId: string;
+    lessonAt?: string;
+    amountCents: number;
+    description: string;
+    billingMonth: string;
+    status: string;
+    createdAt: string;
   }[];
 }
 
@@ -171,6 +184,7 @@ export function repeatsText(slot?: RecordSources['slots'][number]): string {
 /** How a lesson was paid, in plain words. */
 export function paymentText(r: RecordSources['requests'][number], testMode = false): string {
   if (!r.paidAt) return r.status === 'approved' ? 'Not paid yet' : '';
+  if (r.paymentRef === 'member-account') return `Charged ${money(r.amountCents)} to member account on ${pacificDate(r.paidAt)}`;
   if (r.paymentRef === 'manager') return `Marked paid by a manager on ${pacificDate(r.paidAt)}`;
   if (!r.paymentRef || r.paymentRef === 'sample') return `Sample checkout on ${pacificDate(r.paidAt)} (no card charged)`;
   return `Paid ${money(r.amountCents)} online on ${pacificDate(r.paidAt)}${testMode || r.paymentRef.startsWith('cs_test_') ? ' (Stripe test mode)' : ''}`;
@@ -281,7 +295,79 @@ export function buildRecordTables(src: RecordSources): RecordTable[] {
       i.id,
     ]);
 
+  // Roster: who teaches whom. One row per instructor and swimmer, so it grows
+  // by itself when a new instructor or family is added.
+  const LIVE = ['pending', 'approved', 'confirmed'];
+  const TIER: Record<string, string> = { junior: 'Junior Instructor', director: 'Aquatics Director', coordinator: 'Aquatics Coordinator' };
+  const rosterRow = (i: RecordSources['instructors'][number] | undefined, sw: RecordSources['swimmers'][number] | undefined, r?: RecordSources['requests'][number]): Cell[] => {
+    const s = slot(r?.slotId);
+    const f = fam(sw?.familyId);
+    return [
+      i?.name ?? 'Not matched yet',
+      i ? (TIER[i.tier ?? 'junior'] ?? 'Junior Instructor') : '',
+      i ? i.levelsTaught.map((l) => LEVEL_NAMES[l] ?? l).join(', ') : '',
+      sw?.name ?? 'No swimmers yet',
+      sw?.age ?? '',
+      sw ? swimmerLevel(sw) : '',
+      f?.guardianName ?? '',
+      f?.memberId ?? '',
+      f?.phone ?? '',
+      f?.email ?? '',
+      s ? `${dateText(s.start)}, ${timeText(s.start)}` : '',
+      s ? repeatsText(s) : '',
+      r ? (STATUS_NAMES[r.status] ?? r.status) : sw?.onWaitlist ? 'Waitlist' : '',
+    ];
+  };
+  const roster: Cell[][] = [];
+  const paired = new Set<string>();
+  for (const i of [...src.instructors].sort((a, b) => a.name.localeCompare(b.name))) {
+    const theirs = src.requests.filter((r) => LIVE.includes(r.status) && (r.instructorId ?? slot(r.slotId)?.instructorId) === i.id);
+    const assigned = src.swimmers.filter((s) => s.assignedInstructorId === i.id && !theirs.some((r) => r.swimmerId === s.id));
+    if (!theirs.length && !assigned.length) roster.push(rosterRow(i, undefined));
+    for (const r of theirs) {
+      roster.push(rosterRow(i, swim(r.swimmerId), r));
+      paired.add(r.swimmerId);
+    }
+    for (const s of assigned) {
+      roster.push(rosterRow(i, s));
+      paired.add(s.id);
+    }
+  }
+  for (const s of [...src.swimmers].sort((a, b) => a.name.localeCompare(b.name))) {
+    if (!paired.has(s.id)) roster.push(rosterRow(undefined, s));
+  }
+
+  const charges = [...(src.charges ?? [])]
+    .sort((a, b) => b.billingMonth.localeCompare(a.billingMonth) || a.memberId.localeCompare(b.memberId))
+    .map((c): Cell[] => [
+      c.billingMonth,
+      c.memberId,
+      fam(c.familyId)?.guardianName ?? '',
+      c.description,
+      c.amountCents / 100,
+      c.lessonAt ? dateText(c.lessonAt) : '',
+      c.status === 'billed' ? 'On statement' : 'To bill',
+      pacificDate(c.createdAt),
+      c.requestId,
+    ]);
+
   return [
+    {
+      name: 'Roster',
+      header: ['Instructor', 'Instructor role', 'Teaches', 'Swimmer', 'Age', 'Lesson level', 'Family', 'Family member ID', 'Phone', 'Email', 'Lesson time', 'Repeats', 'Status'],
+      rows: roster,
+      widths: [20, 20, 30, 18, 5, 22, 20, 16, 13, 24, 22, 26, 16],
+    },
+    ...(src.charges
+      ? [
+          {
+            name: 'Member billing',
+            header: ['Statement month', 'Member ID', 'Family', 'Lesson', 'Amount ($)', 'Lesson date', 'Billing', 'Charged on', 'Booking ID'],
+            rows: charges,
+            widths: [15, 12, 20, 60, 10, 13, 13, 13, 12],
+          },
+        ]
+      : []),
     {
       name: 'Lessons',
       header: ['Date', 'Start', 'End', 'Minutes', 'Repeats', 'Swimmer', 'Age', 'Level', 'Instructor', 'Parent or guardian', 'Phone', 'Email', 'Status', 'Paid on', 'Amount', 'Payment', 'Instructor note', 'Booking ID'],

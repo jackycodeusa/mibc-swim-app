@@ -203,9 +203,9 @@ export function EventCalendar({ events, loading, kinds, initialMode = 'month', .
       <Modal visible={!!preview} transparent animationType="fade" onRequestClose={() => setPreview(undefined)}>
         <Pressable style={styles.previewBackdrop} onPress={() => setPreview(undefined)}>
           {preview && (
-            <Pressable onPress={() => open(preview)}>
+            <PressScale scaleTo={0.98} onPress={() => open(preview)}>
               <EventSummary event={preview} showPeople={details.showPeople} hint="Tap for full details" />
-            </Pressable>
+            </PressScale>
           )}
         </Pressable>
       </Modal>
@@ -309,7 +309,8 @@ function EventChip({
   }
 
   return (
-    <Pressable
+    <PressScale
+      scaleTo={0.97}
       accessibilityRole="button"
       accessibilityLabel={`${formatShortTime(event.start)}, ${event.title}, ${EVENT_KINDS[event.kind].label}`}
       onPress={() => onOpen(event)}
@@ -338,7 +339,7 @@ function EventChip({
           {event.lengthMinutes} min · {event.instructor ? event.instructor.name.replace(/^Coach\s+/i, '') : ''}
         </ThemedText>
       )}
-    </Pressable>
+    </PressScale>
   );
 }
 
@@ -463,7 +464,9 @@ function MonthGrid({
                   isSelected && { backgroundColor: `${LINK}14` },
                 ]}>
                 {/* The whole cell picks the day; lesson chips sit on top of it (buttons can't nest on web). */}
-                <Pressable
+                <PressScale
+                  scaleTo={0.98}
+                  containerStyle={StyleSheet.absoluteFill}
                   accessibilityRole="button"
                   accessibilityState={{ selected: isSelected }}
                   accessibilityLabel={`${formatLongDate(day)}, ${dayEvents.length} lesson${dayEvents.length === 1 ? '' : 's'}`}
@@ -491,11 +494,11 @@ function MonthGrid({
                       <EventChip key={event.id} event={event} {...chip} />
                     ))}
                     {extra > 0 && (
-                      <Pressable accessibilityRole="button" onPress={() => onOpenDay(day)}>
+                      <PressScale accessibilityRole="button" onPress={() => onOpenDay(day)}>
                         <ThemedText type="small" style={styles.more}>
                           +{extra} more
                         </ThemedText>
-                      </Pressable>
+                      </PressScale>
                     )}
                   </View>
                 ) : (
@@ -534,7 +537,7 @@ function WeekColumns({
         const isToday = sameDay(day, today);
         return (
           <View key={dateKey(day)} style={[styles.weekCol, { borderColor: theme.backgroundSelected }]}>
-            <Pressable accessibilityRole="button" onPress={() => onOpenDay(day)} style={styles.weekHead}>
+            <PressScale accessibilityRole="button" onPress={() => onOpenDay(day)} style={styles.weekHead}>
               <ThemedText type="small" themeColor="textSecondary">
                 {WEEKDAYS[day.getDay()]}
               </ThemedText>
@@ -543,7 +546,7 @@ function WeekColumns({
                   {day.getDate()}
                 </ThemedText>
               </View>
-            </Pressable>
+            </PressScale>
             <View style={styles.weekChips}>
               {dayEvents.map((event) => (
                 <EventChip key={event.id} event={event} tall {...chip} />

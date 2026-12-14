@@ -33,6 +33,9 @@ import { Chips } from '@/features/lesson-records/chips';
 import { LessonsToSign } from '@/features/lesson-records/to-sign-list';
 import { dollars, LESSON_TYPE_LABEL, lessonPrice } from '@/features/payments/price';
 import { occurrences, shortDay } from '@/features/scheduling/series';
+import { MemberAccount } from '@/features/billing/member-account';
+import { LessonStrip } from '@/features/calendar/lesson-strip';
+import { FamilyFeedback } from '@/features/notes/notes';
 import type { Swimmer } from '@/types/booking';
 
 /**
@@ -90,6 +93,7 @@ export default function FamilyHome() {
             <StatTile value={waiting} label="Waiting for review" color={EVENT_KINDS.pending.color} />
             <StatTile value={openCount} label="Open times" color={EVENT_KINDS.open.color} />
           </StatRow>
+          <LessonStrip events={events.filter((e) => e.mine)} who="instructor" title="Your recent and upcoming lessons" />
         </>
       )}
 
@@ -100,6 +104,10 @@ export default function FamilyHome() {
             <OffersForYou familyId={familyId} />
             <MySwimmers familyId={familyId} />
           </>
+        ) : tab === 'account' ? (
+          <MemberAccount familyId={familyId} />
+        ) : tab === 'feedback' ? (
+          <FamilyFeedback familyId={familyId} />
         ) : tab === 'instructors' ? (
           <InstructorMatches familyId={familyId} />
         ) : tab === 'swimmers' ? (
@@ -147,7 +155,7 @@ export default function FamilyHome() {
                       r.preferredTimes && !r.slotId ? ` · Waiting for an instructor (${r.preferredTimes})` : ''
                     }${r.pickedUpAt ? ' · An instructor picked this up' : ''}${r.denialReason ? ` · Reason: ${r.denialReason}` : ''}`}
                     right={<StatusPill status={r.status} />}>
-                    {r.status === 'approved' && <Button title="Pay and book" onPress={() => goToCheckout(r.id)} />}
+                    {r.status === 'approved' && <Button title="Book it" onPress={() => goToCheckout(r.id)} />}
                   </ListRow>
                 );
               })}
@@ -249,7 +257,7 @@ function FamilyActions({
     const id = event.request.id;
     return (
       <Button
-        title="Approved! Pay and book"
+        title="Approved! Book it"
         onPress={() => {
           close();
           // Let the details panel finish closing before the next screen opens.

@@ -8,7 +8,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-import type { Family, Instructor, LessonRecord, ManagerProfile, Offer, Request, Slot, Swimmer, Voucher } from '@/types/booking';
+import type { AppNotification, ClubMember, MemberCharge, Note, ShiftTrade, Family, Instructor, LessonRecord, ManagerProfile, Offer, Request, Slot, Swimmer, Voucher } from '@/types/booking';
 
 import type { AppSettings, DataBackend, EmailCodeSent, GoogleSyncResult, SignedInAccount } from '../api-types';
 
@@ -104,6 +104,7 @@ function toRequest(r: Row): Request {
     denialReason: opt(r.denial_reason),
     paidAt: opt(r.paid_at),
     paymentRef: opt(r.payment_ref),
+    paymentMethod: opt(r.payment_method),
     amountCents: opt(r.amount_cents),
     createdAt: r.created_at,
     updatedAt: r.updated_at,
@@ -176,6 +177,64 @@ function toVoucher(r: Row): Voucher {
   };
 }
 
+function toCharge(r: Row): MemberCharge {
+  return {
+    id: r.id,
+    familyId: r.family_id,
+    memberId: r.member_id,
+    requestId: r.request_id,
+    amountCents: r.amount_cents,
+    description: r.description,
+    billingMonth: r.billing_month,
+    status: r.status,
+    createdAt: r.created_at,
+    billedAt: opt(r.billed_at),
+  };
+}
+
+function toTrade(r: Row): ShiftTrade {
+  return {
+    id: r.id,
+    slotId: r.slot_id,
+    fromInstructorId: r.from_instructor_id,
+    kind: r.kind,
+    note: opt(r.note),
+    status: r.status,
+    takenByInstructorId: opt(r.taken_by_instructor_id),
+    swapSlotId: opt(r.swap_slot_id),
+    claimedAt: opt(r.claimed_at),
+    decidedAt: opt(r.decided_at),
+    denialReason: opt(r.denial_reason),
+    createdAt: r.created_at,
+  };
+}
+
+function toNotification(r: Row): AppNotification {
+  return {
+    id: r.id,
+    accountId: r.account_id,
+    title: r.title,
+    body: r.body,
+    kind: r.kind,
+    readAt: opt(r.read_at),
+    createdAt: r.created_at,
+  };
+}
+
+function toNote(r: Row): Note {
+  return {
+    id: r.id,
+    kind: r.kind,
+    authorId: r.author_id,
+    authorName: r.author_name,
+    instructorId: opt(r.instructor_id),
+    familyId: opt(r.family_id),
+    swimmerId: opt(r.swimmer_id),
+    body: r.body,
+    createdAt: r.created_at,
+  };
+}
+
 /** Plain-English message from an Edge Function error (its JSON body says what went wrong). */
 async function functionError(error: any): Promise<Error> {
   try {
@@ -198,7 +257,7 @@ function isOutdatedDatabase(error: { message: string; code?: string }) {
 }
 
 const UPDATE_DATABASE =
-  'The shared test database needs an update for this feature. In Supabase, open SQL Editor and run supabase/schema.sql, then supabase/sample-data.sql.';
+  'The shared test database needs an update for this feature. In Supabase, open SQL Editor and run supabase/team-features.sql (it keeps all the data).';
 
 /** Database errors carry a plain-English message from schema.sql. */
 function check<T>(result: { data: T | null; error: { message: string; code?: string } | null }): T {
@@ -265,10 +324,41 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
       'offer_replies',
       'account_photos',
       'manager_profiles',
+      'member_charges',
+      'shift_trades',
+      'notifications',
+      'notes',
     ]) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table }, notifySoon);
     }
     channel.subscribe();
+  }
+
+  /** Who signed in, with their role (after a sign-in or a restored session). */
+  async function loadAccount(): Promise<SignedInAccount> {
+    const who = await supabase.rpc('whoami');
+    if (who.error) {
+      await supabase.auth.signOut();
+      throw new Error(
+        `The test database isn't set up yet (${who.error.message}). Run supabase/schema.sql and supabase/sample-data.sql in the Supabase SQL Editor.`,
+      );
+    }
+    const account = who.data as SignedInAccount | null;
+    if (!account) {
+      await supabase.auth.signOut();
+      throw new Error('This account has no role yet. Ask a manager to set it up.');
+    }
+    listenForChanges();
+    return {
+      memberId: account.memberId,
+      role: account.role,
+      accountId: account.accountId,
+      displayName: account.displayName,
+      // An older test database has no setup flag: treat everyone as set up.
+      needsSetup: account.needsSetup === true,
+      email: account.email ?? undefined,
+      emailVerified: account.emailVerified === true,
+    };
   }
 
   return {
@@ -278,29 +368,100 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
         if (error.code === 'invalid_credentials' || error.status === 400) return undefined;
         throw new Error(error.message);
       }
-      const who = await supabase.rpc('whoami');
-      if (who.error) {
-        await supabase.auth.signOut();
-        throw new Error(
-          `The test database isn't set up yet (${who.error.message}). Run supabase/schema.sql and supabase/sample-data.sql in the Supabase SQL Editor.`,
-        );
+      return loadAccount();
+    },
+
+    async restoreSession() {
+      // Remember me: the sign-in saved on this device, refreshed if it expired.
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) return undefined;
+      try {
+        return await loadAccount();
+      } catch {
+        await supabase.auth.signOut().catch(() => {});
+        return undefined;
       }
-      const account = who.data as SignedInAccount | null;
-      if (!account) {
-        await supabase.auth.signOut();
-        throw new Error('This account has no role yet. Ask a manager to set it up.');
+    },
+
+    async registerFamily({ memberId, lastName, password }) {
+      const result = check(
+        await supabase.rpc('register_family', { p_member_id: memberId, p_last_name: lastName, p_password: password }),
+      ) as { error?: string; memberId?: string };
+      if (result.error) throw new Error(result.error);
+      const account = await this.signIn(result.memberId!, password);
+      if (!account) throw new Error('Your account was made, but signing in failed. Try signing in.');
+      return account;
+    },
+
+    chargeToMemberAccount: (id) => rpc<Request>('charge_to_member_account', { p_request_id: id }),
+
+    async getMemberCharges(filter) {
+      let q = supabase.from('member_charges').select('*').order('created_at', { ascending: false });
+      if (filter.familyId) q = q.eq('family_id', filter.familyId);
+      if (filter.billingMonth) q = q.eq('billing_month', filter.billingMonth);
+      return check(await q).map(toCharge);
+    },
+
+    markChargesBilled: (month) => rpc<number>('mark_charges_billed', { p_month: month }),
+
+    async getClubMembers() {
+      return check(await supabase.rpc('get_club_members')) as ClubMember[];
+    },
+    saveClubMembers: (rows, replace) => rpc<number>('save_club_members', { p_rows: rows, p_replace: replace }),
+    async setClubMemberStatus(memberId, status) {
+      await rpc('set_club_member_status', { p_member_id: memberId, p_status: status });
+    },
+
+    async getTrades() {
+      return check(await supabase.from('shift_trades').select('*').order('created_at', { ascending: false })).map(toTrade);
+    },
+    postTrade: (input) => rpc<ShiftTrade>('post_trade', { p_slot_id: input.slotId, p_kind: input.kind, p_note: input.note ?? null }),
+    claimTrade: (id, swapSlotId) => rpc<ShiftTrade>('claim_trade', { p_trade_id: id, p_swap_slot_id: swapSlotId ?? null }),
+    decideTrade: (id, approve, reason) =>
+      rpc<ShiftTrade>('decide_trade', { p_trade_id: id, p_approve: approve, p_reason: reason ?? null }),
+    withdrawTrade: (id) => rpc<ShiftTrade>('withdraw_trade', { p_trade_id: id }),
+
+    async getNotifications() {
+      // An older test database has no notifications yet: show none instead of an error.
+      const { data, error } = await supabase.from('notifications').select('*').order('created_at', { ascending: false }).limit(50);
+      if (error) return [];
+      return (data as Row[]).map(toNotification);
+    },
+    async markNotificationsRead() {
+      const { error } = await supabase.rpc('mark_notifications_read');
+      if (!error) notify();
+    },
+
+    async getNotes(filter) {
+      let q = supabase.from('notes').select('*').order('created_at', { ascending: false });
+      if (filter.kind) q = q.eq('kind', filter.kind);
+      if (filter.instructorId) q = q.eq('instructor_id', filter.instructorId);
+      if (filter.familyId) q = q.eq('family_id', filter.familyId);
+      if (filter.swimmerId) q = q.eq('swimmer_id', filter.swimmerId);
+      return check(await q).map(toNote);
+    },
+    addNote: (input) =>
+      rpc<Note>('add_note', {
+        p_kind: input.kind,
+        p_body: input.body,
+        p_instructor_id: input.instructorId ?? null,
+        p_family_id: input.familyId ?? null,
+        p_swimmer_id: input.swimmerId ?? null,
+      }),
+
+    async getLiveRecordLinks() {
+      const token = await supabase.rpc('get_records_link_token');
+      if (token.error) {
+        return { message: isOutdatedDatabase(token.error) ? UPDATE_DATABASE : token.error.message };
       }
-      listenForChanges();
+      const base = process.env.EXPO_PUBLIC_SUPABASE_URL!.replace(/\/$/, '');
+      const sheetId = process.env.EXPO_PUBLIC_GOOGLE_SHEET_ID;
       return {
-        role: account.role,
-        accountId: account.accountId,
-        displayName: account.displayName,
-        // An older test database has no setup flag: treat everyone as set up.
-        needsSetup: account.needsSetup === true,
-        email: account.email ?? undefined,
-        emailVerified: account.emailVerified === true,
+        excelUrl: `${base}/functions/v1/live-excel?token=${token.data as string}`,
+        googleSheetUrl: sheetId ? `https://docs.google.com/spreadsheets/d/${sheetId}/edit` : undefined,
       };
     },
+
 
     async sendEmailCode(email) {
       const { data, error } = await supabase.functions.invoke('send-email-code', { body: { email } });
@@ -445,8 +606,9 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     async getSettings(): Promise<AppSettings> {
       // An older test database has no settings table yet: that means sample payments.
       const { data, error } = await supabase.from('app_settings').select('*').maybeSingle();
-      if (error) return { paymentsMode: 'sample' };
-      return { paymentsMode: (data as Row | null)?.payments_mode ?? 'sample' };
+      if (error) return { paymentsMode: 'sample', memberBilling: true };
+      const row = data as Row | null;
+      return { paymentsMode: row?.payments_mode ?? 'sample', memberBilling: row?.member_billing !== false };
     },
 
     async startCheckout(requestId, returnUrl) {

@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 
-import { ProfileMenu } from '@/components/profile-menu';
+import { HeaderActions } from '@/components/header-actions';
 import { MenuButton, SidebarProvider } from '@/components/sidebar';
 import { useStackOptions } from '@/components/stack-options';
 import { INSTRUCTOR_SECTIONS, sectionTitle, useInstructorNav, type InstructorSection } from '@/features/navigation/role-nav';
@@ -17,7 +17,7 @@ export default function InstructorLayout() {
           options={({ route }) => ({
             title: sectionTitle(INSTRUCTOR_SECTIONS, (route.params as { section?: InstructorSection })?.section ?? 'schedule'),
             headerLeft: () => <MenuButton />,
-            headerRight: () => <ProfileMenu />,
+            headerRight: () => <HeaderActions />,
           })}
         />
         <Stack.Screen name="slot-editor" options={{ title: 'New one-time slot', presentation: 'modal' }} />

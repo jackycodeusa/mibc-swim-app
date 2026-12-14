@@ -4,7 +4,7 @@ Read this before you start a task, so you don't rebuild something that exists.
 Before a demo or launch, go through [before-launch.md](before-launch.md).
 Each teammate updates their own section when a pull request merges.
 
-Last updated: Dec 13, 2026.
+Last updated: Dec 14, 2026.
 
 ## Shared setup (done)
 
@@ -122,3 +122,21 @@ Full guide and one-time setup: [payments-and-google.md](payments-and-google.md).
 - **Real emails:** add the secrets `RESEND_API_KEY` and `EMAIL_FROM` (a sender on a domain verified in Resend). Without them the code shows on screen ("Test mode"). Set `EMAIL_TEST_CODES=off` before real families sign up, so codes are never shown.
 - **New test logins:** 09 new family, 10 new instructor, 11 new manager. They go through setup; *Reset sample data* makes them new again. Instructors a manager adds also go through setup on their first sign-in.
 - **New data:** `completeSetup()`, `sendEmailCode()`, `verifyEmailCode()`, `getManagerProfile()`, `SignedInAccount.email` and `emailVerified`, `SignedInAccount.needsSetup`, `Instructor.availability`, `Swimmer.notes`, `ManagerProfile` and `AvailabilityWindow` types, and `describeAvailability()` for showing availability. The manager's instructor cards now show availability.
+
+## Team priorities for the presentation
+
+Full list, where each one saves, and setup steps: [team-features.md](team-features.md).
+
+| What | Where | Status |
+| --- | --- | --- |
+| **Charge to member account** (one charge per lesson date, on that month's bill), family *Account* tab, manager *Billing* tab | `src/app/family/checkout.tsx`, `src/features/billing/`, `member_charges` | In review |
+| **Remember me** and the saved-member *Sign in as …* button | `src/app/index.tsx`, `src/data/remember.ts`, `src/data/device-store*.ts` | In review |
+| **Member ID database** and family sign-up with the membership number | `src/features/members/`, `src/app/sign-up.tsx`, `club_members`, `register_family()` | In review |
+| **Live Excel link** with a *Roster* tab | `supabase/functions/live-excel/`, `supabase/functions/_shared/` | In review |
+| **Lesson strip**, **shift trading board**, **notifications bell**, **praise, feedback and notes**, **instructor filters**, **quotes**, press animations | `src/features/calendar/lesson-strip.tsx`, `src/features/trades/`, `src/features/notifications/`, `src/features/notes/`, `src/features/quotes/` | In review |
+
+**What you can use from this:**
+
+- **Everyone:** run `supabase/team-features.sql`, then `supabase/sample-data.sql`, and deploy `live-excel` with `--no-verify-jwt`. Nothing is wiped.
+- **New data functions:** `restoreSession()`, `registerFamily()`, `chargeToMemberAccount()`, `getMemberCharges()`, `markChargesBilled()`, `getClubMembers()`, `saveClubMembers()`, `setClubMemberStatus()`, `getTrades()`, `postTrade()`, `claimTrade()`, `decideTrade()`, `withdrawTrade()`, `getNotifications()`, `markNotificationsRead()`, `getNotes()`, `addNote()`, `getLiveRecordLinks()`.
+- **Sample member numbers:** TEST-2001 Rivera, TEST-2002 Nguyen and TEST-2003 Okafor can sign up as new families; TEST-2004 Lee is inactive.

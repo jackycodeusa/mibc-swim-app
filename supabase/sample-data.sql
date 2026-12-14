@@ -15,11 +15,22 @@ begin
   if auth.uid() is not null and public.my_role() is distinct from 'manager' then
     raise exception 'Only a manager can reset the sample data.' using errcode = '42501';
   end if;
+  -- Team features (supabase/team-features.sql), when that file has been run.
+  -- The club member list is kept: it's the club's, not sample bookings.
+  if to_regclass('public.shift_trades') is not null then
+    delete from public.shift_trades where true;
+    delete from public.notifications where true;
+    delete from public.notes where true;
+    delete from public.member_charges where true;
+  end if;
   delete from public.offers where true;
   delete from public.requests where true;
   delete from public.slots where true;
   delete from public.swimmers where true;
-  delete from public.families where true;
+  -- Families who signed up with a membership number keep their account (but not their bookings).
+  delete from public.families
+    where id not in (select family_id from public.profiles where family_id is not null)
+       or id in ('fam-1', 'fam-2', 'fam-3', 'fam-4');
   delete from public.instructors
     where id not in (select instructor_id from public.profiles where instructor_id is not null);
 
@@ -84,6 +95,9 @@ begin
   -- Profile pictures belong to the account, so a reset keeps them.
   update public.instructors i set photo_url = p.photo_url from public.account_photos p where p.account_id = i.id;
   update public.families f set photo_url = p.photo_url from public.account_photos p where p.account_id = f.id;
+  -- Families who signed up lost their swimmers in the reset, so they add them again.
+  update public.profiles set needs_setup = true
+    where role = 'family' and family_id not in ('fam-1', 'fam-2', 'fam-3', 'fam-4');
   -- The brand-new test accounts go back to needing first-time setup.
   update public.profiles set needs_setup = true, email = null, email_verified_at = null,
     display_name = case member_id when '09' then 'New Family' when '10' then 'New Instructor' when '11' then 'New Manager' else display_name end

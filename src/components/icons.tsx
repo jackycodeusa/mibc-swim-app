@@ -23,7 +23,13 @@ export type IconName =
   | 'gift'
   | 'chart'
   | 'gear'
-  | 'logout';
+  | 'logout'
+  | 'bell'
+  | 'swap'
+  | 'star'
+  | 'note'
+  | 'id-card'
+  | 'receipt';
 
 export function Icon({ name, size = 20, color }: { name: IconName; size?: number; color: string }) {
   const s = { stroke: color, strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
@@ -103,5 +109,17 @@ const PATHS: Record<IconName, (s: Stroke) => React.ReactNode> = {
       />
     </>
   ),
+  bell: (s) => <Path {...s} d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 20.5a2.2 2.2 0 0 0 4 0" />,
+  swap: (s) => <Path {...s} d="M16 3.5 19.5 7 16 10.5M19.5 7h-12M8 13.5 4.5 17 8 20.5M4.5 17h12" />,
+  star: (s) => <Path {...s} d="m12 4 2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z" />,
+  note: (s) => <Path {...s} d="M5.5 4.5h13a1 1 0 0 1 1 1v9l-5 5h-9a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1zM19.5 14.5h-5v5M8.5 9h7M8.5 12.5h4" />,
+  'id-card': (s) => (
+    <>
+      <Rect {...s} x={3.5} y={5.5} width={17} height={13} rx={2} />
+      <Circle {...s} cx={9} cy={11} r={2} />
+      <Path {...s} d="M6 15.5c.5-1.4 1.6-2 3-2s2.5.6 3 2M14.5 10h3M14.5 13h3" />
+    </>
+  ),
+  receipt: (s) => <Path {...s} d="M6 3.5h12v17l-2-1.3-2 1.3-2-1.3-2 1.3-2-1.3-2 1.3zM9 8h6M9 11.5h6M9 15h3.5" />,
   logout: (s) => <Path {...s} d="M10 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H10M14.5 8l4 4-4 4M18.5 12H9.5" />,
 };

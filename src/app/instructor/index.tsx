@@ -30,6 +30,9 @@ import { INSTRUCTOR_SECTIONS, type InstructorSection } from '@/features/navigati
 import { OpenRequests } from '@/features/instructor/open-requests';
 import { WeeklySeries } from '@/features/instructor/weekly-series';
 import { CoachVoucher } from '@/features/vouchers/coach-voucher';
+import { LessonStrip } from '@/features/calendar/lesson-strip';
+import { InstructorNotes } from '@/features/notes/notes';
+import { TradeBoard } from '@/features/trades/trade-board';
 
 /**
  * Instructor home. The sidebar picks the section: the calendar of lesson times
@@ -65,12 +68,17 @@ export default function InstructorHome() {
             <StatTile value={count('pending')} label="Waiting for a manager" color={EVENT_KINDS.pending.color} />
             <StatTile value={count('open')} label="Open times" color={EVENT_KINDS.open.color} />
           </StatRow>
+          <LessonStrip events={events} who="swimmer" />
         </>
       )}
 
       <TabPanel index={INSTRUCTOR_SECTIONS.findIndex((s) => s.key === tab)}>
         {tab === 'families' ? (
           <FamilyMatches instructorId={instructorId} />
+        ) : tab === 'trades' ? (
+          <TradeBoard instructorId={instructorId} />
+        ) : tab === 'feedback' ? (
+          <InstructorNotes instructorId={instructorId} />
         ) : tab === 'voucher' ? (
           <CoachVoucher instructorId={instructorId} />
         ) : tab === 'weekly' ? (

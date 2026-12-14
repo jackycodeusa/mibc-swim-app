@@ -9,6 +9,8 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { AppState } from 'react-native';
 
+import { authStorage } from './remember';
+
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
@@ -16,9 +18,10 @@ export const supabase: SupabaseClient | null =
   url && key
     ? createClient(url, key, {
         auth: {
-          // Sign-ins last until the app reloads, like the sample login.
-          // Data itself is saved in the database and survives reloads.
-          persistSession: false,
+          // Remember me: the sign-in is kept on this device, so reloading the
+          // app keeps you signed in. Untick it and it lasts until the app closes.
+          storage: authStorage,
+          persistSession: true,
           autoRefreshToken: true,
           detectSessionInUrl: false,
         },

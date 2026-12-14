@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { Button, Card, PageHeader, Screen, StatusPill } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
-import { getInstructors, getRequests, getSettings, getSlots, getSwimmers } from '@/data/api';
+import { chargeToMemberAccount, getFamily, getInstructors, getRequests, getSettings, getSlots, getSwimmers } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { useSession } from '@/features/auth/session';
 import { formatLongDate, formatTimeRange } from '@/features/calendar/dates';
@@ -15,9 +15,10 @@ import { lessonCount } from '@/features/scheduling/series';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
- * Pay for an approved lesson. One summary, one Pay button. Stripe's secure
- * page takes the card (or Apple Pay / Google Pay), and the lesson is booked
- * as soon as Stripe confirms the payment.
+ * Book an approved lesson. The usual way is "Charge to my member account":
+ * the lesson goes on the family's club member account and shows up on the
+ * monthly club statement with their other club charges, so there's no
+ * separate payment. Paying by card (Stripe) stays as a second option.
  */
 export default function Checkout() {
   const theme = useTheme();
@@ -28,7 +29,8 @@ export default function Checkout() {
   const { data: swimmers } = useData(() => getSwimmers({ familyId }), [familyId]);
   const { data: instructors } = useData(() => getInstructors());
   const { data: settings } = useData(() => getSettings());
-  const [busy, setBusy] = useState(false);
+  const { data: family } = useData(() => getFamily(familyId), [familyId]);
+  const [busy, setBusy] = useState<'member' | 'card'>();
   const [outcome, setOutcome] = useState<CheckoutOutcome>();
   const [error, setError] = useState<string>();
 
@@ -50,23 +52,50 @@ export default function Checkout() {
 
   async function pay() {
     setError(undefined);
-    setBusy(true);
+    setBusy('card');
     try {
       setOutcome(await openCheckout(request!.id, mode));
     } catch (e) {
       setError((e as Error).message);
     } finally {
-      setBusy(false);
+      setBusy(undefined);
     }
   }
+
+  async function chargeMember() {
+    setError(undefined);
+    setBusy('member');
+    try {
+      await chargeToMemberAccount(request!.id);
+      setOutcome('booked');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(undefined);
+    }
+  }
+
+  const memberBilling = settings?.memberBilling !== false;
+  const paidHow =
+    request.paymentMethod === 'member-account'
+      ? `Charged to member account ${family?.memberId ?? ''}. It will be on your next club statement.`
+      : request.paymentMethod === 'card'
+        ? 'Paid by card.'
+        : request.paymentMethod === 'desk'
+          ? 'Paid at the front desk.'
+          : undefined;
 
   const waiting = !booked && (outcome === 'paid' || outcome === 'opened');
 
   return (
     <Screen>
       <PageHeader
-        title={booked ? 'You’re booked!' : 'Pay and book'}
-        subtitle={booked ? 'The lesson is on your calendar. See you at the pool.' : 'Check the details, then pay to confirm the lesson.'}
+        title={booked ? 'You’re booked!' : 'Book this lesson'}
+        subtitle={
+          booked
+            ? 'The lesson is on your calendar. See you at the pool.'
+            : 'Check the details, then add it to your club member account to book it.'
+        }
       />
 
       <Card>
@@ -98,7 +127,14 @@ export default function Checkout() {
       </Card>
 
       {booked ? (
-        <Button title="Back to my lessons" onPress={() => router.back()} />
+        <>
+          {paidHow && (
+            <ThemedText type="small" themeColor="textSecondary">
+              {paidHow}
+            </ThemedText>
+          )}
+          <Button title="Back to my lessons" onPress={() => router.back()} />
+        </>
       ) : request.status !== 'approved' ? (
         <ThemedText type="small">Payment opens after a manager approves this request.</ThemedText>
       ) : waiting ? (
@@ -113,9 +149,26 @@ export default function Checkout() {
         </Card>
       ) : (
         <>
+          {memberBilling && (
+            <Card>
+              <ThemedText type="smallBold">Charge to my member account</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {request.bookingType === 'recurring' && slot
+                  ? `Adds ${price ? dollars(price.cents) : 'the price'} for each of the ${lessonCount(slot)} lessons to member account ${family?.memberId ?? ''}. Each lesson goes on the statement for the month it happens, with your other club charges.`
+                  : `Adds ${price ? dollars(price.cents) : 'the lesson'} to member account ${family?.memberId ?? ''}. It goes on your monthly club statement with your other club charges.`}{' '}
+                Nothing to pay now.
+              </ThemedText>
+              <Button
+                title={busy === 'member' ? 'Booking…' : 'Charge to member account and book'}
+                disabled={!!busy}
+                onPress={chargeMember}
+              />
+            </Card>
+          )}
           <Button
-            title={busy ? 'Opening secure checkout…' : `Pay ${price ? dollars(price.cents) : ''} securely`}
-            disabled={busy}
+            title={busy === 'card' ? 'Opening secure checkout…' : `${memberBilling ? 'Or pay' : 'Pay'} ${price ? dollars(price.cents) : ''} by card`}
+            variant={memberBilling ? 'secondary' : 'primary'}
+            disabled={!!busy}
             onPress={pay}
           />
           {outcome === 'cancelled' && (

@@ -18,6 +18,7 @@ import { ThemedText } from '@/components/themed-text';
 import { FloatingShadow, Radius, Spacing } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
 import { useProfilePhotos } from '@/features/profile/photo';
+import { QuoteRotator } from '@/features/quotes/quote-rotator';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
@@ -262,6 +263,12 @@ function SidebarPanel({ home, groups, defaultSection }: { home: string; groups: 
               ))}
             </View>
           ))}
+          {/* A swim or science quote in the space under the menu. */}
+          <Stagger progress={progress} index={index++}>
+            <View style={[styles.quote, { borderTopColor: theme.backgroundSelected }]}>
+              {ctx.open && <QuoteRotator compact align="left" />}
+            </View>
+          </Stagger>
         </ScrollView>
       </Animated.View>
     </View>
@@ -305,6 +312,7 @@ function SidebarRow({ item, active, onPress }: { item: NavItem; active: boolean;
 }
 
 const styles = StyleSheet.create({
+  quote: { borderTopWidth: 1, marginTop: Spacing.two, paddingTop: Spacing.three, paddingHorizontal: Spacing.three },
   fill: { flex: 1 },
   backdrop: { backgroundColor: 'rgba(31, 42, 68, 0.32)' },
   panel: {

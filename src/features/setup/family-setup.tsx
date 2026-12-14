@@ -6,6 +6,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { completeSetup, type SignedInAccount, type SwimmerSetup } from '@/data/api';
 import { isPlaceholderName } from '@/data/test-accounts';
+import { useSession } from '@/features/auth/session';
 import { AvailabilityEditor } from '@/features/availability/availability-editor';
 import { checkAvailability, describeAvailability } from '@/features/availability/availability';
 import { LEVEL_LABEL } from '@/features/calendar/events';
@@ -76,6 +77,8 @@ export function FamilySetup({ family, swimmers, onDone }: { family: Family; swim
   const emailVerified = useEmailVerified(email);
   const [phone, setPhone] = useState(family.phone);
   const [memberId, setMemberId] = useState(family.memberId);
+  // A family who signed up with their membership number keeps it: their lessons are billed to it.
+  const signedUpWith = useSession()?.memberId?.toUpperCase() === family.memberId.toUpperCase();
   const [times, setTimes] = useState<AvailabilityWindow[]>(family.preferredTimes ?? []);
   const [drafts, setDrafts] = useState<SwimmerDraft[]>(() =>
     swimmers.length ? swimmers.map(fromSwimmer) : [blankSwimmer()],
@@ -123,7 +126,12 @@ export function FamilySetup({ family, swimmers, onDone }: { family: Family; swim
                 onChangeText={setMemberId}
                 autoCapitalize="characters"
                 autoCorrect={false}
-                hint="On your Beach Club membership card."
+                editable={!signedUpWith}
+                hint={
+                  signedUpWith
+                    ? 'You signed up with this number, and lessons you charge to your member account go on it.'
+                    : 'On your Beach Club membership card.'
+                }
               />
               <PhotoPicker hint="Helps your instructor recognize you at the pool." />
             </>
