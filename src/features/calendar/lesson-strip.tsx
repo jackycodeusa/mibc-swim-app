@@ -112,7 +112,7 @@ export function LessonStrip({
                 ]}>
                 <View style={[styles.bar, { backgroundColor: kind.color }]} />
                 <ThemedText type="small" themeColor="textSecondary">
-                  {i === firstUpcoming ? 'Next · ' : ''}
+                  {i === firstUpcoming ? 'Next: ' : ''}
                   {dayLabel(e.start, now)}
                 </ThemedText>
                 <ThemedText style={styles.time}>{formatShortTime(e.start)}</ThemedText>
@@ -120,7 +120,10 @@ export function LessonStrip({
                   {who === 'instructor' ? shortName(name) : name}
                 </ThemedText>
                 <ThemedText type="small" style={{ color: kind.color }} numberOfLines={1}>
-                  {past ? 'Done' : kind.label} · {e.lengthMinutes} min
+                  {past ? 'Done' : kind.label}
+                </ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {e.lengthMinutes} minutes
                 </ThemedText>
               </PressScale>
             </Animated.View>

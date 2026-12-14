@@ -241,7 +241,7 @@ function SwimmerCard({
           />
         </Labelled>
         {otherPronouns && (
-          <TextBox label="Other pronouns" value={draft.pronouns} onChangeText={(pronouns) => onChange({ pronouns })} placeholder="e.g. xe/xem" autoCapitalize="none" />
+          <TextBox label="Other pronouns" value={draft.pronouns} onChangeText={(pronouns) => onChange({ pronouns })} placeholder="xe/xem" autoCapitalize="none" />
         )}
         <Labelled label="Swim level (your best guess)">
           <Chips
@@ -265,7 +265,7 @@ function SwimmerCard({
           label="Goals"
           value={draft.goals}
           onChangeText={(goals) => onChange({ goals })}
-          placeholder="e.g. swim a width without a noodle"
+          placeholder="swim a width without a noodle"
           multiline
           maxLength={300}
         />

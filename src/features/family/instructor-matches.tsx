@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
 
+import { BoxGrid, Fact, matchesSearch, SearchBox, SelectMenu } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { getFamily, getInstructors, getSwimmers } from '@/data/api';
@@ -10,9 +10,7 @@ import { useData } from '@/data/use-data';
 import { WEEKDAYS } from '@/features/availability/availability';
 import { DayPicker, PersonCard, slotFits, slotsOn, TimeSlots, useFirstBusyDay, weekFromToday } from '@/features/availability/day-view';
 import { LEVEL_LABEL } from '@/features/calendar/events';
-import { Chips } from '@/features/lesson-records/chips';
 import { useProfilePhotos } from '@/features/profile/photo';
-import { useTheme } from '@/hooks/use-theme';
 import type { Gender, Instructor, SwimLevel, Weekday } from '@/types/booking';
 
 const GENDER_LABEL: Record<Gender, string> = { female: 'Female', male: 'Male', nonbinary: 'Nonbinary', unspecified: '' };
@@ -40,15 +38,15 @@ export function InstructorMatches({ familyId }: { familyId: string }) {
   const { data: instructors } = useData(() => getInstructors());
   const { data: swimmers } = useData(() => getSwimmers({ familyId }), [familyId]);
   const photos = useProfilePhotos();
-  const theme = useTheme();
   const days = weekFromToday();
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
-  const [showFilters, setShowFilters] = useState(false);
+  const [query, setQuery] = useState('');
   const set = <K extends keyof Filters>(key: K) => (value: Filters[K]) => setFilters((f) => ({ ...f, [key]: value }));
   const fitsSwimmer = swimmers?.find((s) => s.id === filters.fits);
   const active = (instructors ?? []).filter(
     (i) =>
       i.active &&
+      matchesSearch(query, i.name) &&
       (filters.gender === 'any' || i.gender === filters.gender) &&
       (filters.level === 'any' || i.levelsTaught.includes(filters.level)) &&
       (filters.experience === 'any' || i.yearsExperience >= Number(filters.experience)) &&
@@ -75,15 +73,17 @@ export function InstructorMatches({ familyId }: { familyId: string }) {
         </ThemedText>
       </ThemedText>
 
-      <ThemedText type="linkPrimary" accessibilityRole="button" onPress={() => setShowFilters(!showFilters)}>
-        {showFilters ? 'Hide filters' : `Filter instructors${filterCount ? ` (${filterCount} on)` : ''}`}
-      </ThemedText>
-      {showFilters && (
-        <Animated.View entering={FadeIn.duration(180)} style={[styles.filters, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
+      <View style={styles.filterRow}>
+        <View style={styles.filterCell}>
+          <ThemedText type="smallBold">Search</ThemedText>
+          <SearchBox value={query} onChange={setQuery} placeholder="Search by name" />
+        </View>
+        <View style={styles.filterCell}>
           <ThemedText type="smallBold">Gender</ThemedText>
-          <Chips
+          <SelectMenu
+            title="Gender"
             options={[
-              { value: 'any', label: 'Any' },
+              { value: 'any', label: 'Any gender' },
               { value: 'female', label: 'Female' },
               { value: 'male', label: 'Male' },
               { value: 'nonbinary', label: 'Nonbinary' },
@@ -91,16 +91,22 @@ export function InstructorMatches({ familyId }: { familyId: string }) {
             value={filters.gender}
             onChange={set('gender')}
           />
-          <ThemedText type="smallBold">Teaches this level</ThemedText>
-          <Chips
+        </View>
+        <View style={styles.filterCell}>
+          <ThemedText type="smallBold">Level</ThemedText>
+          <SelectMenu
+            title="Teaches this level"
             options={[{ value: 'any', label: 'Any level' }, ...(Object.keys(LEVEL_LABEL) as SwimLevel[]).map((l) => ({ value: l, label: LEVEL_LABEL[l] }))]}
             value={filters.level}
             onChange={set('level')}
           />
+        </View>
+        <View style={styles.filterCell}>
           <ThemedText type="smallBold">Experience</ThemedText>
-          <Chips
+          <SelectMenu
+            title="Experience"
             options={[
-              { value: 'any', label: 'Any' },
+              { value: 'any', label: 'Any experience' },
               { value: '2', label: '2+ years' },
               { value: '5', label: '5+ years' },
               { value: '10', label: '10+ years' },
@@ -108,25 +114,26 @@ export function InstructorMatches({ familyId }: { familyId: string }) {
             value={filters.experience}
             onChange={set('experience')}
           />
-          {!!swimmers?.length && (
-            <>
-              <ThemedText type="smallBold">Age range</ThemedText>
-              <Chips
-                options={[
-                  { value: 'any', label: 'Any ages' },
-                  ...swimmers.map((s) => ({ value: s.id, label: `Teaches ${s.name.split(' ')[0]}’s age (${s.age})` })),
-                ]}
-                value={filters.fits}
-                onChange={set('fits')}
-              />
-            </>
-          )}
-          {filterCount > 0 && (
-            <ThemedText type="linkPrimary" accessibilityRole="button" onPress={() => setFilters(NO_FILTERS)}>
-              Clear filters
-            </ThemedText>
-          )}
-        </Animated.View>
+        </View>
+        {!!swimmers?.length && (
+          <View style={styles.filterCell}>
+            <ThemedText type="smallBold">Age range</ThemedText>
+            <SelectMenu
+              title="Age range"
+              options={[
+                { value: 'any', label: 'Any ages' },
+                ...swimmers.map((s) => ({ value: s.id, label: `Teaches ${s.name.split(' ')[0]}’s age (${s.age})` })),
+              ]}
+              value={filters.fits}
+              onChange={set('fits')}
+            />
+          </View>
+        )}
+      </View>
+      {filterCount > 0 && (
+        <ThemedText type="linkPrimary" accessibilityRole="button" onPress={() => setFilters(NO_FILTERS)}>
+          Clear filters
+        </ThemedText>
       )}
 
       <DayPicker days={days} value={day} onChange={setDay} countFor={(d) => freeOn(d).length} />
@@ -139,25 +146,23 @@ export function InstructorMatches({ familyId }: { familyId: string }) {
             : `No coaches free on ${dayName}`}
       </ThemedText>
 
-      <View style={styles.grid}>
+      <BoxGrid min={260}>
         {coaches.map((ins) => (
-          <Animated.View key={`${day}-${ins.id}`} style={styles.cell} entering={FadeIn.duration(200)} layout={LinearTransition}>
+          <View key={`${day}-${ins.id}`} style={{ flex: 1 }}>
             <PersonCard
               name={coachName(ins.name)}
               photo={photos[ins.id] ?? ins.photoUrl}
-              about={[
-                ins.levelsTaught.map((l) => LEVEL_LABEL[l]).join(', '),
-                `ages ${ins.preferredAges.min} to ${ins.preferredAges.max}`,
-                `${ins.yearsExperience} year${ins.yearsExperience === 1 ? '' : 's'} teaching`,
-                GENDER_LABEL[ins.gender],
-              ]
-                .filter(Boolean)
-                .join(' · ')}>
+              about={GENDER_LABEL[ins.gender]}>
+              <View style={{ gap: Spacing.one }}>
+                <Fact label="Levels" value={ins.levelsTaught.map((l) => LEVEL_LABEL[l]).join(', ')} />
+                <Fact label="Ages" value={`${ins.preferredAges.min} to ${ins.preferredAges.max}`} />
+                <Fact label="Experience" value={`${ins.yearsExperience} year${ins.yearsExperience === 1 ? '' : 's'}`} />
+              </View>
               <TimeSlots times={slotsOn(day, ins.availability)} fits={mine.length ? (t) => slotFits(day, t, mine) : undefined} />
             </PersonCard>
-          </Animated.View>
+          </View>
         ))}
-      </View>
+      </BoxGrid>
     </View>
   );
 }
@@ -165,7 +170,6 @@ export function InstructorMatches({ familyId }: { familyId: string }) {
 const styles = StyleSheet.create({
   page: { gap: Spacing.three },
   heading: { textTransform: 'uppercase', letterSpacing: 0.6, fontSize: 12, marginTop: Spacing.one },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
-  cell: { flexGrow: 1, flexBasis: 300 },
-  filters: { gap: Spacing.two, borderWidth: 1, borderRadius: 18, padding: Spacing.three },
+  filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
+  filterCell: { flexGrow: 1, flexBasis: 170, gap: Spacing.one },
 });

@@ -115,7 +115,7 @@ function LiveLinks() {
       </ThemedText>
       <View style={styles.row}>
         <View style={styles.grow}>
-          <Button title={copied ? 'Copied ✓' : Platform.OS === 'web' ? 'Copy live Excel link' : 'Share live Excel link'} variant="secondary" onPress={copy} />
+          <Button title={copied ? 'Copied' : Platform.OS === 'web' ? 'Copy live Excel link' : 'Share live Excel link'} variant="secondary" onPress={copy} />
         </View>
         {links.googleSheetUrl && (
           <View style={styles.grow}>

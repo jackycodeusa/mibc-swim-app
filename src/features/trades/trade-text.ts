@@ -13,7 +13,17 @@ export function slotText(slot: Slot | undefined, requests: Request[] = [], swimm
     .filter(Boolean);
   return [formatWhen(slot.start), `${slot.lengthMinutes} min`, repeatText(slot), who.length ? who.join(' and ') : 'No swimmer booked yet']
     .filter(Boolean)
-    .join(' · ');
+    .join(', ');
+}
+
+/** The swimmers booked into a slot, by name. */
+export function swimmerNames(slot: Slot | undefined, requests: Request[] = [], swimmers: Swimmer[] = []) {
+  if (!slot) return '';
+  const who = requests
+    .filter((r) => r.slotId === slot.id && LIVE.includes(r.status))
+    .map((r) => swimmers.find((s) => s.id === r.swimmerId)?.name)
+    .filter(Boolean);
+  return who.length ? who.join(' and ') : 'No swimmer booked yet';
 }
 
 export const TRADE_KIND: Record<ShiftTrade['kind'], string> = {

@@ -100,7 +100,7 @@ export const Spacing = {
 export const Radius = {
   small: 6,
   input: 12,
-  button: 999,
+  button: 12,
   card: 18,
   sheet: 22,
   pill: 999,

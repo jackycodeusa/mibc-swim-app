@@ -47,7 +47,7 @@ export function QuoteRotator({ compact, align = 'center' }: { compact?: boolean;
           “{q.text}”
         </ThemedText>
         <ThemedText type="small" themeColor="textSecondary" style={{ textAlign, marginTop: Spacing.one }}>
-          {q.by === 'Science fact' ? '🔬 Science fact' : `— ${q.by}`}
+          {q.by === 'Science fact' ? 'Science fact' : `— ${q.by}`}
         </ThemedText>
       </Animated.View>
     </View>

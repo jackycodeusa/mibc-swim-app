@@ -324,7 +324,7 @@ function EventChip({
         styles.chip,
         tall && styles.chipTall,
         {
-          backgroundColor: hovered ? `${color}40` : `${color}1F`,
+          backgroundColor: hovered ? `${color}55` : `${color}2E`,
           borderLeftColor: color,
           opacity: faded ? 0.6 : 1,
         },
@@ -336,7 +336,7 @@ function EventChip({
       </ThemedText>
       {tall && (
         <ThemedText numberOfLines={1} style={[styles.chipSub, { color: theme.textSecondary }]}>
-          {event.lengthMinutes} min · {event.instructor ? event.instructor.name.replace(/^Coach\s+/i, '') : ''}
+          {event.lengthMinutes} min, {event.instructor ? event.instructor.name.replace(/^Coach\s+/i, '') : ''}
         </ThemedText>
       )}
     </PressScale>
@@ -364,8 +364,8 @@ function EventSummary({
         <ThemedText type="small">
           {formatLongDate(event.start)}
           {'\n'}
-          {formatTimeRange(event.start, event.lengthMinutes)} · {event.lengthMinutes} min
-          {event.slot.bookingType === 'recurring' ? ' · weekly' : ''}
+          {formatTimeRange(event.start, event.lengthMinutes)}, {event.lengthMinutes} min
+          {event.slot.bookingType === 'recurring' ? ', weekly' : ''}
         </ThemedText>
         {event.instructor && <ThemedText type="small">Instructor: {event.instructor.name}</ThemedText>}
         {people && event.swimmer && (

@@ -84,7 +84,7 @@ export function EmailVerify({
       />
       {verified ? (
         <ThemedText type="smallBold" style={{ color: '#2F7D4F' }} accessibilityLiveRegion="polite">
-          ✓ Email verified
+          Email verified
         </ThemedText>
       ) : waitingForCode ? (
         <>

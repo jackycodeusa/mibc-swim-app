@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
+import { Icon } from '@/components/icons';
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
@@ -76,7 +77,7 @@ export function AvailabilityEditor({
                   onPress={() => replace(d.value, windows.filter((_, j) => j !== i))}
                   hitSlop={8}
                   style={styles.remove}>
-                  <ThemedText themeColor="textSecondary">✕</ThemedText>
+                  <Icon name="close" size={16} color={theme.textSecondary} />
                 </PressScale>
               </View>
             ))}

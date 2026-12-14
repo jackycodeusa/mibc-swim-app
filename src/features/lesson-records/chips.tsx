@@ -1,61 +1,32 @@
-import { StyleSheet, View } from 'react-native';
+import { CheckBoxes, Segmented, SelectMenu } from '@/components/controls';
 
-import { PressScale } from '@/components/motion';
-
-import { ThemedText } from '@/components/themed-text';
-import { Radius, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
-
-/** A row of tappable options. One choice (`value`) or several (`values`). */
+/**
+ * Pick one (`value`) or several (`values`) from a list, using the app's
+ * standard controls: a segmented bar for a few short choices, square tick
+ * boxes for a short multi-pick, and a dropdown with search for longer lists.
+ */
 export function Chips<T extends string>({
   options,
   value,
   values,
   onChange,
   disabled,
+  placeholder,
 }: {
-  options: readonly { value: T; label: string }[];
+  options: readonly { value: T; label: string; detail?: string }[];
   value?: T;
   values?: T[];
   onChange: (next: T) => void;
   disabled?: boolean;
+  placeholder?: string;
 }) {
-  const theme = useTheme();
-  return (
-    <View style={styles.row}>
-      {options.map((o) => {
-        const on = value === o.value || !!values?.includes(o.value);
-        return (
-          <PressScale
-            key={o.value}
-            accessibilityRole={values ? 'checkbox' : 'radio'}
-            accessibilityState={{ checked: on, disabled }}
-            disabled={disabled}
-            onPress={() => onChange(o.value)}
-            style={({ hovered }) => [
-              styles.chip,
-              {
-                borderColor: on ? theme.tint : theme.backgroundSelected,
-                backgroundColor: on ? theme.tintSoft : hovered ? theme.page : theme.background,
-              },
-            ]}>
-            <ThemedText type={on ? 'smallBold' : 'small'} style={on ? { color: theme.link } : undefined}>
-              {on && values ? '✓ ' : ''}
-              {o.label}
-            </ThemedText>
-          </PressScale>
-        );
-      })}
-    </View>
-  );
+  const longest = Math.max(0, ...options.map((o) => o.label.length));
+  if (values) {
+    if (options.length <= 6) return <CheckBoxes options={options} values={values} onChange={onChange} disabled={disabled} />;
+    return <SelectMenu options={options} values={values} onChange={onChange} disabled={disabled} placeholder={placeholder ?? 'Choose any'} />;
+  }
+  if (options.length <= 4 && longest <= 22) {
+    return <Segmented options={options} value={value} onChange={onChange} disabled={disabled} />;
+  }
+  return <SelectMenu options={options} value={value} onChange={onChange} disabled={disabled} placeholder={placeholder ?? 'Choose one'} />;
 }
-
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  chip: {
-    borderWidth: 1,
-    borderRadius: Radius.pill,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.one + 2,
-  },
-});

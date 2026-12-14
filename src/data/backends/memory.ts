@@ -73,6 +73,11 @@ export function createMemoryBackend(notify: () => void): DataBackend {
     password: TEST_PASSWORD,
     needsSetup: !!a.firstTime,
   }));
+  // The ready-made sample families already confirmed their email, so editing their profile needs no new code.
+  for (const l of logins) {
+    const family = !l.needsSetup && l.role === 'family' ? db.families.find((f) => f.id === l.accountId) : undefined;
+    if (family?.email) Object.assign(l, { email: normalizeEmail(family.email), emailVerified: true });
+  }
   /** Managers' own profiles, by account id (mgr-03). Filled in on first sign-in. */
   const managers: Record<string, ManagerProfile> = {};
   /** Emailed codes waiting to be checked, by account id. Sample data never sends real email. */

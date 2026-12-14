@@ -70,7 +70,7 @@ export const MANAGER_SECTIONS: { key: ManagerSection; title: string }[] = [
   { key: 'offers', title: 'Offers' },
   { key: 'calendar', title: 'All lessons' },
   { key: 'trades', title: 'Instructor trades' },
-  { key: 'vouchers', title: 'Coach vouchers' },
+  { key: 'vouchers', title: 'Instructor pay' },
   { key: 'billing', title: 'Member billing' },
   { key: 'records', title: 'All records' },
   { key: 'staff', title: 'Staff' },
@@ -200,7 +200,7 @@ export function useManagerNav(): NavGroup[] {
     {
       title: 'Records and pay',
       items: [
-        { key: 'vouchers', section: 'vouchers', label: 'Coach vouchers', icon: 'wallet', count: turnedIn },
+        { key: 'vouchers', section: 'vouchers', label: 'Instructor pay', icon: 'wallet', count: turnedIn },
         { key: 'billing', section: 'billing', label: 'Member billing', icon: 'receipt', count: toBill },
         { key: 'records', section: 'records', label: 'All records', icon: 'chart' },
         { key: 'feedback', section: 'feedback', label: 'All feedback and notes', icon: 'star', count: newFeedback },

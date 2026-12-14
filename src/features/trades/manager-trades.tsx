@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
 
-import { Button, Card, List, ListRow, Section } from '@/components/basics';
+import { Button, formatWhen, Section } from '@/components/basics';
+import { Box, BoxGrid, Fact } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { decideTrade, getInstructors, getRequests, getSlots, getSwimmers, getTrades, withdrawTrade } from '@/data/api';
@@ -12,7 +12,7 @@ import { Tag } from '@/features/vouchers/tag';
 import { useAction } from '@/hooks/use-action';
 import type { Instructor, Request, ShiftTrade, Slot, Swimmer } from '@/types/booking';
 
-import { slotText, TRADE_KIND, TRADE_STATUS } from './trade-text';
+import { swimmerNames, TRADE_KIND, TRADE_STATUS } from './trade-text';
 
 /**
  * Manager: trades instructors agreed on, waiting for approval. Approving
@@ -40,38 +40,57 @@ export function ManagerTrades() {
             No trades to approve.
           </ThemedText>
         ) : (
-          waiting.map((t, i) => (
-            <Animated.View key={t.id} entering={FadeInDown.delay(i * 40).duration(220)}>
-              <Decide trade={t} {...ctx} />
-            </Animated.View>
-          ))
+          <BoxGrid min={300}>
+            {waiting.map((t) => (
+              <Box key={t.id}>
+                <Decide trade={t} {...ctx} />
+              </Box>
+            ))}
+          </BoxGrid>
         )}
       </Section>
       <Section title={`On the board (${open.length})`} hint="Posted, nobody has taken them yet.">
-        <List empty="Nothing on the board.">
-          {open.map((t, i) => (
-            <ListRow
-              key={t.id}
-              first={i === 0}
-              title={`${name(t.fromInstructorId)} · ${TRADE_KIND[t.kind]}`}
-              detail={`${slotText(slots.find((s) => s.id === t.slotId), ctx.requests, ctx.swimmers)}${t.note ? ` · “${t.note}”` : ''}`}
-              right={<TakeDown id={t.id} />}
-            />
-          ))}
-        </List>
+        {open.length === 0 && (
+          <ThemedText type="small" themeColor="textSecondary">
+            Nothing on the board.
+          </ThemedText>
+        )}
+        <BoxGrid min={260}>
+          {open.map((t) => {
+            const slot = slots.find((s) => s.id === t.slotId);
+            return (
+              <Box key={t.id}>
+                <Tag label={TRADE_KIND[t.kind]} tone="waiting" />
+                <ThemedText type="smallBold">{name(t.fromInstructorId)}</ThemedText>
+                <Fact label="Lesson" value={slot ? formatWhen(slot.start) : 'Removed'} />
+                <Fact label="Swimmer" value={swimmerNames(slot, ctx.requests, ctx.swimmers)} />
+                <Fact label="Note" value={t.note ? `“${t.note}”` : ''} />
+                <View style={{ flex: 1 }} />
+                <TakeDown id={t.id} />
+              </Box>
+            );
+          })}
+        </BoxGrid>
       </Section>
       <Section title="Recently decided">
-        <List empty="Nothing yet.">
-          {done.map((t, i) => (
-            <ListRow
-              key={t.id}
-              first={i === 0}
-              title={`${name(t.fromInstructorId)}${t.takenByInstructorId ? ` → ${name(t.takenByInstructorId)}` : ''}`}
-              detail={slotText(slots.find((s) => s.id === t.slotId))}
-              right={<Tag label={TRADE_STATUS[t.status].label} tone={TRADE_STATUS[t.status].tone} />}
-            />
-          ))}
-        </List>
+        {done.length === 0 && (
+          <ThemedText type="small" themeColor="textSecondary">
+            Nothing yet.
+          </ThemedText>
+        )}
+        <BoxGrid min={260}>
+          {done.map((t) => {
+            const slot = slots.find((s) => s.id === t.slotId);
+            return (
+              <Box key={t.id}>
+                <Tag label={TRADE_STATUS[t.status].label} tone={TRADE_STATUS[t.status].tone} />
+                <Fact label="From" value={name(t.fromInstructorId)} />
+                <Fact label="To" value={name(t.takenByInstructorId)} />
+                <Fact label="Lesson" value={slot ? formatWhen(slot.start) : 'Removed'} />
+              </Box>
+            );
+          })}
+        </BoxGrid>
       </Section>
     </View>
   );
@@ -79,7 +98,7 @@ export function ManagerTrades() {
 
 function TakeDown({ id }: { id: string }) {
   const { busy, run } = useAction();
-  return <Button title={busy ? '…' : 'Take down'} variant="secondary" disabled={!!busy} onPress={() => run('x', () => withdrawTrade(id))} />;
+  return <Button title={busy ? 'Taking down…' : 'Take it down'} variant="secondary" disabled={!!busy} onPress={() => run('x', () => withdrawTrade(id))} />;
 }
 
 function Decide({ trade, slots, requests, swimmers, instructors }: { trade: ShiftTrade; slots: Slot[]; requests: Request[]; swimmers: Swimmer[]; instructors: Instructor[] }) {
@@ -90,21 +109,15 @@ function Decide({ trade, slots, requests, swimmers, instructors }: { trade: Shif
   const [reason, setReason] = useState('');
   const { busy, error, run } = useAction();
   return (
-    <Card>
-      <ThemedText type="smallBold">
-        {name(trade.fromInstructorId)} → {name(trade.takenByInstructorId)}
-      </ThemedText>
-      <ThemedText type="small">{slotText(slot, requests, swimmers)}</ThemedText>
-      {swap && (
-        <ThemedText type="small" themeColor="textSecondary">
-          Swap: {name(trade.takenByInstructorId)} gives back {slotText(swap, requests, swimmers)}
-        </ThemedText>
-      )}
-      {trade.note && (
-        <ThemedText type="small" themeColor="textSecondary">
-          Note: “{trade.note}”
-        </ThemedText>
-      )}
+    <View style={styles.decide}>
+      <Tag label={TRADE_KIND[trade.kind]} tone="waiting" />
+      <Fact label="From" value={name(trade.fromInstructorId)} />
+      <Fact label="To" value={name(trade.takenByInstructorId)} />
+      <Fact label="Lesson" value={slot ? formatWhen(slot.start) : 'Removed'} />
+      <Fact label="Swimmer" value={swimmerNames(slot, requests, swimmers)} />
+      <Fact label="In return" value={swap ? formatWhen(swap.start) : ''} />
+      <Fact label="Note" value={trade.note ? `“${trade.note}”` : ''} />
+      <View style={{ flex: 1 }} />
       {denying ? (
         <>
           <Field label="Why not? (the instructor sees this)" value={reason} onChangeText={setReason} />
@@ -132,12 +145,13 @@ function Decide({ trade, slots, requests, swimmers, instructors }: { trade: Shif
         </View>
       )}
       <ErrorText>{error}</ErrorText>
-    </Card>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.four },
+  decide: { flex: 1, gap: Spacing.two },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   grow: { flexGrow: 1, flexBasis: 140 },
 });

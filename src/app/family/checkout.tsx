@@ -184,7 +184,7 @@ export default function Checkout() {
           <ThemedText type="small" themeColor="textSecondary">
             {mode === 'sample'
               ? 'Sample checkout: no money moves while the club is testing.'
-              : '🔒 Secure checkout by Stripe. Pay by card, Apple Pay or Google Pay. Your card details never touch this app.'}
+              : 'Secure checkout by Stripe. Pay by card, Apple Pay or Google Pay. Your card details never touch this app.'}
           </ThemedText>
           {mode === 'stripe-test' && (
             <ThemedText type="small" themeColor="textSecondary">

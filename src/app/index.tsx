@@ -188,7 +188,7 @@ export default function Login() {
           {TEST_IDS.map(({ id, label: name }) => (
             <View key={id} style={styles.testButton}>
               <Button
-                title={`${id} · ${name}`}
+                title={`${id}: ${name}`}
                 variant="secondary"
                 disabled={busy}
                 onPress={() => {
@@ -202,7 +202,7 @@ export default function Login() {
           ))}
         </View>
         <ThemedText type="small" themeColor="textSecondary" style={styles.center}>
-          01 family · 02 instructor · 03 manager · 04 and 05 are a second family and instructor. 09, 10 and 11
+          01 family, 02 instructor, 03 manager, 04 and 05 are a second family and instructor. 09, 10 and 11
           are brand-new accounts that go through first-time setup (a manager can reset them).{' '}
           {BACKEND === 'supabase'
             ? 'Connected to the shared test database; changes are saved for everyone.'

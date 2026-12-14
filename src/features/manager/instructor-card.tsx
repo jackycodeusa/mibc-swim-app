@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { BoxGrid, Fact } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { describeAvailability } from '@/features/availability/availability';
@@ -36,13 +37,6 @@ export function InstructorCard({
 }) {
   const theme = useTheme();
   const name = instructor?.name ?? 'Any instructor';
-  const profile = instructor
-    ? [
-        `${instructor.yearsExperience} yr${instructor.yearsExperience === 1 ? '' : 's'} experience · Ages ${instructor.preferredAges.min}–${instructor.preferredAges.max}`,
-        instructor.levelsTaught.map((l) => LEVEL_LABEL[l] ?? l).join(', '),
-        ...(instructor.availability?.length ? [`Available ${describeAvailability(instructor.availability).join(', ')}`] : []),
-      ]
-    : ['Families who are happy with any eligible instructor'];
 
   return (
     <View
@@ -83,11 +77,18 @@ export function InstructorCard({
       </View>
 
       <View style={styles.profile}>
-        {profile.map((line) => (
-          <ThemedText key={line} type="small" themeColor="textSecondary">
-            {line}
+        {instructor ? (
+          <>
+            <Fact label="Experience" value={`${instructor.yearsExperience} year${instructor.yearsExperience === 1 ? '' : 's'}`} />
+            <Fact label="Ages" value={`${instructor.preferredAges.min} to ${instructor.preferredAges.max}`} />
+            <Fact label="Levels" value={instructor.levelsTaught.map((l) => LEVEL_LABEL[l] ?? l).join(', ')} />
+            <Fact label="Available" value={instructor.availability?.length ? describeAvailability(instructor.availability).join('\n') : ''} />
+          </>
+        ) : (
+          <ThemedText type="small" themeColor="textSecondary">
+            Families who are happy with any eligible instructor
           </ThemedText>
-        ))}
+        )}
       </View>
 
       {waiting > 0 && <View style={[styles.requests, { borderTopColor: theme.backgroundSelected }]}>{children}</View>}
@@ -95,17 +96,18 @@ export function InstructorCard({
   );
 }
 
-/** Instructor cards side by side on a computer, stacked on a phone. */
+/** Instructor cards as same-size boxes side by side on a computer, stacked on a phone. */
 export function CardGrid({ children }: { children: ReactNode }) {
-  return <View style={styles.grid}>{children}</View>;
+  return (
+    <BoxGrid min={300} minHeight={230}>
+      {children}
+    </BoxGrid>
+  );
 }
 
 const styles = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three, alignItems: 'flex-start' },
   card: {
-    flexGrow: 1,
-    flexBasis: 320,
-    maxWidth: 560,
+    flex: 1,
     borderRadius: Radius.card,
     padding: Spacing.four - Spacing.one,
     gap: Spacing.three - Spacing.one,

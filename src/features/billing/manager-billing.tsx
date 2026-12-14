@@ -98,8 +98,8 @@ export function ManagerBilling() {
             <ListRow
               key={memberId}
               first={i === 0}
-              title={`${memberId} · ${familyName(list[0].familyId)}`}
-              detail={`${list.length} lesson${list.length === 1 ? '' : 's'} · ${list.map((c) => c.description).join('; ')}`}
+              title={`${memberId}, ${familyName(list[0].familyId)}`}
+              detail={`${list.length} lesson${list.length === 1 ? '' : 's'}, ${list.map((c) => c.description).join('; ')}`}
               right={
                 <View style={{ alignItems: 'flex-end', gap: Spacing.one }}>
                   <ThemedText type="smallBold">{dollars(totalCents(list))}</ThemedText>

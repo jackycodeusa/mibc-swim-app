@@ -89,7 +89,7 @@ export function InstructorSetup({ instructor, onDone }: { instructor: Instructor
                 label="Short bio"
                 value={bio}
                 onChangeText={setBio}
-                placeholder="e.g. Loves helping nervous swimmers get comfortable in deep water."
+                placeholder="Loves helping nervous swimmers get comfortable in deep water."
                 multiline
                 maxLength={400}
               />

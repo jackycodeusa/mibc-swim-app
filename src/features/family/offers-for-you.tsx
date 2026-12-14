@@ -93,9 +93,9 @@ function OfferCard({ offer, swimmer, slots, instructor }: { offer: Offer; swimme
           return (
             <View key={slot.id} style={{ gap: Spacing.one }}>
               <ThemedText type="small">
-                {formatWhen(slot.start)} · {slot.lengthMinutes} min ·{' '}
+                {formatWhen(slot.start)}, {slot.lengthMinutes} min,{' '}
                 {dollars(lessonPrice(instructor, slot.lessonType, slot.lengthMinutes).cents)} per person
-                {slot.bookingType === 'recurring' ? ` · ${repeatText(slot)}` : ''}
+                {slot.bookingType === 'recurring' ? `, ${repeatText(slot)}` : ''}
               </ThemedText>
               {slot.bookingType === 'recurring' && (
                 <ThemedText type="small" themeColor="textSecondary">

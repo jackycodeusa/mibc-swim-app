@@ -226,12 +226,12 @@ function SignatureLine({ label, signature, signHere }: { label: string; signatur
       )}
       <Text style={styles.sigMeta}>
         {signature
-          ? `${signature.name} · ${new Date(signature.at).toLocaleString('en-US', {
+          ? `${signature.name}, ${new Date(signature.at).toLocaleString('en-US', {
               month: 'short',
               day: 'numeric',
               hour: 'numeric',
               minute: '2-digit',
-            })}${signature.note ? ` · ${signature.note}` : ''}`
+            })}${signature.note ? `, ${signature.note}` : ''}`
           : signHere
             ? ' '
             : 'Not signed yet'}

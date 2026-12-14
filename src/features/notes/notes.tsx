@@ -7,6 +7,7 @@ import { ThemedText } from '@/components/themed-text';
 import { font, Radius, Spacing } from '@/constants/theme';
 import { addNote, getFamilies, getInstructors, getNotes, getRequests, getSwimmers, type NoteFilter } from '@/data/api';
 import { useData } from '@/data/use-data';
+import { SelectMenu } from '@/components/controls';
 import { Chips } from '@/features/lesson-records/chips';
 import { ErrorText } from '@/features/manager/field';
 import { Tag } from '@/features/vouchers/tag';
@@ -57,7 +58,7 @@ function Composer({
         {NOTE_KIND[kind].who}
       </ThemedText>
       <Button
-        title={busy ? 'Sending…' : sent ? 'Sent ✓' : 'Send'}
+        title={busy ? 'Sending…' : sent ? 'Sent' : 'Send'}
         disabled={!!busy || !body.trim()}
         onPress={async () => {
           if (await run('send', () => addNote({ kind, body, ...target }))) {
@@ -108,11 +109,17 @@ export function FamilyFeedback({ familyId }: { familyId: string }) {
           <ThemedText type="small" themeColor="textSecondary">
             Instructor
           </ThemedText>
-          <Chips options={list.map((i) => ({ value: i.id, label: `${mine.has(i.id) ? '★ ' : ''}${i.name}` }))} value={pick} onChange={setInstructorId} />
+          <SelectMenu
+            title="Pick an instructor"
+            searchPlaceholder="Search instructors"
+            options={list.map((i) => ({ value: i.id, label: i.name, detail: mine.has(i.id) ? 'Teaches your family' : undefined }))}
+            value={pick}
+            onChange={setInstructorId}
+          />
           <Chips
             options={[
-              { value: 'praise', label: '⭐ Praise' },
-              { value: 'feedback', label: '💬 Feedback' },
+              { value: 'praise', label: 'Praise' },
+              { value: 'feedback', label: 'Feedback' },
             ]}
             value={kind}
             onChange={setKind}
@@ -172,8 +179,8 @@ export function InstructorNotes({ instructorId }: { instructorId: string }) {
           </ThemedText>
         ) : (
           <Card>
-            <Chips options={mySwimmers.map((s) => ({ value: s.id, label: s.name }))} value={sw} onChange={setSwimmerId} />
-            {sw && <Composer key={sw} kind="swimmer-note" target={{ swimmerId: sw }} placeholder={`Note about ${swimmerName(sw)}, e.g. “Nervous putting face in; loves the kickboard”`} />}
+            <SelectMenu title="Swimmer" searchPlaceholder="Search swimmers" options={mySwimmers.map((s) => ({ value: s.id, label: s.name }))} value={sw} onChange={setSwimmerId} />
+            {sw && <Composer key={sw} kind="swimmer-note" target={{ swimmerId: sw }} placeholder={`Note about ${swimmerName(sw)}`} />}
             <NoteList notes={all.filter((n) => n.kind === 'swimmer-note' && n.swimmerId === sw)} empty="No staff notes on this swimmer yet." names={(n) => n.authorName} />
           </Card>
         )}
@@ -186,7 +193,7 @@ export function InstructorNotes({ instructorId }: { instructorId: string }) {
           </ThemedText>
         ) : (
           <Card>
-            <Chips options={myFamilies.map((f) => ({ value: f.id, label: f.guardianName }))} value={fam} onChange={setFamilyId} />
+            <SelectMenu title="Family" searchPlaceholder="Search families" options={myFamilies.map((f) => ({ value: f.id, label: f.guardianName }))} value={fam} onChange={setFamilyId} />
             {fam && <Composer key={fam} kind="family-note" target={{ familyId: fam }} placeholder={`Private note for managers about ${familyName(fam)}`} />}
             <NoteList notes={all.filter((n) => n.kind === 'family-note' && n.familyId === fam)} empty="You haven’t written about this family." names={() => 'You wrote'} />
           </Card>
@@ -233,7 +240,9 @@ export function AllFeedback() {
         onChange={setKind}
       />
       {(kind === 'all' || kind === 'praise' || kind === 'feedback') && (
-        <Chips
+        <SelectMenu
+          title="Instructor"
+          searchPlaceholder="Search instructors"
           options={[{ value: 'all', label: 'All instructors' }, ...(instructors ?? []).map((i) => ({ value: i.id, label: i.name }))]}
           value={instructorId}
           onChange={setInstructorId}

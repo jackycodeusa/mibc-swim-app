@@ -122,8 +122,8 @@ export function ClubMembersPanel() {
             <ListRow
               key={m.memberId}
               first={i === 0}
-              title={`${m.memberId} · ${[m.firstName, m.lastName].filter(Boolean).join(' ')}`}
-              detail={[m.email, m.registered ? 'Signed up in the app' : 'Not signed up yet'].filter(Boolean).join(' · ')}
+              title={`${m.memberId}, ${[m.firstName, m.lastName].filter(Boolean).join(' ')}`}
+              detail={[m.email, m.registered ? 'Signed up in the app' : 'Not signed up yet'].filter(Boolean).join(', ')}
               right={
                 <View style={styles.right}>
                   <Tag label={m.status === 'active' ? 'Active' : 'Inactive'} tone={m.status === 'active' ? 'done' : 'problem'} />

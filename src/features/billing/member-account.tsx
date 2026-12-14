@@ -39,7 +39,7 @@ export function MemberAccount({ familyId }: { familyId: string }) {
       {months.map((m) => {
         const rows = list.filter((c) => c.billingMonth === m);
         return (
-          <Section key={m} title={`${monthName(m)} statement · ${dollars(totalCents(rows))}`}>
+          <Section key={m} title={`${monthName(m)} statement, ${dollars(totalCents(rows))}`}>
             <List>
               {rows.map((c, i) => (
                 <ListRow

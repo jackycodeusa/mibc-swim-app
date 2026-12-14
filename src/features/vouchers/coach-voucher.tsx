@@ -34,7 +34,7 @@ export function CoachVoucher({ instructorId }: { instructorId: string }) {
     <ListRow
       key={x.id}
       first={i === 0}
-      title={`${name(x)} · ${formatLongDate(x.lessonAt)}`}
+      title={`${name(x)}, ${formatLongDate(x.lessonAt)}`}
       detail={x.signedName ? `Signed by ${x.signedName}${x.signedVia === 'in-person' ? ' on your phone' : ''}` : `${x.lengthMinutes} min`}
       right={right}
     />

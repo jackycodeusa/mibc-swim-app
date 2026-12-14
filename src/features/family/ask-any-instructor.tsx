@@ -88,7 +88,7 @@ export function AskAnyInstructor({ familyId, swimmer }: { familyId: string; swim
       <TextInput
         value={times}
         onChangeText={setTimes}
-        placeholder="Days and times that work, e.g. Tue or Thu after 4 PM"
+        placeholder="Days and times that work, like Tue or Thu after 4 PM"
         placeholderTextColor={theme.textSecondary}
         accessibilityLabel="Days and times that work"
         style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}

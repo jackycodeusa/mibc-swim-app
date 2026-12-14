@@ -289,7 +289,7 @@ function pillColor(status: string) {
   }
 }
 
-/** "Tue, Jan 12 · 4:00 PM" */
+/** "Tue, Jan 12 at 4:00 PM" */
 export function formatWhen(iso: string) {
   const d = new Date(iso);
   const date = d.toLocaleDateString('en-US', {
@@ -301,7 +301,7 @@ export function formatWhen(iso: string) {
     hour: 'numeric',
     minute: '2-digit',
   });
-  return `${date} · ${time}`;
+  return `${date} at ${time}`;
 }
 
 const styles = StyleSheet.create({

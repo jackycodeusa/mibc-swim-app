@@ -53,7 +53,7 @@ export default function SignUp() {
             label="Club membership number"
             value={memberId}
             onChangeText={setMemberId}
-            placeholder="e.g. 10452"
+            placeholder="10452"
             autoCapitalize="characters"
             autoCorrect={false}
           />

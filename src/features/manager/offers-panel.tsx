@@ -116,8 +116,8 @@ function WaitlistMatches({
                     <ListRow
                       key={m.slot.id}
                       first={i === 0}
-                      title={`${m.instructor.name} · ${repeatText(m.slot)}, ${formatShortTime(m.slot.start)}`}
-                      detail={m.reasons.join(' · ')}
+                      title={`${m.instructor.name}, ${repeatText(m.slot)}, ${formatShortTime(m.slot.start)}`}
+                      detail={m.reasons.join(', ')}
                       right={<SendButton title="Send offer" input={{ kind: 'recurring-match', slotIds: [m.slot.id], swimmerIds: [swimmer.id] }} />}
                     />
                   ))}
@@ -165,13 +165,13 @@ function RunCard({ run, instructor, swimmers }: { run: Slot[]; instructor?: Inst
   return (
     <Card>
       <ThemedText type="smallBold">
-        {instructor?.name ?? 'Instructor'} · {formatWhen(run[0].start)} to {formatShortTime(run[run.length - 1].start)}
+        {instructor?.name ?? 'Instructor'}, {formatWhen(run[0].start)} to {formatShortTime(run[run.length - 1].start)}
       </ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
         Tap a time to hold it back (or offer it now).
       </ThemedText>
       <Chips
-        options={run.map((s) => ({ value: s.id, label: `${formatShortTime(s.start)}${held.includes(s.id) ? ' · held back' : ''}` }))}
+        options={run.map((s) => ({ value: s.id, label: `${formatShortTime(s.start)}${held.includes(s.id) ? ' (held back)' : ''}` }))}
         values={now}
         onChange={(id) => setHeld((h) => toggle(h, id))}
       />
@@ -263,14 +263,14 @@ function SentOffers({ offers, slots, swimmers, instructors }: { offers: Offer[];
           <Card key={o.id}>
             <View style={styles.head}>
               <ThemedText type="smallBold" style={{ flex: 1 }}>
-                {o.kind === 'recurring-match' ? 'Weekly match' : 'Back-to-back'} · {ins?.name}
+                {o.kind === 'recurring-match' ? 'Weekly match' : 'Back-to-back'}, {ins?.name}
               </ThemedText>
               {o.status === 'open' ? <Tag label="Waiting" tone="waiting" /> : <Tag label="Closed" tone="done" />}
             </View>
             <ThemedText type="small" themeColor="textSecondary">
               Offered: {o.slotIds.map(time).join(', ')}
               {o.fallbackSlotIds.length
-                ? ` · ${o.fallbackReleasedAt ? 'Released' : 'Held back'}: ${o.fallbackSlotIds.map(time).join(', ')}`
+                ? `, ${o.fallbackReleasedAt ? 'Released' : 'Held back'}: ${o.fallbackSlotIds.map(time).join(', ')}`
                 : ''}
             </ThemedText>
             {o.swimmerIds.map((id) => {
