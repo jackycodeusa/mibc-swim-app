@@ -7,7 +7,7 @@ import { ThemedText } from '@/components/themed-text';
 import { BorderWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-import { formatShortTime } from './dates';
+import { formatShortTime, pacificNow } from './dates';
 import { EVENT_KINDS, shortName, type CalendarEvent } from './events';
 
 const CARD_W = 168;
@@ -16,10 +16,15 @@ const PAST_DAYS = 14;
 const AHEAD_DAYS = 60;
 const MAX = 30;
 
-function dayLabel(start: string, now: Date) {
+/** Days between two "2027-01-12" keys. */
+const dayNumber = (key: string) => Date.UTC(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, Number(key.slice(8, 10))) / 86_400_000;
+
+/** A Pacific wall-clock time ("2027-01-12T16:00") moved by whole days. */
+const shiftDays = (key: string, days: number) => new Date(Date.parse(`${key}Z`) + days * 86_400_000).toISOString().slice(0, 16);
+
+function dayLabel(start: string, nowKey: string) {
   const d = new Date(start);
-  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-  const diff = Math.round((day(d) - day(now)) / 86_400_000);
+  const diff = Math.round(dayNumber(start) - dayNumber(nowKey));
   if (diff === 0) return 'Today';
   if (diff === 1) return 'Tomorrow';
   if (diff === -1) return 'Yesterday';
@@ -43,15 +48,15 @@ export function LessonStrip({
   title?: string;
 }) {
   const theme = useTheme();
-  const [now] = useState(() => new Date());
+  // Lesson starts are Pacific wall-clock times, so "now" is too.
+  const [nowKey] = useState(() => pacificNow().slice(0, 16));
   const scroller = useRef<ScrollViewInstance>(null);
   const [boxW, setBoxW] = useState(0);
   const [contentW, setContentW] = useState(0);
 
-  const { items, firstUpcoming } = useMemo(() => {
-    const from = new Date(now.getTime() - PAST_DAYS * 86_400_000).toISOString().slice(0, 16);
-    const to = new Date(now.getTime() + AHEAD_DAYS * 86_400_000).toISOString().slice(0, 16);
-    const nowKey = now.toISOString().slice(0, 16);
+  const { items, nextBooked, focus } = useMemo(() => {
+    const from = shiftDays(nowKey, -PAST_DAYS);
+    const to = shiftDays(nowKey, AHEAD_DAYS);
     const lessons = events
       .filter((e) => e.kind === 'booked' || e.kind === 'approved' || e.kind === 'pending')
       .sort((a, b) => a.start.localeCompare(b.start));
@@ -60,19 +65,20 @@ export function LessonStrip({
     if (shown.length === 0) shown = lessons.filter((e) => e.start >= nowKey).slice(0, MAX);
     const past = shown.filter((e) => e.start < nowKey).slice(-Math.floor(MAX / 3));
     const upcoming = shown.filter((e) => e.start >= nowKey).slice(0, MAX - past.length);
-    return { items: [...past, ...upcoming], firstUpcoming: past.length };
-  }, [events, now]);
+    const all = [...past, ...upcoming];
+    // "Next" is the next booked lesson, not one still waiting for review or payment.
+    const nextBooked = all.findIndex((e, i) => i >= past.length && e.kind === 'booked');
+    // The strip opens on (and outlines) the next booked lesson, or else the first one coming up.
+    return { items: all, nextBooked, focus: nextBooked >= 0 ? nextBooked : past.length };
+  }, [events, nowKey]);
 
   useEffect(() => {
-    if (!firstUpcoming) return;
-    const t = setTimeout(() => scroller.current?.scrollTo({ x: Math.max(0, firstUpcoming - 0.5) * (CARD_W + GAP), animated: true }), 350);
+    if (!focus) return;
+    const t = setTimeout(() => scroller.current?.scrollTo({ x: Math.max(0, focus - 0.5) * (CARD_W + GAP), animated: true }), 350);
     return () => clearTimeout(t);
-  }, [firstUpcoming]);
+  }, [focus]);
 
   if (items.length === 0) return null;
-  const nowKey = now.toISOString().slice(0, 16);
-  // "Next" is the next booked lesson, not one still waiting for review or payment.
-  const nextBooked = items.findIndex((e, i) => i >= firstUpcoming && e.kind === 'booked');
   // Only say "scroll sideways" when there is something off to the side.
   const overflows = boxW > 0 && contentW > boxW + 1;
   // One lesson on a phone fills the width instead of sitting in a small card.
@@ -108,21 +114,21 @@ export function LessonStrip({
           return (
             <Animated.View key={e.id} entering={FadeInRight.delay(Math.min(i, 8) * 45).duration(260)}>
               <PressScale
-                accessibilityRole="button"
+                accessibilityRole={onPress ? 'button' : undefined}
                 disabled={!onPress}
                 onPress={() => onPress?.(e)}
                 style={({ hovered }) => [
                   styles.card,
                   {
                     width: cardW,
-                    borderColor: i === firstUpcoming ? theme.tint : theme.backgroundSelected,
-                    backgroundColor: hovered ? theme.page : past ? theme.backgroundElement : theme.background,
+                    borderColor: i === focus ? theme.tint : theme.backgroundSelected,
+                    backgroundColor: hovered && onPress ? theme.page : past ? theme.backgroundElement : theme.background,
                   },
                 ]}>
                 <View style={[styles.bar, { backgroundColor: kind.color }]} />
                 <ThemedText type="small" themeColor="textSecondary">
                   {i === nextBooked ? 'Next: ' : ''}
-                  {dayLabel(e.start, now)}
+                  {dayLabel(e.start, nowKey)}
                 </ThemedText>
                 <ThemedText style={styles.time}>{formatShortTime(e.start)}</ThemedText>
                 <ThemedText type="smallBold" numberOfLines={1}>
