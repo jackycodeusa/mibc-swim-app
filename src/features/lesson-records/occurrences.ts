@@ -2,21 +2,8 @@ import { pacificNow } from '@/features/calendar/dates';
 import { occurrences } from '@/features/scheduling/series';
 import type { Slot } from '@/types/booking';
 
-/** The time now at the pool (Pacific wall clock), "2027-01-20T16:05:00", whatever the phone's time zone. */
-export function pacificNow(now = new Date()): string {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Los_Angeles',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(now);
-  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '00';
-  return `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}:${get('second')}`;
-}
+/** The time now at the pool (Pacific wall clock), whatever the phone's time zone. */
+export { pacificNow };
 
 /** Today's date at the pool (Pacific time), "2027-01-20". */
 export const pacificToday = (now = new Date()) => pacificNow(now).slice(0, 10);
