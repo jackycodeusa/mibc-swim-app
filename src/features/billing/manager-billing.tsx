@@ -80,14 +80,25 @@ export function ManagerBilling() {
           <View style={styles.grow}>
             <Button title={busy === 'excel' ? 'Making the file…' : 'Download for billing (Excel)'} disabled={!!busy || rows.length === 0} onPress={() => run('excel', download)} />
           </View>
-          <View style={styles.grow}>
-            <Button
-              title={busy === 'bill' ? 'Saving…' : `Mark ${pending.length} as on the statement`}
-              variant="secondary"
-              disabled={!!busy || pending.length === 0}
-              onPress={() => run('bill', async () => setMessage(`${await markChargesBilled(month)} charges marked as billed.`))}
-            />
-          </View>
+          {pending.length > 0 && (
+            <View style={styles.grow}>
+              <Button
+                title={
+                  busy === 'bill'
+                    ? 'Saving…'
+                    : `Mark ${pending.length} ${pending.length === 1 ? 'charge' : 'charges'} as on the statement`
+                }
+                variant="secondary"
+                disabled={!!busy}
+                onPress={() =>
+                  run('bill', async () => {
+                    const n = await markChargesBilled(month);
+                    setMessage(`${n} ${n === 1 ? 'charge' : 'charges'} marked as billed.`);
+                  })
+                }
+              />
+            </View>
+          )}
         </View>
         {message && <ThemedText type="small">{message}</ThemedText>}
         <ErrorText>{error}</ErrorText>

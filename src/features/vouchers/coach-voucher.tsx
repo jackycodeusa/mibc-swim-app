@@ -11,6 +11,7 @@ import { formatLongDate } from '@/features/calendar/dates';
 import { useTheme } from '@/hooks/use-theme';
 import type { LessonRecord } from '@/types/booking';
 
+import { pacificDate } from '../../../supabase/functions/_shared/records';
 import { Tag } from './tag';
 
 /**
@@ -104,7 +105,7 @@ export function CoachVoucher({ instructorId }: { instructorId: string }) {
                 key={v.id}
                 first={i === 0}
                 title={`${v.recordIds.length} lesson${v.recordIds.length === 1 ? '' : 's'}`}
-                detail={`Turned in ${formatLongDate(v.turnedInAt)}`}
+                detail={`Turned in ${pacificDate(v.turnedInAt)}`}
                 right={v.status === 'approved' ? <Tag label="Approved" tone="done" /> : <Tag label="Turned in" tone="waiting" />}
               />
             ))}

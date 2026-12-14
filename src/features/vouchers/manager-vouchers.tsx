@@ -11,6 +11,7 @@ import { formatLongDate } from '@/features/calendar/dates';
 import { useTheme } from '@/hooks/use-theme';
 import type { LessonRecord, Voucher } from '@/types/booking';
 
+import { pacificDate } from '../../../supabase/functions/_shared/records';
 import { Tag } from './tag';
 import { downloadVoucher } from './voucher-excel';
 
@@ -113,8 +114,8 @@ function VoucherRow({ voucher, coachName }: { voucher: Voucher; coachName: strin
       {voucher.status === 'approved' ? <Tag label="Approved" tone="done" /> : <Tag label="To approve" tone="waiting" />}
       <ThemedText type="smallBold">{coachName}</ThemedText>
       <Fact label="Signed slips" value={voucher.recordIds.length} />
-      <Fact label="Turned in" value={formatLongDate(voucher.turnedInAt)} />
-      <Fact label="Approved" value={voucher.approvedAt ? formatLongDate(voucher.approvedAt) : ''} />
+      <Fact label="Turned in" value={pacificDate(voucher.turnedInAt)} />
+      <Fact label="Approved" value={voucher.approvedAt ? pacificDate(voucher.approvedAt) : ''} />
       <View style={{ flex: 1 }} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, marginTop: Spacing.two }}>
         {voucher.status !== 'approved' && (
