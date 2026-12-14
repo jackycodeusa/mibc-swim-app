@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import Animated from 'react-native-reanimated';
 
+import { Box, BoxGrid } from '@/components/controls';
 import { Chevron, FadeInSoft, FadeOutSoft, PressScale, SlidingHighlight, useFrames } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -177,57 +178,53 @@ export function Tabs<T extends string>({
   );
 }
 
-/** A bordered list; each child is a ListRow. Reads as one block instead of a stack of cards. */
-export function List({ children, empty }: { children?: ReactNode; empty?: string }) {
-  const theme = useTheme();
-  const items = Array.isArray(children) ? children.filter(Boolean) : children ? [children] : [];
-  if (items.length === 0 && empty) {
-    return (
+/** A grid of same-size boxes; each child is a ListRow. The app's standard way to show people, lessons and records. */
+export function List({ children, empty, min = 260 }: { children?: ReactNode; empty?: string; min?: number }) {
+  const items = Array.isArray(children) ? children.flat().filter(Boolean) : children ? [children] : [];
+  if (items.length === 0) {
+    return empty ? (
       <ThemedText type="small" themeColor="textSecondary">
         {empty}
       </ThemedText>
-    );
+    ) : null;
   }
-  return <ThemedView style={[styles.list, { borderColor: theme.backgroundSelected, boxShadow: CardShadow }]}>{children}</ThemedView>;
+  return <BoxGrid min={min}>{items}</BoxGrid>;
 }
 
-/** One line in a List: title and detail on the left, a status or buttons on the right. */
+/** One box in a List: title with a status or switch on the right, details underneath, then any buttons. */
 export function ListRow({
   title,
   detail,
   right,
   children,
-  first,
 }: {
   title: string;
   detail?: string;
   right?: ReactNode;
   children?: ReactNode;
+  /** Kept for older callers; boxes don't need it. */
   first?: boolean;
 }) {
-  const theme = useTheme();
   return (
-    <View
-      style={[
-        styles.row,
-        !first && {
-          borderTopWidth: 1,
-          borderTopColor: theme.backgroundSelected,
-        },
-      ]}>
-      <View style={styles.rowMain}>
-        <View style={styles.rowText}>
-          <ThemedText type="smallBold">{title}</ThemedText>
-          {detail && (
-            <ThemedText type="small" themeColor="textSecondary">
-              {detail}
-            </ThemedText>
-          )}
-        </View>
+    <Box>
+      <View style={styles.boxTop}>
+        <ThemedText type="smallBold" style={styles.boxTitle}>
+          {title}
+        </ThemedText>
         {right}
       </View>
-      {children}
-    </View>
+      {detail && (
+        <ThemedText type="small" themeColor="textSecondary">
+          {detail}
+        </ThemedText>
+      )}
+      {children && (
+        <>
+          <View style={{ flex: 1 }} />
+          {children}
+        </>
+      )}
+    </Box>
   );
 }
 
@@ -321,20 +318,20 @@ const styles = StyleSheet.create({
   contentNarrow: { maxWidth: 440, paddingTop: Spacing.five },
   header: { gap: Spacing.one },
   headerTitle: {
-    fontSize: 34,
-    lineHeight: 40,
+    fontSize: 40,
+    lineHeight: 46,
     fontWeight: 800,
-    letterSpacing: -0.6,
+    letterSpacing: -1.2,
   },
   raised: { borderWidth: 0 },
   stat: { flexGrow: 1, flexBasis: 0, minWidth: 90, gap: Spacing.half },
   statTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   statDot: { width: 8, height: 8, borderRadius: 4 },
   statValue: {
-    fontSize: 26,
-    lineHeight: 32,
+    fontSize: 30,
+    lineHeight: 36,
     fontWeight: 800,
-    letterSpacing: -0.3,
+    letterSpacing: -0.8,
   },
   statRow: {
     flexDirection: 'row',
@@ -391,7 +388,8 @@ const styles = StyleSheet.create({
     borderRadius: Radius.pill,
     overflow: 'hidden',
   },
-  list: { borderRadius: Radius.card, overflow: 'hidden' },
+  boxTop: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
+  boxTitle: { flex: 1, fontSize: 17, lineHeight: 22, letterSpacing: -0.2 },
   row: {
     paddingVertical: Spacing.three,
     paddingHorizontal: Spacing.four,
@@ -404,29 +402,29 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
   },
   rowText: { flexGrow: 1, flexShrink: 1, flexBasis: 220, gap: Spacing.half },
-  section: { gap: Spacing.two + Spacing.one },
+  section: { gap: Spacing.three },
   sectionHead: { gap: Spacing.half },
   sectionTitle: {
-    fontSize: 22,
-    lineHeight: 28,
+    fontSize: 26,
+    lineHeight: 32,
     fontWeight: 800,
-    letterSpacing: -0.2,
+    letterSpacing: -0.6,
   },
   card: {
-    padding: Spacing.three + Spacing.one,
+    padding: Spacing.four,
     borderRadius: Radius.card,
     gap: Spacing.two,
   },
   button: {
-    minHeight: 44,
-    paddingVertical: Spacing.two + Spacing.one,
+    minHeight: 48,
+    paddingVertical: Spacing.three - Spacing.one,
     paddingHorizontal: Spacing.four,
     borderRadius: Radius.button,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  buttonText: { fontWeight: 700, fontSize: 16, lineHeight: 20 },
+  buttonText: { fontWeight: 700, fontSize: 16, lineHeight: 20, letterSpacing: -0.2 },
   pill: {
     alignSelf: 'flex-start',
     paddingHorizontal: Spacing.two + Spacing.one,

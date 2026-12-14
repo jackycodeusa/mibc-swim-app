@@ -440,7 +440,7 @@ const styles = StyleSheet.create({
   done: { borderRadius: Radius.button, paddingVertical: Spacing.two + 2, alignItems: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three, alignItems: 'stretch' },
   gridCell: { flexDirection: 'column' },
-  box: { flex: 1, borderWidth: 1, borderRadius: Radius.card, padding: Spacing.three + Spacing.one, gap: Spacing.two },
+  box: { flex: 1, borderWidth: 1, borderRadius: Radius.card, padding: Spacing.three + Spacing.one + Spacing.half, gap: Spacing.two },
   fact: { flexDirection: 'row', gap: Spacing.two },
   factLabel: { width: 96 },
 });

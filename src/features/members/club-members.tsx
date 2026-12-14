@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { StyleSheet, Switch, TextInput, View } from 'react-native';
 
-import { Button, Card, Disclosure, List, ListRow, Section, StatRow, StatTile } from '@/components/basics';
+import { Button, Card, Disclosure, Section, StatRow, StatTile } from '@/components/basics';
+import { Box, BoxGrid, Fact, matchesSearch, SearchBox } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
 import { font, Radius, Spacing } from '@/constants/theme';
 import { getClubMembers, saveClubMembers, setClubMemberStatus, type ClubMemberInput } from '@/data/api';
@@ -39,10 +40,7 @@ export function ClubMembersPanel() {
   const { busy, error, run } = useAction();
 
   const list = members ?? [];
-  const q = search.trim().toLowerCase();
-  const shown = list.filter(
-    (m) => !q || m.memberId.toLowerCase().includes(q) || m.lastName.toLowerCase().includes(q) || (m.firstName ?? '').toLowerCase().includes(q),
-  );
+  const shown = list.filter((m) => matchesSearch(search, m.memberId, m.lastName, m.firstName, m.email));
   const parsed = parseMemberList(pasted);
 
   return (
@@ -53,8 +51,7 @@ export function ClubMembersPanel() {
         <StatTile value={list.filter((m) => m.registered).length} label="Signed up in the app" />
       </StatRow>
       <ThemedText type="small" themeColor="textSecondary">
-        New families sign up with their membership number and last name. Only active numbers on this list work, and each number
-        can make one account. Lessons they charge go on that member account.
+        Only active numbers on this list can sign up. One account per number.
       </ThemedText>
 
       <Disclosure title="Add one member">
@@ -116,28 +113,58 @@ export function ClubMembersPanel() {
       <ErrorText>{error}</ErrorText>
 
       <Section title="Members">
-        <Field label="Search by number or name" value={search} onChangeText={setSearch} autoCorrect={false} />
-        <List empty={members ? 'No members match.' : 'Loading…'}>
-          {shown.slice(0, 200).map((m, i) => (
-            <ListRow
-              key={m.memberId}
-              first={i === 0}
-              title={`${m.memberId}, ${[m.firstName, m.lastName].filter(Boolean).join(' ')}`}
-              detail={[m.email, m.registered ? 'Signed up in the app' : 'Not signed up yet'].filter(Boolean).join(', ')}
-              right={
-                <View style={styles.right}>
-                  <Tag label={m.status === 'active' ? 'Active' : 'Inactive'} tone={m.status === 'active' ? 'done' : 'problem'} />
-                  <Switch
-                    value={m.status === 'active'}
-                    disabled={!!busy}
-                    accessibilityLabel={`${m.memberId} active`}
-                    onValueChange={(on) => void run(m.memberId, () => setClubMemberStatus(m.memberId, on ? 'active' : 'inactive'))}
-                  />
-                </View>
-              }
-            />
-          ))}
-        </List>
+        <View style={styles.searchRow}>
+          <View style={{ flex: 1 }}>
+            <SearchBox value={search} onChange={setSearch} placeholder="Search by number, name or email" />
+          </View>
+          <ThemedText type="smallBold" themeColor="textSecondary">
+            {shown.length} of {list.length}
+          </ThemedText>
+        </View>
+        {shown.length === 0 ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            {members ? 'No members match.' : 'Loading…'}
+          </ThemedText>
+        ) : (
+          <BoxGrid min={280} minHeight={170}>
+            {shown.slice(0, 200).map((m) => {
+              const name = [m.firstName, m.lastName].filter(Boolean).join(' ');
+              const active = m.status === 'active';
+              return (
+                <Box key={m.memberId}>
+                  <View style={styles.boxTop}>
+                    <View style={[styles.avatar, { backgroundColor: theme.tintSoft }]}>
+                      <ThemedText style={[styles.avatarText, { color: theme.tint }]}>{(name[0] ?? '?').toUpperCase()}</ThemedText>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <ThemedText type="smallBold" style={styles.name} numberOfLines={1}>
+                        {name}
+                      </ThemedText>
+                      <ThemedText type="small" themeColor="textSecondary">
+                        #{m.memberId}
+                      </ThemedText>
+                    </View>
+                    <Tag label={active ? 'Active' : 'Inactive'} tone={active ? 'done' : 'problem'} />
+                  </View>
+                  <Fact label="Email" value={m.email} />
+                  <Fact label="App" value={m.registered ? 'Signed up' : 'Not yet'} />
+                  <View style={{ flex: 1 }} />
+                  <View style={[styles.switchRow, styles.boxFoot, { borderTopColor: theme.backgroundSelected }]}>
+                    <ThemedText type="small" style={{ flex: 1 }}>
+                      Can sign up and book
+                    </ThemedText>
+                    <Switch
+                      value={active}
+                      disabled={!!busy}
+                      accessibilityLabel={`${m.memberId} active`}
+                      onValueChange={(on) => void run(m.memberId, () => setClubMemberStatus(m.memberId, on ? 'active' : 'inactive'))}
+                    />
+                  </View>
+                </Box>
+              );
+            })}
+          </BoxGrid>
+        )}
       </Section>
     </View>
   );
@@ -147,5 +174,10 @@ const styles = StyleSheet.create({
   wrap: { gap: Spacing.three },
   paste: { minHeight: 120, borderWidth: 1, borderRadius: Radius.input, padding: Spacing.three, fontSize: 15, textAlignVertical: 'top', ...font(400) },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  right: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  boxTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, marginBottom: Spacing.one },
+  avatar: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { fontSize: 18, lineHeight: 22, ...font(800) },
+  name: { fontSize: 17, lineHeight: 22 },
+  boxFoot: { borderTopWidth: 1, paddingTop: Spacing.two, marginTop: Spacing.two },
 });
