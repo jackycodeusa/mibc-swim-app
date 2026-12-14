@@ -15,3 +15,9 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
+
+/* Keyboard focus: a clear navy ring on whatever has focus (mouse clicks don't show it). */
+:focus-visible {
+  outline: 2px solid #1e3a6d !important;
+  outline-offset: 2px !important;
+}

@@ -98,7 +98,6 @@ export function LessonStrip({
             <Animated.View key={e.id} entering={FadeInRight.delay(Math.min(i, 8) * 45).duration(260)}>
               <PressScale
                 accessibilityRole="button"
-                accessibilityLabel={`${dayLabel(e.start, now)}, ${formatShortTime(e.start)}, ${name}, ${past ? 'done' : kind.label}`}
                 disabled={!onPress}
                 onPress={() => onPress?.(e)}
                 style={({ hovered }) => [

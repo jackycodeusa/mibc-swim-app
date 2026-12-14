@@ -65,6 +65,7 @@ export function DayPicker({
             key={d}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
+            aria-selected={on}
             accessibilityLabel={`${label.long}, ${count} free`}
             onPress={() => onChange(d)}
             containerStyle={styles.dayBox}

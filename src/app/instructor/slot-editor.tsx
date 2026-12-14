@@ -242,7 +242,7 @@ function Step({ index, children }: { index: number; children: ReactNode }) {
 
 function ErrorText({ children }: { children: string }) {
   return (
-    <ThemedText type="small" style={styles.error}>
+    <ThemedText role="alert" type="small" style={styles.error}>
       {children}
     </ThemedText>
   );

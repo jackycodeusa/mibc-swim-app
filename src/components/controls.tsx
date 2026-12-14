@@ -55,6 +55,7 @@ export function Segmented<T extends string>({
             <PressScale
               accessibilityRole="radio"
               accessibilityState={{ checked: on, disabled }}
+              aria-checked={on}
               disabled={disabled}
               onPress={() => onChange(o.value)}
               style={styles.segment}>
@@ -113,6 +114,7 @@ export function CheckBoxes<T extends string>({
             key={o.value}
             accessibilityRole="checkbox"
             accessibilityState={{ checked: on, disabled }}
+            aria-checked={on}
             disabled={disabled}
             onPress={() => onChange(o.value)}
             containerStyle={styles.checkCell}
@@ -266,6 +268,7 @@ export function SelectMenu<T extends string>({
                     <PressScale
                       accessibilityRole={multi ? 'checkbox' : 'radio'}
                       accessibilityState={{ checked: on }}
+                      aria-checked={on}
                       scaleTo={0.98}
                       onPress={() => {
                         onChange(o.value);

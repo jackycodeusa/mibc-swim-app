@@ -46,6 +46,7 @@ export function MySwimmers({ familyId }: { familyId: string }) {
               <View style={{ flex: 1 }} />
               <Button
                 title="Edit details"
+                accessibilityLabel={`Edit details for ${s.name.split(' ')[0]}`}
                 variant="secondary"
                 onPress={() => router.push({ pathname: '/family/student', params: { swimmerId: s.id } })}
               />

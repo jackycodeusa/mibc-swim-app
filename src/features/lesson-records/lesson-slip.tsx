@@ -203,7 +203,7 @@ function Blank({
 
 function Box({ checked }: { checked: boolean }) {
   return (
-    <View style={styles.box} accessibilityRole="checkbox" accessibilityState={{ checked }}>
+    <View style={styles.box} accessibilityRole="checkbox" accessibilityState={{ checked }} aria-checked={checked}>
       {checked && <Text style={styles.check}>✓</Text>}
     </View>
   );

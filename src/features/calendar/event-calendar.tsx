@@ -147,6 +147,7 @@ export function EventCalendar({ events, loading, kinds, initialMode = 'month', .
                 key={kind}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: !off }}
+                aria-checked={!off}
                 accessibilityLabel={`Show ${label}`}
                 onPress={() => toggleKind(kind)}
                 style={[styles.legendItem, { opacity: off ? 0.45 : 1 }]}>
@@ -262,6 +263,7 @@ export function ModeSwitch({ mode, onChange }: { mode: CalendarMode; onChange: (
             <PressScale
               accessibilityRole="button"
               accessibilityState={{ selected }}
+              aria-pressed={selected}
               onPress={() => onChange(value)}
               style={styles.segmentItem}>
               <ThemedText type={selected ? 'smallBold' : 'small'} themeColor={selected ? 'text' : 'textSecondary'}>
@@ -469,6 +471,7 @@ function MonthGrid({
                   containerStyle={StyleSheet.absoluteFill}
                   accessibilityRole="button"
                   accessibilityState={{ selected: isSelected }}
+                  aria-pressed={isSelected}
                   accessibilityLabel={`${formatLongDate(day)}, ${dayEvents.length} lesson${dayEvents.length === 1 ? '' : 's'}`}
                   onPress={() => onPickDay(day)}
                   style={StyleSheet.absoluteFill}

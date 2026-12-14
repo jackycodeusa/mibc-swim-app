@@ -92,7 +92,7 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
   return (
     <Modal visible={!!event} transparent animationType="fade" onRequestClose={onClose}>
       <View style={[styles.backdrop, wide ? styles.backdropCenter : styles.backdropBottom]}>
-        <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Close details" onPress={onClose} />
+        <Pressable style={StyleSheet.absoluteFill} aria-hidden focusable={false} onPress={onClose} />
         {event && (
           <Animated.View
             entering={

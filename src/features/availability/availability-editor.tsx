@@ -47,6 +47,7 @@ export function AvailabilityEditor({
             <PressScale
               accessibilityRole="switch"
               accessibilityState={{ checked: on }}
+              aria-checked={on}
               accessibilityLabel={`${d.long}: ${on ? 'available' : 'not available'}`}
               scaleTo={0.99}
               onPress={() => (on ? replace(d.value, []) : addWindow(d.value))}

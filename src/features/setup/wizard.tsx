@@ -230,7 +230,7 @@ export function PhotoPicker({ hint }: { hint: string }) {
             {busy ? 'Saving picture…' : photo ? 'Change picture' : 'Add a picture'}
           </ThemedText>
           {error && (
-            <ThemedText type="small" style={{ color: theme.danger }}>
+            <ThemedText role="alert" type="small" style={{ color: theme.danger }}>
               {error}
             </ThemedText>
           )}
