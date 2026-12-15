@@ -886,7 +886,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         pushNotification(
           familyId,
           'New lesson time offered',
-          `The club offered ${names.join(' and ')} ${o.slotIds.length === 1 ? 'a time' : `${o.slotIds.length} times`} with ${accountName(instructorId)}. Answer it under “Offers for you” on your Overview.`,
+          `The club offered ${names.join(' and ')} ${o.slotIds.length === 1 ? 'a time' : `${o.slotIds.length} times`} with ${accountName(instructorId)}. Answer it under “Offers for you” in My requests.`,
           'request',
         );
       }

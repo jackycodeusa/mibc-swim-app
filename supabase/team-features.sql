@@ -643,7 +643,7 @@ begin
       'The club offered ' || f.names || ' '
         || case when cardinality(new.slot_ids) = 1 then 'a time' else cardinality(new.slot_ids) || ' times' end
         || coalesce(' with ' || (select name from public.instructors where id = new.instructor_id), '')
-        || '. Answer it under “Offers for you” on your Overview.', 'request');
+        || '. Answer it under “Offers for you” in My requests.', 'request');
   end loop;
   return new;
 end $$;
