@@ -12,8 +12,8 @@ export const SITE_DESCRIPTION =
   'Book swim lessons, follow your swimmers’ progress and manage the lesson schedule at the Mercer Island Beach Club.';
 
 /** Brand colours for the browser chrome, icons and splash. */
-export const BRAND_NAVY = '#1E3A6D';
-export const BRAND_SOFT_BLUE = '#E4EAF5';
+export const BRAND_NAVY = '#282B73';
+export const BRAND_SOFT_BLUE = '#E6E7F2';
 
 /** A mailto: link to the club contact, with an optional subject. */
 export function contactMailto(subject?: string, body?: string) {

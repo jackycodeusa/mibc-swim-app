@@ -12,7 +12,7 @@ type HeaderProps = { options: object; route: { name: string }; back?: { title: s
  */
 function webHeader({ options, route, back }: HeaderProps) {
   return (
-    <View role="banner">
+    <View role="banner" style={{ borderBottomWidth: 3, borderBottomColor: Colors.light.tint }}>
       <Header {...options} back={back} title={getHeaderTitle(options, route.name)} />
     </View>
   );
@@ -24,7 +24,7 @@ export function useStackOptions() {
   return {
     headerShadowVisible: false,
     headerStyle: { backgroundColor: c.header },
-    headerTitleStyle: { ...font(600), fontSize: 17, color: c.onHeader },
+    headerTitleStyle: { ...font(800), fontSize: 17, color: c.tint },
     headerTintColor: c.link,
     contentStyle: { backgroundColor: c.page },
     ...(Platform.OS === 'web' ? { header: webHeader } : {}),

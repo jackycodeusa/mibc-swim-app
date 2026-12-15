@@ -27,7 +27,7 @@ export function Section({ title, hint, children }: { title: string; hint?: strin
   return (
     <View style={styles.section}>
       <View style={styles.sectionHead}>
-        <ThemedText role="heading" aria-level={2} style={styles.sectionTitle}>
+        <ThemedText role="heading" aria-level={2} themeColor="tint" style={styles.sectionTitle}>
           {title}
         </ThemedText>
         {hint && hint.length <= 90 && (
@@ -95,7 +95,7 @@ export function Button({
 export function PageHeader({ title, subtitle }: { title: string; subtitle?: string }) {
   return (
     <View style={styles.header}>
-      <ThemedText role="heading" aria-level={1} style={styles.headerTitle}>
+      <ThemedText role="heading" aria-level={1} themeColor="tint" style={styles.headerTitle}>
         {title}
       </ThemedText>
       {subtitle && <ThemedText themeColor="textSecondary">{subtitle}</ThemedText>}
@@ -353,11 +353,13 @@ const styles = StyleSheet.create({
   contentWide: { maxWidth: 1100 },
   contentNarrow: { maxWidth: 440, paddingTop: Spacing.five },
   header: { gap: Spacing.one },
+  /** Like the headings on mibeachclub.com: bold, uppercase, spaced out, in club navy. */
   headerTitle: {
-    fontSize: 40,
-    lineHeight: 46,
+    fontSize: 32,
+    lineHeight: 38,
     fontWeight: 800,
-    letterSpacing: -1.2,
+    letterSpacing: 2,
+    textTransform: 'uppercase',
   },
   stat: {
     flexGrow: 1,

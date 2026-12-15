@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
 import { Button, Screen } from '@/components/basics';
+import { ClubLogo } from '@/components/club-logo';
 import { Toggle } from '@/components/controls';
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
@@ -80,12 +81,10 @@ export default function Login() {
 
   return (
     <Screen narrow>
-      <ThemedText style={styles.wordmark}>
-        MIBC <ThemedText style={[styles.wordmark, { color: theme.link }]}>SWIM</ThemedText>
-      </ThemedText>
+      <ClubLogo height={44} label="Swim lessons" />
 
       <View style={styles.form}>
-        <ThemedText role="heading" aria-level={1} style={styles.heading}>{saved ? 'Welcome back.' : 'Sign in.'}</ThemedText>
+        <ThemedText role="heading" aria-level={1} themeColor="tint" style={styles.heading}>{saved ? 'Welcome back' : 'Sign in'}</ThemedText>
 
         {saved && (
           <View style={[styles.saved, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
@@ -223,8 +222,7 @@ export default function Login() {
 }
 
 const styles = StyleSheet.create({
-  wordmark: { fontSize: 15, lineHeight: 20, fontWeight: 600, letterSpacing: 1.5, textAlign: 'center' },
-  heading: { fontSize: 40, lineHeight: 46, fontWeight: 600, letterSpacing: -0.8, textAlign: 'center' },
+  heading: { fontSize: 32, lineHeight: 38, fontWeight: 800, letterSpacing: 2, textTransform: 'uppercase', textAlign: 'center' },
   center: { textAlign: 'center' },
   form: { gap: Spacing.three, marginTop: Spacing.four },
   field: { gap: Spacing.one + Spacing.half },

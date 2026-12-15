@@ -1,9 +1,10 @@
 /**
  * Colors, fonts and shapes for the whole app, on iPhone and web.
  *
- * Dark and professional: black page, near-black cards, light text, and the
- * Mercer Island Beach Club blue (#282B73, from mibeachclub.com) for buttons
- * and highlights. Square-ish corners and solid buttons. Change a value here
+ * Styled after mibeachclub.com: white cards on a pale page, and the
+ * Mercer Island Beach Club navy (#282B73, from the club's logo and headings)
+ * for buttons, headings and highlights, with the club's darker navy (#1A1C4D)
+ * for hovered and pressed fills. Square-ish corners and solid buttons. Change a value here
  * and every screen follows.
  */
 
@@ -12,25 +13,25 @@ import '@/global.css';
 import { Platform, type TextStyle } from 'react-native';
 
 const milk = {
-  /** Soft navy instead of black. */
+  /** Near-black body text. */
   text: '#14161C',
   /** Quiet text. At least 4.5:1 on every fill below (page, element, tintSoft). */
   textSecondary: '#474C58',
   /** Cards, sheets, inputs. */
   background: '#FFFFFF',
   /** Behind the cards on every screen: a milky pale blue. */
-  page: '#F5F5F7',
+  page: '#F4F5F9',
   /** Quiet fills: segment controls, out-of-month days, hovered rows. */
-  backgroundElement: '#EDEEF2',
+  backgroundElement: '#ECEDF4',
   /** Borders and dividers: navy-tinted so cards read as solid boxes. */
-  backgroundSelected: '#C9D1E0',
-  /** Soft club navy, for button fills and highlights. */
-  tint: '#1E3A6D',
+  backgroundSelected: '#C8CADF',
+  /** Club navy (mibeachclub.com), for button fills, headings and highlights. */
+  tint: '#282B73',
   /** Hovered or pressed button fill. */
-  tintHover: '#162C54',
+  tintHover: '#1A1C4D',
   /** Blue for links and secondary buttons. */
-  link: '#1C4789',
-  tintSoft: '#E4EAF5',
+  link: '#282B73',
+  tintSoft: '#E6E7F2',
   onTint: '#FFFFFF',
   /** Top bar. */
   header: '#FFFFFF',
