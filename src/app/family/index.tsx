@@ -25,6 +25,7 @@ import { EVENT_KINDS, shortName, type CalendarEvent } from '@/features/calendar/
 import { useCalendarEvents } from '@/features/calendar/use-calendar-events';
 import { openInGoogleCalendar } from '@/features/google/calendar-link';
 import { AskAnyInstructor } from '@/features/family/ask-any-instructor';
+import { InstructorMatches } from '@/features/family/instructor-matches';
 import { OffersForYou } from '@/features/family/offers-for-you';
 import { Chips } from '@/features/lesson-records/chips';
 import { LessonsToSign } from '@/features/lesson-records/to-sign-list';
@@ -46,7 +47,7 @@ export default function FamilyHome() {
   const { data: instructors } = useData(() => getInstructors());
   const { data: myRequests } = useData(() => getRequests({ familyId }), [familyId]);
   const { events, loading } = useCalendarEvents('family', familyId);
-  const [tab, setTab] = useState<'book' | 'requests'>('book');
+  const [tab, setTab] = useState<'book' | 'instructors' | 'requests'>('book');
   const [swimmerId, setSwimmerId] = useState<string>();
 
   const swimmer = swimmers?.find((s) => s.id === swimmerId) ?? swimmers?.[0];
@@ -102,12 +103,15 @@ export default function FamilyHome() {
         onChange={setTab}
         tabs={[
           { value: 'book', label: 'Book a lesson' },
+          { value: 'instructors', label: 'Instructors' },
           { value: 'requests', label: 'My requests', count: waiting + toPay },
         ]}
       />
 
-      <TabPanel index={tab === 'book' ? 0 : 1}>
-        {tab === 'book' ? (
+      <TabPanel index={['book', 'instructors', 'requests'].indexOf(tab)}>
+        {tab === 'instructors' ? (
+          <InstructorMatches familyId={familyId} />
+        ) : tab === 'book' ? (
           <>
             <EventCalendar
               events={events}

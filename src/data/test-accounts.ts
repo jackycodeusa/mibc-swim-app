@@ -15,6 +15,11 @@ export interface TestAccount {
   /** Family id, instructor id, or manager id, depending on role. */
   accountId: string;
   displayName: string;
+  /**
+   * Brand-new accounts that go through first-time setup when they sign in.
+   * Resetting the sample data makes them new again, so setup can be tried again.
+   */
+  firstTime?: boolean;
 }
 
 export const TEST_ACCOUNTS: TestAccount[] = [
@@ -26,4 +31,10 @@ export const TEST_ACCOUNTS: TestAccount[] = [
   { memberId: '06', role: 'family', accountId: 'fam-3', displayName: 'Casey Demo' },
   { memberId: '07', role: 'instructor', accountId: 'ins-6', displayName: 'Stephanie Segovia' },
   { memberId: '08', role: 'instructor', accountId: 'ins-7', displayName: 'Annie Moore' },
+  { memberId: '09', role: 'family', accountId: 'fam-4', displayName: 'New Family', firstTime: true },
+  { memberId: '10', role: 'instructor', accountId: 'ins-8', displayName: 'New Instructor', firstTime: true },
+  { memberId: '11', role: 'manager', accountId: 'mgr-11', displayName: 'New Manager', firstTime: true },
 ];
+
+/** The stand-in name a brand-new test account has before setup ("New Family"). Setup starts that box empty. */
+export const isPlaceholderName = (name: string) => TEST_ACCOUNTS.some((a) => a.firstTime && a.displayName === name);

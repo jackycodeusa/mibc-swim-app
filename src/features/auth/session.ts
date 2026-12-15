@@ -29,6 +29,13 @@ export function setSession(account: SignedInAccount) {
   emit();
 }
 
+/** Swap in the account's latest details, e.g. once they finish first-time setup. */
+export function updateSession(account: SignedInAccount) {
+  if (!current || current.accountId !== account.accountId) return;
+  current = account;
+  emit();
+}
+
 export function signOut() {
   current = null;
   emit();

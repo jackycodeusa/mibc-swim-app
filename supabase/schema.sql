@@ -25,6 +25,8 @@
 create extension if not exists pgcrypto with schema extensions;
 create extension if not exists btree_gist with schema extensions;
 
+drop table if exists public.email_codes cascade;
+drop table if exists public.manager_profiles cascade;
 drop table if exists public.account_photos cascade;
 drop table if exists public.offer_replies cascade;
 drop table if exists public.offers cascade;
@@ -57,6 +59,8 @@ create table public.instructors (
   -- Price list and slip: junior = blue slip; director / coordinator = white slip.
   tier text not null default 'junior' check (tier in ('junior', 'director', 'coordinator')),
   title text, -- e.g. 'Aquatics Director', printed on the slip
+  -- Weekly availability: [{"weekday": "tue", "from": "15:30", "to": "18:30"}, ...]
+  availability jsonb not null default '[]'::jsonb,
   created_at timestamptz not null default now(),
   check (preferred_age_min <= preferred_age_max)
 );
@@ -69,7 +73,9 @@ create table public.families (
   phone text not null default '',
   preferred_instructor_gender text
     check (preferred_instructor_gender in ('female', 'male', 'nonbinary', 'unspecified')),
-  photo_url text
+  photo_url text,
+  -- Days and times that usually work: same shape as instructors.availability.
+  preferred_times jsonb not null default '[]'::jsonb
 );
 
 create table public.swimmers (
@@ -85,6 +91,7 @@ create table public.swimmers (
     check (assessed_level in ('beginner', 'intermediate', 'advanced', 'swim-team')),
   experience text not null default '',
   goals text not null default '',
+  notes text not null default '', -- medical, allergies, fears: anything the instructor should know
   assigned_instructor_id text references public.instructors (id) on delete set null,
   on_waitlist boolean not null default false
 );
@@ -163,6 +170,11 @@ create table public.profiles (
   family_id text,     -- set for family accounts
   instructor_id text, -- set for instructor accounts
   display_name text not null,
+  -- True until they finish first-time setup (details, swimmers, availability).
+  needs_setup boolean not null default false,
+  -- The email they proved is theirs with an emailed code (lower case).
+  email text,
+  email_verified_at timestamptz,
   check (role <> 'family' or family_id is not null),
   check (role <> 'instructor' or instructor_id is not null)
 );
@@ -269,6 +281,30 @@ create table public.account_photos (
   updated_at timestamptz not null default now()
 );
 
+-- A manager's own profile, filled in on first sign-in. Managers who also
+-- teach add their weekly availability (same shape as instructors.availability).
+create table public.manager_profiles (
+  account_id text primary key, -- mgr-<member id>
+  name text not null check (length(trim(name)) > 0),
+  title text not null default '',
+  email text not null default '',
+  phone text not null default '',
+  teaches boolean not null default false,
+  availability jsonb not null default '[]'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+-- Emailed 6-digit codes waiting to be checked, one per login. Only a hash of
+-- the code is kept. No one can read this table from the app.
+create table public.email_codes (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  email text not null,
+  code_hash text not null,
+  expires_at timestamptz not null,
+  tries int not null default 0,
+  sent_at timestamptz not null default now()
+);
+
 create index lesson_records_family_idx on public.lesson_records (family_id);
 create index lesson_records_instructor_idx on public.lesson_records (instructor_id);
 
@@ -318,15 +354,17 @@ alter table public.calendar_sync enable row level security; -- no policies: serv
 alter table public.offers enable row level security;
 alter table public.offer_replies enable row level security;
 alter table public.account_photos enable row level security;
+alter table public.manager_profiles enable row level security;
+alter table public.email_codes enable row level security; -- no policies: server only
 
 revoke all on public.instructors, public.families, public.swimmers,
   public.slots, public.requests, public.profiles, public.app_settings,
   public.lesson_records, public.calendar_sync, public.vouchers,
-  public.offers, public.offer_replies, public.account_photos from anon, authenticated;
+  public.offers, public.offer_replies, public.account_photos, public.manager_profiles from anon, authenticated;
 grant select on public.instructors, public.families, public.swimmers,
   public.slots, public.requests, public.profiles, public.app_settings,
   public.lesson_records, public.vouchers,
-  public.offers, public.offer_replies, public.account_photos to authenticated;
+  public.offers, public.offer_replies, public.account_photos, public.manager_profiles to authenticated;
 
 -- Offers: the families they were sent to, the instructor, and managers.
 create policy "offers by role" on public.offers
@@ -348,6 +386,10 @@ create policy "offer replies by role" on public.offer_replies
 -- Everyone signed in sees profile pictures (they show on the calendar and menus).
 create policy "signed in can read photos" on public.account_photos
   for select to authenticated using (public.my_role() is not null);
+
+-- Staff see managers' profiles (who teaches, and when).
+create policy "staff read manager profiles" on public.manager_profiles
+  for select to authenticated using (public.my_role() in ('instructor', 'manager'));
 
 create policy "vouchers by role" on public.vouchers
   for select to authenticated
@@ -785,8 +827,9 @@ begin
     p_preferred_age_min, p_preferred_age_max, coalesce(p_tier, 'junior'))
   returning * into ins;
   uid := public.make_login(public.member_email(member), p_password);
-  insert into public.profiles (user_id, member_id, role, instructor_id, display_name)
-  values (uid, member, 'instructor', ins.id, ins.name);
+  -- They fill in their own profile and weekly availability on first sign-in.
+  insert into public.profiles (user_id, member_id, role, instructor_id, display_name, needs_setup)
+  values (uid, member, 'instructor', ins.id, ins.name, true);
   return jsonb_build_object('memberId', member, 'instructorId', ins.id);
 end $$;
 
@@ -796,9 +839,179 @@ language sql stable security definer set search_path = public as $$
   select jsonb_build_object(
     'role', role,
     'accountId', coalesce(family_id, instructor_id, 'mgr-' || member_id),
-    'displayName', display_name, 'memberId', member_id)
+    'displayName', display_name, 'memberId', member_id, 'needsSetup', needs_setup,
+    'email', email, 'emailVerified', email_verified_at is not null)
   from public.profiles where user_id = auth.uid()
 $$;
+
+-- Makes a new 6-digit email code for a login and returns it, so the
+-- send-email-code Edge Function can email it. Server only (service role).
+-- One code a minute at most; each lasts 10 minutes and allows 5 tries.
+create or replace function public.issue_email_code(p_user_id uuid, p_email text) returns text
+language plpgsql security definer set search_path = public, extensions as $$
+declare code text; clean text := lower(trim(coalesce(p_email, '')));
+begin
+  if clean !~ '^[^\s@]+@[^\s@]+\.[^\s@]+$' then
+    raise exception 'That email doesn''t look right.' using errcode = '22023';
+  end if;
+  if exists (select 1 from public.email_codes where user_id = p_user_id and sent_at > now() - interval '1 minute') then
+    raise exception 'We just sent a code. Wait a minute before asking for another.' using errcode = '22023';
+  end if;
+  code := lpad((floor(random() * 1000000))::int::text, 6, '0');
+  insert into public.email_codes (user_id, email, code_hash, expires_at)
+  values (p_user_id, clean, extensions.crypt(code, extensions.gen_salt('bf')), now() + interval '10 minutes')
+  on conflict (user_id) do update set email = excluded.email, code_hash = excluded.code_hash,
+    expires_at = excluded.expires_at, tries = 0, sent_at = now();
+  return code;
+end $$;
+
+-- The signed-in person types the emailed code. On success their email is
+-- saved as verified (and on their family record). Returns whoami().
+create or replace function public.verify_email_code(p_email text, p_code text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare c public.email_codes; p public.profiles;
+begin
+  perform public.require_role('family', 'instructor', 'manager');
+  select * into c from public.email_codes where user_id = auth.uid() for update;
+  if not found or c.email <> lower(trim(coalesce(p_email, ''))) or c.expires_at < now() then
+    raise exception 'That code has expired. Send a new one.' using errcode = '22023';
+  end if;
+  if c.tries >= 5 then
+    raise exception 'Too many wrong tries. Send a new code.' using errcode = '22023';
+  end if;
+  if c.code_hash <> extensions.crypt(trim(coalesce(p_code, '')), c.code_hash) then
+    update public.email_codes set tries = tries + 1 where user_id = auth.uid();
+    -- Return instead of raising, so the extra try is saved; the app shows the message.
+    return jsonb_build_object('error', 'That code isn''t right. Check the email and try again.');
+  end if;
+  delete from public.email_codes where user_id = auth.uid();
+  update public.profiles set email = c.email, email_verified_at = now() where user_id = auth.uid() returning * into p;
+  if p.family_id is not null then
+    update public.families set email = c.email where id = p.family_id;
+  end if;
+  return public.whoami();
+end $$;
+
+-- Checks weekly availability: [{weekday, from, to}], times "HH:mm", end after
+-- start, at least 30 minutes, and no overlaps on the same day.
+-- Same rules as checkAvailability() in src/features/availability/availability.ts.
+create or replace function public.clean_availability(p jsonb) returns jsonb
+language plpgsql immutable as $$
+declare w jsonb; prev jsonb; days text[] := array['mon','tue','wed','thu','fri','sat','sun']; sorted jsonb;
+begin
+  if p is null or jsonb_typeof(p) <> 'array' then return '[]'::jsonb; end if;
+  for w in select value from jsonb_array_elements(p) loop
+    if not (w ->> 'weekday' = any (days)) or coalesce(w ->> 'from', '') !~ '^\d{2}:\d{2}$'
+       or coalesce(w ->> 'to', '') !~ '^\d{2}:\d{2}$' then
+      raise exception 'Pick a day, start and end time for each available time.' using errcode = '22023';
+    end if;
+    if (w ->> 'to')::time < (w ->> 'from')::time + interval '30 minutes' then
+      raise exception 'Each available time needs to end at least 30 minutes after it starts.' using errcode = '22023';
+    end if;
+  end loop;
+  select coalesce(jsonb_agg(jsonb_build_object('weekday', value ->> 'weekday', 'from', value ->> 'from', 'to', value ->> 'to')
+                            order by array_position(days, value ->> 'weekday'), value ->> 'from'), '[]'::jsonb)
+    into sorted from jsonb_array_elements(p);
+  for w in select value from jsonb_array_elements(sorted) loop
+    if prev is not null and prev ->> 'weekday' = w ->> 'weekday' and (w ->> 'from')::time < (prev ->> 'to')::time then
+      raise exception 'Two of your available times on the same day overlap.' using errcode = '22023';
+    end if;
+    prev := w;
+  end loop;
+  return sorted;
+end $$;
+
+-- First-time setup (also used to edit it later). A family saves the parent's
+-- details and each swimmer; an instructor saves their profile and weekly
+-- availability; a manager saves their profile, plus availability if they teach.
+-- Marks the account as set up and returns whoami().
+create or replace function public.complete_setup(p_setup jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  p public.profiles;
+  sw jsonb;
+  shown text;
+  levels text[];
+begin
+  perform public.require_role('family', 'instructor', 'manager');
+  select * into p from public.profiles where user_id = auth.uid();
+  if p_setup ->> 'role' is distinct from p.role then
+    raise exception 'That setup is for a different kind of account.' using errcode = '22023';
+  end if;
+  if p.email_verified_at is null or p.email is distinct from lower(trim(coalesce(p_setup ->> 'email', ''))) then
+    raise exception 'Verify your email with the code we send you first.' using errcode = '22023';
+  end if;
+
+  if p.role = 'family' then
+    shown := trim(coalesce(p_setup ->> 'guardianName', ''));
+    if shown = '' then raise exception 'Enter the parent or guardian''s name.' using errcode = '22023'; end if;
+    if jsonb_array_length(coalesce(p_setup -> 'swimmers', '[]'::jsonb)) = 0 then
+      raise exception 'Add at least one swimmer.' using errcode = '22023';
+    end if;
+    if jsonb_array_length(coalesce(p_setup -> 'preferredTimes', '[]'::jsonb)) = 0 then
+      raise exception 'Add at least one day and time that works for lessons.' using errcode = '22023';
+    end if;
+    update public.families set
+      guardian_name = shown,
+      email = p.email,
+      phone = trim(coalesce(p_setup ->> 'phone', '')),
+      member_id = coalesce(nullif(trim(coalesce(p_setup ->> 'memberId', '')), ''), member_id),
+      preferred_times = public.clean_availability(p_setup -> 'preferredTimes')
+    where id = p.family_id;
+    for sw in select value from jsonb_array_elements(p_setup -> 'swimmers') loop
+      if trim(coalesce(sw ->> 'name', '')) = '' then
+        raise exception 'Every swimmer needs a name.' using errcode = '22023';
+      end if;
+      if sw ? 'id' and exists (select 1 from public.swimmers where id = sw ->> 'id' and family_id = p.family_id) then
+        update public.swimmers set
+          name = trim(sw ->> 'name'), pronouns = nullif(trim(coalesce(sw ->> 'pronouns', '')), ''),
+          age = (sw ->> 'age')::int, parent_estimated_level = sw ->> 'parentEstimatedLevel',
+          experience = coalesce(sw ->> 'experience', ''), goals = coalesce(sw ->> 'goals', ''),
+          notes = coalesce(sw ->> 'notes', '')
+        where id = sw ->> 'id';
+      else
+        -- New swimmers start on the waitlist until a manager matches them with an instructor.
+        insert into public.swimmers (family_id, name, pronouns, age, parent_estimated_level,
+          experience, goals, notes, on_waitlist)
+        values (p.family_id, trim(sw ->> 'name'), nullif(trim(coalesce(sw ->> 'pronouns', '')), ''),
+          (sw ->> 'age')::int, sw ->> 'parentEstimatedLevel', coalesce(sw ->> 'experience', ''),
+          coalesce(sw ->> 'goals', ''), coalesce(sw ->> 'notes', ''), true);
+      end if;
+    end loop;
+
+  elsif p.role = 'instructor' then
+    shown := trim(coalesce(p_setup ->> 'name', ''));
+    if shown = '' then raise exception 'Enter your name.' using errcode = '22023'; end if;
+    select coalesce(array_agg(value), '{}') into levels from jsonb_array_elements_text(p_setup -> 'levelsTaught');
+    if cardinality(levels) = 0 then raise exception 'Pick at least one level you teach.' using errcode = '22023'; end if;
+    update public.instructors set
+      name = shown,
+      gender = coalesce(p_setup ->> 'gender', gender),
+      years_experience = greatest(0, coalesce((p_setup ->> 'yearsExperience')::int, 0)),
+      bio = trim(coalesce(p_setup ->> 'bio', '')),
+      preferred_age_min = (p_setup -> 'preferredAges' ->> 'min')::int,
+      preferred_age_max = (p_setup -> 'preferredAges' ->> 'max')::int,
+      levels_taught = levels,
+      availability = public.clean_availability(p_setup -> 'availability')
+    where id = p.instructor_id;
+
+  else
+    shown := trim(coalesce(p_setup ->> 'name', ''));
+    if shown = '' then raise exception 'Enter your name.' using errcode = '22023'; end if;
+    insert into public.manager_profiles (account_id, name, title, email, phone, teaches, availability)
+    values ('mgr-' || p.member_id, shown, trim(coalesce(p_setup ->> 'title', '')),
+      p.email, trim(coalesce(p_setup ->> 'phone', '')),
+      coalesce((p_setup ->> 'teaches')::boolean, false),
+      case when coalesce((p_setup ->> 'teaches')::boolean, false)
+           then public.clean_availability(p_setup -> 'availability') else '[]'::jsonb end)
+    on conflict (account_id) do update set name = excluded.name, title = excluded.title,
+      email = excluded.email, phone = excluded.phone, teaches = excluded.teaches,
+      availability = excluded.availability, updated_at = now();
+  end if;
+
+  update public.profiles set display_name = shown, needs_setup = false where user_id = auth.uid();
+  return public.whoami();
+end $$;
 
 -- ---- 4b. Payments and lesson records ----------------------------------------
 
@@ -1300,8 +1513,12 @@ grant execute on function
   public.send_offer(text, text[], text[], text[], text),
   public.release_offer_fallback(text), public.answer_offer(text, text, text),
   public.withdraw_offer(text),
-  public.set_my_photo(text)
+  public.set_my_photo(text),
+  public.complete_setup(jsonb),
+  public.verify_email_code(text, text)
 to authenticated;
+-- Only the send-email-code Edge Function (service role) makes codes.
+grant execute on function public.issue_email_code(uuid, text) to service_role;
 -- Only the Stripe webhook (service role) marks a lesson paid.
 revoke execute on function public.mark_request_paid(text, text, int) from authenticated;
 grant execute on function public.mark_request_paid(text, text, int) to service_role;
@@ -1313,7 +1530,7 @@ do $$
 declare t text;
 begin
   foreach t in array array['instructors', 'families', 'swimmers', 'slots', 'requests', 'lesson_records', 'vouchers',
-                           'offers', 'offer_replies', 'account_photos'] loop
+                           'offers', 'offer_replies', 'account_photos', 'manager_profiles'] loop
     if not exists (
       select 1 from pg_publication_tables
       where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t

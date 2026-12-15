@@ -1,6 +1,7 @@
 # What's already built
 
 Read this before you start a task, so you don't rebuild something that exists.
+Before a demo or launch, go through [before-launch.md](before-launch.md).
 Each teammate updates their own section when a pull request merges.
 
 Last updated: Dec 13, 2026.
@@ -104,3 +105,20 @@ Full guide and one-time setup: [payments-and-google.md](payments-and-google.md).
 - **New test logins:** 06 family (Casey Demo), 07 Stephanie Segovia (Aquatics Director), 08 Annie Moore (Aquatics Coordinator).
 - **New data functions:** `instructorSignLessonRecord()`, `moveOccurrence()`, `pickUpRequest()`, `getOffers()`, `sendOffer()`, `releaseOfferFallback()`, `answerOffer()`, `withdrawOffer()`, `getProfilePhotos()`, `setMyPhoto()`.
 - **Calendar:** weekly series now show one event per lesson date, with moved and skipped dates applied.
+
+## First-time setup on sign-up
+
+| What | Where | Status |
+| --- | --- | --- |
+| **First-time setup**: a brand-new account sees a short step-by-step setup before the rest of the app. Families enter the parent's name, email, phone and club membership number, then each swimmer (name, age, pronouns, swim level, experience, goals, notes for the instructor). Instructors enter their name, photo, bio, years teaching, the ages and levels they teach, and their weekly availability. Managers enter their name, title, contact details and photo, and whether they teach (with availability if they do). | `src/app/setup.tsx`, `src/features/setup/`, `complete_setup()` in `supabase/schema.sql` | In review |
+| **Weekly availability editor**: turn days on, set from and to times in 30-minute steps, more than one block per day, overlap check | `src/features/availability/` | In review |
+| **Email verification**: everyone verifies their email with a 6-digit code before setup can be saved (10 minutes, 5 tries, one code a minute). Sample data and test projects without an email service show the code on screen instead of emailing it. | `src/features/setup/email-verify.tsx`, `supabase/functions/send-email-code/`, `issue_email_code()` and `verify_email_code()` in `supabase/schema.sql` | In review |
+| **Matching by time**: families pick the days and times that work for lessons during setup. Families get an *Instructors* tab, and instructors get a *Families* tab. People free at your times are listed first, with the times you share. Everyone else is grayed out and says why. | `src/features/family/instructor-matches.tsx`, `src/features/instructor/family-matches.tsx`, `sharedTimes()` in `src/features/availability/availability.ts`, `families.preferred_times` | In review |
+| **Edit later** from the profile menu (*Edit family and swimmers*, *Edit profile and availability*, *Edit my profile*) | `src/components/profile-menu.tsx` | In review |
+
+**What you can use from this:**
+
+- **Everyone:** re-run `supabase/schema.sql` and then `supabase/sample-data.sql`, and deploy the new Edge Function: `npx supabase functions deploy send-email-code`. Until then, the shared test database treats everyone as set up and saving setup fails.
+- **Real emails:** add the secrets `RESEND_API_KEY` and `EMAIL_FROM` (a sender on a domain verified in Resend). Without them the code shows on screen ("Test mode"). Set `EMAIL_TEST_CODES=off` before real families sign up, so codes are never shown.
+- **New test logins:** 09 new family, 10 new instructor, 11 new manager. They go through setup; *Reset sample data* makes them new again. Instructors a manager adds also go through setup on their first sign-in.
+- **New data:** `completeSetup()`, `sendEmailCode()`, `verifyEmailCode()`, `getManagerProfile()`, `SignedInAccount.email` and `emailVerified`, `SignedInAccount.needsSetup`, `Instructor.availability`, `Swimmer.notes`, `ManagerProfile` and `AvailabilityWindow` types, and `describeAvailability()` for showing availability. The manager's instructor cards now show availability.

@@ -11,10 +11,12 @@
  * Both enforce the same rules: role checks, no overlapping slots, one live
  * request per slot, a reason for every denial, checkout only after approval.
  */
-import type { Family, Instructor, LessonRecord, Offer, Request, Slot, Swimmer, Voucher } from '@/types/booking';
+import type { Family, Instructor, LessonRecord, ManagerProfile, Offer, Request, Slot, Swimmer, Voucher } from '@/types/booking';
 
 import type {
+  AccountSetup,
   AppSettings,
+  EmailCodeSent,
   CheckoutStart,
   CreatedInstructorAccount,
   DataBackend,
@@ -37,6 +39,8 @@ import { supabase } from './supabase-client';
 import { TEST_PASSWORD } from './test-accounts';
 
 export type {
+  AccountSetup,
+  EmailCodeSent,
   AppSettings,
   CheckoutStart,
   CreatedInstructorAccount,
@@ -52,6 +56,7 @@ export type {
   SignedInAccount,
   SlotFilter,
   SwimmerDetails,
+  SwimmerSetup,
 } from './api-types';
 export { TEST_ACCOUNTS, TEST_PASSWORD } from './test-accounts';
 
@@ -112,6 +117,34 @@ export function signIn(memberId: string, password: string = TEST_PASSWORD): Prom
 /** End the backend session. The app's signOut() in features/auth calls this. */
 export function signOutOfBackend(): Promise<void> {
   return backend.signOut();
+}
+
+// ---- first-time setup ----------------------------------------------------------
+
+/**
+ * Save what the signed-in person fills in on first sign-in: a family's parent
+ * details and swimmers, an instructor's profile and weekly availability, or a
+ * manager's profile (plus availability if they teach). Also used to edit it later.
+ */
+export function completeSetup(input: AccountSetup): Promise<SignedInAccount> {
+  return once('completeSetup', [input], () => backend.completeSetup(input));
+}
+
+/**
+ * Email the signed-in person a 6-digit code to prove the address is theirs.
+ * Setup can't be saved until the email is verified.
+ */
+export function sendEmailCode(email: string): Promise<EmailCodeSent> {
+  return once('sendEmailCode', [email], () => backend.sendEmailCode(email));
+}
+
+/** Check the emailed code. Returns the account with the email now verified. */
+export function verifyEmailCode(email: string, code: string): Promise<SignedInAccount> {
+  return once('verifyEmailCode', [email, code], () => backend.verifyEmailCode(email, code));
+}
+
+export function getManagerProfile(id: string): Promise<ManagerProfile | undefined> {
+  return backend.getManagerProfile(id);
 }
 
 // ---- instructors -------------------------------------------------------------

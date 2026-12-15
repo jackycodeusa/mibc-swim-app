@@ -47,6 +47,18 @@ export type SchedulingPath =
 
 export type Weekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
 
+/**
+ * One block of time someone can teach every week, e.g. Tuesdays 15:00 to 18:00.
+ * Entered on first sign-in (and editable later from the profile menu).
+ */
+export interface AvailabilityWindow {
+  weekday: Weekday;
+  /** 24-hour "HH:mm". */
+  from: string;
+  /** 24-hour "HH:mm", after `from`. */
+  to: string;
+}
+
 export interface Recurrence {
   weekday: Weekday;
   /** 24-hour "HH:mm" start time. */
@@ -88,6 +100,8 @@ export interface Instructor {
   tier?: InstructorTier;
   /** Job title printed on the slip, e.g. "Aquatics Director". */
   title?: string;
+  /** When they can usually teach each week. */
+  availability?: AvailabilityWindow[];
 }
 
 export interface Swimmer {
@@ -104,6 +118,8 @@ export interface Swimmer {
   assessedLevel?: SwimLevel;
   experience: string;
   goals: string;
+  /** Anything the instructor should know: medical, allergies, fears. */
+  notes?: string;
   /** Set when the family is already assigned to an instructor. */
   assignedInstructorId?: string;
   onWaitlist: boolean;
@@ -111,6 +127,7 @@ export interface Swimmer {
 
 export interface Family {
   id: string;
+  /** The club membership number, e.g. "TEST-1001". */
   memberId: string;
   guardianName: string;
   email: string;
@@ -119,6 +136,20 @@ export interface Family {
   preferredInstructorGender?: Gender;
   /** The family's profile picture (a small data: URL or https URL). */
   photoUrl?: string;
+  /** Days and times that usually work for lessons. Matched against instructors' availability. */
+  preferredTimes?: AvailabilityWindow[];
+}
+
+/** A manager's own profile. Managers who also teach add their weekly availability. */
+export interface ManagerProfile {
+  id: string;
+  name: string;
+  /** e.g. "Aquatics Director". */
+  title: string;
+  email: string;
+  phone: string;
+  teaches: boolean;
+  availability: AvailabilityWindow[];
 }
 
 export interface Slot {

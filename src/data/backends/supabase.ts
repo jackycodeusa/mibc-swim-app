@@ -8,9 +8,9 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-import type { Family, Instructor, LessonRecord, Offer, Request, Slot, Swimmer, Voucher } from '@/types/booking';
+import type { Family, Instructor, LessonRecord, ManagerProfile, Offer, Request, Slot, Swimmer, Voucher } from '@/types/booking';
 
-import type { AppSettings, DataBackend, GoogleSyncResult, SignedInAccount } from '../api-types';
+import type { AppSettings, DataBackend, EmailCodeSent, GoogleSyncResult, SignedInAccount } from '../api-types';
 
 /** Keep in sync with public.member_email() in supabase/schema.sql. */
 export function memberEmail(memberId: string) {
@@ -35,6 +35,7 @@ function toInstructor(r: Row): Instructor {
     active: r.active,
     tier: r.tier ?? 'junior',
     title: opt(r.title),
+    availability: r.availability ?? [],
   };
 }
 
@@ -48,6 +49,7 @@ function toFamily(row: Row): Family {
     swimmerIds: (row.swimmers ?? []).map((s: Row) => s.id),
     preferredInstructorGender: opt(row.preferred_instructor_gender),
     photoUrl: opt(row.photo_url),
+    preferredTimes: row.preferred_times ?? [],
   };
 }
 
@@ -63,6 +65,7 @@ function toSwimmer(r: Row): Swimmer {
     assessedLevel: opt(r.assessed_level),
     experience: r.experience,
     goals: r.goals,
+    notes: opt(r.notes),
     assignedInstructorId: opt(r.assigned_instructor_id),
     onWaitlist: r.on_waitlist,
   };
@@ -261,6 +264,7 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
       'offers',
       'offer_replies',
       'account_photos',
+      'manager_profiles',
     ]) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table }, notifySoon);
     }
@@ -287,7 +291,56 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
         throw new Error('This account has no role yet. Ask a manager to set it up.');
       }
       listenForChanges();
-      return { role: account.role, accountId: account.accountId, displayName: account.displayName };
+      return {
+        role: account.role,
+        accountId: account.accountId,
+        displayName: account.displayName,
+        // An older test database has no setup flag: treat everyone as set up.
+        needsSetup: account.needsSetup === true,
+        email: account.email ?? undefined,
+        emailVerified: account.emailVerified === true,
+      };
+    },
+
+    async sendEmailCode(email) {
+      const { data, error } = await supabase.functions.invoke('send-email-code', { body: { email } });
+      if (error) {
+        if (error?.context?.status === 404) {
+          throw new Error(
+            'Email codes aren’t set up on the test database yet. Deploy the send-email-code function (see docs/backend.md).',
+          );
+        }
+        throw await functionError(error);
+      }
+      return data as EmailCodeSent;
+    },
+
+    async verifyEmailCode(email, code) {
+      // A wrong code comes back as { error } (not a database error), so the try is counted.
+      const account = await rpc<SignedInAccount & { error?: string }>('verify_email_code', { p_email: email, p_code: code });
+      if (account.error) throw new Error(account.error);
+      return { ...account, emailVerified: true };
+    },
+
+    async completeSetup(input) {
+      const account = await rpc<SignedInAccount>('complete_setup', { p_setup: input });
+      return { ...account, needsSetup: false, emailVerified: account.emailVerified === true };
+    },
+
+    async getManagerProfile(id) {
+      // An older test database has no manager profiles table yet.
+      const { data, error } = await supabase.from('manager_profiles').select('*').eq('account_id', id).maybeSingle();
+      if (error || !data) return undefined;
+      const r = data as Row;
+      return {
+        id: r.account_id,
+        name: r.name,
+        title: r.title,
+        email: r.email,
+        phone: r.phone,
+        teaches: r.teaches,
+        availability: r.availability ?? [],
+      } satisfies ManagerProfile;
     },
 
     async signOut() {

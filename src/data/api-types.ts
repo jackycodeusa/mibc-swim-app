@@ -3,6 +3,7 @@
  * interface every backend implements. Screens import these from '@/data/api'.
  */
 import type {
+  AvailabilityWindow,
   BookingType,
   Family,
   Gender,
@@ -11,6 +12,7 @@ import type {
   LessonRecord,
   LessonType,
   InstructorTier,
+  ManagerProfile,
   Offer,
   OfferKind,
   Voucher,
@@ -30,7 +32,63 @@ export interface SignedInAccount {
   /** Family id, instructor id, or manager id, depending on role. */
   accountId: string;
   displayName: string;
+  /** True until they finish the first-time setup (their details, swimmers, availability). */
+  needsSetup?: boolean;
+  /** The email they verified with a code, if any. */
+  email?: string;
+  emailVerified?: boolean;
 }
+
+/**
+ * After asking for an email code. `sent` is true when a real email went out.
+ * When no email service is set up (sample data, or a test project without
+ * one), `testCode` holds the code so it can be shown on screen instead.
+ */
+export interface EmailCodeSent {
+  sent: boolean;
+  testCode?: string;
+}
+
+/** One swimmer on the family's first-time setup. Has an id when it already exists. */
+export interface SwimmerSetup {
+  id?: string;
+  name: string;
+  pronouns?: string;
+  age: number;
+  parentEstimatedLevel: SwimLevel;
+  experience: string;
+  goals: string;
+  notes: string;
+}
+
+/**
+ * What each role fills in on first sign-in (and can edit later from the
+ * profile menu). Saving it marks the account as set up.
+ */
+export type AccountSetup =
+  | {
+      role: 'family';
+      guardianName: string;
+      email: string;
+      phone: string;
+      /** Club membership number. */
+      memberId: string;
+      swimmers: SwimmerSetup[];
+      /** Days and times that usually work for lessons. */
+      preferredTimes: AvailabilityWindow[];
+    }
+  | {
+      role: 'instructor';
+      name: string;
+      email: string;
+      gender: Gender;
+      yearsExperience: number;
+      bio: string;
+      preferredAges: { min: number; max: number };
+      levelsTaught: SwimLevel[];
+      availability: AvailabilityWindow[];
+    }
+  | ({ role: 'manager' } & Omit<ManagerProfile, 'id'>);
 
 /** Fields a family can edit on their swimmer's details page. */
 export type SwimmerDetails = Pick<Swimmer, 'name' | 'pronouns' | 'age' | 'experience'>;
@@ -154,6 +212,14 @@ export interface DataBackend {
   getInstructors(): Promise<Instructor[]>;
   getInstructor(id: string): Promise<Instructor | undefined>;
   createInstructorAccount(input: NewInstructorAccount): Promise<CreatedInstructorAccount>;
+
+  /** Save the signed-in person's first-time setup. Returns the account, now set up. */
+  completeSetup(input: AccountSetup): Promise<SignedInAccount>;
+  /** Email the signed-in person a 6-digit code (10 minutes, 5 tries) to prove the address is theirs. */
+  sendEmailCode(email: string): Promise<EmailCodeSent>;
+  /** Check the code. On success the email is saved as verified and the updated account comes back. */
+  verifyEmailCode(email: string, code: string): Promise<SignedInAccount>;
+  getManagerProfile(id: string): Promise<ManagerProfile | undefined>;
 
   getFamily(id: string): Promise<Family | undefined>;
   getFamilies(): Promise<Family[]>;

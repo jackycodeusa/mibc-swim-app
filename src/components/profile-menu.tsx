@@ -105,6 +105,10 @@ export function ProfileMenu() {
                 {error}
               </ThemedText>
             )}
+            <MenuItem
+              label={session.role === 'family' ? 'Edit family and swimmers' : session.role === 'instructor' ? 'Edit profile and availability' : 'Edit my profile'}
+              onPress={() => go(() => router.push('/setup'))}
+            />
             {session.role === 'family' && (
               <MenuItem label="Edit student's details" onPress={() => go(() => router.push('/family/student'))} />
             )}

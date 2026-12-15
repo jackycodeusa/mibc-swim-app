@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
@@ -14,6 +15,9 @@ const TEST_IDS = [
   { id: '03', label: 'Manager' },
   { id: '04', label: 'Family 2' },
   { id: '05', label: 'Instructor 2' },
+  { id: '09', label: 'New family' },
+  { id: '10', label: 'New instructor' },
+  { id: '11', label: 'New manager' },
 ];
 
 /**
@@ -41,6 +45,9 @@ export default function Login() {
         return;
       }
       setSession(account);
+      // Open the right first screen: setup for a brand-new account, otherwise their home.
+      // (Wait a tick so the root layout has unlocked it.)
+      setTimeout(() => router.replace(account.needsSetup ? '/setup' : `/${account.role}`), 0);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -124,7 +131,8 @@ export default function Login() {
           ))}
         </View>
         <ThemedText type="small" themeColor="textSecondary" style={styles.center}>
-          01 family · 02 instructor · 03 manager · 04 and 05 are a second family and instructor.{' '}
+          01 family · 02 instructor · 03 manager · 04 and 05 are a second family and instructor. 09, 10 and 11
+          are brand-new accounts that go through first-time setup (a manager can reset them).{' '}
           {BACKEND === 'supabase'
             ? 'Connected to the shared test database; changes are saved for everyone.'
             : 'Using sample data; reloading resets it.'}
