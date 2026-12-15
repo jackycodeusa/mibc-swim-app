@@ -404,12 +404,12 @@ end $$;
 -- who teaches the swimmer's level (the coach's assessment, else the parent's estimate).
 create or replace function public.can_teach_slot(p_instructor_id text, p_slot_id text) returns boolean
 language sql stable security definer set search_path = public as $$
-  select coalesce((select active from public.instructors where id = p_instructor_id), false)
-    and not exists (
+  select coalesce((
+    select i.active and not exists (
       select 1 from public.requests q join public.swimmers w on w.id = q.swimmer_id
       where q.slot_id = p_slot_id and q.status in ('pending', 'approved', 'confirmed')
-        and not (coalesce(w.assessed_level, w.parent_estimated_level)
-                 = any ((select levels_taught from public.instructors where id = p_instructor_id))))
+        and not (coalesce(w.assessed_level, w.parent_estimated_level) = any (i.levels_taught)))
+    from public.instructors i where i.id = p_instructor_id), false)
 $$;
 
 create or replace function public.claim_trade(p_trade_id text, p_swap_slot_id text default null) returns jsonb
@@ -514,6 +514,24 @@ begin
       'The lesson on ' || public.day_text(s.start_at) || ' now belongs to '
         || (select name from public.instructors where id = taker) || '.', 'trade')
       from unnest(array[taker, t.from_instructor_id]) x;
+    -- Tell the families whose lesson moved (for a swap, both lessons), once per family.
+    perform public.push_notification(m.family_id, 'New instructor for your lesson',
+      m.names || '''s ' || case when m.booking_type = 'recurring'
+        then 'weekly lesson (from ' || public.day_text(m.start_at) || ')'
+        else 'lesson on ' || public.day_text(m.start_at) end
+        || ' is now with ' || coalesce((select name from public.instructors where id = m.to_id), 'a new instructor')
+        || '. Same time and place.', 'request')
+    from (
+      select q.family_id, ms.booking_type, ms.start_at, ms.to_id,
+             string_agg(split_part(w.name, ' ', 1), ' and ' order by w.name) as names
+      from (select s.id, s.booking_type, s.start_at, taker as to_id
+            union all
+            select x.id, x.booking_type, x.start_at, t.from_instructor_id
+            from public.slots x where x.id = t.swap_slot_id) ms
+      join public.requests q on q.slot_id = ms.id and q.status in ('pending', 'approved', 'confirmed')
+      join public.swimmers w on w.id = q.swimmer_id
+      group by q.family_id, ms.id, ms.booking_type, ms.start_at, ms.to_id
+    ) m;
   else
     if length(trim(coalesce(p_reason, ''))) = 0 then
       raise exception 'A denial reason is required.' using errcode = '22023';
@@ -524,6 +542,10 @@ begin
     perform public.push_notification(taker, 'Trade not approved',
       'The lesson on ' || public.day_text(s.start_at) || ' stays with '
         || (select name from public.instructors where id = t.from_instructor_id) || '. Reason: ' || trim(p_reason), 'trade');
+    perform public.push_notification(t.from_instructor_id, 'Trade not approved',
+      'A manager didn''t approve ' || coalesce((select name from public.instructors where id = taker), 'the other instructor')
+        || ' taking your lesson on ' || public.day_text(s.start_at) || '. It''s back on the trading board. Reason: '
+        || trim(p_reason), 'trade');
   end if;
   return public.trade_json(t);
 end $$;

@@ -1235,11 +1235,25 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         for (const id of [taker, t.fromInstructorId]) {
           pushNotification(id, 'Trade approved', `The lesson on ${shortDay(slot.start)} now belongs to ${accountName(taker)}.`, 'trade');
         }
+        // Tell the families whose lesson moved (for a swap, both lessons), once per family.
+        // Same text as decide_trade().
+        const moved: [Slot, string][] = [[slot, taker], ...(swap ? [[swap, t.fromInstructorId] as [Slot, string]] : [])];
+        for (const [s, to] of moved) {
+          const live = liveOn(s.id);
+          for (const familyId of new Set(live.map((r) => r.familyId))) {
+            const names = live
+              .filter((r) => r.familyId === familyId)
+              .map((r) => db.swimmers.find((w) => w.id === r.swimmerId)?.name.split(' ')[0] ?? 'Your swimmer');
+            const what = s.bookingType === 'recurring' ? `weekly lesson (from ${shortDay(s.start)})` : `lesson on ${shortDay(s.start)}`;
+            pushNotification(familyId, 'New instructor for your lesson', `${names.join(' and ')}’s ${what} is now with ${accountName(to)}. Same time and place.`, 'request');
+          }
+        }
       } else {
         if (!reason?.trim()) throw new Error('A denial reason is required.');
         // Back on the board for someone else.
         Object.assign(t, { status: 'open', takenByInstructorId: undefined, swapSlotId: undefined, claimedAt: undefined, denialReason: reason.trim(), decidedAt: now() });
         pushNotification(taker, 'Trade not approved', `The lesson on ${shortDay(slot.start)} stays with ${accountName(t.fromInstructorId)}. Reason: ${reason.trim()}`, 'trade');
+        pushNotification(t.fromInstructorId, 'Trade not approved', `A manager didn’t approve ${accountName(taker)} taking your lesson on ${shortDay(slot.start)}. It’s back on the trading board. Reason: ${reason.trim()}`, 'trade');
       }
       notify();
       return reply(t);
