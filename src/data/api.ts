@@ -11,9 +11,12 @@
  * Both enforce the same rules: role checks, no overlapping slots, one live
  * request per slot, a reason for every denial, checkout only after approval.
  */
-import type { AppNotification, ClubMember, MemberCharge, Note, ShiftTrade, Family, Instructor, LessonRecord, ManagerProfile, Offer, Request, Slot, Swimmer, Voucher } from '@/types/booking';
+import type { AppNotification, ClubMember, GroupProgram, MembershipRule, PointEntry, ProgramSignup, WaitlistEntry, MemberCharge, Note, ShiftTrade, Family, Instructor, LessonRecord, ManagerProfile, Offer, Request, Slot, Swimmer, Voucher } from '@/types/booking';
 
 import type {
+  GroupProgramInput,
+  NewPointEntry,
+  NewWaitlistEntry,
   AccountSetup,
   AppSettings,
   ClubMemberInput,
@@ -45,6 +48,9 @@ import { supabase } from './supabase-client';
 import { TEST_PASSWORD } from './test-accounts';
 
 export type {
+  GroupProgramInput,
+  NewPointEntry,
+  NewWaitlistEntry,
   ClubMemberInput,
   FamilySignUp,
   LiveRecordLinks,
@@ -501,4 +507,68 @@ export function addNote(input: NewNote): Promise<Note> {
 /** Manager: the live Excel link and the Google Sheet, when they're set up. */
 export function getLiveRecordLinks(): Promise<LiveRecordLinks> {
   return backend.getLiveRecordLinks();
+}
+
+// ---- waitlist, group programs and instructor points ------------------------------
+
+/** The club's waitlist rules by membership type. */
+export function getMembershipRules(): Promise<MembershipRule[]> {
+  return backend.getMembershipRules();
+}
+
+/** Manager: replace the waitlist rules. */
+export function saveMembershipRules(rules: MembershipRule[]): Promise<void> {
+  return once('saveMembershipRules', [rules], () => backend.saveMembershipRules(rules));
+}
+
+/** Manager: the lesson waitlist (rank it with rankWaitlist() in features/waitlist/rules). */
+export function getWaitlist(): Promise<WaitlistEntry[]> {
+  return backend.getWaitlist();
+}
+
+/** Manager: add waitlist entries. Already imported ones are skipped. Returns how many were new. */
+export function importWaitlist(rows: NewWaitlistEntry[]): Promise<number> {
+  return once('importWaitlist', [rows], () => backend.importWaitlist(rows));
+}
+
+export function setWaitlistStatus(entryId: string, status: WaitlistEntry['status']): Promise<void> {
+  return once('setWaitlistStatus', [entryId, status], () => backend.setWaitlistStatus(entryId, status));
+}
+
+/** Manager: the Google Form's response sheet, header row first. */
+export function fetchGoogleFormWaitlist(): Promise<string[][]> {
+  return once('fetchGoogleFormWaitlist', [], () => backend.fetchGoogleFormWaitlist());
+}
+
+/** Annual group programs (summer groups, Little Waves, offseason). */
+export function getPrograms(): Promise<GroupProgram[]> {
+  return backend.getPrograms();
+}
+
+/** Manager: add a program, or edit one (with id). */
+export function saveProgram(input: GroupProgramInput): Promise<GroupProgram> {
+  return once('saveProgram', [input], () => backend.saveProgram(input));
+}
+
+export function getProgramSignups(filter: { familyId?: string; programId?: string } = {}): Promise<ProgramSignup[]> {
+  return backend.getProgramSignups(filter);
+}
+
+/** Family: sign a swimmer up. Over capacity, they go on the program's waitlist. */
+export function signUpForProgram(programId: string, swimmerId: string): Promise<ProgramSignup> {
+  return once('signUpForProgram', [programId, swimmerId], () => backend.signUpForProgram(programId, swimmerId));
+}
+
+export function cancelProgramSignup(signupId: string): Promise<void> {
+  return once('cancelProgramSignup', [signupId], () => backend.cancelProgramSignup(signupId));
+}
+
+/** Points entries: an instructor's own, or everyone's for a manager. */
+export function getPointEntries(filter: { instructorId?: string } = {}): Promise<PointEntry[]> {
+  return backend.getPointEntries(filter);
+}
+
+/** Manager: add points for an instructor (negative to correct). */
+export function addPointEntry(input: NewPointEntry): Promise<PointEntry> {
+  return once('addPointEntry', [input], () => backend.addPointEntry(input));
 }

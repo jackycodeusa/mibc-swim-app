@@ -18,6 +18,7 @@ import { useSection } from '@/components/sidebar';
 import { ThemedText } from '@/components/themed-text';
 import { createRequest, getInstructors, getRequests, getSlots, getSwimmers } from '@/data/api';
 import { useData } from '@/data/use-data';
+import { FamilyPrograms } from '@/features/programs/programs';
 import { useSession } from '@/features/auth/session';
 import { formatShortTime, pacificNow } from '@/features/calendar/dates';
 import { EventCalendar } from '@/features/calendar/event-calendar';
@@ -120,6 +121,8 @@ export default function FamilyHome() {
           </>
         ) : tab === 'account' ? (
           <MemberAccount familyId={familyId} />
+        ) : tab === 'programs' ? (
+          <FamilyPrograms familyId={familyId} />
         ) : tab === 'feedback' ? (
           <FamilyFeedback familyId={familyId} />
         ) : tab === 'search-instructors' ? (

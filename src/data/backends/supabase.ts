@@ -8,7 +8,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-import type { AppNotification, ClubMember, MemberCharge, Note, ShiftTrade, Family, Instructor, LessonRecord, ManagerProfile, Offer, Request, Slot, Swimmer, SwimLevel, Voucher } from '@/types/booking';
+import type { AppNotification, ClubMember, GroupProgram, MembershipRule, PointEntry, ProgramSignup, WaitlistEntry, MemberCharge, Note, ShiftTrade, Family, Instructor, LessonRecord, ManagerProfile, Offer, Request, Slot, Swimmer, SwimLevel, Voucher } from '@/types/booking';
 
 import type { AppSettings, DataBackend, EmailCodeSent, GoogleSyncResult, SignedInAccount } from '../api-types';
 
@@ -349,6 +349,14 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     return data as T;
   }
 
+  /** A write that has nothing to do with bookings: refresh the screens, but no Google sync. */
+  async function write<T>(fn: string, args: Row = {}): Promise<T> {
+    const data = check(await supabase.rpc(fn, args));
+    notify();
+    return data as T;
+  }
+  const read = async <T>(fn: string, args: Row = {}) => check(await supabase.rpc(fn, args)) as T;
+
   function listenForChanges() {
     supabase.removeAllChannels();
     const channel = supabase.channel('booking-changes');
@@ -502,6 +510,42 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
         p_instructor_id: input.instructorId ?? null,
         p_family_id: input.familyId ?? null,
         p_swimmer_id: input.swimmerId ?? null,
+      }),
+
+    getMembershipRules: () => read<MembershipRule[]>('get_membership_rules'),
+    async saveMembershipRules(rules) {
+      await write('save_membership_rules', { p_rules: rules });
+    },
+    getWaitlist: () => read<WaitlistEntry[]>('get_waitlist'),
+    importWaitlist: (rows) => write<number>('import_waitlist', { p_rows: rows }),
+    async setWaitlistStatus(entryId, status) {
+      await write('set_waitlist_status', { p_id: entryId, p_status: status });
+    },
+    async fetchGoogleFormWaitlist() {
+      const { data, error } = await supabase.functions.invoke('google-waitlist', { body: {} });
+      if (error) {
+        if (error?.context?.status === 404) {
+          throw new Error('The Google Form link isn’t set up yet. Deploy the google-waitlist function (see docs/waitlist-and-programs.md), or paste the responses for now.');
+        }
+        throw await functionError(error);
+      }
+      return (data as { rows: string[][] }).rows;
+    },
+    getPrograms: () => read<GroupProgram[]>('get_programs'),
+    saveProgram: (input) => write<GroupProgram>('save_program', { p_program: input }),
+    getProgramSignups: (filter) =>
+      read<ProgramSignup[]>('get_program_signups', { p_family_id: filter.familyId ?? null, p_program_id: filter.programId ?? null }),
+    signUpForProgram: (programId, swimmerId) => write<ProgramSignup>('sign_up_for_program', { p_program_id: programId, p_swimmer_id: swimmerId }),
+    async cancelProgramSignup(signupId) {
+      await write('cancel_program_signup', { p_id: signupId });
+    },
+    getPointEntries: (filter) => read<PointEntry[]>('get_point_entries', { p_instructor_id: filter.instructorId ?? null }),
+    addPointEntry: (input) =>
+      write<PointEntry>('add_point_entry', {
+        p_instructor_id: input.instructorId,
+        p_points: input.points,
+        p_reason: input.reason,
+        p_earned_on: input.earnedOn,
       }),
 
     async getLiveRecordLinks() {

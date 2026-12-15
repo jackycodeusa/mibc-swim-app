@@ -13,10 +13,16 @@ import { CODE_MINUTES, CODE_TRIES, looksLikeEmail, normalizeEmail } from '@/feat
 import { describeChargeLesson, billingMonthOf } from '@/features/payments/member-billing';
 import { lessonStarted, pacificNow } from '@/features/calendar/dates';
 import { checkPhone, checkSwimmerAge, NAME_MAX, YEARS_MAX } from '@/features/setup/checks';
+import { checkProgram, programAgeProblem } from '@/features/programs/checks';
+import { cleanRules, DEFAULT_RULES } from '@/features/waitlist/rules';
 import {
   lessonPriceCents,
   type AppNotification,
   type ClubMember,
+  type GroupProgram,
+  type MembershipRule,
+  type PointEntry,
+  type ProgramSignup,
   type MemberCharge,
   type Instructor,
   type Note,
@@ -35,6 +41,9 @@ import type { DataBackend, SignedInAccount } from '../api-types';
 import { sampleSignIn } from '../remember';
 import {
   sampleClubMembers,
+  samplePoints,
+  samplePrograms,
+  sampleWaitlist,
   sampleFamilies,
   sampleInstructors,
   sampleRequests,
@@ -103,6 +112,10 @@ function freshData() {
     trades: [] as ShiftTrade[],
     notifications: [] as AppNotification[],
     notes: [] as Note[],
+    waitlist: structuredClone(sampleWaitlist),
+    programs: structuredClone(samplePrograms),
+    programSignups: [] as ProgramSignup[],
+    points: structuredClone(samplePoints),
     clubMembers: sampleClubMembers.map(
       (m): ClubMember => ({ ...m, registered: sampleFamilies.some((f) => f.memberId === m.memberId), addedAt: '2026-12-01T00:00:00Z' }),
     ),
@@ -112,6 +125,8 @@ function freshData() {
 
 export function createMemoryBackend(notify: () => void): DataBackend {
   let db = freshData();
+  /** The club's waitlist rules. Kept when the sample data is reset, like the member list. */
+  let rules: MembershipRule[] = structuredClone(DEFAULT_RULES);
   /** Profile pictures by account id. Kept when the sample data is reset. */
   const photos: Record<string, string> = {};
   let me: (SignedInAccount & { memberId: string }) | null = null;
@@ -1132,7 +1147,13 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       if (!clean.length) throw new Error('Add at least one member with a membership number and last name.');
       for (const r of clean) {
         const existing = db.clubMembers.find((m) => m.memberId === r.memberId);
-        const fields = { lastName: r.lastName, firstName: r.firstName?.trim() || undefined, email: r.email?.trim() || undefined, status: r.status ?? 'active' };
+        const fields = {
+          lastName: r.lastName,
+          firstName: r.firstName?.trim() || undefined,
+          email: r.email?.trim() || undefined,
+          status: r.status ?? 'active',
+          membershipType: r.membershipType?.trim() || existing?.membershipType,
+        };
         if (existing) Object.assign(existing, fields);
         else db.clubMembers.push({ memberId: r.memberId, ...fields, registered: false, addedAt: now() });
       }
@@ -1349,6 +1370,139 @@ export function createMemoryBackend(notify: () => void): DataBackend {
 
     getLiveRecordLinks: async () =>
       reply({ message: 'The live Excel link isn’t available with sample data. Use Download Excel instead.' }, 0),
+
+    async getMembershipRules() {
+      requireRole('family', 'instructor', 'manager');
+      return reply([...rules].sort((a, b) => a.priority - b.priority || a.type.localeCompare(b.type)));
+    },
+
+    async saveMembershipRules(next) {
+      requireRole('manager');
+      rules = cleanRules(next);
+      notify();
+      return reply(undefined);
+    },
+
+    async getWaitlist() {
+      requireRole('manager');
+      return reply([...db.waitlist].sort((a, b) => a.submittedAt.localeCompare(b.submittedAt)));
+    },
+
+    async importWaitlist(rows) {
+      requireRole('manager');
+      const key = (x: { email?: string; swimmerName: string; submittedAt: string }) =>
+        `${(x.email ?? '').toLowerCase()}|${x.swimmerName.trim().toLowerCase()}|${x.submittedAt.slice(0, 16)}`;
+      const seen = new Set(db.waitlist.map(key));
+      let added = 0;
+      for (const r of rows) {
+        if (!r.swimmerName?.trim() || !r.parentName?.trim() || seen.has(key(r))) continue;
+        seen.add(key(r));
+        db.waitlist.push({ ...r, id: newId('wl'), status: 'waiting', updatedAt: now() });
+        added += 1;
+      }
+      notify();
+      return reply(added);
+    },
+
+    async setWaitlistStatus(entryId, status) {
+      requireRole('manager');
+      const e = db.waitlist.find((x) => x.id === entryId);
+      if (!e) throw new Error('That waitlist entry is gone.');
+      Object.assign(e, { status, updatedAt: now() });
+      notify();
+      return reply(undefined);
+    },
+
+    async fetchGoogleFormWaitlist() {
+      requireRole('manager');
+      throw new Error('The Google Form link works with the shared database. With sample data, paste the responses instead.');
+    },
+
+    async getPrograms() {
+      requireRole('family', 'instructor', 'manager');
+      return reply([...db.programs].sort((a, b) => a.startsOn.localeCompare(b.startsOn)));
+    },
+
+    async saveProgram(input) {
+      requireRole('manager');
+      const problem = checkProgram(input);
+      if (problem) throw new Error(problem);
+      const existing = input.id ? db.programs.find((p) => p.id === input.id) : undefined;
+      if (input.id && !existing) throw new Error('That program is gone.');
+      const program: GroupProgram = { ...input, name: input.name.trim(), id: existing?.id ?? newId('prg'), createdAt: existing?.createdAt ?? now() };
+      if (existing) Object.assign(existing, program);
+      else db.programs.push(program);
+      notify();
+      return reply(program);
+    },
+
+    async getProgramSignups(filter) {
+      const who = requireRole('family', 'manager');
+      const familyId = who.role === 'family' ? who.accountId : filter.familyId;
+      return reply(
+        db.programSignups
+          .filter((x) => (!familyId || x.familyId === familyId) && (!filter.programId || x.programId === filter.programId))
+          .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+      );
+    },
+
+    async signUpForProgram(programId, swimmerId) {
+      const who = requireRole('family');
+      const program = db.programs.find((p) => p.id === programId);
+      if (!program) throw new Error('That program is gone.');
+      if (program.status !== 'open') throw new Error('Signups for this program are closed.');
+      const swimmer = db.swimmers.find((x) => x.id === swimmerId && x.familyId === who.accountId);
+      if (!swimmer) throw new Error('Pick one of your swimmers.');
+      const ageProblem = programAgeProblem(program, swimmer.age);
+      if (ageProblem) throw new Error(ageProblem);
+      const live = db.programSignups.filter((x) => x.programId === programId && x.status !== 'cancelled');
+      const already = live.find((x) => x.swimmerId === swimmerId);
+      if (already) return reply(already);
+      const enrolled = live.filter((x) => x.status === 'enrolled').length;
+      const signup: ProgramSignup = {
+        id: newId('psu'),
+        programId,
+        familyId: who.accountId,
+        swimmerId,
+        status: enrolled < program.capacity ? 'enrolled' : 'waitlisted',
+        createdAt: now(),
+      };
+      db.programSignups.push(signup);
+      notify();
+      return reply(signup);
+    },
+
+    async cancelProgramSignup(signupId) {
+      const who = requireRole('family', 'manager');
+      const s = db.programSignups.find((x) => x.id === signupId && (who.role === 'manager' || x.familyId === who.accountId));
+      if (!s) throw new Error('That signup is gone.');
+      const wasEnrolled = s.status === 'enrolled';
+      s.status = 'cancelled';
+      if (wasEnrolled) {
+        const next = db.programSignups.find((x) => x.programId === s.programId && x.status === 'waitlisted');
+        if (next) next.status = 'enrolled';
+      }
+      notify();
+      return reply(undefined);
+    },
+
+    async getPointEntries(filter) {
+      const who = requireRole('instructor', 'manager');
+      const instructorId = who.role === 'instructor' ? who.accountId : filter.instructorId;
+      return reply(db.points.filter((p) => !instructorId || p.instructorId === instructorId).sort((a, b) => b.earnedOn.localeCompare(a.earnedOn)));
+    },
+
+    async addPointEntry(input) {
+      requireRole('manager');
+      if (!db.instructors.some((i) => i.id === input.instructorId)) throw new Error('Pick an instructor.');
+      if (!Number.isFinite(input.points) || input.points === 0) throw new Error('Enter a number of points (use a minus sign to take points away).');
+      if (!input.reason.trim()) throw new Error('Say what the points are for.');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(input.earnedOn)) throw new Error('Pick the date the points were earned.');
+      const entry: PointEntry = { id: newId('pt'), ...input, reason: input.reason.trim(), createdAt: now() };
+      db.points.push(entry);
+      notify();
+      return reply(entry);
+    },
 
     async resetSampleData() {
       requireRole('manager');

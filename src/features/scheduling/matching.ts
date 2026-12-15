@@ -3,12 +3,24 @@
  * an offer goes to the family (the app flow's "waitlist, recurring" path).
  *
  * Uses the swimmer's level (an instructor's assessment ahead of the parent's
- * estimate), age and the family's instructor gender preference, plus the
- * instructor's preferred ages, levels taught and open times.
+ * estimate), age, the family's days and times and their instructor gender
+ * preference, plus the instructor's preferred ages, levels taught and open times.
  */
-import type { Family, Instructor, Slot, Swimmer } from '@/types/booking';
+import type { AvailabilityWindow, Family, Instructor, Slot, Swimmer, Weekday } from '@/types/booking';
+
+import { toMinutes } from '@/features/availability/availability';
 
 import { capacity } from './series';
+
+const DAYS: Weekday[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+
+/** Does this slot ("2027-01-12T16:00:00", club time) sit inside one of the family's usual times? */
+export function fitsTimes(slot: Pick<Slot, 'start' | 'lengthMinutes'>, windows: AvailabilityWindow[]): boolean {
+  const [y, m, d] = slot.start.slice(0, 10).split('-').map(Number);
+  const day = DAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  const from = toMinutes(slot.start.slice(11, 16));
+  return windows.some((w) => w.weekday === day && toMinutes(w.from) <= from && from + slot.lengthMinutes <= toMinutes(w.to));
+}
 
 /** The level matching uses: an instructor's assessment beats the parent's estimate. */
 export function matchLevel(swimmer: Swimmer) {
@@ -64,6 +76,16 @@ export function suggestMatches({
     } else {
       score -= 15;
       reasons.push(`Outside preferred ages ${min}–${max}`);
+    }
+    const times = family?.preferredTimes ?? [];
+    if (times.length) {
+      if (fitsTimes(slot, times)) {
+        score += 20;
+        reasons.push('Fits the family’s usual days and times');
+      } else {
+        score -= 25;
+        reasons.push('Outside the family’s usual times');
+      }
     }
     const pref = family?.preferredInstructorGender;
     if (pref && pref !== 'unspecified') {

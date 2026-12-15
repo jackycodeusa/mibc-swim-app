@@ -32,6 +32,9 @@ export type IconName =
   | 'receipt'
   | 'search'
   | 'chevron-down'
+  | 'list'
+  | 'sun'
+  | 'trophy'
   | 'close';
 
 export function Icon({ name, size = 20, color }: { name: IconName; size?: number; color: string }) {
@@ -125,6 +128,14 @@ const PATHS: Record<IconName, (s: Stroke) => React.ReactNode> = {
   ),
   receipt: (s) => <Path {...s} d="M6 3.5h12v17l-2-1.3-2 1.3-2-1.3-2 1.3-2-1.3-2 1.3zM9 8h6M9 11.5h6M9 15h3.5" />,
   search: (s) => <Path {...s} d="M10.5 4.5a6 6 0 1 1 0 12 6 6 0 0 1 0-12zM15 15l4.5 4.5" />,
+  list: (s) => <Path {...s} d="M9 6.5h10.5M9 12h10.5M9 17.5h10.5M4.5 6.5h1M4.5 12h1M4.5 17.5h1" />,
+  sun: (s) => (
+    <>
+      <Circle {...s} cx={12} cy={12} r={4} />
+      <Path {...s} d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" />
+    </>
+  ),
+  trophy: (s) => <Path {...s} d="M8 4.5h8v5a4 4 0 0 1-8 0zM8 6.5H5v1.5a3 3 0 0 0 3 3M16 6.5h3v1.5a3 3 0 0 1-3 3M12 13.5v3.5M8.5 20h7M9.5 17h5v3h-5z" />,
   'chevron-down': (s) => <Path {...s} d="M6.5 9.5 12 15l5.5-5.5" />,
   close: (s) => <Path {...s} d="M6.5 6.5l11 11M17.5 6.5l-11 11" />,
   logout: (s) => <Path {...s} d="M10 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H10M14.5 8l4 4-4 4M18.5 12H9.5" />,

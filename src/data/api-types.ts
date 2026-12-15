@@ -5,6 +5,11 @@
 import type {
   AppNotification,
   ClubMember,
+  GroupProgram,
+  MembershipRule,
+  PointEntry,
+  ProgramSignup,
+  WaitlistEntry,
   MemberCharge,
   Note,
   NoteKind,
@@ -223,6 +228,20 @@ export interface ClubMemberInput {
   firstName?: string;
   email?: string;
   status?: ClubMember['status'];
+  membershipType?: string;
+}
+
+/** One waitlist entry to import (from the Google Form) or add by hand. */
+export type NewWaitlistEntry = Omit<WaitlistEntry, 'id' | 'status' | 'updatedAt'>;
+
+/** A group program a manager adds or edits (with id to edit). */
+export type GroupProgramInput = Omit<GroupProgram, 'id' | 'createdAt'> & { id?: string };
+
+export interface NewPointEntry {
+  instructorId: string;
+  points: number;
+  reason: string;
+  earnedOn: string;
 }
 
 export interface NewTrade {
@@ -358,4 +377,31 @@ export interface DataBackend {
   addNote(input: NewNote): Promise<Note>;
 
   getLiveRecordLinks(): Promise<LiveRecordLinks>;
+
+  /** The club's waitlist rules by membership type. Anyone signed in can read them. */
+  getMembershipRules(): Promise<MembershipRule[]>;
+  /** Manager: replace the rules. */
+  saveMembershipRules(rules: MembershipRule[]): Promise<void>;
+
+  /** Manager: the lesson waitlist. */
+  getWaitlist(): Promise<WaitlistEntry[]>;
+  /** Manager: add entries. Ones already there (same email, swimmer and time) are skipped. Returns how many were new. */
+  importWaitlist(rows: NewWaitlistEntry[]): Promise<number>;
+  setWaitlistStatus(entryId: string, status: WaitlistEntry['status']): Promise<void>;
+  /** Manager: read the Google Form's response sheet (header row first). */
+  fetchGoogleFormWaitlist(): Promise<string[][]>;
+
+  getPrograms(): Promise<GroupProgram[]>;
+  saveProgram(input: GroupProgramInput): Promise<GroupProgram>;
+  /** A family's own signups, or every signup for a manager. */
+  getProgramSignups(filter: { familyId?: string; programId?: string }): Promise<ProgramSignup[]>;
+  /** Family: sign a swimmer up. Goes on the program's waitlist once it's full. */
+  signUpForProgram(programId: string, swimmerId: string): Promise<ProgramSignup>;
+  /** Family (own) or manager: cancel. The first waitlisted swimmer moves in. */
+  cancelProgramSignup(signupId: string): Promise<void>;
+
+  /** An instructor's own points, or everyone's for a manager. */
+  getPointEntries(filter: { instructorId?: string }): Promise<PointEntry[]>;
+  /** Manager: add points (negative to correct). */
+  addPointEntry(input: NewPointEntry): Promise<PointEntry>;
 }

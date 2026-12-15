@@ -140,3 +140,20 @@ Full list, where each one saves, and setup steps: [team-features.md](team-featur
 - **Everyone:** run `supabase/team-features.sql`, then `supabase/sample-data.sql`, and deploy `live-excel` with `--no-verify-jwt`. Nothing is wiped.
 - **New data functions:** `restoreSession()`, `registerFamily()`, `chargeToMemberAccount()`, `getMemberCharges()`, `markChargesBilled()`, `getClubMembers()`, `saveClubMembers()`, `setClubMemberStatus()`, `getTrades()`, `postTrade()`, `claimTrade()`, `decideTrade()`, `withdrawTrade()`, `getNotifications()`, `markNotificationsRead()`, `getNotes()`, `addNote()`, `getLiveRecordLinks()`.
 - **Sample member numbers:** MIBC-2001 Okafor, MIBC-2002 Patel and MIBC-2003 Garcia can sign up as new families; MIBC-2004 Lee is inactive.
+
+## Waitlist rules, Google Form waitlist, group programs and instructor points
+
+Full guide and setup: [waitlist-and-programs.md](waitlist-and-programs.md).
+
+| What | Where | Status |
+| --- | --- | --- |
+| **Membership type** on the club member list, and **waitlist rules** by type | `src/features/waitlist/rules.ts`, `src/features/members/club-members.tsx`, `membership_rules` | In review |
+| **Waitlist** from the Google Form: one-tap import (or paste), ranked by the rules | `src/features/waitlist/`, `supabase/functions/google-waitlist/`, `waitlist_entries` | In review |
+| **Group programs** (summer, Little Waves, offseason) with family signups and a waitlist when full | `src/features/programs/`, `group_programs`, `program_signups` | In review |
+| **Instructor points**, June to May balances | `src/features/points/`, `instructor_points` | In review |
+| Matching ranks times that fit the family's usual days and times | `fitsTimes()` in `src/features/scheduling/matching.ts` | In review |
+
+**What you can use from this:**
+
+- **Everyone:** run `supabase/club-programs.sql` after `team-features.sql`. Nothing is wiped.
+- **New data functions:** `getMembershipRules()`, `saveMembershipRules()`, `getWaitlist()`, `importWaitlist()`, `setWaitlistStatus()`, `fetchGoogleFormWaitlist()`, `getPrograms()`, `saveProgram()`, `getProgramSignups()`, `signUpForProgram()`, `cancelProgramSignup()`, `getPointEntries()`, `addPointEntry()`. New types `MembershipRule`, `WaitlistEntry`, `GroupProgram`, `ProgramSignup`, `PointEntry`, and `ClubMember.membershipType`.
