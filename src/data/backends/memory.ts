@@ -472,8 +472,28 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       return reply(db.families.filter((f) => who.role !== 'family' || f.id === who.accountId));
     },
 
-    getSwimmers: async (filter) =>
-      reply(db.swimmers.filter((s) => !filter.familyId || s.familyId === filter.familyId)),
+    getSwimmers: async (filter) => {
+      // Same read rule as the database (instructor_works_with_family): an
+      // instructor gets a swimmer's notes (allergies, medical needs) only for
+      // families they work with. Everyone else's come without them.
+      const ins = me?.role === 'instructor' ? me.accountId : undefined;
+      const worksWith = (familyId: string) =>
+        db.requests.some(
+          (r) =>
+            r.familyId === familyId &&
+            (r.instructorId === ins ||
+              db.slots.find((x) => x.id === r.slotId)?.instructorId === ins ||
+              (r.status === 'pending' && !r.slotId && !r.instructorId)),
+        ) ||
+        db.lessonRecords.some((x) => x.familyId === familyId && x.instructorId === ins) ||
+        db.swimmers.some((w) => w.familyId === familyId && w.assignedInstructorId === ins) ||
+        db.offers.some((o) => o.instructorId === ins && o.swimmerIds.some((id) => db.swimmers.find((w) => w.id === id)?.familyId === familyId));
+      return reply(
+        db.swimmers
+          .filter((s) => !filter.familyId || s.familyId === filter.familyId)
+          .map((s) => (!ins || !s.notes || worksWith(s.familyId) ? s : { ...s, notes: undefined })),
+      );
+    },
 
     async updateSwimmer(swimmerId, details) {
       const who = requireRole('family', 'manager');

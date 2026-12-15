@@ -71,7 +71,11 @@ export function FamilyMatches({ instructorId }: { instructorId: string }) {
             <PersonCard name={familyName(f)} photo={photos[f.id]} about={`Parent: ${f.guardianName}`}>
               <View style={styles.kids}>
                 {kidsOf(f).map((s) => (
-                  <Fact key={s.id} label={s.name.split(' ')[0]} value={kidLine(s)} />
+                  <View key={s.id} style={styles.kids}>
+                    <Fact label={s.name.split(' ')[0]} value={kidLine(s)} />
+                    {/* Only there for families you work with (the database leaves it out otherwise). */}
+                    <Fact label="Notes" value={s.notes} />
+                  </View>
                 ))}
               </View>
               <TimeSlots times={slotsOn(day, f.preferredTimes)} fits={mine.length ? (t) => slotFits(day, t, mine) : undefined} />

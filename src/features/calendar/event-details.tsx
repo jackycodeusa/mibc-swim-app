@@ -174,6 +174,8 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
                             />
                             <Detail label="Experience" value={swimmer.experience} />
                             <Detail label="Goals" value={swimmer.goals} />
+                            {/* The family's notes for the instructor: allergies, medical needs, fears. */}
+                            <Detail label="Notes" value={swimmer.notes} />
                           </>
                         )}
                       </PersonCard>
