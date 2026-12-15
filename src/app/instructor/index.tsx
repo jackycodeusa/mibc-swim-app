@@ -18,6 +18,7 @@ import { useSection } from '@/components/sidebar';
 import { cancelSlot, getInstructor, getRequests, getSlots, getSwimmers } from '@/data/api';
 import { SAMPLE_INSTRUCTOR_ID } from '@/data/session';
 import { useData } from '@/data/use-data';
+import { InstructorPoints } from '@/features/points/points';
 import { Spacing } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
 import { formatLongDate, formatShortTime, lessonStarted } from '@/features/calendar/dates';
@@ -78,6 +79,8 @@ export default function InstructorHome() {
       <TabPanel index={INSTRUCTOR_SECTIONS.findIndex((s) => s.key === tab)}>
         {tab === 'families' ? (
           <FamilyMatches instructorId={instructorId} />
+        ) : tab === 'points' ? (
+          <InstructorPoints instructorId={instructorId} />
         ) : tab === 'trades' ? (
           <TradeBoard instructorId={instructorId} />
         ) : tab === 'feedback' ? (

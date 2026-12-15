@@ -7,6 +7,8 @@
 
 /** ISO 8601 date-time string, for example "2027-01-12T16:00:00". */
 export type ISODateTime = string;
+/** A calendar date, "2027-06-01". */
+export type ISODate = string;
 
 export type Role = 'family' | 'instructor' | 'manager';
 
@@ -367,6 +369,8 @@ export interface ClubMember {
   firstName?: string;
   email?: string;
   status: 'active' | 'inactive';
+  /** The kind of club membership, e.g. "Family" or "Social". Decides how a waitlist entry is handled. */
+  membershipType?: string;
   /** True once a family has signed up with this number. */
   registered: boolean;
   addedAt: ISODateTime;
@@ -429,5 +433,82 @@ export interface Note {
   familyId?: string;
   swimmerId?: string;
   body: string;
+  createdAt: ISODateTime;
+}
+
+/**
+ * The club's waitlist rule for one membership type. Lower priority numbers go
+ * first; within a priority, whoever signed up first goes first. A type that
+ * can't join the waitlist is shown to the manager with the reason.
+ * "Non-member" is the rule for numbers not on (or inactive in) the member list.
+ */
+export interface MembershipRule {
+  type: string;
+  priority: number;
+  canJoinWaitlist: boolean;
+  note?: string;
+}
+
+/** One entry on the club's lesson waitlist, usually imported from the Google Form. */
+export interface WaitlistEntry {
+  id: string;
+  /** When they filled in the form. Decides the order within a priority. */
+  submittedAt: ISODateTime;
+  source: 'google-form' | 'manual';
+  parentName: string;
+  email?: string;
+  phone?: string;
+  /** The membership number they typed. Checked against the club member list. */
+  memberId?: string;
+  swimmerName: string;
+  swimmerAge?: number;
+  /** What the parent said about their level (words from the form). */
+  level?: string;
+  wants: 'one-time' | 'recurring' | 'either';
+  preferredTimes?: string;
+  notes?: string;
+  /** waiting -> offered -> placed, or removed. */
+  status: 'waiting' | 'offered' | 'placed' | 'removed';
+  updatedAt: ISODateTime;
+}
+
+/** An annual group program: summer group lessons, Little Waves, offseason groups. Signups usually open together in May. */
+export interface GroupProgram {
+  id: string;
+  name: string;
+  season: 'summer' | 'school-year' | 'offseason';
+  description?: string;
+  /** e.g. "Mon and Wed, 4:00 to 4:45 PM". */
+  schedule: string;
+  startsOn: ISODate;
+  endsOn: ISODate;
+  minAge?: number;
+  maxAge?: number;
+  /** Swimmers past this go on the program's waitlist. */
+  capacity: number;
+  priceCents?: number;
+  /** Families can sign up only while open. */
+  status: 'open' | 'closed';
+  createdAt: ISODateTime;
+}
+
+export interface ProgramSignup {
+  id: string;
+  programId: string;
+  familyId: string;
+  swimmerId: string;
+  /** enrolled while there's room, waitlisted once the program is full. */
+  status: 'enrolled' | 'waitlisted' | 'cancelled';
+  createdAt: ISODateTime;
+}
+
+/** Points an instructor earned (or a correction). Balances run June 1 to May 31. */
+export interface PointEntry {
+  id: string;
+  instructorId: string;
+  /** Can be negative for a correction. */
+  points: number;
+  reason: string;
+  earnedOn: ISODate;
   createdAt: ISODateTime;
 }

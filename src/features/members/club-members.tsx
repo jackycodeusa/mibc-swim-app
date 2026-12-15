@@ -14,7 +14,7 @@ import { useAction } from '@/hooks/use-action';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
- * One line of a pasted list: "member number, last name, first name, email".
+ * One line of a pasted list: "member number, last name, first name, email, membership type".
  * Commas or tabs (a copy from Excel uses tabs). A header row is skipped.
  */
 export function parseMemberList(text: string): ClubMemberInput[] {
@@ -22,7 +22,7 @@ export function parseMemberList(text: string): ClubMemberInput[] {
     .split(/\r?\n/)
     .map((line) => line.split(/\t|,/).map((x) => x.trim()))
     .filter((cols) => cols[0] && cols[1] && !/member/i.test(cols[0]))
-    .map(([memberId, lastName, firstName, email]) => ({ memberId, lastName, firstName, email }));
+    .map(([memberId, lastName, firstName, email, membershipType]) => ({ memberId, lastName, firstName, email, membershipType }));
 }
 
 /**
@@ -34,14 +34,14 @@ export function ClubMembersPanel() {
   const theme = useTheme();
   const { data: members } = useData(() => getClubMembers());
   const [search, setSearch] = useState('');
-  const [one, setOne] = useState({ memberId: '', lastName: '', firstName: '', email: '' });
+  const [one, setOne] = useState({ memberId: '', lastName: '', firstName: '', email: '', membershipType: '' });
   const [pasted, setPasted] = useState('');
   const [replace, setReplace] = useState(false);
   const [message, setMessage] = useState<string>();
   const { busy, error, run } = useAction();
 
   const list = members ?? [];
-  const shown = list.filter((m) => matchesSearch(search, m.memberId, m.lastName, m.firstName, m.email));
+  const shown = list.filter((m) => matchesSearch(search, m.memberId, m.lastName, m.firstName, m.email, m.membershipType));
   const parsed = parseMemberList(pasted);
 
   return (
@@ -61,13 +61,14 @@ export function ClubMembersPanel() {
           <Field label="Last name" value={one.lastName} onChangeText={(lastName) => setOne({ ...one, lastName })} />
           <Field label="First name (optional)" value={one.firstName} onChangeText={(firstName) => setOne({ ...one, firstName })} />
           <Field label="Email (optional)" value={one.email} autoCapitalize="none" keyboardType="email-address" onChangeText={(email) => setOne({ ...one, email })} />
+          <Field label="Membership type, e.g. Family or Social" value={one.membershipType} onChangeText={(membershipType) => setOne({ ...one, membershipType })} />
           <Button
             title={busy === 'one' ? 'Saving…' : 'Add to the list'}
             disabled={!!busy || !one.memberId.trim() || !one.lastName.trim()}
             onPress={async () => {
               if (await run('one', () => saveClubMembers([one]))) {
                 setMessage(`Added ${one.memberId.toUpperCase()}.`);
-                setOne({ memberId: '', lastName: '', firstName: '', email: '' });
+                setOne({ memberId: '', lastName: '', firstName: '', email: '', membershipType: '' });
               }
             }}
           />
@@ -77,13 +78,13 @@ export function ClubMembersPanel() {
       <Disclosure title="Paste the club’s member list">
         <Card>
           <ThemedText type="small" themeColor="textSecondary">
-            One member per line: membership number, last name, first name, email. Copy the columns straight from Excel.
+            One member per line: membership number, last name, first name, email, membership type. Copy the columns straight from Excel.
           </ThemedText>
           <TextInput
             multiline
             value={pasted}
             onChangeText={setPasted}
-            placeholder={'10452, Okafor, Jamie, jamie@example.com\n10453, Patel, Priya'}
+            placeholder={'10452, Okafor, Jamie, jamie@example.com, Family\n10453, Patel, Priya, , Social'}
             placeholderTextColor={theme.textSecondary}
             style={[styles.paste, { color: theme.text, borderColor: theme.backgroundSelected }]}
           />
@@ -152,6 +153,7 @@ export function ClubMembersPanel() {
                     </View>
                     <Tag label={active ? 'Active' : 'Inactive'} tone={active ? 'done' : 'problem'} />
                   </View>
+                  <Fact label="Type" value={m.membershipType} />
                   <Fact label="Email" value={m.email} />
                   <Fact label="App" value={m.registered ? 'Signed up' : 'Not yet'} />
                   <View style={{ flex: 1 }} />

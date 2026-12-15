@@ -22,7 +22,8 @@ export type InstructorSection =
   | 'families'
   | 'trades'
   | 'feedback'
-  | 'search-families';
+  | 'search-families'
+  | 'points';
 
 export const INSTRUCTOR_SECTIONS: { key: InstructorSection; title: string }[] = [
   { key: 'schedule', title: 'My schedule' },
@@ -36,9 +37,10 @@ export const INSTRUCTOR_SECTIONS: { key: InstructorSection; title: string }[] = 
   { key: 'trades', title: 'Trading board' },
   { key: 'feedback', title: 'Feedback and notes' },
   { key: 'search-families', title: 'Search families' },
+  { key: 'points', title: 'My points' },
 ];
 
-export type FamilySection = 'home' | 'book' | 'instructors' | 'search-instructors' | 'swimmers' | 'past' | 'to-sign' | 'requests' | 'account' | 'feedback';
+export type FamilySection = 'home' | 'book' | 'instructors' | 'search-instructors' | 'swimmers' | 'past' | 'to-sign' | 'requests' | 'account' | 'feedback' | 'programs';
 
 export const FAMILY_SECTIONS: { key: FamilySection; title: string }[] = [
   { key: 'home', title: 'Overview' },
@@ -51,12 +53,16 @@ export const FAMILY_SECTIONS: { key: FamilySection; title: string }[] = [
   { key: 'requests', title: 'Requests and payments' },
   { key: 'account', title: 'Member account' },
   { key: 'feedback', title: 'Praise and feedback' },
+  { key: 'programs', title: 'Group programs' },
 ];
 
 export type ManagerSection =
   | 'requests'
   | 'decided'
   | 'offers'
+  | 'waitlist'
+  | 'programs'
+  | 'points'
   | 'calendar'
   | 'trades'
   | 'vouchers'
@@ -73,6 +79,9 @@ export const MANAGER_SECTIONS: { key: ManagerSection; title: string }[] = [
   { key: 'requests', title: 'Waiting for review' },
   { key: 'decided', title: 'Decided requests' },
   { key: 'offers', title: 'Offers' },
+  { key: 'waitlist', title: 'Waitlist' },
+  { key: 'programs', title: 'Group programs' },
+  { key: 'points', title: 'Instructor points' },
   { key: 'calendar', title: 'All lessons' },
   { key: 'trades', title: 'Instructor trades' },
   { key: 'vouchers', title: 'Instructor pay' },
@@ -112,6 +121,7 @@ export function useInstructorNav(): NavGroup[] {
         { key: 'weekly', section: 'weekly', label: 'Weekly lessons', icon: 'repeat' },
         { key: 'slot', href: '/instructor/slot-editor', label: 'Open a time slot', icon: 'plus' },
         { key: 'trades', section: 'trades', label: 'Trading board', icon: 'swap', count: onBoard },
+        { key: 'points', section: 'points', label: 'My points', icon: 'trophy' },
       ],
     },
     {
@@ -153,6 +163,7 @@ export function useFamilyNav(): NavGroup[] {
         { key: 'book', section: 'book', label: 'Book a lesson', icon: 'calendar' },
         { key: 'instructors', section: 'instructors', label: 'Instructors', icon: 'people' },
         { key: 'search-instructors', section: 'search-instructors', label: 'Search instructors', icon: 'search' },
+        { key: 'programs', section: 'programs', label: 'Group programs', icon: 'sun' },
       ],
     },
     {
@@ -209,7 +220,9 @@ export function useManagerNav(): NavGroup[] {
       title: 'Scheduling',
       items: [
         { key: 'calendar', section: 'calendar', label: 'All lessons', icon: 'calendar' },
+        { key: 'waitlist', section: 'waitlist', label: 'Waitlist', icon: 'list' },
         { key: 'offers', section: 'offers', label: 'Offers', icon: 'gift' },
+        { key: 'programs', section: 'programs', label: 'Group programs', icon: 'sun' },
         { key: 'trades', section: 'trades', label: 'Instructor trades', icon: 'swap', count: claimed },
       ],
     },
@@ -226,6 +239,7 @@ export function useManagerNav(): NavGroup[] {
       title: 'Staff and settings',
       items: [
         { key: 'staff', section: 'staff', label: 'Staff', icon: 'people' },
+        { key: 'points', section: 'points', label: 'Instructor points', icon: 'trophy' },
         { key: 'members', section: 'members', label: 'Club members', icon: 'id-card' },
         { key: 'add-instructor', href: '/manager/add-instructor', label: 'Add an instructor', icon: 'plus' },
         // Resetting only makes sense for the in-memory sample data.

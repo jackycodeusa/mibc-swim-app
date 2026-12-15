@@ -5,7 +5,7 @@
  * show the white slip and the higher price list.
  * Dates are in January 2027 so they sit ahead of today.
  */
-import type { ClubMember, Family, Instructor, Request, Slot, Swimmer } from '@/types/booking';
+import type { ClubMember, Family, GroupProgram, Instructor, PointEntry, Request, Slot, Swimmer, WaitlistEntry } from '@/types/booking';
 
 export const sampleInstructors: Instructor[] = [
   {
@@ -567,12 +567,40 @@ export const sampleRequests: Request[] = [
  * MIBC-2004 is inactive, so sign-up refuses it.
  */
 export const sampleClubMembers: Omit<ClubMember, 'registered' | 'addedAt'>[] = [
-  { memberId: 'MIBC-1001', lastName: 'Morgan', firstName: 'Pat', status: 'active' },
-  { memberId: 'MIBC-1002', lastName: 'Rivera', firstName: 'Jordan', status: 'active' },
-  { memberId: 'MIBC-1003', lastName: 'Nguyen', firstName: 'Casey', status: 'active' },
-  { memberId: 'MIBC-1004', lastName: 'Brooks', firstName: 'Taylor', status: 'active' },
-  { memberId: 'MIBC-2001', lastName: 'Okafor', firstName: 'Jamie', status: 'active' },
-  { memberId: 'MIBC-2002', lastName: 'Patel', firstName: 'Priya', status: 'active' },
-  { memberId: 'MIBC-2003', lastName: 'Garcia', firstName: 'Diego', status: 'active' },
-  { memberId: 'MIBC-2004', lastName: 'Lee', firstName: 'Robin', status: 'inactive' },
+  { memberId: 'MIBC-1001', lastName: 'Morgan', firstName: 'Pat', status: 'active', membershipType: 'Family' },
+  { memberId: 'MIBC-1002', lastName: 'Rivera', firstName: 'Jordan', status: 'active', membershipType: 'Family' },
+  { memberId: 'MIBC-1003', lastName: 'Nguyen', firstName: 'Casey', status: 'active', membershipType: 'Individual' },
+  { memberId: 'MIBC-1004', lastName: 'Brooks', firstName: 'Taylor', status: 'active', membershipType: 'Family' },
+  { memberId: 'MIBC-2001', lastName: 'Okafor', firstName: 'Jamie', status: 'active', membershipType: 'Family' },
+  { memberId: 'MIBC-2002', lastName: 'Patel', firstName: 'Priya', status: 'active', membershipType: 'Social' },
+  { memberId: 'MIBC-2003', lastName: 'Garcia', firstName: 'Diego', status: 'active', membershipType: 'Junior' },
+  { memberId: 'MIBC-2004', lastName: 'Lee', firstName: 'Robin', status: 'inactive', membershipType: 'Family' },
+];
+
+/**
+ * Waitlist entries as they come in from the club's Google Form. The rules put
+ * the Family member first, then Junior, then Social; the inactive and missing
+ * numbers can't join.
+ */
+export const sampleWaitlist: WaitlistEntry[] = [
+  { id: 'wl-1', submittedAt: '2026-11-02T18:04:00Z', source: 'google-form', parentName: 'Priya Patel', email: 'priya.patel@example.com', phone: '(206) 555-0142', memberId: 'MIBC-2002', swimmerName: 'Arjun Patel', swimmerAge: 7, level: 'Can swim a little with a noodle', wants: 'recurring', preferredTimes: 'Weekday afternoons after 3:30', status: 'waiting', updatedAt: '2026-11-02T18:04:00Z' },
+  { id: 'wl-2', submittedAt: '2026-11-09T02:31:00Z', source: 'google-form', parentName: 'Jamie Okafor', email: 'jamie.okafor@example.com', phone: '(206) 555-0177', memberId: 'MIBC-2001', swimmerName: 'Zara Okafor', swimmerAge: 5, level: 'Brand new, a little nervous', wants: 'either', preferredTimes: 'Saturday mornings', notes: 'Would like a female instructor if possible.', status: 'waiting', updatedAt: '2026-11-09T02:31:00Z' },
+  { id: 'wl-3', submittedAt: '2026-11-20T16:45:00Z', source: 'google-form', parentName: 'Diego Garcia', email: 'diego.garcia@example.com', memberId: 'MIBC-2003', swimmerName: 'Lucia Garcia', swimmerAge: 10, level: 'Swims freestyle, working on backstroke', wants: 'one-time', preferredTimes: 'Any weekday 4–6 PM', status: 'waiting', updatedAt: '2026-11-20T16:45:00Z' },
+  { id: 'wl-4', submittedAt: '2026-10-28T20:10:00Z', source: 'google-form', parentName: 'Robin Lee', email: 'robin.lee@example.com', memberId: 'MIBC-2004', swimmerName: 'Theo Lee', swimmerAge: 8, level: 'Intermediate', wants: 'recurring', status: 'waiting', updatedAt: '2026-10-28T20:10:00Z' },
+  { id: 'wl-5', submittedAt: '2026-12-01T19:22:00Z', source: 'google-form', parentName: 'Sam Ortiz', email: 'sam.ortiz@example.com', swimmerName: 'Mia Ortiz', swimmerAge: 6, level: 'Beginner', wants: 'recurring', preferredTimes: 'Tuesdays or Thursdays', status: 'waiting', updatedAt: '2026-12-01T19:22:00Z' },
+];
+
+/** Next year's group programs. Signups open together in May. */
+export const samplePrograms: GroupProgram[] = [
+  { id: 'prg-1', name: 'Summer group lessons, session 1', season: 'summer', description: 'Small groups by level, four swimmers per instructor.', schedule: 'Mon to Thu, 10:00 to 10:45 AM', startsOn: '2027-06-21', endsOn: '2027-07-01', minAge: 4, maxAge: 12, capacity: 24, priceCents: 18000, status: 'open', createdAt: '2026-12-01T00:00:00Z' },
+  { id: 'prg-2', name: 'Little Waves coaching', season: 'school-year', description: 'Pre-team coaching for swimmers who can swim a full length.', schedule: 'Tue and Thu, 4:30 to 5:30 PM', startsOn: '2027-09-14', endsOn: '2028-05-27', minAge: 7, maxAge: 12, capacity: 16, priceCents: 95000, status: 'open', createdAt: '2026-12-01T00:00:00Z' },
+  { id: 'prg-3', name: 'Offseason group lessons', season: 'offseason', description: 'Keep skills up over the winter.', schedule: 'Saturdays, 9:00 to 9:45 AM', startsOn: '2027-10-02', endsOn: '2028-03-25', minAge: 4, maxAge: 10, capacity: 2, priceCents: 42000, status: 'open', createdAt: '2026-12-01T00:00:00Z' },
+];
+
+/** Instructor points this year (June 2026 to May 2027). */
+export const samplePoints: PointEntry[] = [
+  { id: 'pt-1', instructorId: 'ins-1', points: 10, reason: 'Summer group lessons, session 1', earnedOn: '2026-07-01', createdAt: '2026-07-01T00:00:00Z' },
+  { id: 'pt-2', instructorId: 'ins-1', points: 5, reason: 'Covered an SOS lesson', earnedOn: '2026-10-14', createdAt: '2026-10-14T00:00:00Z' },
+  { id: 'pt-3', instructorId: 'ins-2', points: 8, reason: 'Little Waves coaching, fall', earnedOn: '2026-09-30', createdAt: '2026-09-30T00:00:00Z' },
+  { id: 'pt-4', instructorId: 'ins-2', points: 4, reason: 'Last year: summer session 2', earnedOn: '2026-05-20', createdAt: '2026-05-20T00:00:00Z' },
 ];

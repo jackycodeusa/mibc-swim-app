@@ -1,0 +1,290 @@
+import { useState } from 'react';
+import { StyleSheet, TextInput, View } from 'react-native';
+
+import { Button, Card, Disclosure, EmptyState, Section, StatRow, StatTile } from '@/components/basics';
+import { Box, BoxGrid, Fact, Toggle } from '@/components/controls';
+import { ThemedText } from '@/components/themed-text';
+import { font, Radius, Spacing } from '@/constants/theme';
+import {
+  BACKEND,
+  fetchGoogleFormWaitlist,
+  getClubMembers,
+  getMembershipRules,
+  getWaitlist,
+  importWaitlist,
+  saveMembershipRules,
+  setWaitlistStatus,
+} from '@/data/api';
+import { useData } from '@/data/use-data';
+import { ErrorText } from '@/features/manager/field';
+import { Tag } from '@/features/vouchers/tag';
+import { useAction } from '@/hooks/use-action';
+import { useTheme } from '@/hooks/use-theme';
+import type { MembershipRule, WaitlistEntry } from '@/types/booking';
+
+import { parseFormResponses, splitTable } from './google-form';
+import { NON_MEMBER, rankWaitlist, type RankedEntry } from './rules';
+
+const WANTS: Record<WaitlistEntry['wants'], string> = {
+  'one-time': 'One-time opening',
+  recurring: 'Regular weekly time',
+  either: 'Either',
+};
+
+/**
+ * Manager: the club's lesson waitlist. Entries come in from the Google Form,
+ * each membership number is checked against the club member list, and the
+ * club's rules (by membership type) put them in order.
+ */
+export function WaitlistPanel() {
+  const { data: entries } = useData(() => getWaitlist());
+  const { data: members } = useData(() => getClubMembers());
+  const { data: rules } = useData(() => getMembershipRules());
+  const { busy, error, run } = useAction();
+  const [message, setMessage] = useState<string>();
+
+  const ranked = rankWaitlist(entries ?? [], members ?? [], rules ?? []);
+  const inLine = ranked.filter((r) => r.canJoin);
+  const cantJoin = ranked.filter((r) => !r.canJoin);
+
+  async function bringIn(rows: string[][], from: string) {
+    const parsed = parseFormResponses(rows);
+    if (!parsed.length) {
+      setMessage(`No responses found in ${from}. Check the first row has the form’s questions.`);
+      return true;
+    }
+    let added = 0;
+    const ok = await run('import', async () => {
+      added = await importWaitlist(parsed);
+    });
+    if (ok) setMessage(added ? `Added ${added} new ${added === 1 ? 'entry' : 'entries'}.` : 'No new responses. Everything is already here.');
+    return ok;
+  }
+
+  return (
+    <View style={styles.wrap}>
+      <StatRow>
+        <StatTile value={inLine.length} label="In line" />
+        <StatTile value={inLine.filter((r) => r.entry.status === 'offered').length} label="Offered a time" />
+        <StatTile value={cantJoin.length} label="Can’t join" />
+      </StatRow>
+
+      {BACKEND === 'sample' ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          With sample data, paste the form’s responses below. On the shared database, one tap brings in new responses.
+        </ThemedText>
+      ) : (
+        <View style={styles.actions}>
+          <Button
+            title={busy === 'form' || busy === 'import' ? 'Checking…' : 'Check the Google Form'}
+            disabled={!!busy}
+            onPress={async () => {
+              setMessage(undefined);
+              let rows: string[][] = [];
+              if (await run('form', async () => (rows = await fetchGoogleFormWaitlist()))) await bringIn(rows, 'the form’s sheet');
+            }}
+          />
+        </View>
+      )}
+      {message && <ThemedText type="small">{message}</ThemedText>}
+      <ErrorText>{error}</ErrorText>
+
+      <PasteResponses busy={!!busy} onImport={(rows) => bringIn(rows, 'what you pasted')} />
+      <RulesEditor rules={rules ?? []} />
+
+      <Section title="In line" hint="Ordered by the club’s rules, then by when they filled in the form.">
+        {entries && inLine.length === 0 ? (
+          <EmptyState title="Nobody is waiting." hint="New form responses show here." />
+        ) : (
+          <BoxGrid min={300} minHeight={230}>
+            {inLine.map((r) => (
+              <EntryBox key={r.entry.id} item={r} busy={!!busy} run={run} />
+            ))}
+          </BoxGrid>
+        )}
+      </Section>
+
+      {cantJoin.length > 0 && (
+        <Disclosure title={`Can’t join under the rules (${cantJoin.length})`}>
+          <BoxGrid min={300}>
+            {cantJoin.map((r) => (
+              <EntryBox key={r.entry.id} item={r} busy={!!busy} run={run} />
+            ))}
+          </BoxGrid>
+        </Disclosure>
+      )}
+    </View>
+  );
+}
+
+function EntryBox({ item, busy, run }: { item: RankedEntry; busy: boolean; run: (key: string, action: () => Promise<unknown>) => Promise<boolean> }) {
+  const { entry: e, place, canJoin, type, reason } = item;
+  const next = e.status === 'waiting' ? { label: 'Mark offered', status: 'offered' as const } : { label: 'Mark placed', status: 'placed' as const };
+  return (
+    <Box>
+      <View style={styles.top}>
+        {place !== undefined && (
+          <ThemedText type="smallBold" style={styles.place}>
+            #{place}
+          </ThemedText>
+        )}
+        <View style={{ flex: 1 }}>
+          <ThemedText type="smallBold" style={styles.name} numberOfLines={1}>
+            {e.swimmerName}
+            {e.swimmerAge !== undefined ? `, ${e.swimmerAge}` : ''}
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+            {e.parentName} · {new Date(e.submittedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+          </ThemedText>
+        </View>
+        <Tag label={type === NON_MEMBER ? 'Not a member' : type} tone={canJoin ? 'done' : 'problem'} />
+      </View>
+      <Fact label="Rule" value={reason} />
+      <Fact label="Member #" value={e.memberId} />
+      <Fact label="Wants" value={WANTS[e.wants]} />
+      <Fact label="Times" value={e.preferredTimes} />
+      <Fact label="Parent says" value={e.level} />
+      <Fact label="Contact" value={[e.email, e.phone].filter(Boolean).join(' · ')} />
+      <Fact label="Notes" value={e.notes} />
+      <View style={{ flex: 1 }} />
+      <View style={styles.buttons}>
+        {canJoin && (
+          <View style={{ flex: 1 }}>
+            <Button
+              title={next.label}
+              disabled={busy}
+              accessibilityLabel={`${next.label}: ${e.swimmerName}`}
+              onPress={() => void run(e.id, () => setWaitlistStatus(e.id, next.status))}
+            />
+          </View>
+        )}
+        <View style={{ flex: canJoin ? undefined : 1 }}>
+          <Button
+            title="Remove"
+            variant="secondary"
+            disabled={busy}
+            accessibilityLabel={`Remove ${e.swimmerName} from the waitlist`}
+            onPress={() => void run(e.id, () => setWaitlistStatus(e.id, 'removed'))}
+          />
+        </View>
+      </View>
+    </Box>
+  );
+}
+
+/** Paste from the form's response sheet (or a CSV download) when the link isn't set up. */
+function PasteResponses({ busy, onImport }: { busy: boolean; onImport: (rows: string[][]) => Promise<boolean> }) {
+  const theme = useTheme();
+  const [text, setText] = useState('');
+  const rows = splitTable(text);
+  const count = parseFormResponses(rows).length;
+  return (
+    <Disclosure title="Paste form responses">
+      <Card>
+        <ThemedText type="small" themeColor="textSecondary">
+          In the form’s response sheet, select everything including the header row, copy, and paste here.
+        </ThemedText>
+        <TextInput
+          multiline
+          value={text}
+          onChangeText={setText}
+          placeholder={'Timestamp\tParent name\tEmail\tMembership number\tChild’s name\tAge\t…'}
+          placeholderTextColor={theme.textSecondary}
+          accessibilityLabel="Form responses"
+          style={[styles.paste, { color: theme.text, borderColor: theme.backgroundSelected }]}
+        />
+        <Button
+          title={`Add ${count} response${count === 1 ? '' : 's'}`}
+          disabled={busy || count === 0}
+          onPress={async () => {
+            if (await onImport(rows)) setText('');
+          }}
+        />
+      </Card>
+    </Disclosure>
+  );
+}
+
+/** The club's rules: which membership types go first, and which can't join. */
+function RulesEditor({ rules }: { rules: MembershipRule[] }) {
+  const theme = useTheme();
+  const [draft, setDraft] = useState<MembershipRule[]>();
+  const { busy, error, run } = useAction();
+  const [saved, setSaved] = useState(false);
+  const list = draft ?? rules;
+  const edit = (i: number, patch: Partial<MembershipRule>) => {
+    setSaved(false);
+    setDraft(list.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  };
+  const input = [styles.cell, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }];
+  return (
+    <Disclosure title="Waitlist rules">
+      <Card>
+        <ThemedText type="small" themeColor="textSecondary">
+          Lower numbers go first. Same number: whoever filled in the form first. “{NON_MEMBER}” covers numbers that aren’t on the member list or are inactive.
+        </ThemedText>
+        <View style={styles.ruleRow}>
+          <ThemedText type="small" themeColor="textSecondary" style={{ flex: 1 }}>
+            Membership type
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary" style={styles.priorityHead}>
+            Order
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary" style={styles.joinHead}>
+            Can join
+          </ThemedText>
+        </View>
+        {list.map((r, i) => (
+          <View key={i} style={styles.ruleRow}>
+            <TextInput value={r.type} onChangeText={(type) => edit(i, { type })} accessibilityLabel="Membership type" style={[input, { flex: 1 }]} />
+            <TextInput
+              value={String(r.priority)}
+              onChangeText={(v) => edit(i, { priority: Number(v.replace(/\D/g, '')) || 1 })}
+              keyboardType="number-pad"
+              accessibilityLabel={`${r.type} priority`}
+              style={[input, styles.priority]}
+            />
+            <View style={styles.joinHead}>
+              <Toggle value={r.canJoinWaitlist} onChange={(on) => edit(i, { canJoinWaitlist: on })} accessibilityLabel={`${r.type} can join`} />
+            </View>
+          </View>
+        ))}
+        <View style={styles.buttons}>
+          <View style={{ flex: 1 }}>
+            <Button
+              title={busy ? 'Saving…' : saved ? 'Saved' : 'Save rules'}
+              disabled={!!busy || !draft}
+              onPress={async () => {
+                if (await run('save', () => saveMembershipRules(list.filter((r) => r.type.trim())))) {
+                  setDraft(undefined);
+                  setSaved(true);
+                }
+              }}
+            />
+          </View>
+          <Button
+            title="Add a type"
+            variant="secondary"
+            onPress={() => setDraft([...list, { type: '', priority: Math.max(1, ...list.map((r) => r.priority)), canJoinWaitlist: true }])}
+          />
+        </View>
+        <ErrorText>{error}</ErrorText>
+      </Card>
+    </Disclosure>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { gap: Spacing.three },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  top: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, marginBottom: Spacing.one },
+  place: { fontSize: 20, lineHeight: 24, minWidth: 34 },
+  name: { fontSize: 17, lineHeight: 22 },
+  buttons: { flexDirection: 'row', gap: Spacing.two, marginTop: Spacing.two },
+  paste: { minHeight: 120, borderWidth: 1, borderRadius: Radius.input, padding: Spacing.three, fontSize: 15, textAlignVertical: 'top', ...font(400) },
+  ruleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  cell: { borderWidth: 1, borderRadius: Radius.input, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, fontSize: 15, ...font(500) },
+  priority: { width: 56, textAlign: 'center' },
+  priorityHead: { width: 56, textAlign: 'center' },
+  joinHead: { width: 64, alignItems: 'center', textAlign: 'center' },
+});

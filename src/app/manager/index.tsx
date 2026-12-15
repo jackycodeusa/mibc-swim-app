@@ -42,6 +42,9 @@ import { AllFeedback } from '@/features/notes/notes';
 import { ManagerTrades } from '@/features/trades/manager-trades';
 import { ManagerVouchers } from '@/features/vouchers/manager-vouchers';
 import { OffersPanel } from '@/features/manager/offers-panel';
+import { ManagerPoints } from '@/features/points/points';
+import { ManagerPrograms } from '@/features/programs/programs';
+import { WaitlistPanel } from '@/features/waitlist/waitlist-panel';
 import { CardGrid, InstructorCard } from '@/features/manager/instructor-card';
 import { MANAGER_SECTIONS, type ManagerSection } from '@/features/navigation/role-nav';
 import { Tag } from '@/features/vouchers/tag';
@@ -130,6 +133,9 @@ export default function ManagerHome() {
 
       <TabPanel index={MANAGER_SECTIONS.findIndex((s) => s.key === tab)}>
         {tab === 'offers' && <OffersPanel />}
+        {tab === 'waitlist' && <WaitlistPanel />}
+        {tab === 'programs' && <ManagerPrograms />}
+        {tab === 'points' && <ManagerPoints />}
         {tab === 'trades' && <ManagerTrades />}
         {tab === 'billing' && <ManagerBilling />}
         {tab === 'members' && <ClubMembersPanel />}
