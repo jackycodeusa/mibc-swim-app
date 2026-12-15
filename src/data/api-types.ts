@@ -287,6 +287,11 @@ export interface GoogleSyncResult {
 export interface DataBackend {
   signIn(memberId: string, password: string): Promise<SignedInAccount | undefined>;
   signOut(): Promise<void>;
+  /**
+   * Delete the signed-in person's own account and personal details (App Store
+   * rule 5.1.1(v)). `confirm` must be "DELETE". Signs out when it's done.
+   */
+  deleteMyAccount(confirm: string): Promise<void>;
 
   getInstructors(): Promise<Instructor[]>;
   getInstructor(id: string): Promise<Instructor | undefined>;

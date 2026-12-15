@@ -1,14 +1,13 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Linking, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { contactMailto } from '@/constants/club';
 import { FloatingShadow, Radius, Spacing, Tint, TintText } from '@/constants/theme';
-import { signOut, useSession } from '@/features/auth/session';
+import { deleteAccount, signOut, useSession } from '@/features/auth/session';
 import { pickAndSaveProfilePhoto, removeProfilePhoto, useProfilePhotos } from '@/features/profile/photo';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -68,7 +67,10 @@ export function ProfileMenu() {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [typed, setTyped] = useState('');
   if (!session) return null;
+  const typedOk = typed.trim().toUpperCase() === 'DELETE';
   const photo = photos[session.accountId];
 
   async function changePhoto(action: () => Promise<unknown>) {
@@ -84,8 +86,29 @@ export function ProfileMenu() {
   }
 
   function go(action: () => void) {
-    setOpen(false);
+    close();
     action();
+  }
+
+  function close() {
+    setOpen(false);
+    setConfirmDelete(false);
+    setTyped('');
+    setError(undefined);
+  }
+
+  async function removeAccount() {
+    setError(undefined);
+    setBusy(true);
+    try {
+      await deleteAccount(typed);
+      close();
+      router.replace('/');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -99,10 +122,10 @@ export function ProfileMenu() {
         <Avatar photo={photo} name={session.displayName} label="Your profile picture" />
       </PressScale>
 
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+      <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
         <View style={styles.backdrop}>
           {/* Clicking outside closes; Escape does the same from the keyboard. */}
-          <Pressable style={StyleSheet.absoluteFill} aria-hidden focusable={false} onPress={() => setOpen(false)} />
+          <Pressable style={StyleSheet.absoluteFill} aria-hidden focusable={false} onPress={close} />
           <Animated.View
             role="dialog"
             aria-label="Account menu"
@@ -117,37 +140,66 @@ export function ProfileMenu() {
                 </ThemedText>
               </View>
             </View>
-            <MenuItem
-              label={busy ? 'Saving picture…' : photo ? 'Change profile picture' : 'Add a profile picture'}
-              onPress={() => !busy && changePhoto(pickAndSaveProfilePhoto)}
-            />
-            {photo && !busy && <MenuItem label="Remove profile picture" onPress={() => changePhoto(removeProfilePhoto)} />}
-            {error && (
-              <ThemedText role="alert" type="small" style={styles.error}>
-                {error}
-              </ThemedText>
+            {confirmDelete ? (
+              <View style={[styles.confirm, { borderTopColor: theme.backgroundSelected }]}>
+                <ThemedText type="smallBold">Delete your account?</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {session.role === 'family'
+                    ? 'This removes your sign-in, contact details and swimmers’ details, and cancels requests that aren’t booked yet. Paid lesson records stay with the club without your names.'
+                    : 'This removes your sign-in and profile details. Past lesson records stay with the club.'}{' '}
+                  This can’t be undone.
+                </ThemedText>
+                <TextInput
+                  value={typed}
+                  onChangeText={setTyped}
+                  placeholder="Type DELETE"
+                  placeholderTextColor={theme.textSecondary}
+                  autoCapitalize="characters"
+                  autoCorrect={false}
+                  accessibilityLabel="Type DELETE to confirm"
+                  style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
+                />
+                {error && (
+                  <ThemedText role="alert" type="small" style={{ color: '#B4483C' }}>
+                    {error}
+                  </ThemedText>
+                )}
+                <View style={styles.confirmRow}>
+                  <PressScale accessibilityRole="button" onPress={() => setConfirmDelete(false)} style={styles.confirmButton}>
+                    <ThemedText style={{ color: LINK }}>Keep account</ThemedText>
+                  </PressScale>
+                  <PressScale
+                    accessibilityRole="button"
+                    disabled={busy || !typedOk}
+                    onPress={removeAccount}
+                    style={[styles.confirmButton, styles.dangerButton, (busy || !typedOk) && { opacity: 0.4 }]}>
+                    <ThemedText style={styles.dangerText}>{busy ? 'Deleting…' : 'Delete'}</ThemedText>
+                  </PressScale>
+                </View>
+              </View>
+            ) : (
+              <>
+              <MenuItem
+                label={busy ? 'Saving picture…' : photo ? 'Change profile picture' : 'Add a profile picture'}
+                onPress={() => !busy && changePhoto(pickAndSaveProfilePhoto)}
+              />
+              {photo && !busy && <MenuItem label="Remove profile picture" onPress={() => changePhoto(removeProfilePhoto)} />}
+              {error && (
+                <ThemedText role="alert" type="small" style={styles.error}>
+                  {error}
+                </ThemedText>
+              )}
+              <MenuItem
+                label={session.role === 'family' ? 'Edit family and swimmers' : session.role === 'instructor' ? 'Edit profile and availability' : 'Edit my profile'}
+                onPress={() => go(() => router.push('/setup'))}
+              />
+              {session.role === 'family' && (
+                <MenuItem label="Edit swimmer’s details" onPress={() => go(() => router.push('/family/student'))} />
+              )}
+              <MenuItem label="Delete account" onPress={() => setConfirmDelete(true)} danger />
+              <MenuItem label="Sign out" onPress={() => go(signOut)} danger />
+              </>
             )}
-            <MenuItem
-              label={session.role === 'family' ? 'Edit family and swimmers' : session.role === 'instructor' ? 'Edit profile and availability' : 'Edit my profile'}
-              onPress={() => go(() => router.push('/setup'))}
-            />
-            {session.role === 'family' && (
-              <MenuItem label="Edit swimmer’s details" onPress={() => go(() => router.push('/family/student'))} />
-            )}
-            <MenuItem
-              label="Request account deletion"
-              onPress={() =>
-                go(() =>
-                  Linking.openURL(
-                    contactMailto(
-                      'Account deletion request',
-                      `Please delete my MIBC Swim account${session.memberId ? ` (member ID ${session.memberId})` : ''} and the information in it.\n\nName: ${session.displayName}`,
-                    ),
-                  ),
-                )
-              }
-            />
-            <MenuItem label="Sign out" onPress={() => go(signOut)} danger />
           </Animated.View>
         </View>
       </Modal>
@@ -198,5 +250,11 @@ const styles = StyleSheet.create({
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   photo: { borderWidth: 1.5, borderColor: '#ffffff', overflow: 'hidden' },
   error: { color: '#B4483C', paddingHorizontal: Spacing.three, paddingBottom: Spacing.two },
+  confirm: { padding: Spacing.three, gap: Spacing.two, borderTopWidth: 1 },
+  input: { borderWidth: 1.5, borderRadius: Radius.small, padding: Spacing.two, fontSize: 16 },
+  confirmRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: Spacing.two },
+  confirmButton: { minHeight: 44, paddingHorizontal: Spacing.three, borderRadius: Radius.small, justifyContent: 'center' },
+  dangerButton: { backgroundColor: '#B4483C' },
+  dangerText: { color: '#ffffff', fontWeight: 700 },
   menuItem: { paddingVertical: Spacing.two + Spacing.one, paddingHorizontal: Spacing.three, borderTopWidth: 1 },
 });

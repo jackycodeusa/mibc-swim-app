@@ -97,6 +97,7 @@ export default function RootLayout() {
         </Stack.Protected>
         {/* Open to everyone, signed in or out. */}
         <Stack.Screen name="privacy" options={{ title: 'Privacy Policy' }} />
+        <Stack.Screen name="health-data" options={{ title: 'Health Data Policy' }} />
         <Stack.Screen name="terms" options={{ title: 'Terms of Use' }} />
         <Stack.Screen name="+not-found" options={{ title: 'Page not found' }} />
       </Stack>

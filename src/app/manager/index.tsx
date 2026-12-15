@@ -99,7 +99,8 @@ export default function ManagerHome() {
     { instructor: undefined, items: pending.filter((r) => !r.instructorId) },
   ]
     // Brand-new instructors still doing first-time setup only show once they have requests.
-    .filter((g) => (g.instructor && !setupUnfinished(g.instructor)) || g.items.length)
+    // Only cards with something to decide; the Instructors page lists everyone.
+    .filter((g) => g.items.length)
     .filter((g) => matchesSearch(query, g.instructor?.name ?? 'Any instructor', ...g.items.map((r) => name(swimmers, r.swimmerId))))
     .sort((a, b) => b.items.length - a.items.length);
 
@@ -146,7 +147,17 @@ export default function ManagerHome() {
         {tab === 'requests' && (
           <>
             {loading && !requests && <ThemedText themeColor="textSecondary">Loading…</ThemedText>}
-            <SearchBox value={query} onChange={setQuery} placeholder="Search instructors or swimmers" />
+            {pending.length > 3 && (
+              <SearchBox value={query} onChange={setQuery} placeholder="Search instructors or swimmers" />
+            )}
+            {!(loading && !requests) && pending.length === 0 && (
+              <Box>
+                <ThemedText type="smallBold">Nothing to review</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  New lesson requests show up here.
+                </ThemedText>
+              </Box>
+            )}
             {!(loading && !requests) && (
               <CardGrid>
                 {groups.map(({ instructor, items }) => (
@@ -371,8 +382,7 @@ function PendingRow({
           </View>
           {!hasTime && (
             <ThemedText type="small" themeColor="textSecondary" style={styles.hint}>
-              Pick an instructor and time first. An instructor who teaches this level can pick it up from their
-              Requests page, or you can send the family an offer under Offers.
+              An instructor can pick it up, or send the family an offer under Offers.
             </ThemedText>
           )}
         </>

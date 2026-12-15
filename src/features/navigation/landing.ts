@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 import type { SignedInAccount } from '@/data/api';
 
 /** Pages anyone can open, signed in or out. */
-export const PUBLIC_PATHS = ['/privacy', '/terms', '/checkout-done'];
+export const PUBLIC_PATHS = ['/privacy', '/health-data', '/terms', '/checkout-done'];
 
 /** The address the app was opened at (web: the address bar, including ?section=…). */
 export function initialAddress(): string | undefined {

@@ -430,6 +430,36 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       sampleSignIn.set(null);
     },
 
+    async deleteMyAccount(confirm) {
+      const who = requireRole('family', 'instructor', 'manager');
+      if (confirm.trim().toUpperCase() !== 'DELETE') throw new Error('Type DELETE to confirm.');
+      if (who.role === 'manager' && logins.filter((l) => l.role === 'manager').length <= 1) {
+        throw new Error('You’re the only manager. Add another manager before deleting this account.');
+      }
+      if (who.role === 'family') {
+        for (const r of db.requests) {
+          if (r.familyId === who.accountId && (r.status === 'pending' || r.status === 'approved')) r.status = 'cancelled';
+        }
+        for (const s of db.swimmers) {
+          if (s.familyId !== who.accountId) continue;
+          Object.assign(s, { name: 'Deleted swimmer', pronouns: undefined, photoUrl: undefined, experience: '', goals: '', notes: '' });
+        }
+        const f = db.families.find((x) => x.id === who.accountId);
+        if (f) Object.assign(f, { memberId: `deleted-${f.id}`, guardianName: 'Deleted account', email: '', phone: '', photoUrl: undefined });
+      } else if (who.role === 'instructor') {
+        const i = db.instructors.find((x) => x.id === who.accountId);
+        if (i) Object.assign(i, { active: false, bio: '', photoUrl: undefined });
+      } else {
+        delete managers[who.accountId];
+      }
+      delete photos[who.accountId];
+      const at = logins.findIndex((l) => l.accountId === who.accountId);
+      if (at >= 0) logins.splice(at, 1);
+      me = null;
+      sampleSignIn.set(null);
+      notify();
+    },
+
     getInstructors: async () => reply(db.instructors.map(withSetupStatus)),
     getInstructor: async (id) => {
       const i = db.instructors.find((x) => x.id === id);
