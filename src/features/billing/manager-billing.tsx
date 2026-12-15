@@ -25,17 +25,27 @@ function shiftMonth(month: string, by: number) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
+/** How far the arrows go from this month: 2 years back, 1 year ahead. */
+const MONTHS_BACK = 24;
+const MONTHS_AHEAD = 12;
+
 /** A square previous / next month button. */
-function MonthArrow({ dir, onPress }: { dir: -1 | 1; onPress: () => void }) {
+function MonthArrow({ dir, onPress, disabled }: { dir: -1 | 1; onPress: () => void; disabled?: boolean }) {
   const theme = useTheme();
   return (
     <PressScale
       accessibilityRole="button"
       accessibilityLabel={dir < 0 ? 'Previous month' : 'Next month'}
+      accessibilityState={{ disabled: !!disabled }}
+      disabled={disabled}
       onPress={onPress}
       style={({ hovered }) => [
         styles.arrow,
-        { borderColor: theme.backgroundSelected, backgroundColor: hovered ? theme.tintSoft : theme.background },
+        {
+          borderColor: theme.backgroundSelected,
+          backgroundColor: hovered && !disabled ? theme.tintSoft : theme.background,
+          opacity: disabled ? 0.4 : 1,
+        },
       ]}>
       <ThemedText style={[styles.arrowText, { color: theme.link }]}>{dir < 0 ? '‹' : '›'}</ThemedText>
     </PressScale>
@@ -52,6 +62,8 @@ export function ManagerBilling() {
   const { data: families } = useData(() => getFamilies());
   const thisMonth = billingMonthOf(new Date().toISOString());
   const [month, setMonthState] = useState(thisMonth);
+  const firstMonth = shiftMonth(thisMonth, -MONTHS_BACK);
+  const lastMonth = shiftMonth(thisMonth, MONTHS_AHEAD);
   const { busy, error, run } = useAction();
   const [message, setMessage] = useState<string>();
   // A "Saved …" or "… marked as billed" line belongs to the month it was for.
@@ -101,11 +113,11 @@ export function ManagerBilling() {
         statements, then mark the month as billed.
       </ThemedText>
       <View style={styles.monthRow}>
-        <MonthArrow dir={-1} onPress={() => setMonth(shiftMonth(month, -1))} />
+        <MonthArrow dir={-1} disabled={month <= firstMonth} onPress={() => setMonth(shiftMonth(month, -1))} />
         <View style={styles.monthPick}>
           <SelectMenu title="Statement month" options={months.map((m) => ({ value: m, label: monthName(m) }))} value={month} onChange={setMonth} />
         </View>
-        <MonthArrow dir={1} onPress={() => setMonth(shiftMonth(month, 1))} />
+        <MonthArrow dir={1} disabled={month >= lastMonth} onPress={() => setMonth(shiftMonth(month, 1))} />
       </View>
       <StatRow>
         <StatTile value={dollars(totalCents(rows))} label={`Charged in ${monthName(month)}`} />
