@@ -420,6 +420,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.two,
     alignSelf: 'flex-start',
+    minHeight: 44,
   },
   tabSelected: {
     borderRadius: Radius.pill,

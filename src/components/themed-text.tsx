@@ -20,8 +20,18 @@ export function ThemedText({ style, type = 'default', themeColor, ...rest }: The
     style,
   ] as StyleProp<TextStyle>) ?? {};
   const face = type === 'code' ? null : font(flat.fontWeight);
+  // A tappable text link ("+ Add another time", "Send code") gets a 44 pt tall
+  // tap area, sized to its text rather than the whole row.
+  const tapArea: TextStyle | null =
+    (type === 'link' || type === 'linkPrimary') && rest.onPress
+      ? {
+          minHeight: 44,
+          paddingVertical: Math.max(0, (44 - (flat.lineHeight ?? 30)) / 2),
+          alignSelf: flat.alignSelf ?? (flat.textAlign === 'center' ? 'center' : 'flex-start'),
+        }
+      : null;
 
-  return <Text style={[flat, face]} {...rest} />;
+  return <Text style={[flat, tapArea, face]} {...rest} />;
 }
 
 const styles = StyleSheet.create({
