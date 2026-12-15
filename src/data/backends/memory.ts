@@ -333,14 +333,12 @@ export function createMemoryBackend(notify: () => void): DataBackend {
           const ageProblem = checkSwimmerAge(sw.age, sw.name.trim());
           if (ageProblem) throw new Error(ageProblem);
         }
-        // The membership number comes from the club's list at sign-up. Lessons are billed to it, so it can't be changed here.
-        const memberId = family.memberId || input.memberId.trim().toUpperCase();
-        if (!memberId) throw new Error('Enter your club membership number.');
+        // The membership number comes from the club's list at sign-up. Lessons are billed to it, so setup never
+        // changes it (input.memberId is ignored, as in complete_setup in schema.sql).
         Object.assign(family, {
           guardianName: input.guardianName.trim(),
           email: normalizeEmail(input.email),
           phone: input.phone.trim(),
-          memberId,
           preferredTimes: sortWindows(input.preferredTimes),
         });
         for (const sw of input.swimmers) {
