@@ -609,6 +609,14 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
       await supabase.auth.signOut();
     },
 
+    async deleteMyAccount(confirm) {
+      await rpc('delete_my_account', { p_confirm: confirm });
+      myRole = undefined;
+      await supabase.removeAllChannels();
+      // The login is gone on the server; just forget the session on this device.
+      await supabase.auth.signOut({ scope: 'local' });
+    },
+
     async getInstructors() {
       return check(await supabase.from('instructors').select('*').order('name')).map(toInstructor);
     },

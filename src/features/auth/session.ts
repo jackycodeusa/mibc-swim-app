@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-import { restoreSession, signOutOfBackend, type SignedInAccount } from '@/data/api';
+import { deleteMyAccount, restoreSession, signOutOfBackend, type SignedInAccount } from '@/data/api';
 import { rememberMe, saveLastMember } from '@/data/remember';
 
 /**
@@ -135,6 +135,18 @@ export async function signOut() {
   await wait(900);
   setBubble(null);
   signingOut = false;
+}
+
+/**
+ * Delete the signed-in person's account (they typed DELETE), forget them on
+ * this device, and go back to the sign-in screen. Throws with a message the
+ * screen can show if the server refuses.
+ */
+export async function deleteAccount(confirm: string) {
+  await deleteMyAccount(confirm);
+  saveLastMember(undefined);
+  current = null;
+  emit();
 }
 
 /** The signed-in account (with its role), or null when nobody is signed in. */

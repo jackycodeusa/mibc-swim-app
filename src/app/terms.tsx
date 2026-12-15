@@ -43,8 +43,8 @@ export default function Terms() {
 
       <LegalSection title="Changes and ending your account">
         <P>
-          We may update these terms; if a change matters, we’ll tell you in the app. You can ask us to delete your account
-          at any time from the Account menu (“Request account deletion”).
+          We may update these terms; if a change matters, we’ll tell you in the app. You can delete your account
+          at any time from the Account menu (“Delete account”).
         </P>
       </LegalSection>
 

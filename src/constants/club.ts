@@ -3,7 +3,7 @@
  *
  * REPLACE BEFORE LAUNCH: CLUB_CONTACT_EMAIL is a placeholder. Put the real
  * address the club reads for privacy, account and refund requests here; every
- * "Contact", "Request account deletion" and policy page uses this one value.
+ * "Contact" link and policy page uses this one value.
  */
 export const CLUB_CONTACT_EMAIL = 'swim@yourclub.org';
 

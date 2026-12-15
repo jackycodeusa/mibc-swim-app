@@ -147,6 +147,11 @@ export function signOutOfBackend(): Promise<void> {
   return backend.signOut();
 }
 
+/** Delete the signed-in person's own account. `confirm` must be "DELETE". */
+export function deleteMyAccount(confirm: string): Promise<void> {
+  return backend.deleteMyAccount(confirm);
+}
+
 // ---- first-time setup ----------------------------------------------------------
 
 /**
