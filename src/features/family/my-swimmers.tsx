@@ -60,7 +60,7 @@ export function MySwimmers({ familyId }: { familyId: string }) {
                 <Fact label="Pronouns" value={s.pronouns} />
                 <Fact label="Instructor" value={coach ?? 'Not assigned yet'} />
                 <Fact
-                  label="Booked lessons"
+                  label="Lessons"
                   value={lessons ? `${lessons.taken} taken, ${lessons.upcoming} coming up` : '…'}
                 />
               </View>
