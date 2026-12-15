@@ -24,7 +24,7 @@
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { importPKCS8, SignJWT } from 'npm:jose@6';
 
-import { env, failed, json, serve } from '../_shared/http.ts';
+import { env, failed, json, sameSecret, serve } from '../_shared/http.ts';
 import { loadRecordSources as load } from '../_shared/load-records.ts';
 import {
   addMinutes,
@@ -56,7 +56,7 @@ type Caller = { kind: 'full' } | { kind: 'one'; canSee: (requestId: string) => P
 
 async function caller(req: Request): Promise<Caller> {
   const auth = req.headers.get('Authorization') ?? '';
-  if (auth === `Bearer ${env('SUPABASE_SERVICE_ROLE_KEY')}`) return { kind: 'full' }; // stripe-webhook
+  if (sameSecret(auth, `Bearer ${env('SUPABASE_SERVICE_ROLE_KEY')}`)) return { kind: 'full' }; // stripe-webhook
   if (!auth) return null;
   const asUser = createClient(env('SUPABASE_URL'), env('SUPABASE_ANON_KEY'), {
     global: { headers: { Authorization: auth } },
@@ -217,7 +217,8 @@ async function syncCalendar(token: string, admin: SupabaseClient, src: RecordSou
   const base = `https://www.googleapis.com/calendar/v3/calendars/${calendarId}/events`;
   const { data: settings } = await admin.from('app_settings').select('payments_mode').maybeSingle();
   const testMode = settings?.payments_mode !== 'stripe-live';
-  const { data: state } = await admin.from('calendar_sync').select('*');
+  const stateQuery = admin.from('calendar_sync').select('*');
+  const { data: state } = await (onlyRequestId ? stateQuery.eq('request_id', onlyRequestId) : stateQuery);
   const synced = new Map((state ?? []).map((s: Row) => [s.request_id, s]));
 
   let changed = 0;
@@ -313,7 +314,9 @@ serve(async (req) => {
       return json({ configured: false, message: 'Google sync isn’t set up yet. See docs/payments-and-google.md.' });
     }
     const admin = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'));
-    const [token, src] = await Promise.all([googleToken(), load(admin)]);
+    // One booking for a family or instructor: read only that booking's rows.
+    // Managers and the server read everything (the sheet is rewritten whole).
+    const [token, src] = await Promise.all([googleToken(), load(admin, who.kind === 'one' ? requestId : undefined)]);
     const calendarEvents = Deno.env.get('GOOGLE_CALENDAR_ID') ? await syncCalendar(token, admin, src, requestId) : 0;
     // The sheet is rewritten whole, so only managers and the server do that.
     const sheetRows = who.kind === 'full' ? await syncSheet(token, src) : undefined;
