@@ -15,6 +15,10 @@
  * works without an email service. Set EMAIL_TEST_CODES=off to refuse instead
  * (do this before real families use it; docs/before-launch.md). Once
  * RESEND_API_KEY is set the code is never returned to the app.
+ * NEVER IN LIVE MODE: when app_settings.payments_mode is 'stripe-live' (read
+ * with the service role), the code is never returned either, whatever
+ * EMAIL_TEST_CODES says: a live club must send real emails. If the setting
+ * can't be read, the function also refuses rather than show the code.
  *
  * issue_email_code() returns the plain code, so only the service role may run
  * it (it is not granted to signed-in accounts; see team-features.sql).
@@ -47,7 +51,14 @@ serve(async (req) => {
 
     const apiKey = Deno.env.get('RESEND_API_KEY');
     if (!apiKey) {
-      if (Deno.env.get('EMAIL_TEST_CODES') === 'off') {
+      // Never show the code once the club takes real payments (or if we can't tell).
+      const { data: settings, error: settingsError } = await admin
+        .from('app_settings')
+        .select('payments_mode')
+        .maybeSingle();
+      if (settingsError) console.error('send-email-code: could not read payments_mode', settingsError.message);
+      const live = !!settingsError || settings?.payments_mode === 'stripe-live';
+      if (live || Deno.env.get('EMAIL_TEST_CODES') === 'off') {
         return json({ error: 'Email isn’t set up yet. Ask a manager to add the email service.' }, 503);
       }
       // Test mode (no email service yet): show the code in the app.

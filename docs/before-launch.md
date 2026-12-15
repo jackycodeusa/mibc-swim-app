@@ -22,7 +22,7 @@ These came out of a security review. Do them once, in this order.
 - [ ] **Real email codes (Resend).** Right now, setup shows the email code on screen as "Test mode" instead of emailing it.
   1. Make a free account at resend.com and verify the club's email domain there.
   2. In Supabase, open **Edge Functions → Secrets** and add `RESEND_API_KEY` (from Resend) and `EMAIL_FROM` (for example `MIBC Swim <swim@yourclub.org>`, on the verified domain).
-  3. Add `EMAIL_TEST_CODES` = `off`, so a code is never shown on screen. (The code is only ever sent back to the app when `RESEND_API_KEY` is missing and `EMAIL_TEST_CODES` isn't `off`; that test mode keeps the demo working without an email service.)
+  3. Add `EMAIL_TEST_CODES` = `off`, so a code is never shown on screen. (The code is only ever sent back to the app when `RESEND_API_KEY` is missing and `EMAIL_TEST_CODES` isn't `off`; that test mode keeps the demo working without an email service. It is also never sent back once `payments_mode` is `stripe-live`.)
   4. Try it: sign in as 09 (new family), tap **Send code** and check that the email arrives.
 - [ ] **Database up to date.** Re-run `supabase/schema.sql`, then `supabase/team-features.sql`, then `supabase/sample-data.sql`, in the Supabase SQL Editor. Then deploy the Edge Functions: `npx supabase functions deploy send-email-code` (plus `create-checkout`, `stripe-webhook` and `google-sync` if they changed). See [backend.md](backend.md).
 - [ ] **Stripe keys.** Add `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`, and set `payments_mode` to `stripe-test` for a demo. Use `stripe-live` only after the club approves prices and the payment forms. See [payments-and-google.md](payments-and-google.md), step 3.

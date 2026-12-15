@@ -17,18 +17,10 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { strToU8, zipSync } from 'npm:fflate@0.8';
 
-import { env, failed, json, serve } from '../_shared/http.ts';
+import { env, failed, json, sameSecret, serve } from '../_shared/http.ts';
 import { loadRecordSources } from '../_shared/load-records.ts';
 import { buildRecordTables } from '../_shared/records.ts';
 import { xlsxParts } from '../_shared/xlsx-parts.ts';
-
-/** Compare without leaking how much of the secret matched. */
-function sameSecret(a: string, b: string) {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
 
 serve(async (req) => {
   try {
