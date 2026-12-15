@@ -37,7 +37,7 @@ export function Avatar({ photo, size = 32, label, name }: { photo?: string; size
   if (!photo) {
     const letters = initialsOf(name);
     return (
-      <View style={[styles.icon, box]} accessibilityLabel={label}>
+      <View style={[styles.icon, box]} accessibilityLabel={label} role={label ? 'img' : undefined}>
         {letters ? (
           <ThemedText style={[styles.initials, { fontSize: Math.round(size * 0.38), lineHeight: Math.round(size * 0.5) }]}>
             {letters}
