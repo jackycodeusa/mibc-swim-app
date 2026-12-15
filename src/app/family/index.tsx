@@ -12,9 +12,9 @@ import {
   StatRow,
   StatTile,
   StatusPill,
-  Tabs,
 } from '@/components/basics';
 import { TabPanel } from '@/components/motion';
+import { useSection } from '@/components/sidebar';
 import { ThemedText } from '@/components/themed-text';
 import { createRequest, getInstructors, getRequests, getSlots, getSwimmers } from '@/data/api';
 import { useData } from '@/data/use-data';
@@ -26,6 +26,8 @@ import { useCalendarEvents } from '@/features/calendar/use-calendar-events';
 import { openInGoogleCalendar } from '@/features/google/calendar-link';
 import { AskAnyInstructor } from '@/features/family/ask-any-instructor';
 import { InstructorMatches } from '@/features/family/instructor-matches';
+import { MySwimmers, PastLessons } from '@/features/family/my-swimmers';
+import { FAMILY_SECTIONS, type FamilySection } from '@/features/navigation/role-nav';
 import { OffersForYou } from '@/features/family/offers-for-you';
 import { Chips } from '@/features/lesson-records/chips';
 import { LessonsToSign } from '@/features/lesson-records/to-sign-list';
@@ -34,9 +36,10 @@ import { occurrences, shortDay } from '@/features/scheduling/series';
 import type { Swimmer } from '@/types/booking';
 
 /**
- * Family home. A short summary, then two tabs: the calendar to book from, and
- * your requests. Hover or press and hold a time for a summary; open it to see
- * the instructor and request it.
+ * Family home. The sidebar picks the section: an overview, the calendar to
+ * book from (hover or press and hold a time for a summary; open it to see the
+ * instructor and request it), instructors, the kids, their previous lessons,
+ * lessons to sign, and requests to pay for.
  */
 export default function FamilyHome() {
   // The root layout only shows this screen to a signed-in family.
@@ -47,7 +50,7 @@ export default function FamilyHome() {
   const { data: instructors } = useData(() => getInstructors());
   const { data: myRequests } = useData(() => getRequests({ familyId }), [familyId]);
   const { events, loading } = useCalendarEvents('family', familyId);
-  const [tab, setTab] = useState<'book' | 'instructors' | 'requests'>('book');
+  const tab = useSection<FamilySection>('home');
   const [swimmerId, setSwimmerId] = useState<string>();
 
   const swimmer = swimmers?.find((s) => s.id === swimmerId) ?? swimmers?.[0];
@@ -61,58 +64,59 @@ export default function FamilyHome() {
     .sort((a, b) => a.start.localeCompare(b.start))[0];
   const waiting = myRequests?.filter((r) => r.status === 'pending').length ?? 0;
   const openCount = new Set(events.filter((e) => e.kind === 'open').map((e) => e.slot.id)).size;
-  const toPay = myRequests?.filter((r) => r.status === 'approved').length ?? 0;
 
   return (
     <Screen wide>
-      <PageTop
-        title={`Hi, ${session?.displayName.split(' ')[0] ?? 'there'}`}
-        subtitle={swimmer ? `Booking swim lessons for ${swimmer.name}` : 'Swim lessons'}
-      />
-
-      <StatRow>
-        <StatTile
-          value={
-            nextLesson
-              ? new Date(nextLesson.start).toLocaleDateString('en-US', {
-                  month: 'short',
-                  day: 'numeric',
-                })
-              : '—'
-          }
-          label={nextLesson ? `Next lesson, ${formatShortTime(nextLesson.start)}` : 'No lesson booked yet'}
-          color={EVENT_KINDS.booked.color}
-        />
-        <StatTile value={waiting} label="Waiting for review" color={EVENT_KINDS.pending.color} />
-        <StatTile value={openCount} label="Open times" color={EVENT_KINDS.open.color} />
-      </StatRow>
-
-      <LessonsToSign familyId={familyId} />
-      <OffersForYou familyId={familyId} />
-
-      {swimmers && swimmers.length > 1 && (
-        <Chips
-          options={swimmers.map((s) => ({ value: s.id, label: `Booking for ${s.name.split(' ')[0]}` }))}
-          value={swimmer?.id}
-          onChange={setSwimmerId}
-        />
+      {tab === 'home' && (
+        <>
+          <PageTop
+            title={`Hi, ${session?.displayName.split(' ')[0] ?? 'there'}`}
+            subtitle={swimmer ? `Swim lessons for ${swimmers?.map((s) => s.name.split(' ')[0]).join(' and ')}` : 'Swim lessons'}
+            action={<Button title="Book a lesson" onPress={() => router.setParams({ section: 'book' })} />}
+          />
+          <StatRow>
+            <StatTile
+              value={
+                nextLesson
+                  ? new Date(nextLesson.start).toLocaleDateString('en-US', {
+                      month: 'short',
+                      day: 'numeric',
+                    })
+                  : '—'
+              }
+              label={nextLesson ? `Next lesson, ${formatShortTime(nextLesson.start)}` : 'No lesson booked yet'}
+              color={EVENT_KINDS.booked.color}
+            />
+            <StatTile value={waiting} label="Waiting for review" color={EVENT_KINDS.pending.color} />
+            <StatTile value={openCount} label="Open times" color={EVENT_KINDS.open.color} />
+          </StatRow>
+        </>
       )}
 
-      <Tabs
-        value={tab}
-        onChange={setTab}
-        tabs={[
-          { value: 'book', label: 'Book a lesson' },
-          { value: 'instructors', label: 'Instructors' },
-          { value: 'requests', label: 'My requests', count: waiting + toPay },
-        ]}
-      />
-
-      <TabPanel index={['book', 'instructors', 'requests'].indexOf(tab)}>
-        {tab === 'instructors' ? (
+      <TabPanel index={FAMILY_SECTIONS.findIndex((s) => s.key === tab)}>
+        {tab === 'home' ? (
+          <>
+            <LessonsToSign familyId={familyId} />
+            <OffersForYou familyId={familyId} />
+            <MySwimmers familyId={familyId} />
+          </>
+        ) : tab === 'instructors' ? (
           <InstructorMatches familyId={familyId} />
+        ) : tab === 'swimmers' ? (
+          <MySwimmers familyId={familyId} />
+        ) : tab === 'past' ? (
+          <PastLessons familyId={familyId} />
+        ) : tab === 'to-sign' ? (
+          <LessonsToSign familyId={familyId} emptyText="Nothing to sign. Your instructor’s slips show here after each lesson." />
         ) : tab === 'book' ? (
           <>
+            {swimmers && swimmers.length > 1 && (
+              <Chips
+                options={swimmers.map((s) => ({ value: s.id, label: `Booking for ${s.name.split(' ')[0]}` }))}
+                value={swimmer?.id}
+                onChange={setSwimmerId}
+              />
+            )}
             <EventCalendar
               events={events}
               loading={loading}
@@ -127,25 +131,28 @@ export default function FamilyHome() {
             </Disclosure>
           </>
         ) : (
-          <List empty="No requests yet. Pick an open time under Book a lesson.">
-            {myRequests?.map((r, i) => {
-              const when = slotTime(r.slotId);
-              return (
-                <ListRow
-                  key={r.id}
-                  first={i === 0}
-                  title={when ? formatWhen(when) : 'No set time'}
-                  detail={`${swimmers?.find((s) => s.id === r.swimmerId)?.name.split(' ')[0] ?? ''} · ${instructorName(r.instructorId)} · ${
-                    r.lengthMinutes
-                  } min · ${LESSON_TYPE_LABEL[r.lessonType ?? 'private'].toLowerCase()} · ${r.bookingType === 'recurring' ? 'weekly' : 'one-time'}${
-                    r.preferredTimes && !r.slotId ? ` · Waiting for an instructor (${r.preferredTimes})` : ''
-                  }${r.pickedUpAt ? ' · An instructor picked this up' : ''}${r.denialReason ? ` · Reason: ${r.denialReason}` : ''}`}
-                  right={<StatusPill status={r.status} />}>
-                  {r.status === 'approved' && <Button title="Pay and book" onPress={() => goToCheckout(r.id)} />}
-                </ListRow>
-              );
-            })}
-          </List>
+          <>
+            <OffersForYou familyId={familyId} />
+            <List empty="No requests yet. Pick an open time under Book a lesson.">
+              {myRequests?.map((r, i) => {
+                const when = slotTime(r.slotId);
+                return (
+                  <ListRow
+                    key={r.id}
+                    first={i === 0}
+                    title={when ? formatWhen(when) : 'No set time'}
+                    detail={`${swimmers?.find((s) => s.id === r.swimmerId)?.name.split(' ')[0] ?? ''} · ${instructorName(r.instructorId)} · ${
+                      r.lengthMinutes
+                    } min · ${LESSON_TYPE_LABEL[r.lessonType ?? 'private'].toLowerCase()} · ${r.bookingType === 'recurring' ? 'weekly' : 'one-time'}${
+                      r.preferredTimes && !r.slotId ? ` · Waiting for an instructor (${r.preferredTimes})` : ''
+                    }${r.pickedUpAt ? ' · An instructor picked this up' : ''}${r.denialReason ? ` · Reason: ${r.denialReason}` : ''}`}
+                    right={<StatusPill status={r.status} />}>
+                    {r.status === 'approved' && <Button title="Pay and book" onPress={() => goToCheckout(r.id)} />}
+                  </ListRow>
+                );
+              })}
+            </List>
+          </>
         )}
       </TabPanel>
     </Screen>

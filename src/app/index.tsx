@@ -6,7 +6,7 @@ import { Button, Screen } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
 import { font, Radius, Spacing } from '@/constants/theme';
 import { BACKEND, signIn } from '@/data/api';
-import { setSession } from '@/features/auth/session';
+import { finishSignIn, hideSigningIn, showSigningIn } from '@/features/auth/session';
 import { useTheme } from '@/hooks/use-theme';
 
 const TEST_IDS = [
@@ -38,17 +38,21 @@ export default function Login() {
       return;
     }
     setBusy(true);
+    showSigningIn();
     try {
       const account = await signIn(id, pw);
       if (!account) {
+        hideSigningIn();
         setError("That member ID or password didn't match. Check them and try again.");
         return;
       }
-      setSession(account);
       // Open the right first screen: setup for a brand-new account, otherwise their home.
       // (Wait a tick so the root layout has unlocked it.)
-      setTimeout(() => router.replace(account.needsSetup ? '/setup' : `/${account.role}`), 0);
+      await finishSignIn(account, () =>
+        setTimeout(() => router.replace(account.needsSetup ? '/setup' : `/${account.role}`), 0),
+      );
     } catch (e) {
+      hideSigningIn();
       setError((e as Error).message);
     } finally {
       setBusy(false);

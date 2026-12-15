@@ -5,88 +5,89 @@ import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { getFamilies, getInstructor, getSwimmers } from '@/data/api';
 import { useData } from '@/data/use-data';
-import { describeAvailability, sharedMinutes, sharedTimes } from '@/features/availability/availability';
-import { MatchHeading, MatchRow } from '@/features/availability/match-row';
+import { WEEKDAYS } from '@/features/availability/availability';
+import { DayPicker, PersonCard, slotFits, slotsOn, TimeSlots, useFirstBusyDay, weekFromToday } from '@/features/availability/day-view';
 import { LEVEL_LABEL } from '@/features/calendar/events';
 import { useProfilePhotos } from '@/features/profile/photo';
 import { matchLevel } from '@/features/scheduling/matching';
-import type { Family, Swimmer } from '@/types/booking';
+import type { Family, Swimmer, Weekday } from '@/types/booking';
+
+/** "Pat Example" -> "Example family". */
+export function familyName(f: Family) {
+  const last = f.guardianName.trim().split(/\s+/).pop();
+  return last ? `${last} family` : 'Family';
+}
 
 /**
- * Swimmers for an instructor: the ones whose family's preferred times fit the
- * instructor's availability first, then everyone else grayed out.
+ * Families for an instructor, one day at a time: pick a day, then one card per
+ * family with their kids and the times they're free that day. Times that fit
+ * the instructor's own availability are filled in.
  */
 export function FamilyMatches({ instructorId }: { instructorId: string }) {
   const { data: me } = useData(() => getInstructor(instructorId), [instructorId]);
   const { data: families } = useData(() => getFamilies());
   const { data: swimmers } = useData(() => getSwimmers());
   const photos = useProfilePhotos();
+  const days = weekFromToday();
+  const kidsOf = (f: Family) => (swimmers ?? []).filter((s) => s.familyId === f.id);
+  const freeOn = (d: Weekday) =>
+    (families ?? []).filter((f) => kidsOf(f).length > 0 && slotsOn(d, f.preferredTimes).length > 0);
+  const [day, setDay] = useFirstBusyDay(days, (d) => freeOn(d).length, !!families && !!swimmers);
+
   if (!me || !families || !swimmers) return <ThemedText themeColor="textSecondary">Loading…</ThemedText>;
 
   const mine = me.availability ?? [];
-  const familyOf = (s: Swimmer) => families.find((f) => f.id === s.familyId);
-  const rows = swimmers.map((s) => {
-    const family = familyOf(s);
-    const shared = sharedTimes(mine, family?.preferredTimes);
-    return { s, family, shared, match: shared.length > 0 };
-  });
-  const fits = rows.filter((r) => r.match).sort((a, b) => sharedMinutes(b.shared) - sharedMinutes(a.shared));
-  const others = rows.filter((r) => !r.match);
+  const dayName = WEEKDAYS.find((w) => w.value === day)!.long;
+  const fitCount = (f: Family) => slotsOn(day, f.preferredTimes).filter((t) => slotFits(day, t, mine)).length;
+  const list = freeOn(day).sort((a, b) => fitCount(b) - fitCount(a));
 
-  const facts = (s: Swimmer, family?: Family) => {
+  const kidLine = (s: Swimmer) => {
     const level = matchLevel(s);
-    const teaches = me.levelsTaught.includes(level) && s.age >= me.preferredAges.min && s.age <= me.preferredAges.max;
-    return [
-      `Age ${s.age} · ${LEVEL_LABEL[level]}${teaches ? ' · fits your ages and levels' : ''}`,
-      `${family?.guardianName ?? 'Family'}${s.assignedInstructorId === instructorId ? ' · your student' : s.onWaitlist ? ' · on the waitlist' : ''}`,
-    ];
+    const tag =
+      s.assignedInstructorId === instructorId ? ' · your student' : s.onWaitlist ? ' · on the waitlist' : '';
+    return `${s.name.split(' ')[0]}, ${s.age} · ${LEVEL_LABEL[level]}${tag}`;
   };
-  const whyNot = (family?: Family) =>
-    !family?.preferredTimes?.length
-      ? 'Family hasn’t added their times yet'
-      : `Outside your times. Free ${describeAvailability(family.preferredTimes).join(', ')}`;
 
   return (
-    <View style={styles.list}>
+    <View style={styles.page}>
       <ThemedText themeColor="textSecondary">
-        {mine.length
-          ? `Your times: ${describeAvailability(mine).join(', ')}. Swimmers whose families are free then are at the top; the grayed-out ones can’t make your times.`
-          : 'Add your available times to see which swimmers fit.'}{' '}
+        Pick a day to see which families are free and when.
+        {mine.length ? ' Times that also fit your schedule are highlighted.' : ''}{' '}
         <ThemedText type="linkPrimary" accessibilityRole="button" onPress={() => router.push('/setup')}>
-          Change your times
+          {mine.length ? 'Change your times' : 'Add your times'}
         </ThemedText>
       </ThemedText>
-      <MatchHeading title="Fits your times" count={fits.length} />
-      {fits.length === 0 && (
-        <ThemedText type="small" themeColor="textSecondary">
-          No family is free at your times yet. Adding more days helps.
-        </ThemedText>
-      )}
-      {fits.map(({ s, family, shared }) => (
-        <MatchRow
-          key={s.id}
-          name={s.name}
-          photo={s.photoUrl ?? (family ? photos[family.id] : undefined)}
-          lines={facts(s, family)}
-          match
-          timesText={`Free when you are: ${describeAvailability(shared).join(', ')}`}
-        />
-      ))}
-      <MatchHeading title="Outside your times" count={others.length} />
-      {others.map(({ s, family }) => (
-        <MatchRow
-          key={s.id}
-          name={s.name}
-          photo={s.photoUrl ?? (family ? photos[family.id] : undefined)}
-          lines={facts(s, family)}
-          match={false}
-          timesText={whyNot(family)}
-        />
-      ))}
+
+      <DayPicker days={days} value={day} onChange={setDay} countFor={(d) => freeOn(d).length} />
+
+      <ThemedText type="smallBold" themeColor="textSecondary" style={styles.heading}>
+        {list.length ? `${list.length} famil${list.length === 1 ? 'y' : 'ies'} free on ${dayName}` : `No families free on ${dayName}`}
+      </ThemedText>
+
+      <View style={styles.grid}>
+        {list.map((f) => (
+          <View key={`${day}-${f.id}`} style={styles.cell}>
+            <PersonCard name={familyName(f)} photo={photos[f.id]} about={`Parent: ${f.guardianName}`}>
+              <View style={styles.kids}>
+                {kidsOf(f).map((s) => (
+                  <ThemedText key={s.id} type="small">
+                    • {kidLine(s)}
+                  </ThemedText>
+                ))}
+              </View>
+              <TimeSlots times={slotsOn(day, f.preferredTimes)} fits={mine.length ? (t) => slotFits(day, t, mine) : undefined} />
+            </PersonCard>
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  list: { gap: Spacing.two },
+  page: { gap: Spacing.three },
+  heading: { textTransform: 'uppercase', letterSpacing: 0.6, fontSize: 12, marginTop: Spacing.one },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
+  cell: { flexGrow: 1, flexBasis: 300 },
+  kids: { gap: 2 },
 });

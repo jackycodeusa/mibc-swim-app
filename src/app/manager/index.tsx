@@ -5,7 +5,6 @@ import { StyleSheet, View } from 'react-native';
 
 import {
   Button,
-  Disclosure,
   formatWhen,
   List,
   ListRow,
@@ -13,9 +12,9 @@ import {
   Screen,
   Section,
   StatusPill,
-  Tabs,
 } from '@/components/basics';
 import { TabPanel } from '@/components/motion';
+import { useSection } from '@/components/sidebar';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import {
@@ -31,6 +30,7 @@ import {
 import { useData } from '@/data/use-data';
 import { useSession } from '@/features/auth/session';
 import { EventCalendar } from '@/features/calendar/event-calendar';
+import { LEVEL_LABEL } from '@/features/calendar/events';
 import { useCalendarEvents } from '@/features/calendar/use-calendar-events';
 import { ManagerCalendarActions } from '@/features/manager/calendar-actions';
 import { ErrorText, Field } from '@/features/manager/field';
@@ -38,12 +38,14 @@ import { RecordsCard } from '@/features/records/records-card';
 import { ManagerVouchers } from '@/features/vouchers/manager-vouchers';
 import { OffersPanel } from '@/features/manager/offers-panel';
 import { CardGrid, InstructorCard } from '@/features/manager/instructor-card';
+import { MANAGER_SECTIONS, type ManagerSection } from '@/features/navigation/role-nav';
 import { useTheme } from '@/hooks/use-theme';
 import type { Instructor, Request } from '@/types/booking';
 
 /**
- * Manager home. Tabs keep one job on screen at a time: the request queue
- * (approve, or deny with a reason), every lesson on a calendar, and settings.
+ * Manager home. The sidebar keeps one job on screen at a time: the request
+ * queue (approve, or deny with a reason), decided requests, offers, every
+ * lesson on a calendar, coach vouchers, records, staff and test data.
  */
 export default function ManagerHome() {
   const { data: requests, loading } = useData(() => getRequests());
@@ -52,7 +54,7 @@ export default function ManagerHome() {
   const { data: slots } = useData(() => getSlots());
   const { events, loading: eventsLoading } = useCalendarEvents('manager', '');
   const session = useSession();
-  const [tab, setTab] = useState<'requests' | 'offers' | 'calendar' | 'records' | 'settings'>('requests');
+  const tab = useSection<ManagerSection>('requests');
   const [resetting, setResetting] = useState(false);
   const [resetError, setResetError] = useState<string>();
 
@@ -101,28 +103,18 @@ export default function ManagerHome() {
 
   return (
     <Screen wide>
-      <PageTop
-        title={`Hi, ${session?.displayName.split(' ')[0] ?? 'there'}`}
-        subtitle={
-          pending.length
-            ? `${pending.length} request${pending.length === 1 ? '' : 's'} waiting for review`
-            : 'All caught up'
-        }
-      />
+      {tab === 'requests' && (
+        <PageTop
+          title={`Hi, ${session?.displayName.split(' ')[0] ?? 'there'}`}
+          subtitle={
+            pending.length
+              ? `${pending.length} request${pending.length === 1 ? '' : 's'} waiting for review`
+              : 'All caught up'
+          }
+        />
+      )}
 
-      <Tabs
-        value={tab}
-        onChange={setTab}
-        tabs={[
-          { value: 'requests', label: 'Requests', count: pending.length },
-          { value: 'offers', label: 'Offers' },
-          { value: 'calendar', label: 'All lessons' },
-          { value: 'records', label: 'Records' },
-          { value: 'settings', label: 'Staff' },
-        ]}
-      />
-
-      <TabPanel index={['requests', 'offers', 'calendar', 'records', 'settings'].indexOf(tab)}>
+      <TabPanel index={MANAGER_SECTIONS.findIndex((s) => s.key === tab)}>
         {tab === 'offers' && <OffersPanel />}
 
         {tab === 'requests' && (
@@ -145,24 +137,23 @@ export default function ManagerHome() {
                 ))}
               </CardGrid>
             )}
-            {decided.length > 0 && (
-              <View style={styles.decided}>
-                <Disclosure title={`Decided (${decided.length})`}>
-                  <List>
-                    {decided.map((r, i) => (
-                      <ListRow
-                        key={r.id}
-                        first={i === 0}
-                        title={name(swimmers, r.swimmerId)}
-                        detail={`${name(instructors, r.instructorId)} · ${when(r)}${r.denialReason ? ` · Reason: ${r.denialReason}` : ''}`}
-                        right={<StatusPill status={r.status} />}
-                      />
-                    ))}
-                  </List>
-                </Disclosure>
-              </View>
-            )}
           </>
+        )}
+
+        {tab === 'decided' && (
+          <Section title={`Decided (${decided.length})`} hint="Requests you or another manager approved or denied.">
+            <List empty="Nothing decided yet.">
+              {decided.map((r, i) => (
+                <ListRow
+                  key={r.id}
+                  first={i === 0}
+                  title={name(swimmers, r.swimmerId)}
+                  detail={`${name(instructors, r.instructorId)} · ${when(r)}${r.denialReason ? ` · Reason: ${r.denialReason}` : ''}`}
+                  right={<StatusPill status={r.status} />}
+                />
+              ))}
+            </List>
+          </Section>
         )}
 
         {tab === 'calendar' && (
@@ -174,43 +165,49 @@ export default function ManagerHome() {
           />
         )}
 
+        {tab === 'vouchers' && <ManagerVouchers />}
+
         {tab === 'records' && (
-          <View style={styles.records}>
-            <ManagerVouchers />
-            <Section title="All records">
-              <RecordsCard />
-            </Section>
-          </View>
+          <Section title="All records">
+            <RecordsCard />
+          </Section>
         )}
 
-        {tab === 'settings' && (
-          <>
-            <Section title="Staff">
-              <View style={styles.narrowButton}>
-                <Button
-                  title="Add an instructor"
-                  variant="secondary"
-                  onPress={() => router.push('/manager/add-instructor')}
+        {tab === 'staff' && (
+          <Section title={`Instructors (${instructors?.length ?? 0})`}>
+            <List empty="No instructors yet.">
+              {instructors?.map((i, n) => (
+                <ListRow
+                  key={i.id}
+                  first={n === 0}
+                  title={i.name}
+                  detail={`${i.levelsTaught.map((l) => LEVEL_LABEL[l]).join(', ')}${i.active ? '' : ' · inactive'}`}
                 />
-              </View>
-            </Section>
-            <Section title="Test data">
-              <ThemedText type="small" themeColor="textSecondary">
-                {BACKEND === 'supabase'
-                  ? 'Connected to the shared test database. Changes are saved and everyone sees them.'
-                  : 'Using in-memory sample data. Reloading the app resets it.'}
-              </ThemedText>
-              <View style={styles.narrowButton}>
-                <Button
-                  title={resetting ? 'Resetting…' : 'Reset sample data'}
-                  variant="secondary"
-                  disabled={resetting}
-                  onPress={reset}
-                />
-              </View>
-              <ErrorText>{resetError}</ErrorText>
-            </Section>
-          </>
+              ))}
+            </List>
+            <View style={styles.narrowButton}>
+              <Button title="Add an instructor" variant="secondary" onPress={() => router.push('/manager/add-instructor')} />
+            </View>
+          </Section>
+        )}
+
+        {tab === 'test-data' && (
+          <Section title="Test data">
+            <ThemedText type="small" themeColor="textSecondary">
+              {BACKEND === 'supabase'
+                ? 'Connected to the shared test database. Changes are saved and everyone sees them.'
+                : 'Using in-memory sample data. Reloading the app resets it.'}
+            </ThemedText>
+            <View style={styles.narrowButton}>
+              <Button
+                title={resetting ? 'Resetting…' : 'Reset sample data'}
+                variant="secondary"
+                disabled={resetting}
+                onPress={reset}
+              />
+            </View>
+            <ErrorText>{resetError}</ErrorText>
+          </Section>
         )}
       </TabPanel>
     </Screen>
@@ -291,9 +288,7 @@ function PendingRow({
 }
 
 const styles = StyleSheet.create({
-  records: { gap: Spacing.four },
   item: { gap: Spacing.one, paddingTop: Spacing.two + Spacing.one },
   actions: { flexDirection: 'row', gap: Spacing.two, justifyContent: 'flex-end', marginTop: Spacing.two },
-  decided: { marginTop: Spacing.four },
   narrowButton: { alignSelf: 'flex-start', minWidth: 220 },
 });
