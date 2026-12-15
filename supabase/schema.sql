@@ -25,6 +25,9 @@
 create extension if not exists pgcrypto with schema extensions;
 create extension if not exists btree_gist with schema extensions;
 
+drop table if exists public.account_photos cascade;
+drop table if exists public.offer_replies cascade;
+drop table if exists public.offers cascade;
 drop table if exists public.calendar_sync cascade;
 drop table if exists public.lesson_records cascade;
 drop table if exists public.vouchers cascade;
@@ -51,6 +54,9 @@ create table public.instructors (
   preferred_age_max int not null default 17,
   levels_taught text[] not null default '{beginner}',
   active boolean not null default true,
+  -- Price list and slip: junior = blue slip; director / coordinator = white slip.
+  tier text not null default 'junior' check (tier in ('junior', 'director', 'coordinator')),
+  title text, -- e.g. 'Aquatics Director', printed on the slip
   created_at timestamptz not null default now(),
   check (preferred_age_min <= preferred_age_max)
 );
@@ -62,7 +68,8 @@ create table public.families (
   email text not null default '',
   phone text not null default '',
   preferred_instructor_gender text
-    check (preferred_instructor_gender in ('female', 'male', 'nonbinary', 'unspecified'))
+    check (preferred_instructor_gender in ('female', 'male', 'nonbinary', 'unspecified')),
+  photo_url text
 );
 
 create table public.swimmers (
@@ -89,12 +96,14 @@ create table public.slots (
   length_minutes int not null check (length_minutes in (30, 60)),
   end_at timestamp generated always as (start_at + make_interval(mins => length_minutes)) stored,
   booking_type text not null check (booking_type in ('one-time', 'recurring')),
-  recurrence jsonb,
+  recurrence jsonb, -- {weekday, startTime, startDate, endDate, exceptions: {"2027-01-20": "2027-01-21T16:00:00" | null}}
+  -- private = 1 swimmer; semi-private = up to 2 swimmers, priced per person
+  lesson_type text not null default 'private' check (lesson_type in ('private', 'semi-private')),
   status text not null default 'open'
     check (status in ('open', 'pending', 'confirmed', 'cancelled')),
   note text,
   created_at timestamptz not null default now(),
-  check (booking_type = 'one-time' or recurrence is not null),
+  check (booking_type = 'one-time' or (recurrence is not null and recurrence ? 'endDate')),
   -- OVERLAP RULE: one instructor can't have two live slots at the same time.
   -- Cancelled slots don't count.
   constraint slots_no_overlap exclude using gist (
@@ -113,6 +122,10 @@ create table public.requests (
     check (path in ('assigned-back-to-back', 'waitlist-drop-in', 'waitlist-recurring')),
   booking_type text not null check (booking_type in ('one-time', 'recurring')),
   length_minutes int not null check (length_minutes in (30, 60)),
+  lesson_type text not null default 'private' check (lesson_type in ('private', 'semi-private')),
+  preferred_times text,   -- "any instructor" requests: days and times that work
+  picked_up_at timestamptz, -- an instructor picked up an "any instructor" request
+  offer_id text,          -- set when it came from a manager's offer
   status text not null default 'pending'
     check (status in ('pending', 'approved', 'denied', 'confirmed', 'cancelled')),
   denial_reason text,
@@ -130,10 +143,12 @@ create table public.requests (
     check (status <> 'confirmed' or paid_at is not null)
 );
 
--- DUPLICATE RULE: at most one live request per slot. A second tap, a second
--- phone, or a second family can't book the same slot twice.
-create unique index requests_one_live_per_slot
-  on public.requests (slot_id)
+-- DUPLICATE RULE: a swimmer has at most one live request per slot. A second
+-- tap or a second phone can't book it twice. How many swimmers fit in a slot
+-- (1 private, 2 semi-private) is checked in create_request with the slot locked,
+-- so two families can't both take the last place.
+create unique index requests_one_live_per_slot_swimmer
+  on public.requests (slot_id, swimmer_id)
   where slot_id is not null and status in ('pending', 'approved', 'confirmed');
 
 create index requests_family_idx on public.requests (family_id);
@@ -201,6 +216,12 @@ create table public.lesson_records (
   disputed_at timestamptz,
   dispute_reason text,
   voucher_id text references public.vouchers (id) on delete set null,
+  lesson_type text not null default 'private' check (lesson_type in ('private', 'semi-private')),
+  price_cents int check (price_cents >= 0), -- per person, from the instructor's tier
+  -- The instructor's own signature on the slip. Both signatures complete it.
+  instructor_signed_name text,
+  instructor_signature_path text,
+  instructor_signed_at timestamptz,
   unique (request_id, lesson_at),
   check (signed_at is null or (length(trim(coalesce(signed_name, ''))) > 0 and signature_path is not null))
 );
@@ -211,6 +232,41 @@ create table public.calendar_sync (
   event_id text not null,
   content_hash text not null,
   synced_at timestamptz not null default now()
+);
+
+-- A manager's offer of times to families (recurring match, or back-to-back
+-- times for assigned families). Held-back times go out only when released.
+create table public.offers (
+  id text primary key default 'off-' || substr(gen_random_uuid()::text, 1, 8),
+  kind text not null check (kind in ('recurring-match', 'back-to-back')),
+  instructor_id text not null references public.instructors (id) on delete cascade,
+  slot_ids text[] not null check (cardinality(slot_ids) > 0),
+  fallback_slot_ids text[] not null default '{}',
+  fallback_released_at timestamptz,
+  swimmer_ids text[] not null check (cardinality(swimmer_ids) > 0),
+  status text not null default 'open' check (status in ('open', 'closed')),
+  note text,
+  created_by uuid,
+  created_at timestamptz not null default now()
+);
+
+create table public.offer_replies (
+  offer_id text not null references public.offers (id) on delete cascade,
+  swimmer_id text not null references public.swimmers (id) on delete cascade,
+  family_id text not null references public.families (id) on delete cascade,
+  answer text not null check (answer in ('accepted', 'declined')),
+  slot_id text references public.slots (id) on delete set null,
+  request_id text references public.requests (id) on delete set null,
+  at timestamptz not null default now(),
+  primary key (offer_id, swimmer_id)
+);
+
+-- Profile pictures, one per sign-in account (fam-1, ins-1, mgr-03). Small
+-- JPEG data: URLs made in the app (256 px), so no storage bucket is needed.
+create table public.account_photos (
+  account_id text primary key,
+  photo_url text not null check (length(photo_url) <= 400000),
+  updated_at timestamptz not null default now()
 );
 
 create index lesson_records_family_idx on public.lesson_records (family_id);
@@ -259,13 +315,39 @@ alter table public.app_settings enable row level security;
 alter table public.lesson_records enable row level security;
 alter table public.vouchers enable row level security;
 alter table public.calendar_sync enable row level security; -- no policies: server only
+alter table public.offers enable row level security;
+alter table public.offer_replies enable row level security;
+alter table public.account_photos enable row level security;
 
 revoke all on public.instructors, public.families, public.swimmers,
   public.slots, public.requests, public.profiles, public.app_settings,
-  public.lesson_records, public.calendar_sync, public.vouchers from anon, authenticated;
+  public.lesson_records, public.calendar_sync, public.vouchers,
+  public.offers, public.offer_replies, public.account_photos from anon, authenticated;
 grant select on public.instructors, public.families, public.swimmers,
   public.slots, public.requests, public.profiles, public.app_settings,
-  public.lesson_records, public.vouchers to authenticated;
+  public.lesson_records, public.vouchers,
+  public.offers, public.offer_replies, public.account_photos to authenticated;
+
+-- Offers: the families they were sent to, the instructor, and managers.
+create policy "offers by role" on public.offers
+  for select to authenticated
+  using (
+    public.my_role() = 'manager'
+    or instructor_id = public.my_instructor_id()
+    or exists (select 1 from public.swimmers w
+               where w.id = any (offers.swimmer_ids) and w.family_id = public.my_family_id())
+  );
+create policy "offer replies by role" on public.offer_replies
+  for select to authenticated
+  using (
+    public.my_role() = 'manager'
+    or family_id = public.my_family_id()
+    or exists (select 1 from public.offers o where o.id = offer_id and o.instructor_id = public.my_instructor_id())
+  );
+
+-- Everyone signed in sees profile pictures (they show on the calendar and menus).
+create policy "signed in can read photos" on public.account_photos
+  for select to authenticated using (public.my_role() is not null);
 
 create policy "vouchers by role" on public.vouchers
   for select to authenticated
@@ -305,6 +387,8 @@ create policy "requests by role" on public.requests
     family_id = public.my_family_id()
     or instructor_id = public.my_instructor_id()
     or public.my_role() = 'manager'
+    -- Instructors see requests opened to any eligible instructor, so they can pick them up.
+    or (public.my_role() = 'instructor' and status = 'pending' and slot_id is null and instructor_id is null)
   );
 
 create policy "own profile or manager" on public.profiles
@@ -320,8 +404,10 @@ language sql stable as $$
     'id', s.id, 'instructorId', s.instructor_id,
     'start', to_char(s.start_at, 'YYYY-MM-DD"T"HH24:MI:SS'),
     'lengthMinutes', s.length_minutes, 'bookingType', s.booking_type,
-    'recurrence', s.recurrence, 'status', s.status, 'note', s.note,
+    'lessonType', s.lesson_type, 'status', s.status, 'note', s.note,
     'createdAt', s.created_at))
+    -- Added after stripping nulls: a skipped week is stored as null and must stay.
+    || case when s.recurrence is null then '{}'::jsonb else jsonb_build_object('recurrence', s.recurrence) end
 $$;
 
 create or replace function public.request_json(r public.requests) returns jsonb
@@ -330,31 +416,137 @@ language sql stable as $$
     'id', r.id, 'familyId', r.family_id, 'swimmerId', r.swimmer_id,
     'slotId', r.slot_id, 'instructorId', r.instructor_id, 'path', r.path,
     'bookingType', r.booking_type, 'lengthMinutes', r.length_minutes,
+    'lessonType', r.lesson_type, 'preferredTimes', r.preferred_times,
+    'pickedUpAt', r.picked_up_at, 'offerId', r.offer_id,
     'status', r.status, 'denialReason', r.denial_reason, 'paidAt', r.paid_at,
     'paymentRef', r.payment_ref, 'amountCents', r.amount_cents,
     'createdAt', r.created_at, 'updatedAt', r.updated_at))
 $$;
 
+-- ---- Weekly series ----------------------------------------------------------
+-- Every lesson of a slot: one for a one-time slot, one per week for a series
+-- (from the first lesson to endDate, with one-date changes applied). Times are
+-- Pacific wall-clock (timestamp without time zone), and adding 7 days keeps
+-- 4 PM at 4 PM across daylight saving. Same as occurrences() in
+-- src/features/scheduling/series.ts.
+create or replace function public.occurrences_of(
+  p_start timestamp, p_len int, p_type text, p_rec jsonb
+) returns table (occ_date text, start_at timestamp, end_at timestamp)
+language sql immutable as $$
+  with base as (
+    select g as t, to_char(g, 'YYYY-MM-DD') as d
+    from generate_series(
+      p_start,
+      case when p_type = 'recurring'
+        then coalesce((p_rec ->> 'endDate')::date + time '23:59', p_start + interval '25 weeks')
+        else p_start end,
+      interval '7 days') as g
+  ), moved as (
+    select d, coalesce((p_rec -> 'exceptions' ->> d)::timestamp, t) as t,
+           coalesce(p_rec -> 'exceptions', '{}'::jsonb) ? d
+             and jsonb_typeof(p_rec -> 'exceptions' -> d) = 'null' as skipped
+    from base
+  )
+  select d, t, t + make_interval(mins => p_len) from moved where not skipped
+$$;
+
+-- The first lesson where two slots overlap on any date, or null.
+create or replace function public.first_clash(
+  a_start timestamp, a_len int, a_type text, a_rec jsonb,
+  b_start timestamp, b_len int, b_type text, b_rec jsonb
+) returns timestamp
+language sql immutable as $$
+  select min(a.start_at)
+  from public.occurrences_of(a_start, a_len, a_type, a_rec) a
+  join public.occurrences_of(b_start, b_len, b_type, b_rec) b
+    on a.start_at < b.end_at and b.start_at < a.end_at
+$$;
+
+-- First date this instructor is already busy, across every live slot.
+create or replace function public.instructor_clash(
+  p_instructor_id text, p_start timestamp, p_len int, p_type text, p_rec jsonb, p_ignore_slot text default null
+) returns timestamp
+language sql stable security definer set search_path = public as $$
+  select min(public.first_clash(p_start, p_len, p_type, p_rec, s.start_at, s.length_minutes, s.booking_type, s.recurrence))
+  from public.slots s
+  where s.instructor_id = p_instructor_id and s.status <> 'cancelled' and s.id is distinct from p_ignore_slot
+$$;
+
+-- First date this swimmer already has a lesson, across every live request.
+create or replace function public.swimmer_clash(
+  p_swimmer_id text, p_start timestamp, p_len int, p_type text, p_rec jsonb, p_ignore_slot text default null
+) returns timestamp
+language sql stable security definer set search_path = public as $$
+  select min(public.first_clash(p_start, p_len, p_type, p_rec, s.start_at, s.length_minutes, s.booking_type, s.recurrence))
+  from public.requests q join public.slots s on s.id = q.slot_id
+  where q.swimmer_id = p_swimmer_id and q.status in ('pending', 'approved', 'confirmed')
+    and s.id is distinct from p_ignore_slot
+$$;
+
+create or replace function public.day_text(t timestamp) returns text
+language sql immutable as $$ select to_char(t, 'Dy, Mon FMDD') $$;
+
+create or replace function public.slot_capacity(p_lesson_type text) returns int
+language sql immutable as $$ select case when p_lesson_type = 'semi-private' then 2 else 1 end $$;
+
+-- A slot is open while it has room, pending while full and waiting for review
+-- or payment, confirmed once everyone in it paid. Same rule as refreshSlot()
+-- in src/data/backends/memory.ts.
+create or replace function public.refresh_slot_status(p_slot_id text) returns void
+language plpgsql security definer set search_path = public as $$
+declare s public.slots; live int; paid int;
+begin
+  if p_slot_id is null then return; end if;
+  select * into s from public.slots where id = p_slot_id;
+  if not found or s.status = 'cancelled' then return; end if;
+  select count(*), count(*) filter (where status = 'confirmed') into live, paid
+    from public.requests where slot_id = p_slot_id and status in ('pending', 'approved', 'confirmed');
+  update public.slots set status = case
+      when live < public.slot_capacity(s.lesson_type) then 'open'
+      when paid = live then 'confirmed'
+      else 'pending' end
+    where id = p_slot_id;
+end $$;
+
+-- Slip prices per person, in cents. Keep in step with
+-- supabase/functions/_shared/prices.ts.
+create or replace function public.lesson_price_cents(p_tier text, p_lesson_type text, p_minutes int) returns int
+language sql immutable as $$
+  select (case
+      when p_tier in ('director', 'coordinator') then case when p_lesson_type = 'semi-private' then 3250 else 5000 end
+      else case when p_lesson_type = 'semi-private' then 2500 else 4000 end
+    end) * greatest(1, p_minutes / 30)
+$$;
+
 -- Instructor (for themselves) or manager (for anyone) opens a slot.
 create or replace function public.create_slot(
   p_instructor_id text, p_start timestamp, p_length_minutes int,
-  p_booking_type text, p_recurrence jsonb default null, p_note text default null
+  p_booking_type text, p_recurrence jsonb default null, p_note text default null,
+  p_lesson_type text default 'private'
 ) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare r text := public.require_role('instructor', 'manager'); s public.slots;
+declare r text := public.require_role('instructor', 'manager'); s public.slots; clash timestamp;
 begin
   if r = 'instructor' and p_instructor_id is distinct from public.my_instructor_id() then
     raise exception 'Instructors can only open slots for themselves.' using errcode = '42501';
   end if;
-  if exists (
-    select 1 from public.slots
-    where instructor_id = p_instructor_id and status <> 'cancelled'
-      and tsrange(start_at, end_at) && tsrange(p_start, p_start + make_interval(mins => p_length_minutes))
-  ) then
-    raise exception 'That time overlaps another slot for this instructor.' using errcode = '23P01';
+  if p_booking_type = 'recurring' then
+    if p_recurrence is null or (p_recurrence ->> 'endDate') is null then
+      raise exception 'A weekly series needs a start and an end date.' using errcode = '22023';
+    end if;
+    if (p_recurrence ->> 'endDate')::date < p_start::date then
+      raise exception 'The end date is before the first lesson.' using errcode = '22023';
+    end if;
   end if;
-  insert into public.slots (instructor_id, start_at, length_minutes, booking_type, recurrence, note)
-  values (p_instructor_id, p_start, p_length_minutes, p_booking_type, p_recurrence, nullif(trim(p_note), ''))
+  -- Every date of a new series is checked, so one taken date blocks it.
+  clash := public.instructor_clash(p_instructor_id, p_start, p_length_minutes, p_booking_type, p_recurrence);
+  if clash is not null then
+    raise exception 'That time overlaps another slot for this instructor on %.', public.day_text(clash)
+      using errcode = '23P01';
+  end if;
+  insert into public.slots (instructor_id, start_at, length_minutes, booking_type, recurrence, note, lesson_type)
+  values (p_instructor_id, p_start, p_length_minutes, p_booking_type, p_recurrence, nullif(trim(p_note), ''),
+    coalesce(p_lesson_type, 'private'))
   returning * into s;
   return public.slot_json(s);
 end $$;
@@ -379,7 +571,8 @@ end $$;
 -- Tapping twice returns the same request instead of making a second one.
 create or replace function public.create_request(
   p_family_id text, p_swimmer_id text, p_slot_id text, p_instructor_id text,
-  p_path text, p_booking_type text, p_length_minutes int
+  p_path text, p_booking_type text, p_length_minutes int,
+  p_lesson_type text default 'private', p_preferred_times text default null
 ) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
@@ -388,6 +581,8 @@ declare
   existing public.requests;
   q public.requests;
   instructor text := p_instructor_id;
+  lesson text := coalesce(p_lesson_type, 'private');
+  clash timestamp;
 begin
   if r = 'family' and p_family_id is distinct from public.my_family_id() then
     raise exception 'You can only request lessons for your own family.' using errcode = '42501';
@@ -406,21 +601,22 @@ begin
         and status in ('pending', 'approved', 'confirmed');
     if found then return public.request_json(existing); end if; -- duplicate tap
 
-    if s.status <> 'open' then
+    -- Room left? Private holds 1 swimmer, semi-private 2.
+    if s.status <> 'open' or (
+      select count(*) from public.requests
+      where slot_id = p_slot_id and status in ('pending', 'approved', 'confirmed')
+    ) >= public.slot_capacity(s.lesson_type) then
       raise exception 'That slot is no longer open.' using errcode = '23505';
     end if;
 
-    -- A swimmer can't be in two lessons at the same time.
-    if exists (
-      select 1 from public.requests q2 join public.slots s2 on s2.id = q2.slot_id
-      where q2.swimmer_id = p_swimmer_id and q2.status in ('pending', 'approved', 'confirmed')
-        and tsrange(s2.start_at, s2.end_at) && tsrange(s.start_at, s.end_at)
-    ) then
-      raise exception 'This swimmer already has a lesson at that time.' using errcode = '23P01';
+    -- A swimmer can't be in two lessons at the same time, on any date of a series.
+    clash := public.swimmer_clash(p_swimmer_id, s.start_at, s.length_minutes, s.booking_type, s.recurrence, s.id);
+    if clash is not null then
+      raise exception 'This swimmer already has a lesson then (%).', public.day_text(clash) using errcode = '23P01';
     end if;
 
     instructor := s.instructor_id;
-    update public.slots set status = 'pending' where id = p_slot_id;
+    lesson := s.lesson_type;
   else
     -- "Any instructor" request: block an identical open one from a double tap.
     select * into existing from public.requests
@@ -431,9 +627,12 @@ begin
     if found then return public.request_json(existing); end if;
   end if;
 
-  insert into public.requests (family_id, swimmer_id, slot_id, instructor_id, path, booking_type, length_minutes)
-  values (p_family_id, p_swimmer_id, p_slot_id, instructor, p_path, p_booking_type, p_length_minutes)
+  insert into public.requests (family_id, swimmer_id, slot_id, instructor_id, path, booking_type,
+    length_minutes, lesson_type, preferred_times)
+  values (p_family_id, p_swimmer_id, p_slot_id, instructor, p_path, p_booking_type, p_length_minutes,
+    lesson, nullif(trim(coalesce(p_preferred_times, '')), ''))
   returning * into q;
+  perform public.refresh_slot_status(q.slot_id);
   return public.request_json(q);
 end $$;
 
@@ -473,9 +672,7 @@ begin
   update public.requests
     set status = 'denied', denial_reason = trim(p_reason), decided_by = auth.uid(), updated_at = now()
     where id = p_request_id returning * into q;
-  if q.slot_id is not null then
-    update public.slots set status = 'open' where id = q.slot_id and status = 'pending';
-  end if;
+  perform public.refresh_slot_status(q.slot_id);
   return public.request_json(q);
 end $$;
 
@@ -504,9 +701,7 @@ begin
     set status = 'confirmed', paid_at = now(), updated_at = now(),
         payment_ref = case when r = 'manager' then 'manager' else 'sample' end
     where id = p_request_id returning * into q;
-  if q.slot_id is not null then
-    update public.slots set status = 'confirmed' where id = q.slot_id;
-  end if;
+  perform public.refresh_slot_status(q.slot_id);
   return public.request_json(q);
 end $$;
 
@@ -568,7 +763,8 @@ create or replace function public.create_instructor_account(
   p_name text, p_password text, p_gender text default 'unspecified',
   p_years_experience int default 0, p_bio text default '',
   p_levels_taught text[] default '{beginner}',
-  p_preferred_age_min int default 3, p_preferred_age_max int default 17
+  p_preferred_age_min int default 3, p_preferred_age_max int default 17,
+  p_tier text default 'junior'
 ) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
@@ -584,9 +780,9 @@ begin
   select lpad((coalesce(max(member_id::int), 0) + 1)::text, 2, '0') into member
     from public.profiles where member_id ~ '^\d+$';
   insert into public.instructors (name, gender, years_experience, bio, levels_taught,
-    preferred_age_min, preferred_age_max)
+    preferred_age_min, preferred_age_max, tier)
   values (trim(p_name), p_gender, p_years_experience, coalesce(p_bio, ''), p_levels_taught,
-    p_preferred_age_min, p_preferred_age_max)
+    p_preferred_age_min, p_preferred_age_max, coalesce(p_tier, 'junior'))
   returning * into ins;
   uid := public.make_login(public.member_email(member), p_password);
   insert into public.profiles (user_id, member_id, role, instructor_id, display_name)
@@ -616,7 +812,11 @@ language sql stable as $$
     'levelWorkedOn', x.level_worked_on, 'skills', to_jsonb(x.skills), 'notes', x.notes,
     'filledAt', x.filled_at, 'signedName', x.signed_name,
     'signaturePath', x.signature_path, 'signedAt', x.signed_at, 'signedVia', x.signed_via,
-    'disputedAt', x.disputed_at, 'disputeReason', x.dispute_reason, 'voucherId', x.voucher_id))
+    'disputedAt', x.disputed_at, 'disputeReason', x.dispute_reason, 'voucherId', x.voucher_id,
+    'lessonType', x.lesson_type, 'priceCents', x.price_cents,
+    'instructorSignedName', x.instructor_signed_name,
+    'instructorSignaturePath', x.instructor_signature_path,
+    'instructorSignedAt', x.instructor_signed_at))
 $$;
 
 -- Stripe told us the family paid (called by the stripe-webhook Edge Function
@@ -638,9 +838,7 @@ begin
     set status = 'confirmed', paid_at = now(), updated_at = now(),
         payment_ref = p_payment_ref, amount_cents = p_amount_cents
     where id = p_request_id returning * into q;
-  if q.slot_id is not null then
-    update public.slots set status = 'confirmed' where id = q.slot_id;
-  end if;
+  perform public.refresh_slot_status(q.slot_id);
   return public.request_json(q);
 end $$;
 
@@ -673,10 +871,14 @@ begin
   end if;
 
   insert into public.lesson_records (request_id, slot_id, swimmer_id, family_id, instructor_id,
-    lesson_at, length_minutes, attendance, level_worked_on, skills, notes, filled_by)
+    lesson_at, length_minutes, attendance, level_worked_on, skills, notes, filled_by,
+    lesson_type, price_cents)
   values (q.id, q.slot_id, q.swimmer_id, q.family_id, coalesce(q.instructor_id, s.instructor_id),
     p_lesson_at, q.length_minutes, p_attendance, p_level, coalesce(p_skills, '{}'),
-    coalesce(trim(p_notes), ''), auth.uid())
+    coalesce(trim(p_notes), ''), auth.uid(), q.lesson_type,
+    public.lesson_price_cents(
+      (select tier from public.instructors where id = coalesce(q.instructor_id, s.instructor_id)),
+      q.lesson_type, q.length_minutes))
   on conflict (request_id, lesson_at) do update set
     attendance = excluded.attendance, level_worked_on = excluded.level_worked_on,
     skills = excluded.skills, notes = excluded.notes, filled_at = now(), filled_by = auth.uid()
@@ -713,6 +915,303 @@ begin
     signed_via = case when r = 'family' then 'family-app' else 'in-person' end
   where id = p_record_id returning * into x;
   return public.lesson_record_json(x);
+end $$;
+
+-- The instructor signs their side of the slip (instructor or manager).
+create or replace function public.instructor_sign_lesson_record(
+  p_record_id text, p_signed_name text, p_signature_path text
+) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare r text := public.require_role('instructor', 'manager'); x public.lesson_records;
+begin
+  select * into x from public.lesson_records where id = p_record_id for update;
+  if not found then raise exception 'Lesson record % not found', p_record_id using errcode = 'P0002'; end if;
+  if r = 'instructor' and x.instructor_id is distinct from public.my_instructor_id() then
+    raise exception 'You can only sign the slips for your own lessons.' using errcode = '42501';
+  end if;
+  if x.instructor_signed_at is not null then return public.lesson_record_json(x); end if;
+  if length(trim(coalesce(p_signed_name, ''))) = 0 then
+    raise exception 'Type your name to sign.' using errcode = '22023';
+  end if;
+  if length(coalesce(p_signature_path, '')) < 10 then
+    raise exception 'Please sign in the box first.' using errcode = '22023';
+  end if;
+  update public.lesson_records set
+    instructor_signed_name = trim(p_signed_name), instructor_signature_path = p_signature_path,
+    instructor_signed_at = now()
+  where id = p_record_id returning * into x;
+  return public.lesson_record_json(x);
+end $$;
+
+-- ---- 4c. Week 3: weekly series changes, pickups, offers, photos -------------
+
+-- Change one date of a weekly series, or skip it (p_new_start null), without
+-- touching the other weeks. p_date is the day it normally falls on.
+create or replace function public.move_occurrence(p_slot_id text, p_date text, p_new_start timestamp) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  r text := public.require_role('instructor', 'manager');
+  s public.slots;
+  usual timestamp;
+  ex jsonb;
+  clash timestamp;
+  q public.requests;
+begin
+  select * into s from public.slots where id = p_slot_id for update;
+  if not found then raise exception 'Slot % not found', p_slot_id using errcode = 'P0002'; end if;
+  if r = 'instructor' and s.instructor_id is distinct from public.my_instructor_id() then
+    raise exception 'Instructors can only change their own lessons.' using errcode = '42501';
+  end if;
+  if s.booking_type <> 'recurring' then
+    raise exception 'Only a weekly series has dates to change.' using errcode = '22023';
+  end if;
+  select o.start_at into usual
+    from public.occurrences_of(s.start_at, s.length_minutes, s.booking_type, s.recurrence - 'exceptions') o
+    where o.occ_date = p_date;
+  if usual is null then raise exception 'That date isn''t part of this series.' using errcode = '22023'; end if;
+  ex := coalesce(s.recurrence -> 'exceptions', '{}'::jsonb);
+
+  if p_new_start is null then
+    ex := ex || jsonb_build_object(p_date, null);
+  elsif p_new_start = usual then
+    ex := ex - p_date;
+  else
+    clash := public.instructor_clash(s.instructor_id, p_new_start, s.length_minutes, 'one-time', null, s.id);
+    if clash is not null then
+      raise exception 'That time overlaps another slot for this instructor on %.', public.day_text(clash)
+        using errcode = '23P01';
+    end if;
+    if public.first_clash(p_new_start, s.length_minutes, 'one-time', null, s.start_at, s.length_minutes,
+         s.booking_type, jsonb_set(s.recurrence, '{exceptions}', ex || jsonb_build_object(p_date, null))) is not null then
+      raise exception 'That time overlaps another week of this series.' using errcode = '23P01';
+    end if;
+    for q in select * from public.requests where slot_id = s.id and status in ('pending', 'approved', 'confirmed') loop
+      if public.swimmer_clash(q.swimmer_id, p_new_start, s.length_minutes, 'one-time', null, s.id) is not null then
+        raise exception 'A swimmer in this lesson already has another lesson then.' using errcode = '23P01';
+      end if;
+    end loop;
+    ex := ex || jsonb_build_object(p_date, to_char(p_new_start, 'YYYY-MM-DD"T"HH24:MI:SS'));
+  end if;
+
+  update public.slots set recurrence = jsonb_set(recurrence, '{exceptions}', ex)
+    where id = p_slot_id returning * into s;
+  return public.slot_json(s);
+end $$;
+
+-- An instructor picks up a request a family opened to any eligible
+-- instructor, by putting it in one of their own open times. It stays pending
+-- for a manager to approve.
+create or replace function public.pick_up_request(p_request_id text, p_slot_id text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  me text;
+  q public.requests;
+  s public.slots;
+  ins public.instructors;
+  w public.swimmers;
+  clash timestamp;
+begin
+  perform public.require_role('instructor');
+  me := public.my_instructor_id();
+  select * into q from public.requests where id = p_request_id for update;
+  if not found then raise exception 'Request % not found', p_request_id using errcode = 'P0002'; end if;
+  if q.status <> 'pending' or q.slot_id is not null or q.instructor_id is not null then
+    if q.instructor_id = me and q.slot_id = p_slot_id then return public.request_json(q); end if; -- duplicate tap
+    raise exception 'Another instructor already picked up this request.' using errcode = '23505';
+  end if;
+  select * into s from public.slots where id = p_slot_id for update;
+  if not found or s.instructor_id is distinct from me then
+    raise exception 'Pick one of your own open times.' using errcode = '42501';
+  end if;
+  if s.status <> 'open' or (
+    select count(*) from public.requests
+    where slot_id = s.id and status in ('pending', 'approved', 'confirmed')
+  ) >= public.slot_capacity(s.lesson_type) then
+    raise exception 'That time is no longer open.' using errcode = '23505';
+  end if;
+  if s.length_minutes <> q.length_minutes then
+    raise exception 'This request is for % minutes.', q.length_minutes using errcode = '22023';
+  end if;
+  if s.booking_type <> q.booking_type then
+    raise exception '%', case when q.booking_type = 'recurring' then 'This family wants a weekly time.'
+      else 'This family wants a one-time lesson.' end using errcode = '22023';
+  end if;
+  select * into ins from public.instructors where id = me;
+  select * into w from public.swimmers where id = q.swimmer_id;
+  if not (coalesce(w.assessed_level, w.parent_estimated_level) = any (ins.levels_taught)) then
+    raise exception 'This swimmer''s level isn''t one you teach.' using errcode = '22023';
+  end if;
+  clash := public.swimmer_clash(q.swimmer_id, s.start_at, s.length_minutes, s.booking_type, s.recurrence, s.id);
+  if clash is not null then
+    raise exception 'This swimmer already has a lesson then (%).', public.day_text(clash) using errcode = '23P01';
+  end if;
+  update public.requests set slot_id = s.id, instructor_id = me, lesson_type = s.lesson_type,
+      picked_up_at = now(), updated_at = now()
+    where id = p_request_id returning * into q;
+  perform public.refresh_slot_status(s.id);
+  return public.request_json(q);
+end $$;
+
+create or replace function public.offer_json(o public.offers) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_strip_nulls(jsonb_build_object(
+    'id', o.id, 'kind', o.kind, 'instructorId', o.instructor_id,
+    'slotIds', to_jsonb(o.slot_ids), 'fallbackSlotIds', to_jsonb(o.fallback_slot_ids),
+    'fallbackReleasedAt', o.fallback_released_at, 'swimmerIds', to_jsonb(o.swimmer_ids),
+    'status', o.status, 'note', o.note, 'createdAt', o.created_at,
+    'replies', coalesce((
+      select jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+        'swimmerId', x.swimmer_id, 'familyId', x.family_id, 'answer', x.answer,
+        'slotId', x.slot_id, 'requestId', x.request_id, 'at', x.at)) order by x.at)
+      from public.offer_replies x where x.offer_id = o.id), '[]'::jsonb)))
+$$;
+
+-- Manager sends times to families. Sending it is the manager's approval.
+create or replace function public.send_offer(
+  p_kind text, p_slot_ids text[], p_fallback_slot_ids text[], p_swimmer_ids text[], p_note text default null
+) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare o public.offers; ins text; n int;
+begin
+  perform public.require_role('manager');
+  if coalesce(cardinality(p_slot_ids), 0) = 0 then
+    raise exception 'Pick at least one time to offer.' using errcode = '22023';
+  end if;
+  if coalesce(cardinality(p_swimmer_ids), 0) = 0 then
+    raise exception 'Pick at least one swimmer to send it to.' using errcode = '22023';
+  end if;
+  if (select count(*) from public.slots where id = any (p_slot_ids || coalesce(p_fallback_slot_ids, '{}')) and status = 'open')
+     <> cardinality(p_slot_ids || coalesce(p_fallback_slot_ids, '{}')) then
+    raise exception 'One of those times is no longer open.' using errcode = '23505';
+  end if;
+  select min(instructor_id), count(distinct instructor_id) into ins, n
+    from public.slots where id = any (p_slot_ids || coalesce(p_fallback_slot_ids, '{}'));
+  if n <> 1 then
+    raise exception 'All the times in one offer must be with the same instructor.' using errcode = '22023';
+  end if;
+  if (select count(*) from public.swimmers where id = any (p_swimmer_ids)) <> cardinality(p_swimmer_ids) then
+    raise exception 'Swimmer not found.' using errcode = 'P0002';
+  end if;
+  insert into public.offers (kind, instructor_id, slot_ids, fallback_slot_ids, swimmer_ids, note, created_by)
+  values (p_kind, ins, p_slot_ids, coalesce(p_fallback_slot_ids, '{}'), p_swimmer_ids,
+    nullif(trim(coalesce(p_note, '')), ''), auth.uid())
+  returning * into o;
+  return public.offer_json(o);
+end $$;
+
+-- Manager releases the held-back times, when the first ones didn't work.
+create or replace function public.release_offer_fallback(p_offer_id text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare o public.offers;
+begin
+  perform public.require_role('manager');
+  select * into o from public.offers where id = p_offer_id for update;
+  if not found then raise exception 'Offer % not found', p_offer_id using errcode = 'P0002'; end if;
+  if o.status <> 'open' then raise exception 'This offer is closed.' using errcode = '22023'; end if;
+  if cardinality(o.fallback_slot_ids) = 0 then
+    raise exception 'This offer has no held-back times.' using errcode = '22023';
+  end if;
+  update public.offers set fallback_released_at = coalesce(fallback_released_at, now())
+    where id = p_offer_id returning * into o;
+  return public.offer_json(o);
+end $$;
+
+-- Family accepts one time (p_slot_id) or declines (null). Accepting books it
+-- as approved; the family then pays. The slot row is locked, so when two
+-- families tap the same time, only the first gets it.
+create or replace function public.answer_offer(p_offer_id text, p_swimmer_id text, p_slot_id text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  o public.offers;
+  w public.swimmers;
+  s public.slots;
+  q public.requests;
+  clash timestamp;
+begin
+  perform public.require_role('family');
+  select * into o from public.offers where id = p_offer_id for update;
+  if not found then raise exception 'Offer % not found', p_offer_id using errcode = 'P0002'; end if;
+  select * into w from public.swimmers where id = p_swimmer_id;
+  if not found or w.family_id is distinct from public.my_family_id() or not (p_swimmer_id = any (o.swimmer_ids)) then
+    raise exception 'This offer isn''t for your swimmer.' using errcode = '42501';
+  end if;
+  if exists (select 1 from public.offer_replies where offer_id = o.id and swimmer_id = p_swimmer_id) then
+    return public.offer_json(o); -- duplicate tap
+  end if;
+  if o.status <> 'open' then raise exception 'This offer is closed.' using errcode = '22023'; end if;
+
+  if p_slot_id is not null then
+    if not (p_slot_id = any (o.slot_ids || case when o.fallback_released_at is not null then o.fallback_slot_ids else '{}' end)) then
+      raise exception 'That time isn''t part of this offer.' using errcode = '22023';
+    end if;
+    select * into s from public.slots where id = p_slot_id for update;
+    if not found or s.status <> 'open' or (
+      select count(*) from public.requests
+      where slot_id = s.id and status in ('pending', 'approved', 'confirmed')
+    ) >= public.slot_capacity(s.lesson_type) then
+      raise exception 'Someone else just took that time. Pick another one.' using errcode = '23505';
+    end if;
+    clash := public.swimmer_clash(p_swimmer_id, s.start_at, s.length_minutes, s.booking_type, s.recurrence, s.id);
+    if clash is not null then
+      raise exception 'This swimmer already has a lesson then (%).', public.day_text(clash) using errcode = '23P01';
+    end if;
+    insert into public.requests (family_id, swimmer_id, slot_id, instructor_id, path, booking_type,
+      length_minutes, lesson_type, offer_id, status, decided_by)
+    values (w.family_id, w.id, s.id, s.instructor_id,
+      case when o.kind = 'recurring-match' then 'waitlist-recurring' else 'assigned-back-to-back' end,
+      s.booking_type, s.length_minutes, s.lesson_type, o.id, 'approved', o.created_by)
+    returning * into q;
+    perform public.refresh_slot_status(s.id);
+  end if;
+
+  insert into public.offer_replies (offer_id, swimmer_id, family_id, answer, slot_id, request_id)
+  values (o.id, w.id, w.family_id, case when p_slot_id is null then 'declined' else 'accepted' end, p_slot_id, q.id);
+  if not exists (
+    select 1 from unnest(o.swimmer_ids) sid
+    where not exists (select 1 from public.offer_replies x where x.offer_id = o.id and x.swimmer_id = sid)
+  ) then
+    update public.offers set status = 'closed' where id = o.id;
+  end if;
+  select * into o from public.offers where id = p_offer_id;
+  return public.offer_json(o);
+end $$;
+
+create or replace function public.withdraw_offer(p_offer_id text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare o public.offers;
+begin
+  perform public.require_role('manager');
+  update public.offers set status = 'closed' where id = p_offer_id returning * into o;
+  if not found then raise exception 'Offer % not found', p_offer_id using errcode = 'P0002'; end if;
+  return public.offer_json(o);
+end $$;
+
+-- Set (or clear, with null) the signed-in account's own profile picture.
+create or replace function public.set_my_photo(p_photo_url text) returns void
+language plpgsql security definer set search_path = public as $$
+declare p public.profiles; account text;
+begin
+  perform public.require_role('family', 'instructor', 'manager');
+  select * into p from public.profiles where user_id = auth.uid();
+  account := coalesce(p.family_id, p.instructor_id, 'mgr-' || p.member_id);
+  if p_photo_url is not null and length(p_photo_url) > 400000 then
+    raise exception 'That picture is too big. Try a smaller one.' using errcode = '22023';
+  end if;
+  if p_photo_url is not null and p_photo_url !~ '^(data:image/(jpeg|png|webp);base64,|https://)' then
+    raise exception 'That isn''t a picture.' using errcode = '22023';
+  end if;
+  if p_photo_url is null then
+    delete from public.account_photos where account_id = account;
+  else
+    insert into public.account_photos (account_id, photo_url) values (account, p_photo_url)
+    on conflict (account_id) do update set photo_url = excluded.photo_url, updated_at = now();
+  end if;
+  if p.instructor_id is not null then
+    update public.instructors set photo_url = p_photo_url where id = p.instructor_id;
+  end if;
+  if p.family_id is not null then
+    update public.families set photo_url = p_photo_url where id = p.family_id;
+  end if;
 end $$;
 
 -- The parent says a signature made on the coach's phone wasn't them. The
@@ -757,13 +1256,15 @@ begin
   me := public.my_instructor_id();
   if not exists (
     select 1 from public.lesson_records
-    where instructor_id = me and signed_at is not null and disputed_at is null and voucher_id is null
+    where instructor_id = me and signed_at is not null and instructor_signed_at is not null
+      and disputed_at is null and voucher_id is null
   ) then
-    raise exception 'There are no signed lessons to turn in yet.' using errcode = '22023';
+    raise exception 'There are no lessons signed by both of you to turn in yet.' using errcode = '22023';
   end if;
   insert into public.vouchers (instructor_id) values (me) returning * into v;
   update public.lesson_records set voucher_id = v.id
-    where instructor_id = me and signed_at is not null and disputed_at is null and voucher_id is null;
+    where instructor_id = me and signed_at is not null and instructor_signed_at is not null
+      and disputed_at is null and voucher_id is null;
   return public.voucher_json(v);
 end $$;
 
@@ -783,16 +1284,23 @@ end $$;
 revoke execute on all functions in schema public from public, anon;
 grant execute on function
   public.my_role(), public.my_family_id(), public.my_instructor_id(), public.whoami(),
-  public.create_slot(text, timestamp, int, text, jsonb, text),
+  public.create_slot(text, timestamp, int, text, jsonb, text, text),
   public.cancel_slot(text),
-  public.create_request(text, text, text, text, text, text, int),
+  public.create_request(text, text, text, text, text, text, int, text, text),
   public.approve_request(text), public.deny_request(text, text), public.confirm_request(text),
   public.update_swimmer(text, jsonb),
   public.save_lesson_record(text, timestamp, text, text, text[], text),
   public.sign_lesson_record(text, text, text),
   public.dispute_lesson_record(text, text),
   public.turn_in_voucher(), public.approve_voucher(text),
-  public.create_instructor_account(text, text, text, int, text, text[], int, int)
+  public.create_instructor_account(text, text, text, int, text, text[], int, int, text),
+  public.instructor_sign_lesson_record(text, text, text),
+  public.move_occurrence(text, text, timestamp),
+  public.pick_up_request(text, text),
+  public.send_offer(text, text[], text[], text[], text),
+  public.release_offer_fallback(text), public.answer_offer(text, text, text),
+  public.withdraw_offer(text),
+  public.set_my_photo(text)
 to authenticated;
 -- Only the Stripe webhook (service role) marks a lesson paid.
 revoke execute on function public.mark_request_paid(text, text, int) from authenticated;
@@ -804,7 +1312,8 @@ grant execute on function public.mark_request_paid(text, text, int) to service_r
 do $$
 declare t text;
 begin
-  foreach t in array array['instructors', 'families', 'swimmers', 'slots', 'requests', 'lesson_records', 'vouchers'] loop
+  foreach t in array array['instructors', 'families', 'swimmers', 'slots', 'requests', 'lesson_records', 'vouchers',
+                           'offers', 'offer_replies', 'account_photos'] loop
     if not exists (
       select 1 from pg_publication_tables
       where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t

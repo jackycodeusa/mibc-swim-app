@@ -5,6 +5,7 @@ import Animated, { SlideInDown, ZoomIn } from 'react-native-reanimated';
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { FloatingShadow, Radius, Spacing } from '@/constants/theme';
+import { dollars, LESSON_TYPE_LABEL, lessonPrice } from '@/features/payments/price';
 import { useTheme } from '@/hooks/use-theme';
 
 import { formatLongDate, formatTimeRange } from './dates';
@@ -121,7 +122,16 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
                 <Detail label="Date" value={formatLongDate(event.start)} />
                 <Detail label="Time" value={formatTimeRange(event.start, event.lengthMinutes)} />
                 <Detail label="Length" value={`${event.lengthMinutes} minutes`} />
+                <Detail
+                  label="Lesson"
+                  value={`${LESSON_TYPE_LABEL[event.slot.lessonType ?? 'private']}, ${dollars(
+                    lessonPrice(event.instructor, event.slot.lessonType, event.slot.lengthMinutes).cents,
+                  )} per person${event.slot.lessonType === 'semi-private' ? ` · ${event.spotsLeft} of 2 places free` : ''}`}
+                />
                 <Detail label="Repeats" value={repeatText(event.slot)} />
+                {event.occurrence.moved && (
+                  <Detail label="This week" value={`Moved from ${formatLongDate(event.occurrence.date)}`} />
+                )}
                 <Detail label="Note" value={event.slot.note} />
               </View>
               <ThemedText type="small" themeColor="textSecondary">

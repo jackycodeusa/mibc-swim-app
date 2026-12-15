@@ -8,7 +8,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-import type { Family, Instructor, LessonRecord, Request, Slot, Swimmer, Voucher } from '@/types/booking';
+import type { Family, Instructor, LessonRecord, Offer, Request, Slot, Swimmer, Voucher } from '@/types/booking';
 
 import type { AppSettings, DataBackend, GoogleSyncResult, SignedInAccount } from '../api-types';
 
@@ -33,6 +33,8 @@ function toInstructor(r: Row): Instructor {
     preferredAges: { min: r.preferred_age_min, max: r.preferred_age_max },
     levelsTaught: r.levels_taught,
     active: r.active,
+    tier: r.tier ?? 'junior',
+    title: opt(r.title),
   };
 }
 
@@ -45,6 +47,7 @@ function toFamily(row: Row): Family {
     phone: row.phone,
     swimmerIds: (row.swimmers ?? []).map((s: Row) => s.id),
     preferredInstructorGender: opt(row.preferred_instructor_gender),
+    photoUrl: opt(row.photo_url),
   };
 }
 
@@ -73,6 +76,7 @@ function toSlot(r: Row): Slot {
     lengthMinutes: r.length_minutes,
     bookingType: r.booking_type,
     recurrence: opt(r.recurrence),
+    lessonType: r.lesson_type ?? 'private',
     status: r.status,
     note: opt(r.note),
     createdAt: r.created_at,
@@ -89,6 +93,10 @@ function toRequest(r: Row): Request {
     path: r.path,
     bookingType: r.booking_type,
     lengthMinutes: r.length_minutes,
+    lessonType: r.lesson_type ?? 'private',
+    preferredTimes: opt(r.preferred_times),
+    pickedUpAt: opt(r.picked_up_at),
+    offerId: opt(r.offer_id),
     status: r.status,
     denialReason: opt(r.denial_reason),
     paidAt: opt(r.paid_at),
@@ -121,6 +129,36 @@ function toLessonRecord(r: Row): LessonRecord {
     disputedAt: opt(r.disputed_at),
     disputeReason: opt(r.dispute_reason),
     voucherId: opt(r.voucher_id),
+    lessonType: r.lesson_type ?? 'private',
+    priceCents: opt(r.price_cents),
+    instructorSignedName: opt(r.instructor_signed_name),
+    instructorSignaturePath: opt(r.instructor_signature_path),
+    instructorSignedAt: opt(r.instructor_signed_at),
+  };
+}
+
+function toOffer(r: Row): Offer {
+  return {
+    id: r.id,
+    kind: r.kind,
+    instructorId: r.instructor_id,
+    slotIds: r.slot_ids ?? [],
+    fallbackSlotIds: r.fallback_slot_ids ?? [],
+    fallbackReleasedAt: opt(r.fallback_released_at),
+    swimmerIds: r.swimmer_ids ?? [],
+    status: r.status,
+    note: opt(r.note),
+    createdAt: r.created_at,
+    replies: ((r.offer_replies ?? []) as Row[])
+      .map((x) => ({
+        swimmerId: x.swimmer_id,
+        familyId: x.family_id,
+        answer: x.answer,
+        slotId: opt(x.slot_id),
+        requestId: opt(x.request_id),
+        at: x.at,
+      }))
+      .sort((a, b) => a.at.localeCompare(b.at)),
   };
 }
 
@@ -212,7 +250,18 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
   function listenForChanges() {
     supabase.removeAllChannels();
     const channel = supabase.channel('booking-changes');
-    for (const table of ['instructors', 'families', 'swimmers', 'slots', 'requests', 'lesson_records', 'vouchers']) {
+    for (const table of [
+      'instructors',
+      'families',
+      'swimmers',
+      'slots',
+      'requests',
+      'lesson_records',
+      'vouchers',
+      'offers',
+      'offer_replies',
+      'account_photos',
+    ]) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table }, notifySoon);
     }
     channel.subscribe();
@@ -265,6 +314,7 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
         p_levels_taught: input.levelsTaught ?? ['beginner'],
         p_preferred_age_min: input.preferredAges?.min ?? 3,
         p_preferred_age_max: input.preferredAges?.max ?? 17,
+        p_tier: input.tier ?? 'junior',
       });
     },
 
@@ -304,6 +354,7 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
         p_booking_type: input.bookingType,
         p_recurrence: input.recurrence ?? null,
         p_note: input.note ?? null,
+        p_lesson_type: input.lessonType ?? 'private',
       });
     },
 
@@ -316,6 +367,7 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
       if (filter.familyId) q = q.eq('family_id', filter.familyId);
       if (filter.instructorId) q = q.eq('instructor_id', filter.instructorId);
       if (filter.status) q = q.eq('status', filter.status);
+      if (filter.openToAny) q = q.eq('status', 'pending').is('slot_id', null).is('instructor_id', null);
       return check(await q).map(toRequest);
     },
 
@@ -328,6 +380,8 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
         p_path: input.path,
         p_booking_type: input.bookingType,
         p_length_minutes: input.lengthMinutes,
+        p_lesson_type: input.lessonType ?? 'private',
+        p_preferred_times: input.preferredTimes ?? null,
       });
     },
 
@@ -379,6 +433,54 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
         p_signed_name: signature.name,
         p_signature_path: signature.path,
       }),
+
+    instructorSignLessonRecord: (recordId, signature) =>
+      rpc<LessonRecord>('instructor_sign_lesson_record', {
+        p_record_id: recordId,
+        p_signed_name: signature.name,
+        p_signature_path: signature.path,
+      }),
+
+    moveOccurrence: (slotId, date, newStart) =>
+      rpc<Slot>('move_occurrence', { p_slot_id: slotId, p_date: date, p_new_start: newStart }),
+
+    pickUpRequest: (requestId, slotId) => rpc<Request>('pick_up_request', { p_request_id: requestId, p_slot_id: slotId }),
+
+    async getOffers(filter) {
+      let q = supabase.from('offers').select('*, offer_replies(*)').order('created_at', { ascending: false });
+      if (filter.instructorId) q = q.eq('instructor_id', filter.instructorId);
+      const offers = check(await q).map(toOffer);
+      if (!filter.familyId) return offers;
+      // Row Level Security already limits a family to offers for their swimmers;
+      // a manager filtering by family needs the family's swimmers.
+      const swimmers = check(await supabase.from('swimmers').select('id').eq('family_id', filter.familyId)) as Row[];
+      const ids = new Set(swimmers.map((x) => x.id));
+      return offers.filter((o) => o.swimmerIds.some((id) => ids.has(id)));
+    },
+
+    sendOffer: (input) =>
+      rpc<Offer>('send_offer', {
+        p_kind: input.kind,
+        p_slot_ids: input.slotIds,
+        p_fallback_slot_ids: input.fallbackSlotIds ?? [],
+        p_swimmer_ids: input.swimmerIds,
+        p_note: input.note ?? null,
+      }),
+    releaseOfferFallback: (offerId) => rpc<Offer>('release_offer_fallback', { p_offer_id: offerId }),
+    answerOffer: (offerId, swimmerId, slotId) =>
+      rpc<Offer>('answer_offer', { p_offer_id: offerId, p_swimmer_id: swimmerId, p_slot_id: slotId }),
+    withdrawOffer: (offerId) => rpc<Offer>('withdraw_offer', { p_offer_id: offerId }),
+
+    async getProfilePhotos() {
+      // An older test database has no photos table yet: no pictures.
+      const { data, error } = await supabase.from('account_photos').select('account_id, photo_url');
+      if (error) return {};
+      return Object.fromEntries(((data ?? []) as Row[]).map((x) => [x.account_id, x.photo_url]));
+    },
+
+    async setMyPhoto(photoUrl) {
+      await rpc('set_my_photo', { p_photo_url: photoUrl });
+    },
 
     disputeLessonRecord: (recordId, reason) =>
       rpc<LessonRecord>('dispute_lesson_record', { p_record_id: recordId, p_reason: reason }),

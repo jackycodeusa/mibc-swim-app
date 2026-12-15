@@ -5,10 +5,15 @@ import { Button, Card, Screen, Section } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
 import { createInstructorAccount, type CreatedInstructorAccount } from '@/data/api';
 import { ErrorText, Field } from '@/features/manager/field';
-import type { Gender, SwimLevel } from '@/types/booking';
+import type { Gender, InstructorTier, SwimLevel } from '@/types/booking';
 
 const GENDERS: Gender[] = ['female', 'male', 'nonbinary', 'unspecified'];
 const LEVELS: SwimLevel[] = ['beginner', 'intermediate', 'advanced', 'swim-team'];
+const TIERS: { value: InstructorTier; label: string }[] = [
+  { value: 'junior', label: 'Junior Instructor (blue slip, $40 / $25)' },
+  { value: 'director', label: 'Aquatics Director (white slip, $50 / $32.50)' },
+  { value: 'coordinator', label: 'Aquatics Coordinator (white slip, $50 / $32.50)' },
+];
 
 /** Manager adds an instructor account. The app gives back a member ID to sign in with. */
 export default function AddInstructor() {
@@ -18,6 +23,7 @@ export default function AddInstructor() {
   const [bio, setBio] = useState('');
   const [gender, setGender] = useState<Gender>('unspecified');
   const [levels, setLevels] = useState<SwimLevel[]>(['beginner']);
+  const [tier, setTier] = useState<InstructorTier>('junior');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [created, setCreated] = useState<CreatedInstructorAccount>();
@@ -39,6 +45,7 @@ export default function AddInstructor() {
           gender,
           bio,
           levelsTaught: levels,
+          tier,
           yearsExperience: Math.max(0, Number.parseInt(years, 10) || 0),
         }),
       );
@@ -73,6 +80,12 @@ export default function AddInstructor() {
           keyboardType="number-pad"
         />
         <Field label="Short bio for families" value={bio} onChangeText={setBio} multiline />
+      </Section>
+
+      <Section title="Role and prices" hint="Sets which slip they fill out and the half-hour price per person (private / semi-private).">
+        {TIERS.map((t) => (
+          <Button key={t.value} title={t.label} variant={t.value === tier ? 'primary' : 'secondary'} onPress={() => setTier(t.value)} />
+        ))}
       </Section>
 
       <Section title="Gender">

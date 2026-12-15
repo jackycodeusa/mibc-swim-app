@@ -51,10 +51,25 @@ export interface Recurrence {
   weekday: Weekday;
   /** 24-hour "HH:mm" start time. */
   startTime: string;
-  /** First and last lesson dates (inclusive). */
+  /** First and last lesson dates (inclusive), in Pacific Time. */
   startDate: string;
   endDate?: string;
+  /**
+   * One-date changes that leave the rest of the series alone. The key is the
+   * date the lesson would normally fall on ("2027-01-20"); the value is the new
+   * start ("2027-01-21T16:00:00"), or null when that week is skipped.
+   */
+  exceptions?: Record<string, string | null>;
 }
+
+/**
+ * Which paper slip (and price list) an instructor uses. Junior instructors use
+ * the light blue slip; the Aquatics Director and Coordinator use the white one.
+ */
+export type InstructorTier = 'junior' | 'director' | 'coordinator';
+
+/** Private = one swimmer. Semi-private = two swimmers share the lesson, priced per person. */
+export type LessonType = 'private' | 'semi-private';
 
 export interface Instructor {
   id: string;
@@ -69,6 +84,10 @@ export interface Instructor {
   levelsTaught: SwimLevel[];
   /** false = shown grayed out to families. */
   active: boolean;
+  /** Sets the price list and which slip they fill out. Junior when unset. */
+  tier?: InstructorTier;
+  /** Job title printed on the slip, e.g. "Aquatics Director". */
+  title?: string;
 }
 
 export interface Swimmer {
@@ -98,6 +117,8 @@ export interface Family {
   phone: string;
   swimmerIds: string[];
   preferredInstructorGender?: Gender;
+  /** The family's profile picture (a small data: URL or https URL). */
+  photoUrl?: string;
 }
 
 export interface Slot {
@@ -108,6 +129,8 @@ export interface Slot {
   bookingType: BookingType;
   recurrence?: Recurrence;
   status: SlotStatus;
+  /** Private (1 swimmer) or semi-private (up to 2 swimmers). Private when unset. */
+  lessonType?: LessonType;
   /** Optional note the instructor shows families, e.g. "Good for beginners". */
   note?: string;
   createdAt: ISODateTime;
@@ -124,6 +147,14 @@ export interface Request {
   path: SchedulingPath;
   bookingType: BookingType;
   lengthMinutes: LessonLength;
+  /** Private when unset. */
+  lessonType?: LessonType;
+  /** For "any eligible instructor" requests: the days and times that work for the family. */
+  preferredTimes?: string;
+  /** Set when an instructor picked up an "any instructor" request (a manager still approves it). */
+  pickedUpAt?: ISODateTime;
+  /** Set when the request came from a manager's offer the family accepted. */
+  offerId?: string;
   status: RequestStatus;
   /** Required when status is "denied". */
   denialReason?: string;
@@ -137,15 +168,11 @@ export interface Request {
   updatedAt: ISODateTime;
 }
 
-/** Lesson prices in dollars. null = not confirmed by the club yet. */
-export const LESSON_PRICES: Record<LessonLength, number | null> = { 30: null, 60: null };
-
 /**
- * Sample prices in cents, used only while LESSON_PRICES is null and payments
- * run in Stripe test mode. The Stripe Edge Function charges the same amounts
- * (LESSON_PRICE_30_CENTS / LESSON_PRICE_60_CENTS), so keep them in step.
+ * Lesson prices, from the club's paper slips. One price list is shared with
+ * the Stripe Edge Function, so the app and the server always agree.
  */
-export const SAMPLE_PRICES_CENTS: Record<LessonLength, number> = { 30: 3500, 60: 6500 };
+export { HALF_HOUR_PRICE_CENTS, lessonPriceCents, priceList } from '../../supabase/functions/_shared/prices';
 
 /** Did the swimmer come to the lesson? */
 export type Attendance = 'attended' | 'no-show';
@@ -185,6 +212,53 @@ export interface LessonRecord {
   disputeReason?: string;
   /** The voucher (pay period turn-in) this lesson was turned in on. */
   voucherId?: string;
+  /** Private or semi-private, from the booking. */
+  lessonType?: LessonType;
+  /** Price per person for this lesson, in cents (from the instructor's tier). */
+  priceCents?: number;
+  /** The instructor's own signature on the slip. Both signatures complete it. */
+  instructorSignedName?: string;
+  instructorSignaturePath?: string;
+  instructorSignedAt?: ISODateTime;
+}
+
+/**
+ * A manager's offer of lesson times to families, sent before they ask:
+ * - recurring-match: a waitlist swimmer matched to a regular weekly time.
+ * - back-to-back: adjacent times offered to several assigned families at once,
+ *   so the instructor can stack lessons. Held-back times go out only if the
+ *   manager releases them.
+ * Accepting books the time as approved (the manager already approved it by
+ * sending it), and the family pays to confirm.
+ */
+export type OfferKind = 'recurring-match' | 'back-to-back';
+
+export interface OfferReply {
+  swimmerId: string;
+  familyId: string;
+  answer: 'accepted' | 'declined';
+  /** The time they took, when accepted. */
+  slotId?: string;
+  requestId?: string;
+  at: ISODateTime;
+}
+
+export interface Offer {
+  id: string;
+  kind: OfferKind;
+  instructorId: string;
+  /** Times offered now. */
+  slotIds: string[];
+  /** Extra times held back until the manager releases them. */
+  fallbackSlotIds: string[];
+  fallbackReleasedAt?: ISODateTime;
+  /** Who the offer goes to. */
+  swimmerIds: string[];
+  replies: OfferReply[];
+  /** closed = everyone answered, or the manager withdrew it. */
+  status: 'open' | 'closed';
+  note?: string;
+  createdAt: ISODateTime;
 }
 
 /**

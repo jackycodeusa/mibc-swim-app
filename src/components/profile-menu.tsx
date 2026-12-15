@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
@@ -7,6 +8,7 @@ import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { FloatingShadow, Radius, Spacing, Tint, TintText } from '@/constants/theme';
 import { signOut, useSession } from '@/features/auth/session';
+import { pickAndSaveProfilePhoto, removeProfilePhoto, useProfilePhotos } from '@/features/profile/photo';
 import { useTheme } from '@/hooks/use-theme';
 
 const BLUE = Tint;
@@ -23,15 +25,45 @@ function PersonIcon() {
   );
 }
 
+/** A round profile picture, or the person icon when there isn't one. */
+export function Avatar({ photo, size = 32, label }: { photo?: string; size?: number; label?: string }) {
+  if (!photo) return size === 32 ? <PersonIcon /> : <View style={[styles.icon, { width: size, height: size, borderRadius: size / 2 }]}><PersonIcon /></View>;
+  return (
+    <Image
+      source={photo}
+      contentFit="cover"
+      accessibilityLabel={label ?? 'Profile picture'}
+      style={[styles.photo, { width: size, height: size, borderRadius: size / 2 }]}
+    />
+  );
+}
+
 /**
- * Person icon for the top right of every signed-in view. Tapping it opens a
- * menu with who is signed in, the family's student details, and Sign out.
+ * Person icon (or profile picture) for the top right of every signed-in view.
+ * Tapping it opens a menu with who is signed in, profile picture, the family's
+ * student details, and Sign out.
  */
 export function ProfileMenu() {
   const session = useSession();
   const theme = useTheme();
+  const photos = useProfilePhotos();
   const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
   if (!session) return null;
+  const photo = photos[session.accountId];
+
+  async function changePhoto(action: () => Promise<unknown>) {
+    setError(undefined);
+    setBusy(true);
+    try {
+      await action();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   function go(action: () => void) {
     setOpen(false);
@@ -46,7 +78,7 @@ export function ProfileMenu() {
         onPress={() => setOpen(true)}
         hitSlop={8}
         style={styles.iconButton}>
-        <PersonIcon />
+        <Avatar photo={photo} label="Your profile picture" />
       </PressScale>
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
@@ -54,12 +86,25 @@ export function ProfileMenu() {
           <Animated.View
             entering={FadeInUp.duration(180)}
             style={[styles.menu, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
-            <View style={styles.menuHeader}>
-              <ThemedText type="smallBold">{session.displayName}</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                {ROLE_LABEL[session.role]}
-              </ThemedText>
+            <View style={[styles.menuHeader, styles.headerRow]}>
+              <Avatar photo={photo} size={48} label="Your profile picture" />
+              <View style={{ flex: 1 }}>
+                <ThemedText type="smallBold">{session.displayName}</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {ROLE_LABEL[session.role]}
+                </ThemedText>
+              </View>
             </View>
+            <MenuItem
+              label={busy ? 'Saving picture…' : photo ? 'Change profile picture' : 'Add a profile picture'}
+              onPress={() => !busy && changePhoto(pickAndSaveProfilePhoto)}
+            />
+            {photo && !busy && <MenuItem label="Remove profile picture" onPress={() => changePhoto(removeProfilePhoto)} />}
+            {error && (
+              <ThemedText type="small" style={styles.error}>
+                {error}
+              </ThemedText>
+            )}
             {session.role === 'family' && (
               <MenuItem label="Edit student's details" onPress={() => go(() => router.push('/family/student'))} />
             )}
@@ -114,5 +159,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   menuHeader: { padding: Spacing.three, gap: Spacing.half },
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  photo: { borderWidth: 1.5, borderColor: '#ffffff' },
+  error: { color: '#B4483C', paddingHorizontal: Spacing.three, paddingBottom: Spacing.two },
   menuItem: { paddingVertical: Spacing.two + Spacing.one, paddingHorizontal: Spacing.three, borderTopWidth: 1 },
 });

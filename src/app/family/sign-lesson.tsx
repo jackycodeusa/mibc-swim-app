@@ -1,15 +1,19 @@
 import { router, useLocalSearchParams } from 'expo-router';
 
-import { Button, Card, PageHeader, Screen, Section } from '@/components/basics';
+import { Button, PageHeader, Screen, Section } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
 import { getFamily, getInstructors, getLessonRecords, getSwimmers } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { useSession } from '@/features/auth/session';
 import { formatLongDate } from '@/features/calendar/dates';
-import { RecordSummary } from '@/features/lesson-records/record-summary';
+import { LessonSlip, slipMembers, slipNotes, slipSignatures } from '@/features/lesson-records/lesson-slip';
 import { SignForm } from '@/features/lesson-records/sign-form';
 
-/** The parent reads the instructor's lesson record and signs to confirm it. */
+/**
+ * The e-signature page for the parent: the same slip as on paper, filled in
+ * by the instructor and already signed on their side. The parent signs the
+ * Member Signature line.
+ */
 export default function SignLesson() {
   const { recordId } = useLocalSearchParams<{ recordId: string }>();
   const familyId = useSession()?.accountId ?? '';
@@ -28,26 +32,53 @@ export default function SignLesson() {
   }
   const swimmer = swimmers?.find((s) => s.id === record.swimmerId);
   const instructor = instructors?.find((i) => i.id === record.instructorId);
+  // Siblings in the same semi-private lesson share one slip.
+  const together = (records ?? []).filter(
+    (x) => x.slotId && x.slotId === record.slotId && x.lessonAt === record.lessonAt && x.id !== record.id,
+  );
+  const signatures = slipSignatures(record);
 
   return (
     <Screen>
       <PageHeader
-        title={record.signedAt ? 'Lesson record' : 'Confirm the lesson'}
-        subtitle={record.signedAt ? 'Signed and saved. Thank you!' : `${instructor?.name ?? 'Your instructor'} filled this in after the lesson.`}
+        title={record.signedAt ? 'Lesson slip' : 'Sign the lesson slip'}
+        subtitle={
+          record.signedAt
+            ? 'Signed and saved. Thank you!'
+            : `${instructor?.name ?? 'Your instructor'} filled this in after the lesson on ${formatLongDate(record.lessonAt)}.`
+        }
       />
-      <Card>
-        <RecordSummary record={record} swimmerName={swimmer?.name} instructorName={instructor?.name} />
-      </Card>
+      <LessonSlip
+        tier={instructor?.tier}
+        date={record.lessonAt}
+        members={slipMembers([record, ...together], [family], swimmers ?? [])}
+        lessonType={record.lessonType}
+        lengthMinutes={record.lengthMinutes}
+        instructorName={instructor?.name}
+        notes={slipNotes(record)}
+        instructorSignature={signatures.instructor}
+        memberSignature={signatures.member}
+        instructorSignHere={
+          <ThemedText type="small" style={{ color: '#4A5A66', fontStyle: 'italic' }}>
+            The instructor hasn’t signed yet.
+          </ThemedText>
+        }
+        memberSignHere={
+          <ThemedText type="small" style={{ color: '#4A5A66', fontStyle: 'italic' }}>
+            Sign below.
+          </ThemedText>
+        }
+      />
       {record.signedAt ? (
         <Button title="Back" onPress={() => router.back()} />
       ) : (
-        <Section title="Sign">
+        <Section title="Member signature">
           <SignForm
             recordId={record.id}
             defaultName={family?.guardianName ?? ''}
             statement={`I confirm ${swimmer?.name ?? 'my swimmer'} had a ${record.lengthMinutes}-minute swim lesson with ${
               instructor?.name ?? 'their instructor'
-            } on ${formatLongDate(record.lessonAt)}.`}
+            } on ${formatLongDate(record.lessonAt)}, and I understand the 48-hour cancellation policy.`}
           />
         </Section>
       )}

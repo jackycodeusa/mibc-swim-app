@@ -46,6 +46,8 @@ const instructorCols = sampleInstructors.map((i) => ({
   preferred_age_max: i.preferredAges.max,
   levels_taught: i.levelsTaught,
   active: i.active,
+  tier: i.tier ?? 'junior',
+  title: i.title,
 }));
 const instructorUpsert =
   '\n  on conflict (id) do update set ' +
@@ -71,6 +73,7 @@ begin
   if auth.uid() is not null and public.my_role() is distinct from 'manager' then
     raise exception 'Only a manager can reset the sample data.' using errcode = '42501';
   end if;
+  delete from public.offers where true;
   delete from public.requests where true;
   delete from public.slots where true;
   delete from public.swimmers where true;
@@ -116,6 +119,7 @@ ${insert(
     length_minutes: s.lengthMinutes,
     booking_type: s.bookingType,
     recurrence: s.recurrence ?? null,
+    lesson_type: s.lessonType ?? 'private',
     status: s.status,
     note: s.note,
     created_at: s.createdAt,
@@ -132,17 +136,24 @@ ${insert(
     path: r.path,
     booking_type: r.bookingType,
     length_minutes: r.lengthMinutes,
+    lesson_type: r.lessonType ?? 'private',
+    preferred_times: r.preferredTimes,
     status: r.status,
     denial_reason: r.denialReason,
-    paid_at: r.status === 'confirmed' ? r.updatedAt : null,
+    paid_at: r.status === 'confirmed' ? (r.paidAt ?? r.updatedAt) : null,
+    payment_ref: r.status === 'confirmed' ? (r.paymentRef ?? 'sample') : null,
     created_at: r.createdAt,
     updated_at: r.updatedAt,
   })),
-)}end $$;
+)}
+  -- Profile pictures belong to the account, so a reset keeps them.
+  update public.instructors i set photo_url = p.photo_url from public.account_photos p where p.account_id = i.id;
+  update public.families f set photo_url = p.photo_url from public.account_photos p where p.account_id = f.id;
+end $$;
 revoke execute on function public.reset_sample_data() from public, anon;
 grant execute on function public.reset_sample_data() to authenticated;
 
--- Test sign-ins (member ID + password ${TEST_PASSWORD}). Fictional people only.
+-- Test sign-ins (member ID + password ${TEST_PASSWORD}).
 do $$
 declare uid uuid;
 begin

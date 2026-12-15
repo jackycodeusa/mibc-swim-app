@@ -15,6 +15,7 @@ begin
   if auth.uid() is not null and public.my_role() is distinct from 'manager' then
     raise exception 'Only a manager can reset the sample data.' using errcode = '42501';
   end if;
+  delete from public.offers where true;
   delete from public.requests where true;
   delete from public.slots where true;
   delete from public.swimmers where true;
@@ -22,55 +23,70 @@ begin
   delete from public.instructors
     where id not in (select instructor_id from public.profiles where instructor_id is not null);
 
-  insert into public.instructors (id, name, photo_url, gender, age, years_experience, bio, preferred_age_min, preferred_age_max, levels_taught, active) values
-    ('ins-1', 'Coach Rowan Tide', null, 'female', 24, 5, 'Loves teaching first-time swimmers to float and kick with confidence.', 4, 9, array['beginner', 'intermediate']::text[], true),
-    ('ins-2', 'Coach Milo Reef', null, 'male', 31, 9, 'Former club racer. Focuses on stroke technique and swim-team readiness.', 8, 17, array['intermediate', 'advanced', 'swim-team']::text[], true),
-    ('ins-3', 'Coach Sky Harbor', null, 'nonbinary', 19, 2, 'Patient with nervous swimmers. Currently not taking new students.', 5, 12, array['beginner']::text[], false),
-    ('ins-4', 'Coach Nina Current', null, 'female', 27, 6, 'Teaches toddlers and young kids through songs and water games.', 3, 7, array['beginner']::text[], true),
-    ('ins-5', 'Coach Theo Lane', null, 'male', 22, 3, 'High school swimmer who helps kids move from beginner strokes to laps.', 6, 14, array['beginner', 'intermediate']::text[], true)
-  on conflict (id) do update set name = excluded.name, photo_url = excluded.photo_url, gender = excluded.gender, age = excluded.age, years_experience = excluded.years_experience, bio = excluded.bio, preferred_age_min = excluded.preferred_age_min, preferred_age_max = excluded.preferred_age_max, levels_taught = excluded.levels_taught, active = excluded.active;
+  insert into public.instructors (id, name, photo_url, gender, age, years_experience, bio, preferred_age_min, preferred_age_max, levels_taught, active, tier, title) values
+    ('ins-1', 'Coach Rowan Tide', null, 'female', 24, 5, 'Loves teaching first-time swimmers to float and kick with confidence.', 4, 9, array['beginner', 'intermediate']::text[], true, 'junior', null),
+    ('ins-2', 'Coach Milo Reef', null, 'male', 31, 9, 'Former club racer. Focuses on stroke technique and swim-team readiness.', 8, 17, array['intermediate', 'advanced', 'swim-team']::text[], true, 'junior', null),
+    ('ins-3', 'Coach Sky Harbor', null, 'nonbinary', 19, 2, 'Patient with nervous swimmers. Currently not taking new students.', 5, 12, array['beginner']::text[], false, 'junior', null),
+    ('ins-4', 'Coach Nina Current', null, 'female', 27, 6, 'Teaches toddlers and young kids through songs and water games.', 3, 7, array['beginner']::text[], true, 'junior', null),
+    ('ins-5', 'Coach Theo Lane', null, 'male', 22, 3, 'High school swimmer who helps kids move from beginner strokes to laps.', 6, 14, array['beginner', 'intermediate']::text[], true, 'junior', null),
+    ('ins-6', 'Stephanie Segovia', null, 'female', null, 15, 'Aquatics Director. Teaches private lessons for every level, including swim-team skills.', 3, 17, array['beginner', 'intermediate', 'advanced', 'swim-team']::text[], true, 'director', 'Aquatics Director'),
+    ('ins-7', 'Annie Moore', null, 'female', null, 10, 'Aquatics Coordinator. Teaches private and semi-private lessons.', 3, 14, array['beginner', 'intermediate', 'advanced']::text[], true, 'coordinator', 'Aquatics Coordinator')
+  on conflict (id) do update set name = excluded.name, photo_url = excluded.photo_url, gender = excluded.gender, age = excluded.age, years_experience = excluded.years_experience, bio = excluded.bio, preferred_age_min = excluded.preferred_age_min, preferred_age_max = excluded.preferred_age_max, levels_taught = excluded.levels_taught, active = excluded.active, tier = excluded.tier, title = excluded.title;
 
   insert into public.families (id, member_id, guardian_name, email, phone, preferred_instructor_gender) values
     ('fam-1', 'TEST-1001', 'Pat Example', 'pat@example.com', '555-0101', null),
-    ('fam-2', 'TEST-1002', 'Jordan Sample', 'jordan@example.com', '555-0102', 'male');
+    ('fam-2', 'TEST-1002', 'Jordan Sample', 'jordan@example.com', '555-0102', 'male'),
+    ('fam-3', 'TEST-1003', 'Casey Demo', 'casey@example.com', '555-0103', null);
 
   insert into public.swimmers (id, family_id, name, pronouns, photo_url, age, parent_estimated_level, assessed_level, experience, goals, assigned_instructor_id, on_waitlist) values
     ('sw-1', 'fam-1', 'Ellie Example', 'she/her', null, 6, 'beginner', null, 'Two summers of group lessons.', 'Swim one width without a noodle.', 'ins-1', false),
-    ('sw-2', 'fam-2', 'Max Sample', 'he/him', null, 11, 'intermediate', 'advanced', 'Swims freestyle and backstroke.', 'Get ready for swim team tryouts.', null, true);
+    ('sw-2', 'fam-2', 'Max Sample', 'he/him', null, 11, 'intermediate', 'advanced', 'Swims freestyle and backstroke.', 'Get ready for swim team tryouts.', null, true),
+    ('sw-3', 'fam-1', 'Sam Example', 'he/him', null, 8, 'beginner', null, 'One summer of group lessons.', 'Swim to the wall and back.', 'ins-1', false),
+    ('sw-4', 'fam-3', 'Lily Demo', 'she/her', null, 7, 'beginner', null, 'Comfortable putting her face in.', 'Float on her back on her own.', 'ins-1', false);
 
-  insert into public.slots (id, instructor_id, start_at, length_minutes, booking_type, recurrence, status, note, created_at) values
-    ('slot-1', 'ins-1', '2027-01-12T16:00:00', 30, 'one-time', null, 'open', 'Back-to-back with 16:30', '2026-12-08T12:00:00'),
-    ('slot-2', 'ins-1', '2027-01-12T16:30:00', 30, 'one-time', null, 'open', null, '2026-12-08T12:00:00'),
-    ('slot-3', 'ins-2', '2027-01-14T17:00:00', 60, 'recurring', '{"weekday":"thu","startTime":"17:00","startDate":"2027-01-14","endDate":"2027-03-11"}'::jsonb, 'pending', null, '2026-12-08T12:00:00'),
-    ('slot-4', 'ins-1', '2027-01-11T15:30:00', 30, 'one-time', null, 'confirmed', 'Ellie Example, assigned swimmer', '2026-12-08T12:00:00'),
-    ('slot-5', 'ins-1', '2027-01-13T16:00:00', 30, 'recurring', '{"weekday":"wed","startTime":"16:00","startDate":"2027-01-13","endDate":"2027-03-10"}'::jsonb, 'open', 'Weekly Wednesday spot', '2026-12-08T12:00:00'),
-    ('slot-6', 'ins-1', '2027-01-15T17:00:00', 60, 'one-time', null, 'open', 'Good for beginners', '2026-12-08T12:00:00'),
-    ('slot-7', 'ins-1', '2027-01-16T09:00:00', 60, 'one-time', null, 'open', 'Saturday morning drop-in', '2026-12-08T12:00:00'),
-    ('slot-8', 'ins-1', '2027-01-19T16:00:00', 30, 'one-time', null, 'cancelled', 'Pool closed for a meet', '2026-12-08T12:00:00'),
-    ('slot-9', 'ins-2', '2027-01-16T11:00:00', 60, 'one-time', null, 'open', 'Stroke technique', '2026-12-08T12:00:00'),
-    ('slot-10', 'ins-4', '2027-01-11T10:00:00', 30, 'one-time', null, 'open', 'Little splashers', '2026-12-10T12:00:00'),
-    ('slot-11', 'ins-5', '2027-01-12T17:00:00', 30, 'one-time', null, 'open', null, '2026-12-10T12:00:00'),
-    ('slot-12', 'ins-4', '2027-01-13T10:30:00', 30, 'one-time', null, 'open', 'Parent in the water for under 4s', '2026-12-10T12:00:00'),
-    ('slot-13', 'ins-5', '2027-01-14T16:00:00', 60, 'one-time', null, 'open', 'Freestyle and breathing', '2026-12-10T12:00:00'),
-    ('slot-14', 'ins-2', '2027-01-18T17:00:00', 60, 'one-time', null, 'open', 'Swim-team prep', '2026-12-10T12:00:00'),
-    ('slot-15', 'ins-4', '2027-01-19T10:00:00', 30, 'one-time', null, 'open', null, '2026-12-10T12:00:00'),
-    ('slot-16', 'ins-1', '2027-01-20T16:30:00', 30, 'one-time', null, 'open', null, '2026-12-10T12:00:00'),
-    ('slot-17', 'ins-5', '2027-01-21T16:00:00', 30, 'one-time', null, 'open', null, '2026-12-10T12:00:00'),
-    ('slot-18', 'ins-5', '2027-01-23T09:30:00', 60, 'one-time', null, 'open', 'Saturday laps', '2026-12-10T12:00:00'),
-    ('slot-19', 'ins-1', '2027-01-26T16:00:00', 30, 'one-time', null, 'open', 'Good for beginners', '2026-12-10T12:00:00'),
-    ('slot-20', 'ins-2', '2027-01-27T17:30:00', 60, 'one-time', null, 'open', null, '2026-12-10T12:00:00'),
-    ('slot-21', 'ins-4', '2027-01-28T10:00:00', 30, 'one-time', null, 'open', 'Little splashers', '2026-12-10T12:00:00'),
-    ('slot-22', 'ins-5', '2027-01-30T10:00:00', 30, 'one-time', null, 'open', null, '2026-12-10T12:00:00'),
-    ('slot-23', 'ins-1', '2027-02-02T16:00:00', 30, 'one-time', null, 'open', null, '2026-12-10T12:00:00');
+  insert into public.slots (id, instructor_id, start_at, length_minutes, booking_type, recurrence, lesson_type, status, note, created_at) values
+    ('slot-1', 'ins-1', '2027-01-12T16:00:00', 30, 'one-time', null, 'private', 'open', 'Back-to-back with 16:30', '2026-12-08T12:00:00'),
+    ('slot-2', 'ins-1', '2027-01-12T16:30:00', 30, 'one-time', null, 'private', 'open', null, '2026-12-08T12:00:00'),
+    ('slot-3', 'ins-2', '2027-01-14T17:00:00', 60, 'recurring', '{"weekday":"thu","startTime":"17:00","startDate":"2027-01-14","endDate":"2027-03-11"}'::jsonb, 'private', 'pending', null, '2026-12-08T12:00:00'),
+    ('slot-4', 'ins-1', '2027-01-11T15:30:00', 30, 'one-time', null, 'private', 'confirmed', 'Ellie Example, assigned swimmer', '2026-12-08T12:00:00'),
+    ('slot-5', 'ins-1', '2027-01-13T16:00:00', 30, 'recurring', '{"weekday":"wed","startTime":"16:00","startDate":"2027-01-13","endDate":"2027-03-10"}'::jsonb, 'private', 'open', 'Weekly Wednesday spot', '2026-12-08T12:00:00'),
+    ('slot-6', 'ins-1', '2027-01-15T17:00:00', 60, 'one-time', null, 'private', 'open', 'Good for beginners', '2026-12-08T12:00:00'),
+    ('slot-7', 'ins-1', '2027-01-16T09:00:00', 60, 'one-time', null, 'private', 'open', 'Saturday morning drop-in', '2026-12-08T12:00:00'),
+    ('slot-8', 'ins-1', '2027-01-19T16:00:00', 30, 'one-time', null, 'private', 'cancelled', 'Pool closed for a meet', '2026-12-08T12:00:00'),
+    ('slot-9', 'ins-2', '2027-01-16T11:00:00', 60, 'one-time', null, 'private', 'open', 'Stroke technique', '2026-12-08T12:00:00'),
+    ('slot-10', 'ins-4', '2027-01-11T10:00:00', 30, 'one-time', null, 'private', 'open', 'Little splashers', '2026-12-10T12:00:00'),
+    ('slot-11', 'ins-5', '2027-01-12T17:00:00', 30, 'one-time', null, 'private', 'open', null, '2026-12-10T12:00:00'),
+    ('slot-12', 'ins-4', '2027-01-13T10:30:00', 30, 'one-time', null, 'private', 'open', 'Parent in the water for under 4s', '2026-12-10T12:00:00'),
+    ('slot-13', 'ins-5', '2027-01-14T16:00:00', 60, 'one-time', null, 'private', 'open', 'Freestyle and breathing', '2026-12-10T12:00:00'),
+    ('slot-14', 'ins-2', '2027-01-18T17:00:00', 60, 'one-time', null, 'private', 'open', 'Swim-team prep', '2026-12-10T12:00:00'),
+    ('slot-15', 'ins-4', '2027-01-19T10:00:00', 30, 'one-time', null, 'private', 'open', null, '2026-12-10T12:00:00'),
+    ('slot-16', 'ins-1', '2027-01-20T16:30:00', 30, 'one-time', null, 'private', 'open', null, '2026-12-10T12:00:00'),
+    ('slot-17', 'ins-5', '2027-01-21T16:00:00', 30, 'one-time', null, 'private', 'open', null, '2026-12-10T12:00:00'),
+    ('slot-18', 'ins-5', '2027-01-23T09:30:00', 60, 'one-time', null, 'private', 'open', 'Saturday laps', '2026-12-10T12:00:00'),
+    ('slot-19', 'ins-1', '2027-01-26T16:00:00', 30, 'one-time', null, 'private', 'open', 'Good for beginners', '2026-12-10T12:00:00'),
+    ('slot-20', 'ins-2', '2027-01-27T17:30:00', 60, 'one-time', null, 'private', 'open', null, '2026-12-10T12:00:00'),
+    ('slot-21', 'ins-4', '2027-01-28T10:00:00', 30, 'one-time', null, 'private', 'open', 'Little splashers', '2026-12-10T12:00:00'),
+    ('slot-22', 'ins-5', '2027-01-30T10:00:00', 30, 'one-time', null, 'private', 'open', null, '2026-12-10T12:00:00'),
+    ('slot-23', 'ins-1', '2027-02-02T16:00:00', 30, 'one-time', null, 'private', 'open', null, '2026-12-10T12:00:00'),
+    ('slot-24', 'ins-1', '2027-01-12T17:00:00', 30, 'one-time', null, 'private', 'open', 'Back-to-back with 16:00 and 16:30', '2026-12-21T12:00:00'),
+    ('slot-25', 'ins-2', '2027-01-12T17:30:00', 60, 'recurring', '{"weekday":"tue","startTime":"17:30","startDate":"2027-01-12","endDate":"2027-03-09"}'::jsonb, 'private', 'open', 'Weekly stroke and swim-team prep', '2026-12-21T12:00:00'),
+    ('slot-26', 'ins-6', '2027-01-13T15:00:00', 30, 'one-time', null, 'semi-private', 'open', 'Semi-private: two swimmers, priced per person', '2026-12-21T12:00:00'),
+    ('slot-27', 'ins-7', '2027-01-14T15:30:00', 30, 'recurring', '{"weekday":"thu","startTime":"15:30","startDate":"2027-01-14","endDate":"2027-03-11","exceptions":{"2027-02-11":"2027-02-12T15:30:00"}}'::jsonb, 'private', 'open', 'Weekly. Feb 11 moves to Fri Feb 12', '2026-12-21T12:00:00'),
+    ('slot-28', 'ins-1', '2027-01-15T16:00:00', 30, 'one-time', null, 'semi-private', 'open', 'Semi-private for siblings or friends', '2026-12-21T12:00:00');
 
-  insert into public.requests (id, family_id, swimmer_id, slot_id, instructor_id, path, booking_type, length_minutes, status, denial_reason, paid_at, created_at, updated_at) values
-    ('req-1', 'fam-2', 'sw-2', 'slot-3', 'ins-2', 'waitlist-recurring', 'recurring', 60, 'pending', null, null, '2026-12-08T13:00:00', '2026-12-08T13:00:00'),
-    ('req-2', 'fam-1', 'sw-1', 'slot-4', 'ins-1', 'assigned-back-to-back', 'one-time', 30, 'confirmed', null, '2026-12-08T14:00:00', '2026-12-08T13:30:00', '2026-12-08T14:00:00');
+  insert into public.requests (id, family_id, swimmer_id, slot_id, instructor_id, path, booking_type, length_minutes, lesson_type, preferred_times, status, denial_reason, paid_at, payment_ref, created_at, updated_at) values
+    ('req-1', 'fam-2', 'sw-2', 'slot-3', 'ins-2', 'waitlist-recurring', 'recurring', 60, 'private', null, 'pending', null, null, null, '2026-12-08T13:00:00', '2026-12-08T13:00:00'),
+    ('req-2', 'fam-1', 'sw-1', 'slot-4', 'ins-1', 'assigned-back-to-back', 'one-time', 30, 'private', null, 'confirmed', null, '2026-12-08T14:00:00', 'sample', '2026-12-08T13:30:00', '2026-12-08T14:00:00'),
+    ('req-3', 'fam-2', 'sw-2', null, null, 'waitlist-drop-in', 'one-time', 60, 'private', 'Weekday afternoons after 4 PM', 'pending', null, null, null, '2026-12-21T09:00:00', '2026-12-21T09:00:00');
+
+  -- Profile pictures belong to the account, so a reset keeps them.
+  update public.instructors i set photo_url = p.photo_url from public.account_photos p where p.account_id = i.id;
+  update public.families f set photo_url = p.photo_url from public.account_photos p where p.account_id = f.id;
 end $$;
 revoke execute on function public.reset_sample_data() from public, anon;
 grant execute on function public.reset_sample_data() to authenticated;
 
--- Test sign-ins (member ID + password swim-test-2027). Fictional people only.
+-- Test sign-ins (member ID + password swim-test-2027).
 do $$
 declare uid uuid;
 begin
@@ -101,6 +117,24 @@ begin
   uid := public.make_login(public.member_email('05'), 'swim-test-2027');
   insert into public.profiles (user_id, member_id, role, family_id, instructor_id, display_name)
   values (uid, '05', 'instructor', null, 'ins-2', 'Coach Milo Reef')
+  on conflict (user_id) do update set member_id = excluded.member_id, role = excluded.role,
+    family_id = excluded.family_id, instructor_id = excluded.instructor_id,
+    display_name = excluded.display_name;
+  uid := public.make_login(public.member_email('06'), 'swim-test-2027');
+  insert into public.profiles (user_id, member_id, role, family_id, instructor_id, display_name)
+  values (uid, '06', 'family', 'fam-3', null, 'Casey Demo')
+  on conflict (user_id) do update set member_id = excluded.member_id, role = excluded.role,
+    family_id = excluded.family_id, instructor_id = excluded.instructor_id,
+    display_name = excluded.display_name;
+  uid := public.make_login(public.member_email('07'), 'swim-test-2027');
+  insert into public.profiles (user_id, member_id, role, family_id, instructor_id, display_name)
+  values (uid, '07', 'instructor', null, 'ins-6', 'Stephanie Segovia')
+  on conflict (user_id) do update set member_id = excluded.member_id, role = excluded.role,
+    family_id = excluded.family_id, instructor_id = excluded.instructor_id,
+    display_name = excluded.display_name;
+  uid := public.make_login(public.member_email('08'), 'swim-test-2027');
+  insert into public.profiles (user_id, member_id, role, family_id, instructor_id, display_name)
+  values (uid, '08', 'instructor', null, 'ins-7', 'Annie Moore')
   on conflict (user_id) do update set member_id = excluded.member_id, role = excluded.role,
     family_id = excluded.family_id, instructor_id = excluded.instructor_id,
     display_name = excluded.display_name;

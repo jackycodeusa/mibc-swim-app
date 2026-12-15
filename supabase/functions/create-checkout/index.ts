@@ -6,18 +6,16 @@
  * The lesson is NOT booked here. Stripe calls stripe-webhook when the payment
  * succeeds, and that books it. The price comes from the server, never the app.
  *
- * Secrets: STRIPE_SECRET_KEY (sk_test_... while testing), optional
- * LESSON_PRICE_30_CENTS / LESSON_PRICE_60_CENTS, optional APP_WEB_URL.
+ * Secrets: STRIPE_SECRET_KEY (sk_test_... while testing), optional APP_WEB_URL.
+ * Prices come from _shared/prices.ts (the club's slip prices, by instructor
+ * tier and private / semi-private).
  */
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import Stripe from 'npm:stripe@23';
 
 import { cors, env, json } from '../_shared/http.ts';
+import { lessonPriceCents } from '../_shared/prices.ts';
 import { addMinutes, dateText, timeText } from '../_shared/records.ts';
-
-// Sample prices until the club approves real ones. Keep in step with
-// SAMPLE_PRICES_CENTS in src/types/booking.ts.
-const DEFAULT_PRICES: Record<number, number> = { 30: 3500, 60: 6500 };
 
 /** Only send families back to the app itself, never to another site. */
 function safeReturnUrl(url: unknown): string | null {
@@ -74,12 +72,13 @@ Deno.serve(async (req) => {
     ]);
     const { data: instructor } = await admin
       .from('instructors')
-      .select('name')
+      .select('name, tier')
       .eq('id', q.instructor_id ?? slot?.instructor_id ?? '')
       .maybeSingle();
 
     const minutes = Number(q.length_minutes);
-    const amount = Number(Deno.env.get(`LESSON_PRICE_${minutes}_CENTS`) ?? DEFAULT_PRICES[minutes]);
+    const semi = q.lesson_type === 'semi-private';
+    const amount = lessonPriceCents(instructor?.tier, q.lesson_type, minutes);
     if (!Number.isInteger(amount) || amount < 50) return json({ error: 'The lesson price is not set up yet.' }, 500);
 
     const start = slot ? String(slot.start_at).slice(0, 19).replace(' ', 'T') : undefined;
@@ -103,7 +102,10 @@ Deno.serve(async (req) => {
           price_data: {
             currency: 'usd',
             unit_amount: amount,
-            product_data: { name: `${minutes}-minute swim lesson`, description: description || undefined },
+            product_data: {
+              name: `${minutes}-minute ${semi ? 'semi-private' : 'private'} swim lesson${semi ? ' (per person)' : ''}`,
+              description: description || undefined,
+            },
           },
         },
       ],

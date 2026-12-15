@@ -57,7 +57,7 @@ Next up for the instructor view: the profile, assigned requests with their statu
 | What | Where | Status |
 | --- | --- | --- |
 | Supabase test backend: data saved in a shared database, live updates between phones. Falls back to in-memory sample data when `.env` is empty. | `supabase/`, `src/data/backends/`, `src/data/api.ts`, [backend.md](backend.md) | In review |
-| Test logins with roles (01 to 05, password `swim-test-2027`) and role checks on every write | `src/data/test-accounts.ts`, `supabase/schema.sql` | In review |
+| Test logins with roles (01 to 08, password `swim-test-2027`) and role checks on every write | `src/data/test-accounts.ts`, `supabase/schema.sql` | In review |
 | Duplicate-tap prevention, overlap checks, required denial reason, checkout only after approval | `supabase/schema.sql`, `src/data/backends/memory.ts` | In review |
 | Manager queue: deny asks for a reason, *Add an instructor* screen, *Reset sample data* button | `src/app/manager/` | In review |
 
@@ -87,3 +87,20 @@ Full guide and one-time setup: [payments-and-google.md](payments-and-google.md).
 - **Calendar actions:** `actions` on `<EventCalendar>` now also gets a `close()` function. Call it before opening another screen so the details panel doesn't stay on top.
 - **Family teammate:** an approved request shows **Pay and book**; unsigned lesson records show under **Lessons to sign**.
 - **Instructor teammate:** booked lessons have **Fill out lesson record** and **Add to Google Calendar**; the new **Voucher** tab holds signed lessons to turn in.
+
+## Slip prices, e-signature, profile photos and week 3
+
+| What | Where | Status |
+| --- | --- | --- |
+| **Prices from the paper slips**: junior instructors $40 private / $25 semi-private per person per ½ hour; Aquatics Director and Coordinator $50 / $32.50. One price list used by the app and by Stripe checkout. A 60-minute lesson is charged as two half-hours. | `supabase/functions/_shared/prices.ts`, `src/features/payments/price.ts` | In review |
+| **E-signature slip**: at the end of a lesson the instructor fills the record, sees the slip (light blue for junior instructors, white for Stephanie and Annie), signs first, then the parent signs on the phone or later in their own app with the QR code. A voucher can only include lessons signed by both sides. | `src/features/lesson-records/lesson-slip.tsx`, `src/app/instructor/lesson-record.tsx`, `src/app/family/sign-lesson.tsx` | In review |
+| **Profile pictures** for families, instructors and managers from the profile menu (resized to 256 px) | `src/features/profile/photo.ts`, `src/components/profile-menu.tsx`, `account_photos` table | In review |
+| **Semi-private lessons**: two swimmers share one slot, each family pays its own per-person price | `slots.lesson_type`, `src/app/family/index.tsx` | In review |
+| **Week 3 (Dec 21 to 27): recurring lessons and pilot scenarios**: weekly series with an end date and a clash check on every date (Pacific time), list of every lesson date before booking, *Weekly* tab for instructors, change or skip one date, manager-approved recurring matches, waitlist claims for one-time openings, *Ask any eligible instructor* requests that instructors pick up, back-to-back offers with held-back fallback times | `src/features/scheduling/`, `src/features/instructor/weekly-series.tsx`, `src/features/instructor/open-requests.tsx`, `src/features/manager/offers-panel.tsx`, `src/features/family/` | In review |
+
+**What you can use from this:**
+
+- **Everyone:** re-run `supabase/schema.sql` and then `supabase/sample-data.sql` in the Supabase SQL editor; profile pictures survive *Reset sample data*.
+- **New test logins:** 06 family (Casey Demo), 07 Stephanie Segovia (Aquatics Director), 08 Annie Moore (Aquatics Coordinator).
+- **New data functions:** `instructorSignLessonRecord()`, `moveOccurrence()`, `pickUpRequest()`, `getOffers()`, `sendOffer()`, `releaseOfferFallback()`, `answerOffer()`, `withdrawOffer()`, `getProfilePhotos()`, `setMyPhoto()`.
+- **Calendar:** weekly series now show one event per lesson date, with moved and skipped dates applied.

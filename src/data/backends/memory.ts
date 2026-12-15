@@ -6,7 +6,9 @@
  * behave the same on both: no overlapping slots, one live request per slot,
  * a reason for every denial, and checkout only after approval.
  */
-import type { LessonRecord, Request, RequestStatus, Role, Slot, Voucher } from '@/types/booking';
+import { capacity, firstClash, occurrences, shortDay } from '@/features/scheduling/series';
+import { isEligible } from '@/features/scheduling/matching';
+import { lessonPriceCents, type LessonRecord, type Offer, type Request, type RequestStatus, type Role, type Slot, type Voucher } from '@/types/booking';
 
 import type { DataBackend, SignedInAccount } from '../api-types';
 import {
@@ -29,21 +31,15 @@ function freshData() {
     requests: structuredClone(sampleRequests),
     lessonRecords: [] as LessonRecord[],
     vouchers: [] as Voucher[],
+    offers: [] as Offer[],
   };
 }
 
-function minutes(iso: string) {
-  return new Date(iso).getTime() / 60000;
-}
-
-function overlaps(a: { start: string; lengthMinutes: number }, b: { start: string; lengthMinutes: number }) {
-  const a0 = minutes(a.start);
-  const b0 = minutes(b.start);
-  return a0 < b0 + b.lengthMinutes && b0 < a0 + a.lengthMinutes;
-}
 
 export function createMemoryBackend(notify: () => void): DataBackend {
   let db = freshData();
+  /** Profile pictures by account id. Kept when the sample data is reset. */
+  const photos: Record<string, string> = {};
   let me: (SignedInAccount & { memberId: string }) | null = null;
   const logins = TEST_ACCOUNTS.map((a) => ({ ...a, password: TEST_PASSWORD }));
 
@@ -75,13 +71,49 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       r.paidAt = now();
       r.paymentRef = me?.role === 'manager' ? 'manager' : 'sample';
     }
-    const slot = r.slotId ? db.slots.find((s) => s.id === r.slotId) : undefined;
-    if (slot) {
-      if ((status === 'denied' || status === 'cancelled') && slot.status === 'pending') slot.status = 'open';
-      if (status === 'confirmed') slot.status = 'confirmed';
-    }
+    refreshSlot(r.slotId);
     notify();
     return reply(r);
+  }
+
+  const liveOn = (slotId: string) => db.requests.filter((r) => r.slotId === slotId && LIVE.includes(r.status));
+
+  /**
+   * A slot is open while it has room (a semi-private slot holds two swimmers),
+   * pending while a full slot waits for review or payment, and confirmed once
+   * everyone in it has paid. Same rule as public.refresh_slot_status().
+   */
+  function refreshSlot(slotId?: string) {
+    const slot = slotId ? db.slots.find((s) => s.id === slotId) : undefined;
+    if (!slot || slot.status === 'cancelled') return;
+    const live = liveOn(slot.id);
+    if (live.length < capacity(slot)) slot.status = 'open';
+    else slot.status = live.every((r) => r.status === 'confirmed') ? 'confirmed' : 'pending';
+  }
+
+  /** Throws if the swimmer already has a lesson on any date of this slot. */
+  function checkSwimmerFree(swimmerId: string, slot: Slot, ignoreSlotId?: string) {
+    for (const r of db.requests) {
+      if (r.swimmerId !== swimmerId || !LIVE.includes(r.status) || r.slotId === ignoreSlotId) continue;
+      const other = db.slots.find((s) => s.id === r.slotId);
+      const clash = other && other.id !== slot.id ? firstClash(slot, other) : undefined;
+      if (clash) throw new Error(`This swimmer already has a lesson then (${shortDay(clash.start)}).`);
+    }
+  }
+
+  /** Throws if the slot overlaps another live slot of the same instructor on any date. */
+  function checkInstructorFree(slot: Pick<Slot, 'instructorId' | 'start' | 'lengthMinutes' | 'bookingType' | 'recurrence'>, ignoreSlotId?: string) {
+    for (const other of db.slots) {
+      if (other.instructorId !== slot.instructorId || other.status === 'cancelled' || other.id === ignoreSlotId) continue;
+      const clash = firstClash(slot, other);
+      if (clash) throw new Error(`That time overlaps another slot for this instructor on ${shortDay(clash.start)}.`);
+    }
+  }
+
+  function findOffer(id: string) {
+    const o = db.offers.find((x) => x.id === id);
+    if (!o) throw new Error(`Offer ${id} not found`);
+    return o;
   }
 
   return {
@@ -114,6 +146,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         preferredAges: input.preferredAges ?? { min: 3, max: 17 },
         levelsTaught: input.levelsTaught ?? ['beginner'],
         active: true,
+        tier: input.tier ?? 'junior',
       });
       const next = Math.max(...logins.map((l) => Number(l.memberId) || 0)) + 1;
       const memberId = String(next).padStart(2, '0');
@@ -167,11 +200,13 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       if (who.role === 'instructor' && input.instructorId !== who.accountId) {
         throw new Error('Instructors can only open slots for themselves.');
       }
-      const clash = db.slots.some(
-        (s) => s.instructorId === input.instructorId && s.status !== 'cancelled' && overlaps(s, input),
-      );
-      if (clash) throw new Error('That time overlaps another slot for this instructor.');
-      const slot: Slot = { ...input, id: newId('slot'), status: 'open', createdAt: now() };
+      if (input.bookingType === 'recurring') {
+        const r = input.recurrence;
+        if (!r?.endDate) throw new Error('A weekly series needs a start and an end date.');
+        if (r.endDate < input.start.slice(0, 10)) throw new Error('The end date is before the first lesson.');
+      }
+      checkInstructorFree(input);
+      const slot: Slot = { lessonType: 'private', ...input, id: newId('slot'), status: 'open', createdAt: now() };
       db.slots.push(slot);
       notify();
       return reply(slot);
@@ -201,6 +236,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
           .filter((r) => !filter.familyId || r.familyId === filter.familyId)
           .filter((r) => !filter.instructorId || r.instructorId === filter.instructorId)
           .filter((r) => !filter.status || r.status === filter.status)
+          .filter((r) => !filter.openToAny || (r.status === 'pending' && !r.slotId && !r.instructorId))
           .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
       );
     },
@@ -218,18 +254,28 @@ export function createMemoryBackend(notify: () => void): DataBackend {
           (r) => r.slotId === slot.id && r.swimmerId === input.swimmerId && LIVE.includes(r.status),
         );
         if (existing) return reply(existing); // duplicate tap
-        if (slot.status !== 'open') throw new Error('That slot is no longer open.');
-        const busy = db.requests.some((r) => {
-          if (r.swimmerId !== input.swimmerId || !LIVE.includes(r.status)) return false;
-          const other = db.slots.find((s) => s.id === r.slotId);
-          return !!other && overlaps(other, slot);
-        });
-        if (busy) throw new Error('This swimmer already has a lesson at that time.');
-        slot.status = 'pending';
+        if (slot.status !== 'open' || liveOn(slot.id).length >= capacity(slot)) {
+          throw new Error('That slot is no longer open.');
+        }
+        checkSwimmerFree(input.swimmerId, slot);
         instructorId = slot.instructorId;
+      } else {
+        const existing = db.requests.find(
+          (r) =>
+            !r.slotId &&
+            r.swimmerId === input.swimmerId &&
+            r.status === 'pending' &&
+            r.bookingType === input.bookingType &&
+            r.lengthMinutes === input.lengthMinutes &&
+            r.instructorId === input.instructorId,
+        );
+        if (existing) return reply(existing);
       }
+      const slot = db.slots.find((s) => s.id === input.slotId);
       const request: Request = {
         ...input,
+        lessonType: slot?.lessonType ?? input.lessonType ?? 'private',
+        preferredTimes: input.preferredTimes?.trim() || undefined,
         instructorId,
         id: newId('req'),
         status: 'pending',
@@ -237,6 +283,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         updatedAt: now(),
       };
       db.requests.push(request);
+      refreshSlot(request.slotId);
       notify();
       return reply(request);
     },
@@ -320,6 +367,12 @@ export function createMemoryBackend(notify: () => void): DataBackend {
           instructorId: r.instructorId ?? slot?.instructorId,
           lessonAt: input.lessonAt,
           lengthMinutes: r.lengthMinutes,
+          lessonType: r.lessonType ?? 'private',
+          priceCents: lessonPriceCents(
+            db.instructors.find((i) => i.id === (r.instructorId ?? slot?.instructorId))?.tier,
+            r.lessonType,
+            r.lengthMinutes,
+          ),
           ...fields,
         };
         db.lessonRecords.push(x);
@@ -351,6 +404,205 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       return reply(x);
     },
 
+    async instructorSignLessonRecord(recordId, signature) {
+      const who = requireRole('instructor', 'manager');
+      const x = db.lessonRecords.find((y) => y.id === recordId);
+      if (!x) throw new Error(`Lesson record ${recordId} not found`);
+      if (who.role === 'instructor' && x.instructorId !== who.accountId) {
+        throw new Error('You can only sign the slips for your own lessons.');
+      }
+      if (x.instructorSignedAt) return reply(x);
+      if (!signature.name.trim()) throw new Error('Type your name to sign.');
+      if (signature.path.length < 10) throw new Error('Please sign in the box first.');
+      Object.assign(x, {
+        instructorSignedName: signature.name.trim(),
+        instructorSignaturePath: signature.path,
+        instructorSignedAt: now(),
+      });
+      notify();
+      return reply(x);
+    },
+
+    async moveOccurrence(slotId, date, newStart) {
+      const who = requireRole('instructor', 'manager');
+      const slot = db.slots.find((s) => s.id === slotId);
+      if (!slot) throw new Error(`Slot ${slotId} not found`);
+      if (who.role === 'instructor' && slot.instructorId !== who.accountId) {
+        throw new Error('Instructors can only change their own lessons.');
+      }
+      if (slot.bookingType !== 'recurring' || !slot.recurrence) throw new Error('Only a weekly series has dates to change.');
+      const usual = occurrences({ ...slot, recurrence: { ...slot.recurrence, exceptions: {} } }).find((o) => o.date === date);
+      if (!usual) throw new Error('That date isn’t part of this series.');
+      const exceptions = { ...slot.recurrence.exceptions };
+      if (newStart === null || newStart === usual.start) {
+        if (newStart === null) exceptions[date] = null;
+        else delete exceptions[date];
+      } else {
+        const one = { instructorId: slot.instructorId, start: newStart, lengthMinutes: slot.lengthMinutes, bookingType: 'one-time' as const };
+        checkInstructorFree(one, slot.id);
+        const rest = { ...slot, recurrence: { ...slot.recurrence, exceptions: { ...exceptions, [date]: null } } };
+        if (firstClash(one, rest)) throw new Error('That time overlaps another week of this series.');
+        for (const r of liveOn(slot.id)) checkSwimmerFree(r.swimmerId, { ...one, id: slot.id } as Slot, slot.id);
+        exceptions[date] = newStart;
+      }
+      slot.recurrence = { ...slot.recurrence, exceptions };
+      notify();
+      return reply(slot);
+    },
+
+    async pickUpRequest(requestId, slotId) {
+      const who = requireRole('instructor');
+      const r = findRequest(requestId);
+      if (r.status !== 'pending' || r.slotId || r.instructorId) {
+        if (r.instructorId === who.accountId && r.slotId === slotId) return reply(r); // duplicate tap
+        throw new Error('Another instructor already picked up this request.');
+      }
+      const slot = db.slots.find((s) => s.id === slotId);
+      if (!slot || slot.instructorId !== who.accountId) throw new Error('Pick one of your own open times.');
+      if (slot.status !== 'open' || liveOn(slot.id).length >= capacity(slot)) throw new Error('That time is no longer open.');
+      if (slot.lengthMinutes !== r.lengthMinutes) throw new Error(`This request is for ${r.lengthMinutes} minutes.`);
+      if (slot.bookingType !== r.bookingType) {
+        throw new Error(r.bookingType === 'recurring' ? 'This family wants a weekly time.' : 'This family wants a one-time lesson.');
+      }
+      const instructor = db.instructors.find((i) => i.id === who.accountId);
+      const swimmer = db.swimmers.find((s) => s.id === r.swimmerId);
+      if (instructor && swimmer && !isEligible(instructor, swimmer)) {
+        throw new Error('This swimmer’s level isn’t one you teach.');
+      }
+      checkSwimmerFree(r.swimmerId, slot);
+      Object.assign(r, {
+        slotId,
+        instructorId: who.accountId,
+        lessonType: slot.lessonType ?? 'private',
+        pickedUpAt: now(),
+        updatedAt: now(),
+      });
+      refreshSlot(slotId);
+      notify();
+      return reply(r);
+    },
+
+    async getOffers(filter) {
+      const who = requireRole('family', 'instructor', 'manager');
+      const familyId = who.role === 'family' ? who.accountId : filter.familyId;
+      const instructorId = who.role === 'instructor' ? who.accountId : filter.instructorId;
+      const mine = (o: Offer) =>
+        !familyId || o.swimmerIds.some((id) => db.swimmers.find((s) => s.id === id)?.familyId === familyId);
+      return reply(
+        db.offers
+          .filter(mine)
+          .filter((o) => !instructorId || o.instructorId === instructorId)
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+      );
+    },
+
+    async sendOffer(input) {
+      requireRole('manager');
+      const all = [...input.slotIds, ...(input.fallbackSlotIds ?? [])];
+      if (input.slotIds.length === 0) throw new Error('Pick at least one time to offer.');
+      if (input.swimmerIds.length === 0) throw new Error('Pick at least one swimmer to send it to.');
+      const slots = all.map((id) => db.slots.find((s) => s.id === id));
+      if (slots.some((s) => !s || s.status !== 'open')) throw new Error('One of those times is no longer open.');
+      const instructorId = slots[0]!.instructorId;
+      if (slots.some((s) => s!.instructorId !== instructorId)) throw new Error('All the times in one offer must be with the same instructor.');
+      if (input.swimmerIds.some((id) => !db.swimmers.some((s) => s.id === id))) throw new Error('Swimmer not found.');
+      const o: Offer = {
+        id: newId('off'),
+        kind: input.kind,
+        instructorId,
+        slotIds: [...input.slotIds],
+        fallbackSlotIds: [...(input.fallbackSlotIds ?? [])],
+        swimmerIds: [...input.swimmerIds],
+        replies: [],
+        status: 'open',
+        note: input.note?.trim() || undefined,
+        createdAt: now(),
+      };
+      db.offers.push(o);
+      notify();
+      return reply(o);
+    },
+
+    async releaseOfferFallback(offerId) {
+      requireRole('manager');
+      const o = findOffer(offerId);
+      if (o.status !== 'open') throw new Error('This offer is closed.');
+      if (o.fallbackSlotIds.length === 0) throw new Error('This offer has no held-back times.');
+      o.fallbackReleasedAt ??= now();
+      notify();
+      return reply(o);
+    },
+
+    async answerOffer(offerId, swimmerId, slotId) {
+      const who = requireRole('family');
+      const o = findOffer(offerId);
+      const swimmer = db.swimmers.find((s) => s.id === swimmerId);
+      if (!swimmer || swimmer.familyId !== who.accountId || !o.swimmerIds.includes(swimmerId)) {
+        throw new Error('This offer isn’t for your swimmer.');
+      }
+      const before = o.replies.find((x) => x.swimmerId === swimmerId);
+      if (before) return reply(o); // duplicate tap
+      if (o.status !== 'open') throw new Error('This offer is closed.');
+      let requestId: string | undefined;
+      if (slotId) {
+        const offered = [...o.slotIds, ...(o.fallbackReleasedAt ? o.fallbackSlotIds : [])];
+        if (!offered.includes(slotId)) throw new Error('That time isn’t part of this offer.');
+        const slot = db.slots.find((s) => s.id === slotId);
+        if (!slot || slot.status !== 'open' || liveOn(slot.id).length >= capacity(slot)) {
+          throw new Error('Someone else just took that time. Pick another one.');
+        }
+        checkSwimmerFree(swimmerId, slot);
+        const r: Request = {
+          id: newId('req'),
+          familyId: swimmer.familyId,
+          swimmerId,
+          slotId,
+          instructorId: slot.instructorId,
+          path: o.kind === 'recurring-match' ? 'waitlist-recurring' : 'assigned-back-to-back',
+          bookingType: slot.bookingType,
+          lengthMinutes: slot.lengthMinutes,
+          lessonType: slot.lessonType ?? 'private',
+          offerId: o.id,
+          status: 'approved', // the manager approved it by sending the offer
+          createdAt: now(),
+          updatedAt: now(),
+        };
+        db.requests.push(r);
+        refreshSlot(slotId);
+        requestId = r.id;
+      }
+      o.replies.push({ swimmerId, familyId: swimmer.familyId, answer: slotId ? 'accepted' : 'declined', slotId: slotId ?? undefined, requestId, at: now() });
+      if (o.swimmerIds.every((id) => o.replies.some((x) => x.swimmerId === id))) o.status = 'closed';
+      notify();
+      return reply(o);
+    },
+
+    async withdrawOffer(offerId) {
+      requireRole('manager');
+      const o = findOffer(offerId);
+      o.status = 'closed';
+      notify();
+      return reply(o);
+    },
+
+    getProfilePhotos: async () => reply({ ...photos }, 0),
+
+    async setMyPhoto(photoUrl) {
+      const who = requireRole('family', 'instructor', 'manager');
+      if (photoUrl && photoUrl.length > 400_000) throw new Error('That picture is too big. Try a smaller one.');
+      if (photoUrl) photos[who.accountId] = photoUrl;
+      else delete photos[who.accountId];
+      const target =
+        who.role === 'instructor'
+          ? db.instructors.find((i) => i.id === who.accountId)
+          : who.role === 'family'
+            ? db.families.find((f) => f.id === who.accountId)
+            : undefined;
+      if (target) target.photoUrl = photoUrl ?? undefined;
+      notify();
+      return reply(undefined, 50);
+    },
+
     async disputeLessonRecord(recordId, reason) {
       const who = requireRole('family');
       const x = db.lessonRecords.find((y) => y.id === recordId && y.familyId === who.accountId);
@@ -379,9 +631,9 @@ export function createMemoryBackend(notify: () => void): DataBackend {
     async turnInVoucher() {
       const who = requireRole('instructor');
       const ready = db.lessonRecords.filter(
-        (x) => x.instructorId === who.accountId && x.signedAt && !x.disputedAt && !x.voucherId,
+        (x) => x.instructorId === who.accountId && x.signedAt && x.instructorSignedAt && !x.disputedAt && !x.voucherId,
       );
-      if (ready.length === 0) throw new Error('There are no signed lessons to turn in yet.');
+      if (ready.length === 0) throw new Error('There are no lessons signed by both of you to turn in yet.');
       const v: Voucher = {
         id: newId('vch'),
         instructorId: who.accountId,
@@ -416,6 +668,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       const added = db.instructors.filter((i) => logins.some((l) => l.accountId === i.id) && !sampleInstructors.some((s) => s.id === i.id));
       db = freshData();
       db.instructors.push(...added);
+      for (const x of [...db.instructors, ...db.families]) if (photos[x.id]) x.photoUrl = photos[x.id];
       notify();
     },
   };

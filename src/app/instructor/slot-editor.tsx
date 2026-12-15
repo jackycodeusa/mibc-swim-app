@@ -7,11 +7,12 @@ import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { font, Radius, Spacing, Tint, TintText } from '@/constants/theme';
-import { createSlot, getSlots } from '@/data/api';
+import { createSlot, getInstructor, getSlots } from '@/data/api';
+import { useData } from '@/data/use-data';
 import { SAMPLE_INSTRUCTOR_ID } from '@/data/session';
 import { useSession } from '@/features/auth/session';
 import {
-  overlapsExisting,
+  firstOverlap,
   parseSlotForm,
   POOL_CLOSE,
   POOL_OPEN,
@@ -19,9 +20,15 @@ import {
   type SlotFormValues,
 } from '@/features/instructor/slot-form';
 import { useTheme } from '@/hooks/use-theme';
-import type { LessonLength } from '@/types/booking';
+import { dollars, lessonPrice } from '@/features/payments/price';
+import { occurrences, shortDay } from '@/features/scheduling/series';
+import type { BookingType, LessonLength, LessonType } from '@/types/booking';
 
-/** Instructor creates a one-time opening that families can request. */
+/**
+ * Instructor opens a lesson time that families can request: one time, or the
+ * same time every week between a start and an end date (weekly availability).
+ * Every week of a series is checked against the instructor's other lessons.
+ */
 export default function SlotEditor() {
   const theme = useTheme();
   const session = useSession();
@@ -31,7 +38,11 @@ export default function SlotEditor() {
     time: '',
     lengthMinutes: 30,
     note: '',
+    bookingType: 'one-time',
+    endDate: '',
+    lessonType: 'private',
   });
+  const { data: me } = useData(() => getInstructor(instructorId), [instructorId]);
   const [errors, setErrors] = useState<SlotFormErrors>({});
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string>();
@@ -50,8 +61,9 @@ export default function SlotEditor() {
     setSaving(true);
     try {
       const mine = await getSlots({ instructorId });
-      if (overlapsExisting(result.slot, mine)) {
-        setErrors({ time: 'This overlaps one of your existing slots.' });
+      const clash = firstOverlap(result.slot, mine);
+      if (clash) {
+        setErrors({ time: `This overlaps one of your existing slots on ${shortDay(clash.start)}.` });
         return;
       }
       await createSlot(result.slot);
@@ -72,10 +84,21 @@ export default function SlotEditor() {
   return (
     <Screen>
       <ThemedText themeColor="textSecondary">
-        Open a single lesson time. Families who can book with you will see it right away.
+        Open a lesson time. Families who can book with you will see it right away.
       </ThemedText>
 
-      <Section title="Date">
+      <Section title="Repeats">
+        <Segment<BookingType>
+          options={[
+            { value: 'one-time', label: 'One time' },
+            { value: 'recurring', label: 'Every week' },
+          ]}
+          value={values.bookingType ?? 'one-time'}
+          onChange={(v) => set('bookingType', v)}
+        />
+      </Section>
+
+      <Section title={values.bookingType === 'recurring' ? 'First lesson date' : 'Date'}>
         <TextInput
           style={inputStyle}
           value={values.date}
@@ -88,6 +111,25 @@ export default function SlotEditor() {
         />
         {errors.date && <ErrorText>{errors.date}</ErrorText>}
       </Section>
+
+      {values.bookingType === 'recurring' && (
+        <Section title="Last lesson date">
+          <TextInput
+            style={inputStyle}
+            value={values.endDate}
+            onChangeText={(t) => set('endDate', t)}
+            placeholder="2027-03-10"
+            placeholderTextColor={theme.textSecondary}
+            keyboardType="numbers-and-punctuation"
+            autoCorrect={false}
+            accessibilityLabel="Last lesson date, YYYY-MM-DD"
+          />
+          <ThemedText type="small" themeColor="textSecondary">
+            The same day and time every week, Pacific Time. You can change or skip one week later.
+          </ThemedText>
+          {errors.endDate && <ErrorText>{errors.endDate}</ErrorText>}
+        </Section>
+      )}
 
       <Section title="Start time">
         <TextInput
@@ -125,6 +167,20 @@ export default function SlotEditor() {
         </ThemedView>
       </Section>
 
+      <Section title="Lesson type">
+        <Segment<LessonType>
+          options={[
+            { value: 'private', label: 'Private (1 swimmer)' },
+            { value: 'semi-private', label: 'Semi-private (2)' },
+          ]}
+          value={values.lessonType ?? 'private'}
+          onChange={(v) => set('lessonType', v)}
+        />
+        <ThemedText type="small" themeColor="textSecondary">
+          {dollars(lessonPrice(me, values.lessonType, values.lengthMinutes).cents)} per person, from your slip’s price list.
+        </ThemedText>
+      </Section>
+
       <Section title="Note for families (optional)">
         <TextInput
           style={inputStyle}
@@ -141,15 +197,57 @@ export default function SlotEditor() {
         <Card>
           <ThemedText type="smallBold">{formatWhen(preview.slot.start)}</ThemedText>
           <ThemedText type="small">
-            {preview.slot.lengthMinutes} min · one-time{preview.slot.note ? ` · ${preview.slot.note}` : ''}
+            {preview.slot.lengthMinutes} min · {preview.slot.lessonType === 'semi-private' ? 'semi-private' : 'private'} ·{' '}
+            {preview.slot.bookingType === 'recurring' ? `weekly, ${occurrences(preview.slot).length} lessons` : 'one-time'}
+            {preview.slot.note ? ` · ${preview.slot.note}` : ''}
           </ThemedText>
+          {preview.slot.bookingType === 'recurring' && (
+            <ThemedText type="small" themeColor="textSecondary">
+              {occurrences(preview.slot)
+                .map((o) => shortDay(o.start))
+                .join(' · ')}
+            </ThemedText>
+          )}
         </Card>
       )}
 
       {saveError && <ErrorText>{saveError}</ErrorText>}
-      <Button title={saving ? 'Saving…' : 'Open this slot'} onPress={save} disabled={saving} />
+      <Button
+        title={saving ? 'Saving…' : values.bookingType === 'recurring' ? 'Open this weekly time' : 'Open this slot'}
+        onPress={save}
+        disabled={saving}
+      />
       <Button title="Cancel" variant="secondary" onPress={() => router.back()} />
     </Screen>
+  );
+}
+
+function Segment<T extends string>({
+  options,
+  value,
+  onChange,
+}: {
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (v: T) => void;
+}) {
+  return (
+    <ThemedView style={styles.segment}>
+      {options.map((o) => {
+        const selected = value === o.value;
+        return (
+          <PressScale
+            key={o.value}
+            accessibilityRole="button"
+            accessibilityState={{ selected }}
+            onPress={() => onChange(o.value)}
+            containerStyle={{ flex: 1 }}
+            style={[styles.segmentItem, { borderColor: Tint }, selected && { backgroundColor: Tint }]}>
+            <ThemedText style={selected ? styles.segmentTextSelected : styles.segmentText}>{o.label}</ThemedText>
+          </PressScale>
+        );
+      })}
+    </ThemedView>
   );
 }
 

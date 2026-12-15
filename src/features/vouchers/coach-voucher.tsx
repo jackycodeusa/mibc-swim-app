@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -24,8 +25,9 @@ export function CoachVoucher({ instructorId }: { instructorId: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
-  const ready = records?.filter((x) => x.signedAt && !x.disputedAt && !x.voucherId) ?? [];
-  const unsigned = records?.filter((x) => !x.signedAt) ?? [];
+  const ready = records?.filter((x) => x.signedAt && x.instructorSignedAt && !x.disputedAt && !x.voucherId) ?? [];
+  const needsMine = records?.filter((x) => !x.instructorSignedAt && !x.voucherId) ?? [];
+  const unsigned = records?.filter((x) => !x.signedAt && x.instructorSignedAt) ?? [];
   const reported = records?.filter((x) => x.disputedAt && !x.voucherId) ?? [];
   const name = (x: LessonRecord) => swimmers?.find((s) => s.id === x.swimmerId)?.name ?? 'Swimmer';
   const row = (x: LessonRecord, i: number, right?: React.ReactNode) => (
@@ -52,7 +54,7 @@ export function CoachVoucher({ instructorId }: { instructorId: string }) {
 
   return (
     <View style={{ gap: Spacing.four }}>
-      <Section title={`Ready to turn in (${ready.length})`} hint="Signed lessons. Turn them in at the end of the pay period.">
+      <Section title={`Ready to turn in (${ready.length})`} hint="Slips signed by you and the member. Turn them in at the end of the pay period.">
         <List empty="No signed lessons waiting. Fill out a lesson record after each lesson.">{ready.map((x, i) => row(x, i))}</List>
         {ready.length > 0 && (
           <Button title={busy ? 'Turning in…' : `Turn in ${ready.length} lesson${ready.length === 1 ? '' : 's'}`} disabled={busy} onPress={turnIn} />
@@ -63,6 +65,24 @@ export function CoachVoucher({ instructorId }: { instructorId: string }) {
           </ThemedText>
         )}
       </Section>
+
+      {needsMine.length > 0 && (
+        <Section title={`Needs your signature (${needsMine.length})`} hint="Open the lesson on your schedule and sign your side of the slip.">
+          <List>
+            {needsMine.map((x, i) =>
+              row(
+                x,
+                i,
+                <Button
+                  title="Sign"
+                  variant="secondary"
+                  onPress={() => router.push({ pathname: '/instructor/lesson-record', params: { requestId: x.requestId } })}
+                />,
+              ),
+            )}
+          </List>
+        </Section>
+      )}
 
       {unsigned.length > 0 && (
         <Section title={`Waiting for a signature (${unsigned.length})`} hint="These don’t count until the parent signs.">

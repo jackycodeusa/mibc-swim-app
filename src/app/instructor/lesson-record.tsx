@@ -6,6 +6,7 @@ import { Button, Card, Disclosure, PageHeader, Screen, Section } from '@/compone
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { getFamily, getInstructors, getLessonRecords, getRequests, getSlots, getSwimmers, saveLessonRecord } from '@/data/api';
+import { LessonSlip, slipMembers, slipNotes, slipSignatures, type SlipMember } from '@/features/lesson-records/lesson-slip';
 import { useData } from '@/data/use-data';
 import { useSession } from '@/features/auth/session';
 import { formatLongDate, formatShortTime } from '@/features/calendar/dates';
@@ -13,11 +14,18 @@ import { EVENT_KINDS, LEVEL_LABEL } from '@/features/calendar/events';
 import { Chips } from '@/features/lesson-records/chips';
 import { defaultLessonDate, lessonDates } from '@/features/lesson-records/occurrences';
 import { QrCode } from '@/features/lesson-records/qr-code';
-import { RecordSummary } from '@/features/lesson-records/record-summary';
 import { SignForm } from '@/features/lesson-records/sign-form';
 import { signLink } from '@/features/lesson-records/sign-link';
 import { useTheme } from '@/hooks/use-theme';
-import { LESSON_SKILLS, type Attendance, type LessonRecord, type Request, type SwimLevel, type Swimmer } from '@/types/booking';
+import {
+  LESSON_SKILLS,
+  type Attendance,
+  type Instructor,
+  type LessonRecord,
+  type Request,
+  type SwimLevel,
+  type Swimmer,
+} from '@/types/booking';
 
 const LEVELS = (['beginner', 'intermediate', 'advanced', 'swim-team'] as const).map((value) => ({
   value,
@@ -32,11 +40,13 @@ const ATTENDANCE = [
 /**
  * The after-lesson record, replacing the paper slip. Date, swimmer, level and
  * length are already filled in from the booking, and last time's skills are
- * ticked, so most lessons take a few taps. Then the parent signs right here,
- * or later in their own app.
+ * ticked, so most lessons take a few taps. Then the e-signature page shows the
+ * slip itself (blue for junior instructors, white for the Aquatics Director and
+ * Coordinator): the instructor signs their side, and the parent signs theirs
+ * here or in their own app.
  */
 export default function LessonRecordScreen() {
-  const { requestId } = useLocalSearchParams<{ requestId: string }>();
+  const { requestId, lessonAt } = useLocalSearchParams<{ requestId: string; lessonAt?: string }>();
   const instructorId = useSession()?.accountId ?? '';
   const { data: requests } = useData(() => getRequests({ instructorId }), [instructorId]);
   const request = requests?.find((r) => r.id === requestId);
@@ -46,12 +56,30 @@ export default function LessonRecordScreen() {
   const { data: family } = useData(() => (request ? getFamily(request.familyId) : Promise.resolve(undefined)), [request?.familyId]);
   const { data: records } = useData(() => getLessonRecords({ requestId }), [requestId]);
   const [picked, setPicked] = useState<string>();
+  // Everyone in this lesson (a semi-private lesson has two swimmers on one slip).
+  const together = useMemo(
+    () =>
+      (requests ?? []).filter(
+        (r) => r.slotId === request?.slotId && ['pending', 'approved', 'confirmed'].includes(r.status),
+      ),
+    [requests, request?.slotId],
+  );
+  const familyIds = [...new Set(together.map((r) => r.familyId))].join(',');
+  const { data: families } = useData(
+    () => Promise.all(familyIds.split(',').filter(Boolean).map((id) => getFamily(id))),
+    [familyIds],
+  );
 
   const slot = slots?.find((s) => s.id === request?.slotId);
   const swimmer = swimmers?.find((s) => s.id === request?.swimmerId);
   const instructor = instructors?.find((i) => i.id === instructorId);
   const dates = useMemo(() => (slot ? lessonDates(slot) : []), [slot]);
-  const date = picked ?? (dates.length ? defaultLessonDate(dates) : undefined);
+  const members = slipMembers(
+    [request, ...together.filter((r) => r.id !== request?.id)].filter((r): r is Request => !!r),
+    families ?? [],
+    swimmers ?? [],
+  );
+  const date = picked ?? (lessonAt && dates.includes(lessonAt) ? lessonAt : dates.length ? defaultLessonDate(dates) : undefined);
 
   if (!request || !slot || !date || !records || !swimmer) {
     return (
@@ -88,9 +116,10 @@ export default function LessonRecordScreen() {
         date={date}
         request={request}
         swimmer={swimmer}
-        instructorName={instructor?.name}
+        instructor={instructor}
         guardianName={family?.guardianName}
         records={records}
+        members={members}
       />
     </Screen>
   );
@@ -101,18 +130,21 @@ function RecordForDate({
   date,
   request,
   swimmer,
-  instructorName,
+  instructor,
   guardianName,
   records,
+  members,
 }: {
   date: string;
   request: Request;
   swimmer: Swimmer;
-  instructorName?: string;
+  instructor?: Instructor;
   guardianName?: string;
   records: LessonRecord[];
+  members: SlipMember[];
 }) {
   const theme = useTheme();
+  const instructorName = instructor?.name;
   const record = records.find((x) => x.lessonAt === date);
   const last = records.find((x) => x.lessonAt < date);
   const [attendance, setAttendance] = useState<Attendance>(record?.attendance ?? 'attended');
@@ -127,7 +159,23 @@ function RecordForDate({
 
   const statement = `I confirm ${swimmer.name} had a ${request.lengthMinutes}-minute swim lesson with ${
     instructorName ?? 'their instructor'
-  } on ${formatLongDate(date)}.`;
+  } on ${formatLongDate(date)}, and I understand the 48-hour cancellation policy.`;
+
+  const slip = (extra: { instructorSignHere?: React.ReactNode; memberSignHere?: React.ReactNode } = {}) =>
+    record && (
+      <LessonSlip
+        tier={instructor?.tier}
+        date={record.lessonAt}
+        members={members}
+        lessonType={record.lessonType ?? request.lessonType}
+        lengthMinutes={record.lengthMinutes}
+        instructorName={instructorName}
+        notes={slipNotes(record)}
+        instructorSignature={slipSignatures(record).instructor}
+        memberSignature={slipSignatures(record).member}
+        {...extra}
+      />
+    );
 
   async function save() {
     setError(undefined);
@@ -149,14 +197,14 @@ function RecordForDate({
     }
   }
 
-  if (record?.signedAt) {
+  if (record?.signedAt && record.instructorSignedAt) {
     return (
-      <Card>
+      <>
         <ThemedText type="smallBold" style={{ color: EVENT_KINDS.booked.color }}>
-          ✓ Signed and complete
+          ✓ Signed by both sides and complete
         </ThemedText>
-        <RecordSummary record={record} swimmerName={swimmer.name} instructorName={instructorName} />
-      </Card>
+        {slip()}
+      </>
     );
   }
 
@@ -173,13 +221,28 @@ function RecordForDate({
   }
 
   if (step === 'sign' && record) {
+    const iSigned = !!record.instructorSignedAt;
     return (
       <>
-        <Card>
-          <RecordSummary record={record} swimmerName={swimmer.name} instructorName={instructorName} />
-          <Button title="Edit" variant="secondary" onPress={() => setStep('fill')} />
-        </Card>
-
+        <Section
+          title="E-signature"
+          hint={iSigned ? 'You signed. Now the member signs their side.' : 'Check the slip, then sign your side first.'}>
+          {slip({
+            instructorSignHere: (
+              <SignForm recordId={record.id} signer="instructor" defaultName={instructorName ?? ''} />
+            ),
+            memberSignHere: record.signedAt ? undefined : (
+              <ThemedText type="small" style={styles.slipHint}>
+                {iSigned ? 'Waiting for the member to sign (see below).' : 'The member signs after you.'}
+              </ThemedText>
+            ),
+          })}
+        </Section>
+        {!record.signedAt && !iSigned && (
+          <Button title="Edit lesson details" variant="secondary" onPress={() => setStep('fill')} />
+        )}
+        {iSigned && !record.signedAt && (
+          <>
         <Section title="Parent signs on their phone" hint="They point their phone camera at this code and sign in their own app.">
           <Card>
             <View style={styles.qr}>
@@ -201,6 +264,8 @@ function RecordForDate({
         </Disclosure>
 
         <Button title="They’ll sign later in their app" variant="secondary" onPress={() => setStep('sent')} />
+          </>
+        )}
       </>
     );
   }
@@ -260,4 +325,5 @@ const styles = StyleSheet.create({
   or: { gap: Spacing.two },
   qr: { alignItems: 'center', gap: Spacing.two },
   center: { textAlign: 'center' },
+  slipHint: { color: '#4A5A66', fontStyle: 'italic' },
 });
