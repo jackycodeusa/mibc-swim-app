@@ -84,7 +84,7 @@ export type AccountSetup =
       guardianName: string;
       email: string;
       phone: string;
-      /** Club membership number. */
+      /** Club membership number, shown for reference. Setup keeps the one on the account and ignores this. */
       memberId: string;
       swimmers: SwimmerSetup[];
       /** Days and times that usually work for lessons. */

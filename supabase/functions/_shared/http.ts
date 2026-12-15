@@ -72,3 +72,11 @@ export function env(name: string, fallback?: string): string {
   if (v === undefined || v === '') throw new Error(`Missing secret ${name}. See docs/payments-and-google.md.`);
   return v;
 }
+
+/** Compare two secrets without leaking (through timing) how much of them matched. */
+export function sameSecret(a: string, b: string) {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}

@@ -7,7 +7,7 @@
  * a reason for every denial, and checkout only after approval.
  */
 import { addDaysTo, capacity, firstClash, MAX_SERIES_WEEKS, occurrences, shortDay } from '@/features/scheduling/series';
-import { isEligible } from '@/features/scheduling/matching';
+import { isEligible, matchLevel } from '@/features/scheduling/matching';
 import { checkAvailability, sortWindows } from '@/features/availability/availability';
 import { CODE_MINUTES, CODE_TRIES, looksLikeEmail, normalizeEmail } from '@/features/auth/email';
 import { describeChargeLesson, billingMonthOf } from '@/features/payments/member-billing';
@@ -59,8 +59,8 @@ const LIVE: RequestStatus[] = ['pending', 'approved', 'confirmed'];
  * before today (Pacific) at 3 PM. The rest of the sample data is in January
  * 2027, and a slip can only be filled once a lesson has started, so without
  * this the slip, sign, voucher and approve screens would have nothing to show.
- * Worked out each time the sample data loads, so it only lives here: the
- * generated supabase/sample-data.sql keeps its fixed dates.
+ * Worked out each time the sample data loads. supabase/sample-data.sql
+ * (scripts/make-sample-sql.ts) inserts the same lesson, worked out in SQL.
  */
 function pastLesson(): { slot: Slot; request: Request } {
   const [y, m, d] = pacificNow().slice(0, 10).split('-').map(Number);
@@ -348,14 +348,12 @@ export function createMemoryBackend(notify: () => void): DataBackend {
           const ageProblem = checkSwimmerAge(sw.age, sw.name.trim());
           if (ageProblem) throw new Error(ageProblem);
         }
-        // The membership number comes from the club's list at sign-up. Lessons are billed to it, so it can't be changed here.
-        const memberId = family.memberId || input.memberId.trim().toUpperCase();
-        if (!memberId) throw new Error('Enter your club membership number.');
+        // The membership number comes from the club's list at sign-up. Lessons are billed to it, so setup never
+        // changes it (input.memberId is ignored, as in complete_setup in schema.sql).
         Object.assign(family, {
           guardianName: input.guardianName.trim(),
           email: normalizeEmail(input.email),
           phone: input.phone.trim(),
-          memberId,
           preferredTimes: sortWindows(input.preferredTimes),
         });
         for (const sw of input.swimmers) {
@@ -489,8 +487,28 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       return reply(db.families.filter((f) => who.role !== 'family' || f.id === who.accountId));
     },
 
-    getSwimmers: async (filter) =>
-      reply(db.swimmers.filter((s) => !filter.familyId || s.familyId === filter.familyId)),
+    getSwimmers: async (filter) => {
+      // Same read rule as the database (instructor_works_with_family): an
+      // instructor gets a swimmer's notes (allergies, medical needs) only for
+      // families they work with. Everyone else's come without them.
+      const ins = me?.role === 'instructor' ? me.accountId : undefined;
+      const worksWith = (familyId: string) =>
+        db.requests.some(
+          (r) =>
+            r.familyId === familyId &&
+            (r.instructorId === ins ||
+              db.slots.find((x) => x.id === r.slotId)?.instructorId === ins ||
+              (r.status === 'pending' && !r.slotId && !r.instructorId)),
+        ) ||
+        db.lessonRecords.some((x) => x.familyId === familyId && x.instructorId === ins) ||
+        db.swimmers.some((w) => w.familyId === familyId && w.assignedInstructorId === ins) ||
+        db.offers.some((o) => o.instructorId === ins && o.swimmerIds.some((id) => db.swimmers.find((w) => w.id === id)?.familyId === familyId));
+      return reply(
+        db.swimmers
+          .filter((s) => !filter.familyId || s.familyId === filter.familyId)
+          .map((s) => (!ins || !s.notes || worksWith(s.familyId) ? s : { ...s, notes: undefined })),
+      );
+    },
 
     async updateSwimmer(swimmerId, details) {
       const who = requireRole('family', 'manager');
@@ -876,6 +894,17 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         createdAt: now(),
       };
       db.offers.push(o);
+      // Tell each family (once, even with siblings), same text as the notify_offer_sent() trigger.
+      const offered = db.swimmers.filter((s) => o.swimmerIds.includes(s.id));
+      for (const familyId of new Set(offered.map((s) => s.familyId))) {
+        const names = offered.filter((s) => s.familyId === familyId).map((s) => s.name.split(' ')[0]);
+        pushNotification(
+          familyId,
+          'New lesson time offered',
+          `The club offered ${names.join(' and ')} ${o.slotIds.length === 1 ? 'a time' : `${o.slotIds.length} times`} with ${accountName(instructorId)}. Answer it under “Offers for you” in My requests.`,
+          'request',
+        );
+      }
       notify();
       return reply(o);
     },
@@ -1146,7 +1175,17 @@ export function createMemoryBackend(notify: () => void): DataBackend {
 
     async getTrades() {
       requireRole('instructor', 'manager');
-      return reply([...db.trades].sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+      // Same as the trade_swimmer_levels() database function: the booked swimmers' levels on live trades.
+      const levels = (slotId: string) =>
+        liveOn(slotId).flatMap((r) => {
+          const swimmer = db.swimmers.find((s) => s.id === r.swimmerId);
+          return swimmer ? [matchLevel(swimmer)] : [];
+        });
+      return reply(
+        db.trades
+          .map((t) => (t.status === 'open' || t.status === 'claimed' ? { ...t, swimmerLevels: levels(t.slotId) } : t))
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+      );
     },
 
     async postTrade(input) {
@@ -1175,6 +1214,20 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         checkFreeFor(t.fromInstructorId, mine, [slot.id]);
       }
       checkFreeFor(who.accountId, slot, swapSlotId ? [swapSlotId] : []);
+      // Same level rule as picking up an "any instructor" request: the new
+      // instructor must teach every swimmer booked into the lesson (and for a
+      // swap, the poster must teach the swimmers in the time they get back).
+      const canTeach = (instructorId: string, slotId: string) => {
+        const instructor = db.instructors.find((i) => i.id === instructorId);
+        return liveOn(slotId).every((r) => {
+          const swimmer = db.swimmers.find((s) => s.id === r.swimmerId);
+          return !instructor || !swimmer || isEligible(instructor, swimmer);
+        });
+      };
+      if (!canTeach(who.accountId, slot.id)) throw new Error('This swimmer’s level isn’t one you teach.');
+      if (t.kind === 'swap' && swapSlotId && !canTeach(t.fromInstructorId, swapSlotId)) {
+        throw new Error(`${accountName(t.fromInstructorId)} doesn’t teach the level of the swimmer in that time.`);
+      }
       Object.assign(t, { status: 'claimed', takenByInstructorId: who.accountId, swapSlotId, claimedAt: now() });
       pushNotification('managers', 'Trade waiting for approval', `${accountName(who.accountId)} wants to take ${accountName(t.fromInstructorId)}’s lesson on ${shortDay(slot.start)}.`, 'trade');
       pushNotification(t.fromInstructorId, 'Someone took your trade', `${accountName(who.accountId)} took your lesson on ${shortDay(slot.start)}. A manager will approve it.`, 'trade');
@@ -1203,11 +1256,25 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         for (const id of [taker, t.fromInstructorId]) {
           pushNotification(id, 'Trade approved', `The lesson on ${shortDay(slot.start)} now belongs to ${accountName(taker)}.`, 'trade');
         }
+        // Tell the families whose lesson moved (for a swap, both lessons), once per family.
+        // Same text as decide_trade().
+        const moved: [Slot, string][] = [[slot, taker], ...(swap ? [[swap, t.fromInstructorId] as [Slot, string]] : [])];
+        for (const [s, to] of moved) {
+          const live = liveOn(s.id);
+          for (const familyId of new Set(live.map((r) => r.familyId))) {
+            const names = live
+              .filter((r) => r.familyId === familyId)
+              .map((r) => db.swimmers.find((w) => w.id === r.swimmerId)?.name.split(' ')[0] ?? 'Your swimmer');
+            const what = s.bookingType === 'recurring' ? `weekly lesson (from ${shortDay(s.start)})` : `lesson on ${shortDay(s.start)}`;
+            pushNotification(familyId, 'New instructor for your lesson', `${names.join(' and ')}’s ${what} is now with ${accountName(to)}. Same time and place.`, 'request');
+          }
+        }
       } else {
         if (!reason?.trim()) throw new Error('A denial reason is required.');
         // Back on the board for someone else.
         Object.assign(t, { status: 'open', takenByInstructorId: undefined, swapSlotId: undefined, claimedAt: undefined, denialReason: reason.trim(), decidedAt: now() });
         pushNotification(taker, 'Trade not approved', `The lesson on ${shortDay(slot.start)} stays with ${accountName(t.fromInstructorId)}. Reason: ${reason.trim()}`, 'trade');
+        pushNotification(t.fromInstructorId, 'Trade not approved', `A manager didn’t approve ${accountName(taker)} taking your lesson on ${shortDay(slot.start)}. It’s back on the trading board. Reason: ${reason.trim()}`, 'trade');
       }
       notify();
       return reply(t);

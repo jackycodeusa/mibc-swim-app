@@ -153,6 +153,8 @@ export function FamilyDirectory({ forManager }: { forManager?: boolean }) {
                         <Tag label={LEVEL_LABEL[level] ?? level} tone="done" />
                       </View>
                       <Fact label="Age" value={s.age} />
+                      {/* Allergies, medical needs: instructors get it only for families they work with. */}
+                      <Fact label="Notes" value={s.notes} />
                       {forManager && <Fact label="Instructor" value={coach(s) ?? 'Not assigned'} />}
                       {forManager && s.onWaitlist && <Fact label="Status" value="On the waitlist" />}
                     </View>

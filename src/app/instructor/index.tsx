@@ -119,6 +119,7 @@ export default function InstructorHome() {
                     <Fact label="Lesson" value={`${r.lengthMinutes} min ${r.lessonType === 'semi-private' ? 'semi-private' : 'private'}`} />
                     <Fact label="Repeats" value={r.bookingType === 'recurring' ? 'Every week' : 'One time'} />
                     <Fact label="From" value={r.offerId ? 'A manager’s offer' : r.pickedUpAt ? 'You picked this up' : ''} />
+                    <Fact label="Notes" value={swimmers?.find((s) => s.id === r.swimmerId)?.notes} />
                   </Box>
                 );
               })}

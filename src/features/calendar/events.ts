@@ -190,7 +190,7 @@ export const LEVEL_LABEL: Record<string, string> = {
 };
 
 export const PATH_LABEL: Record<Request['path'], string> = {
-  'assigned-back-to-back': 'Regular student of this instructor',
+  'assigned-back-to-back': 'Returning student, kept their regular time',
   'waitlist-drop-in': 'From the waitlist, one-time opening',
   'waitlist-recurring': 'From the waitlist, weekly time',
 };

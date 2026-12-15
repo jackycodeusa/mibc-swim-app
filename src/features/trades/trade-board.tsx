@@ -16,7 +16,7 @@ import { useTheme } from '@/hooks/use-theme';
 import type { Instructor, Request, ShiftTrade, Slot, Swimmer } from '@/types/booking';
 
 import { SosButton } from './sos-button';
-import { swimmerNames, TRADE_KIND, TRADE_STATUS } from './trade-text';
+import { cantTeachReason, slotLevels, swimmerNames, TRADE_KIND, TRADE_STATUS } from './trade-text';
 
 /**
  * The instructor trading board, like a shift board, on the calendar: lessons
@@ -68,7 +68,7 @@ export function TradeBoard({ instructorId }: { instructorId: string }) {
         actions={(e) => {
           const trade = tradeFor(e.slot.id);
           if (trade && trade.fromInstructorId !== instructorId && trade.status === 'open') {
-            return <TakeTrade trade={trade} mySlots={mySwappable} {...ctx} />;
+            return <TakeTrade trade={trade} mySlots={mySwappable} me={instructors.find((i) => i.id === instructorId)} {...ctx} />;
           }
           if (e.slot.instructorId === instructorId) {
             if (trade) return <MyTrade trade={trade} instructorId={instructorId} {...ctx} />;
@@ -97,10 +97,26 @@ export function TradeBoard({ instructorId }: { instructorId: string }) {
 
 type Ctx = { slots: Slot[]; requests: Request[]; swimmers: Swimmer[]; instructors: Instructor[] };
 
-function TakeTrade({ trade, mySlots, instructors }: Ctx & { trade: ShiftTrade; mySlots: Slot[] }) {
-  const from = instructors.find((i) => i.id === trade.fromInstructorId)?.name ?? 'An instructor';
+function TakeTrade({ trade, mySlots, me, slots, requests, swimmers, instructors }: Ctx & { trade: ShiftTrade; mySlots: Slot[]; me?: Instructor }) {
+  const poster = instructors.find((i) => i.id === trade.fromInstructorId);
+  const from = poster?.name ?? 'An instructor';
   const [swapId, setSwapId] = useState<string>();
   const { busy, error, run } = useAction();
+  // Only instructors who teach the swimmer's level can take it (the server checks too).
+  const levels = trade.swimmerLevels ?? slotLevels(slots.find((s) => s.id === trade.slotId), requests, swimmers);
+  const cant = cantTeachReason(me, levels);
+  // For a swap, offer only your lessons the poster can teach.
+  const swappable = mySlots.filter((s) => !cantTeachReason(poster, slotLevels(s, requests, swimmers), false));
+  if (cant) {
+    return (
+      <View style={styles.action}>
+        <Fact label="Posted by" value={from} />
+        <ThemedText type="small" themeColor="textSecondary">
+          You can’t take this one. {cant}
+        </ThemedText>
+      </View>
+    );
+  }
   return (
     <View style={styles.action}>
       <Fact label="Posted by" value={from} />
@@ -115,7 +131,7 @@ function TakeTrade({ trade, mySlots, instructors }: Ctx & { trade: ShiftTrade; m
           <SelectMenu
             title="Your lesson to swap"
             placeholder="Choose one of your lessons"
-            options={mySlots.map((s) => ({ value: s.id, label: formatWhen(s.start), detail: repeatText(s) }))}
+            options={swappable.map((s) => ({ value: s.id, label: formatWhen(s.start), detail: repeatText(s) }))}
             value={swapId}
             onChange={setSwapId}
           />

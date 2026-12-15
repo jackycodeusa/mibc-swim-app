@@ -399,6 +399,19 @@ begin
   return public.trade_json(t);
 end $$;
 
+-- Can this instructor teach every swimmer booked into the slot? Same level
+-- rule as pick_up_request() and the app's isEligible(): an active instructor
+-- who teaches the swimmer's level (the coach's assessment, else the parent's estimate).
+create or replace function public.can_teach_slot(p_instructor_id text, p_slot_id text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((
+    select i.active and not exists (
+      select 1 from public.requests q join public.swimmers w on w.id = q.swimmer_id
+      where q.slot_id = p_slot_id and q.status in ('pending', 'approved', 'confirmed')
+        and not (coalesce(w.assessed_level, w.parent_estimated_level) = any (i.levels_taught)))
+    from public.instructors i where i.id = p_instructor_id), false)
+$$;
+
 create or replace function public.claim_trade(p_trade_id text, p_swap_slot_id text default null) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare t public.shift_trades; me text := public.my_instructor_id(); s public.slots; mine public.slots; clash timestamp;
@@ -424,6 +437,14 @@ begin
   if clash is not null then
     raise exception 'You already teach then (%).', public.day_text(clash) using errcode = '23P01';
   end if;
+  if not public.can_teach_slot(me, s.id) then
+    raise exception 'This swimmer''s level isn''t one you teach.' using errcode = '22023';
+  end if;
+  if t.kind = 'swap' and not public.can_teach_slot(t.from_instructor_id, mine.id) then
+    raise exception '% doesn''t teach the level of the swimmer in that time.',
+      coalesce((select name from public.instructors where id = t.from_instructor_id), 'The other instructor')
+      using errcode = '22023';
+  end if;
   update public.shift_trades set status = 'claimed', taken_by_instructor_id = me,
     swap_slot_id = case when t.kind = 'swap' then p_swap_slot_id end, claimed_at = now()
     where id = t.id returning * into t;
@@ -435,6 +456,24 @@ begin
     (select name from public.instructors where id = me) || ' took your lesson on ' || public.day_text(s.start_at)
       || '. A manager will approve it.', 'trade');
   return public.trade_json(t);
+end $$;
+
+-- The booked swimmers' levels on each live trade, for the trading board: an
+-- instructor can't read another instructor's bookings, but needs to know
+-- whether they can teach a lesson before taking it. Levels only, no names.
+create or replace function public.trade_swimmer_levels()
+returns table (trade_id text, levels text[])
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform public.require_role('instructor', 'manager');
+  return query
+    select t.id,
+           coalesce(array_agg(coalesce(w.assessed_level, w.parent_estimated_level)) filter (where w.id is not null), '{}')
+    from public.shift_trades t
+    left join public.requests q on q.slot_id = t.slot_id and q.status in ('pending', 'approved', 'confirmed')
+    left join public.swimmers w on w.id = q.swimmer_id
+    where t.status in ('open', 'claimed')
+    group by t.id;
 end $$;
 
 -- Manager approves (the lesson moves to the new instructor, and for a swap the
@@ -475,6 +514,24 @@ begin
       'The lesson on ' || public.day_text(s.start_at) || ' now belongs to '
         || (select name from public.instructors where id = taker) || '.', 'trade')
       from unnest(array[taker, t.from_instructor_id]) x;
+    -- Tell the families whose lesson moved (for a swap, both lessons), once per family.
+    perform public.push_notification(m.family_id, 'New instructor for your lesson',
+      m.names || '''s ' || case when m.booking_type = 'recurring'
+        then 'weekly lesson (from ' || public.day_text(m.start_at) || ')'
+        else 'lesson on ' || public.day_text(m.start_at) end
+        || ' is now with ' || coalesce((select name from public.instructors where id = m.to_id), 'a new instructor')
+        || '. Same time and place.', 'request')
+    from (
+      select q.family_id, ms.booking_type, ms.start_at, ms.to_id,
+             string_agg(split_part(w.name, ' ', 1), ' and ' order by w.name) as names
+      from (select s.id, s.booking_type, s.start_at, taker as to_id
+            union all
+            select x.id, x.booking_type, x.start_at, t.from_instructor_id
+            from public.slots x where x.id = t.swap_slot_id) ms
+      join public.requests q on q.slot_id = ms.id and q.status in ('pending', 'approved', 'confirmed')
+      join public.swimmers w on w.id = q.swimmer_id
+      group by q.family_id, ms.id, ms.booking_type, ms.start_at, ms.to_id
+    ) m;
   else
     if length(trim(coalesce(p_reason, ''))) = 0 then
       raise exception 'A denial reason is required.' using errcode = '22023';
@@ -485,6 +542,10 @@ begin
     perform public.push_notification(taker, 'Trade not approved',
       'The lesson on ' || public.day_text(s.start_at) || ' stays with '
         || (select name from public.instructors where id = t.from_instructor_id) || '. Reason: ' || trim(p_reason), 'trade');
+    perform public.push_notification(t.from_instructor_id, 'Trade not approved',
+      'A manager didn''t approve ' || coalesce((select name from public.instructors where id = taker), 'the other instructor')
+        || ' taking your lesson on ' || public.day_text(s.start_at) || '. It''s back on the trading board. Reason: '
+        || trim(p_reason), 'trade');
   end if;
   return public.trade_json(t);
 end $$;
@@ -568,6 +629,27 @@ end $$;
 drop trigger if exists requests_notify_decision on public.requests;
 create trigger requests_notify_decision after update of status on public.requests
   for each row execute function public.notify_request_decision();
+
+-- When a manager sends an offer, tell each family once (siblings share one notice).
+create or replace function public.notify_offer_sent() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare f record;
+begin
+  for f in
+    select w.family_id, string_agg(split_part(w.name, ' ', 1), ' and ' order by w.name) as names
+    from public.swimmers w where w.id = any (new.swimmer_ids) group by w.family_id
+  loop
+    perform public.push_notification(f.family_id, 'New lesson time offered',
+      'The club offered ' || f.names || ' '
+        || case when cardinality(new.slot_ids) = 1 then 'a time' else cardinality(new.slot_ids) || ' times' end
+        || coalesce(' with ' || (select name from public.instructors where id = new.instructor_id), '')
+        || '. Answer it under “Offers for you” in My requests.', 'request');
+  end loop;
+  return new;
+end $$;
+drop trigger if exists offers_notify_sent on public.offers;
+create trigger offers_notify_sent after insert on public.offers
+  for each row execute function public.notify_offer_sent();
 
 -- ---- 5. Praise, feedback and notes ----------------------------------------------------
 
@@ -725,6 +807,7 @@ grant execute on function
   public.get_club_members(), public.save_club_members(jsonb, boolean), public.set_club_member_status(text, text),
   public.post_trade(text, text, text), public.claim_trade(text, text),
   public.decide_trade(text, boolean, text), public.withdraw_trade(text), public.sos_trade(text),
+  public.trade_swimmer_levels(),
   public.mark_notifications_read(),
   public.add_note(text, text, text, text, text), public.get_records_link_token()
 to authenticated;

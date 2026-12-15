@@ -400,6 +400,12 @@ export interface ShiftTrade {
   /** When someone last sent an SOS to every instructor about this lesson. */
   sosAt?: ISODateTime;
   createdAt: ISODateTime;
+  /**
+   * Levels of the swimmers booked into the lesson, for a live trade, so the
+   * board can tell an instructor who can't teach it (they may not be able to
+   * read the bookings themselves). Read only; not stored on the trade.
+   */
+  swimmerLevels?: SwimLevel[];
 }
 
 /** A message shown under the bell: a decision on a request, a trade, new praise. */

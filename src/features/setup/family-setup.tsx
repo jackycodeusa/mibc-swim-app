@@ -78,11 +78,10 @@ export function FamilySetup({ family, swimmers, onDone }: { family: Family; swim
   const [email, setEmail] = useState(family.email);
   const emailVerified = useEmailVerified(email);
   const [phone, setPhone] = useState(family.phone);
-  const [memberId, setMemberId] = useState(family.memberId);
   // The membership number comes from the club's member list, and lessons are
-  // billed to it, so a family can't change it here. Only an account without
-  // one yet types it in.
-  const memberIdLocked = !!family.memberId.trim();
+  // billed to it, so a family can't change it here (complete_setup keeps the
+  // one on the account). It is only shown.
+  const memberId = family.memberId.trim();
   const signedUpWith = useSession()?.memberId?.toUpperCase() === family.memberId.toUpperCase();
   const [times, setTimes] = useState<AvailabilityWindow[]>(family.preferredTimes ?? []);
   const [drafts, setDrafts] = useState<SwimmerDraft[]>(() =>
@@ -121,7 +120,6 @@ export function FamilySetup({ family, swimmers, onDone }: { family: Family; swim
             if (!emailVerified) return 'Verify your email: tap Send code, then enter the code from the email.';
             const phoneProblem = checkPhone(phone, true);
             if (phoneProblem) return phoneProblem;
-            if (!memberId.trim()) return 'Enter your club membership number. It’s on your Beach Club membership card.';
             return undefined;
           },
           content: (
@@ -129,21 +127,26 @@ export function FamilySetup({ family, swimmers, onDone }: { family: Family; swim
               <TextBox label="Your name" value={guardianName} onChangeText={setGuardianName} placeholder="First and last name" autoCapitalize="words" maxLength={NAME_MAX} />
               <EmailVerify label="Email" email={email} onChangeEmail={setEmail} />
               <TextBox label="Phone" value={phone} onChangeText={setPhone} placeholder="206-555-0100" keyboardType="phone-pad" maxLength={25} />
-              <TextBox
-                label="Club membership number"
-                value={memberId}
-                onChangeText={setMemberId}
-                autoCapitalize="characters"
-                autoCorrect={false}
-                editable={!memberIdLocked}
-                hint={
-                  !memberIdLocked
-                    ? 'On your Beach Club membership card.'
-                    : signedUpWith
+              {memberId ? (
+                <TextBox
+                  label="Club membership number"
+                  value={memberId}
+                  editable={false}
+                  hint={
+                    signedUpWith
                       ? 'You signed up with this number, and lessons you charge to your member account go on it.'
                       : 'Lessons you charge to your member account go on this number. To change it, ask the front desk.'
-                }
-              />
+                  }
+                />
+              ) : (
+                <View style={styles.noMemberId}>
+                  <ThemedText type="smallBold">Club membership number</ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    Your account doesn’t have a club membership number yet. Please contact the club front desk so they can add
+                    it. Until then you can’t charge lessons to your member account.
+                  </ThemedText>
+                </View>
+              )}
               <PhotoPicker hint="Helps your instructor recognize you at the pool." />
             </>
           ),
@@ -185,7 +188,7 @@ export function FamilySetup({ family, swimmers, onDone }: { family: Family; swim
                 <ReviewLine label="Name" value={guardianName} />
                 <ReviewLine label="Email" value={`${email} (verified)`} />
                 <ReviewLine label="Phone" value={phone} />
-                <ReviewLine label="Membership no." value={memberId} />
+                <ReviewLine label="Membership no." value={memberId || 'None yet: contact the club'} />
                 <ReviewLine label="Lesson times" value={describeAvailability(times).join('\n')} />
               </Card>
               {drafts.map((d) => (
@@ -304,4 +307,5 @@ function SwimmerCard({
 const styles = StyleSheet.create({
   cardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   fields: { gap: Spacing.three, marginTop: Spacing.two },
+  noMemberId: { gap: Spacing.one },
 });

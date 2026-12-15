@@ -79,6 +79,12 @@ function PickUpCard({ request, swimmer, slots }: { request: Request; swimmer: Sw
         {request.lessonType === 'semi-private' ? 'semi-private' : 'private'}
         {request.preferredTimes ? `, Works for them: ${request.preferredTimes}` : ''}
       </ThemedText>
+      {swimmer.notes ? (
+        <ThemedText type="small">
+          <ThemedText type="smallBold">Notes: </ThemedText>
+          {swimmer.notes}
+        </ThemedText>
+      ) : null}
       {fits.length === 0 ? (
         <ThemedText type="small" themeColor="textSecondary">
           Open a {request.lengthMinutes}-minute {request.bookingType === 'recurring' ? 'weekly' : 'one-time'}{' '}

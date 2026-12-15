@@ -8,7 +8,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-import type { AppNotification, ClubMember, GroupProgram, MembershipRule, PointEntry, ProgramSignup, WaitlistEntry, MemberCharge, Note, ShiftTrade, Family, Instructor, LessonRecord, ManagerProfile, Offer, Request, Slot, Swimmer, Voucher } from '@/types/booking';
+import type { AppNotification, ClubMember, GroupProgram, MembershipRule, PointEntry, ProgramSignup, WaitlistEntry, MemberCharge, Note, ShiftTrade, Family, Instructor, LessonRecord, ManagerProfile, Offer, Request, Slot, Swimmer, SwimLevel, Voucher } from '@/types/booking';
 
 import type { AppSettings, DataBackend, EmailCodeSent, GoogleSyncResult, SignedInAccount } from '../api-types';
 
@@ -469,7 +469,13 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     },
 
     async getTrades() {
-      return check(await supabase.from('shift_trades').select('*').order('created_at', { ascending: false })).map(toTrade);
+      const trades = check(await supabase.from('shift_trades').select('*').order('created_at', { ascending: false })).map(toTrade);
+      // The booked swimmers' levels on live trades (instructors can't read other
+      // instructors' bookings), so the board can tell who can take each one.
+      const { data, error } = await supabase.rpc('trade_swimmer_levels');
+      if (error) return trades;
+      const levels = new Map(((data ?? []) as Row[]).map((r) => [r.trade_id as string, (r.levels ?? []) as SwimLevel[]]));
+      return trades.map((t) => (levels.has(t.id) ? { ...t, swimmerLevels: levels.get(t.id) } : t));
     },
     postTrade: (input) => rpc<ShiftTrade>('post_trade', { p_slot_id: input.slotId, p_kind: input.kind, p_note: input.note ?? null }),
     claimTrade: (id, swapSlotId) => rpc<ShiftTrade>('claim_trade', { p_trade_id: id, p_swap_slot_id: swapSlotId ?? null }),

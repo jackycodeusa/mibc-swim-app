@@ -1205,15 +1205,16 @@ begin
     raise exception 'This lesson has no time on the calendar yet.' using errcode = '22023';
   end if;
   -- The date must be a real lesson of this booking (moved and skipped weeks
-  -- applied), and not one that hasn't happened yet (Pacific time).
+  -- applied), and one that has started (Pacific wall-clock time; the same rule
+  -- as the lesson_records_not_future trigger in team-features.sql).
   if not exists (
     select 1 from public.occurrences_of(s.start_at, s.length_minutes, s.booking_type, s.recurrence) o
     where o.start_at = p_lesson_at
   ) then
     raise exception 'That isn''t one of this lesson''s dates.' using errcode = '22023';
   end if;
-  if p_lesson_at::date > (now() at time zone 'America/Los_Angeles')::date then
-    raise exception 'You can fill in the record on the day of the lesson or after.' using errcode = '22023';
+  if p_lesson_at > (now() at time zone 'America/Los_Angeles') then
+    raise exception 'This lesson hasn''t happened yet. Fill out the slip once it has started.' using errcode = '22023';
   end if;
 
   select * into x from public.lesson_records where request_id = p_request_id and lesson_at = p_lesson_at for update;
