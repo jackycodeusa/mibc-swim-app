@@ -20,6 +20,7 @@ import { SAMPLE_INSTRUCTOR_ID } from '@/data/session';
 import { useData } from '@/data/use-data';
 import { Spacing } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
+import { formatLongDate, formatShortTime, lessonStarted } from '@/features/calendar/dates';
 import { EventCalendar } from '@/features/calendar/event-calendar';
 import { EVENT_KINDS, type CalendarEvent } from '@/features/calendar/events';
 import { useCalendarEvents } from '@/features/calendar/use-calendar-events';
@@ -44,14 +45,15 @@ export default function InstructorHome() {
   const session = useSession();
   const instructorId = session?.role === 'instructor' ? session.accountId : SAMPLE_INSTRUCTOR_ID;
   const { data: me } = useData(() => getInstructor(instructorId), [instructorId]);
-  const { events, loading } = useCalendarEvents('instructor', instructorId);
+  const { events, loading, loaded } = useCalendarEvents('instructor', instructorId);
   const { data: myRequests } = useData(() => getRequests({ instructorId }), [instructorId]);
   const { data: mySlots } = useData(() => getSlots({ instructorId }), [instructorId]);
   const { data: swimmers } = useData(() => getSwimmers());
-  const tab = useSection<InstructorSection>('schedule');
+  const tab = useSection<InstructorSection>('schedule', INSTRUCTOR_SECTIONS);
 
   // Count lessons by slot (a weekly series is one lesson time, not one per week).
-  const count = (kind: CalendarEvent['kind']) => new Set(events.filter((e) => e.kind === kind).map((e) => e.slot.id)).size;
+  const count = (kind: CalendarEvent['kind']) =>
+    loaded ? new Set(events.filter((e) => e.kind === kind).map((e) => e.slot.id)).size : '…';
   const requests = myRequests ?? [];
   const slotOf = (id?: string) => mySlots?.find((s) => s.id === id);
 
@@ -60,7 +62,7 @@ export default function InstructorHome() {
       {tab === 'schedule' && (
         <>
           <PageTop
-            title={`Hi, ${me?.name ?? '…'}`}
+            title={`Hi, ${me ? me.name.replace(/^Coach\s+/i, '').split(' ')[0] : '…'}`}
             subtitle="Your lesson times and who is booked into them."
             action={<Button title="+ Open a time slot" onPress={() => router.push('/instructor/slot-editor')} />}
           />
@@ -114,6 +116,7 @@ export default function InstructorHome() {
                     <Fact label="Lesson" value={`${r.lengthMinutes} min ${r.lessonType === 'semi-private' ? 'semi-private' : 'private'}`} />
                     <Fact label="Repeats" value={r.bookingType === 'recurring' ? 'Every week' : 'One time'} />
                     <Fact label="From" value={r.offerId ? 'A manager’s offer' : r.pickedUpAt ? 'You picked this up' : ''} />
+                    <Fact label="Notes" value={swimmers?.find((s) => s.id === r.swimmerId)?.notes} />
                   </Box>
                 );
               })}
@@ -141,9 +144,16 @@ function InstructorActions({ event, close }: { event: CalendarEvent; close: () =
   const paid = event.requests.filter((r) => r.status === 'confirmed');
   const nameOf = (id: string) => swimmers?.find((s) => s.id === id)?.name.split(' ')[0] ?? 'swimmer';
   if (paid.length > 0) {
+    // A slip is for a lesson that happened: it opens once the lesson starts.
+    const started = lessonStarted(event.start);
     return (
       <>
-        {paid.map((r) => (
+        {!started && (
+          <ThemedText type="small" themeColor="textSecondary">
+            You can fill out the lesson slip once the lesson starts ({formatLongDate(event.start)}, {formatShortTime(event.start)}).
+          </ThemedText>
+        )}
+        {started && paid.map((r) => (
           <Button
             key={r.id}
             title={paid.length > 1 ? `Lesson slip for ${nameOf(r.swimmerId)}` : 'Fill out lesson slip'}

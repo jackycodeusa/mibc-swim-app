@@ -23,7 +23,7 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
 export function ErrorText({ children }: { children?: string }) {
   if (!children) return null;
   return (
-    <ThemedText type="small" style={styles.error}>
+    <ThemedText role="alert" aria-live="assertive" type="small" style={styles.error}>
       {children}
     </ThemedText>
   );

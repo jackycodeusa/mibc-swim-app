@@ -1,3 +1,4 @@
+import { pacificNow } from '@/features/calendar/dates';
 import { lessonDates } from '@/features/lesson-records/occurrences';
 import type { LessonRecord, Request, Slot } from '@/types/booking';
 
@@ -15,10 +16,6 @@ export interface SlipToWrite {
   requests: Request[];
 }
 
-function localNow(now: Date) {
-  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
-}
-
 /** Paid lessons with no slip yet: ones that already happened (due), and ones coming up. */
 export function slipsToWrite(
   requests: Request[],
@@ -26,7 +23,7 @@ export function slipsToWrite(
   records: LessonRecord[],
   now = new Date(),
 ): { due: SlipToWrite[]; upcoming: SlipToWrite[] } {
-  const nowKey = localNow(now);
+  const nowKey = pacificNow(now);
   const bySlot = new Map<string, Request[]>();
   for (const r of requests) {
     if (r.status !== 'confirmed' || !r.slotId) continue;

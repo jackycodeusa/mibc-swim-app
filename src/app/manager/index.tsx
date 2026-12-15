@@ -45,6 +45,7 @@ import { OffersPanel } from '@/features/manager/offers-panel';
 import { CardGrid, InstructorCard } from '@/features/manager/instructor-card';
 import { MANAGER_SECTIONS, type ManagerSection } from '@/features/navigation/role-nav';
 import { Tag } from '@/features/vouchers/tag';
+import { setupUnfinished } from '@/features/setup/checks';
 import { useTheme } from '@/hooks/use-theme';
 import type { Instructor, Request } from '@/types/booking';
 
@@ -60,8 +61,10 @@ export default function ManagerHome() {
   const { data: slots } = useData(() => getSlots());
   const { events, loading: eventsLoading } = useCalendarEvents('manager', '');
   const session = useSession();
-  const tab = useSection<ManagerSection>('requests');
+  const tab = useSection<ManagerSection>('requests', MANAGER_SECTIONS);
   const [resetting, setResetting] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [resetDone, setResetDone] = useState(false);
   const [resetError, setResetError] = useState<string>();
 
   const name = (list: { id: string; name: string }[] | undefined, id?: string) =>
@@ -92,15 +95,19 @@ export default function ManagerHome() {
     })),
     { instructor: undefined, items: pending.filter((r) => !r.instructorId) },
   ]
-    .filter((g) => g.instructor || g.items.length)
+    // Brand-new instructors still doing first-time setup only show once they have requests.
+    .filter((g) => (g.instructor && !setupUnfinished(g.instructor)) || g.items.length)
     .filter((g) => matchesSearch(query, g.instructor?.name ?? 'Any instructor', ...g.items.map((r) => name(swimmers, r.swimmerId))))
     .sort((a, b) => b.items.length - a.items.length);
 
   async function reset() {
     setResetError(undefined);
+    setResetDone(false);
     setResetting(true);
     try {
       await resetSampleData();
+      setConfirmReset(false);
+      setResetDone(true);
     } catch (e) {
       setResetError((e as Error).message);
     } finally {
@@ -218,7 +225,11 @@ export default function ManagerHome() {
                       <ThemedText type="smallBold" style={{ flex: 1 }}>
                         {i.name}
                       </ThemedText>
-                      <Tag label={i.active ? 'Active' : 'Inactive'} tone={i.active ? 'done' : 'problem'} />
+                      {setupUnfinished(i) ? (
+                        <Tag label="Setup not finished" tone="waiting" />
+                      ) : (
+                        <Tag label={i.active ? 'Active' : 'Inactive'} tone={i.active ? 'done' : 'problem'} />
+                      )}
                     </View>
                     <Fact label="Role" value={i.title ?? (i.tier === 'junior' ? 'Junior instructor' : 'Instructor')} />
                     <Fact label="Levels" value={i.levelsTaught.map((l) => LEVEL_LABEL[l]).join(', ')} />
@@ -237,14 +248,30 @@ export default function ManagerHome() {
                 ? 'Connected to the shared test database. Changes are saved and everyone sees them.'
                 : 'Using in-memory sample data. Reloading the app resets it.'}
             </ThemedText>
-            <View style={styles.narrowButton}>
-              <Button
-                title={resetting ? 'Resetting…' : 'Reset sample data'}
-                variant="secondary"
-                disabled={resetting}
-                onPress={reset}
-              />
-            </View>
+            {confirmReset ? (
+              <>
+                <ThemedText type="small">
+                  Reset the sample data? Every request, booking, slip and note made since the app opened goes back to the
+                  starting sample. Accounts you added keep working.
+                </ThemedText>
+                <View style={styles.resetRow}>
+                  <Button title="Cancel" variant="secondary" disabled={resetting} onPress={() => setConfirmReset(false)} />
+                  <Button title={resetting ? 'Resetting…' : 'Yes, reset it'} disabled={resetting} onPress={reset} />
+                </View>
+              </>
+            ) : (
+              <View style={styles.narrowButton}>
+                <Button
+                  title="Reset sample data…"
+                  variant="secondary"
+                  onPress={() => {
+                    setResetDone(false);
+                    setConfirmReset(true);
+                  }}
+                />
+              </View>
+            )}
+            {resetDone && <ThemedText type="small">Sample data reset.</ThemedText>}
             <ErrorText>{resetError}</ErrorText>
           </Section>
         )}
@@ -270,6 +297,8 @@ function PendingRow({
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  // An "any instructor" request has no time until an instructor picks it up, so it can't be approved yet.
+  const hasTime = !!request.slotId;
 
   async function run(action: () => Promise<unknown>) {
     setError(undefined);
@@ -311,15 +340,36 @@ function PendingRow({
             multiline
           />
           <View style={styles.actions}>
-            <Button title="Back" variant="secondary" disabled={busy} onPress={() => setDenying(false)} />
+            <Button
+              title="Back"
+              variant="secondary"
+              disabled={busy}
+              onPress={() => {
+                setDenying(false);
+                setError(undefined);
+              }}
+            />
             <Button title={busy ? 'Denying…' : 'Deny request'} disabled={busy} onPress={deny} />
           </View>
         </>
       ) : (
-        <View style={styles.actions}>
-          <Button title="Deny…" variant="secondary" disabled={busy} onPress={() => setDenying(true)} />
-          <Button title="Approve" disabled={busy} onPress={() => run(() => approveRequest(request.id))} />
-        </View>
+        <>
+          <View style={styles.actions}>
+            {!hasTime && (
+              <ThemedText type="smallBold" style={styles.waiting}>
+                Waiting for an instructor to pick it up
+              </ThemedText>
+            )}
+            <Button title="Deny…" variant="secondary" disabled={busy} onPress={() => setDenying(true)} />
+            {hasTime && <Button title="Approve" disabled={busy} onPress={() => run(() => approveRequest(request.id))} />}
+          </View>
+          {!hasTime && (
+            <ThemedText type="small" themeColor="textSecondary" style={styles.hint}>
+              Pick an instructor and time first. An instructor who teaches this level can pick it up from their
+              Requests page, or you can send the family an offer under Offers.
+            </ThemedText>
+          )}
+        </>
       )}
       <ErrorText>{error}</ErrorText>
     </View>
@@ -332,4 +382,7 @@ const styles = StyleSheet.create({
   boxTop: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
   searchRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three, alignItems: 'center' },
   narrowButton: { alignSelf: 'flex-start', minWidth: 220 },
+  resetRow: { flexDirection: 'row', gap: Spacing.two, alignSelf: 'flex-start' },
+  hint: { textAlign: 'right' },
+  waiting: { flex: 1, alignSelf: 'center' },
 });

@@ -6,16 +6,19 @@
  * behave the same on both: no overlapping slots, one live request per slot,
  * a reason for every denial, and checkout only after approval.
  */
-import { capacity, firstClash, occurrences, shortDay } from '@/features/scheduling/series';
-import { isEligible } from '@/features/scheduling/matching';
+import { addDaysTo, capacity, firstClash, MAX_SERIES_WEEKS, occurrences, shortDay } from '@/features/scheduling/series';
+import { isEligible, matchLevel } from '@/features/scheduling/matching';
 import { checkAvailability, sortWindows } from '@/features/availability/availability';
 import { CODE_MINUTES, CODE_TRIES, looksLikeEmail, normalizeEmail } from '@/features/auth/email';
 import { describeChargeLesson, billingMonthOf } from '@/features/payments/member-billing';
+import { lessonStarted, pacificNow } from '@/features/calendar/dates';
+import { checkPhone, checkSwimmerAge, NAME_MAX, YEARS_MAX } from '@/features/setup/checks';
 import {
   lessonPriceCents,
   type AppNotification,
   type ClubMember,
   type MemberCharge,
+  type Instructor,
   type Note,
   type ShiftTrade,
   type LessonRecord,
@@ -42,13 +45,57 @@ import { TEST_ACCOUNTS, TEST_PASSWORD } from '../test-accounts';
 
 const LIVE: RequestStatus[] = ['pending', 'approved', 'confirmed'];
 
+/**
+ * One paid lesson that already happened: Ellie with Coach Rowan Tide, 3 days
+ * before today (Pacific) at 3 PM. The rest of the sample data is in January
+ * 2027, and a slip can only be filled once a lesson has started, so without
+ * this the slip, sign, voucher and approve screens would have nothing to show.
+ * Worked out each time the sample data loads. supabase/sample-data.sql
+ * (scripts/make-sample-sql.ts) inserts the same lesson, worked out in SQL.
+ */
+function pastLesson(): { slot: Slot; request: Request } {
+  const [y, m, d] = pacificNow().slice(0, 10).split('-').map(Number);
+  const day = (offset: number) => new Date(Date.UTC(y, m - 1, d + offset)).toISOString().slice(0, 10);
+  const booked = `${day(-10)}T12:00:00`;
+  return {
+    slot: {
+      id: 'slot-past',
+      instructorId: 'ins-1',
+      start: `${day(-3)}T15:00:00`,
+      lengthMinutes: 30,
+      bookingType: 'one-time',
+      status: 'confirmed',
+      note: 'Already happened: fill out the slip',
+      createdAt: booked,
+    },
+    request: {
+      id: 'req-past',
+      familyId: 'fam-1',
+      swimmerId: 'sw-1',
+      slotId: 'slot-past',
+      instructorId: 'ins-1',
+      path: 'assigned-back-to-back',
+      bookingType: 'one-time',
+      lengthMinutes: 30,
+      status: 'confirmed',
+      paidAt: booked,
+      paymentRef: 'sample',
+      paymentMethod: 'sample',
+      amountCents: 4000,
+      createdAt: booked,
+      updatedAt: booked,
+    },
+  };
+}
+
 function freshData() {
+  const past = pastLesson();
   return {
     instructors: structuredClone(sampleInstructors),
     families: structuredClone(sampleFamilies),
     swimmers: structuredClone(sampleSwimmers),
-    slots: structuredClone(sampleSlots),
-    requests: structuredClone(sampleRequests),
+    slots: [past.slot, ...structuredClone(sampleSlots)],
+    requests: [past.request, ...structuredClone(sampleRequests)],
     lessonRecords: [] as LessonRecord[],
     vouchers: [] as Voucher[],
     offers: [] as Offer[],
@@ -73,10 +120,16 @@ export function createMemoryBackend(notify: () => void): DataBackend {
     password: TEST_PASSWORD,
     needsSetup: !!a.firstTime,
   }));
-  // The ready-made sample families already confirmed their email, so editing their profile needs no new code.
+  // The ready-made sample families and staff already confirmed their email, so editing their profile needs no new code.
+  const staffEmails: Record<string, string> = {
+    '02': 'rowan.tide@example.com',
+    '03': 'alex.chen@example.com',
+    '05': 'milo.reef@example.com',
+  };
   for (const l of logins) {
     const family = !l.needsSetup && l.role === 'family' ? db.families.find((f) => f.id === l.accountId) : undefined;
-    if (family?.email) Object.assign(l, { email: normalizeEmail(family.email), emailVerified: true });
+    const email = family?.email || staffEmails[l.memberId];
+    if (email) Object.assign(l, { email: normalizeEmail(email), emailVerified: true });
   }
   /** Managers' own profiles, by account id (mgr-03). Filled in on first sign-in. */
   const managers: Record<string, ManagerProfile> = {};
@@ -161,7 +214,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       r.familyId,
       r.status === 'approved' ? `Approved: ${swimmer}’s lesson${when}` : `Not approved: ${swimmer}’s lesson${when}`,
       r.status === 'approved'
-        ? 'A manager approved it. Open it to charge it to your member account and book it.'
+        ? 'A manager approved it. Book it from My requests to charge it to your member account.'
         : `Reason: ${r.denialReason ?? ''}`,
       'request',
     );
@@ -197,6 +250,18 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         throw new Error(`${accountName(instructorId)} already teaches then (${shortDay(clash.start)}).`);
       }
     }
+  }
+
+  /** A request with no time yet (an "any instructor" request nobody picked up) can't be approved or paid for. */
+  function requireTime(r: Request, what: string) {
+    if (!r.slotId) {
+      throw new Error(`This request has no instructor and time yet, so it can’t be ${what}. An instructor picks it up first, or a manager sends the family an offer.`);
+    }
+  }
+
+  /** Marks instructors whose account still has first-time setup to do. */
+  function withSetupStatus(i: Instructor): Instructor {
+    return { ...i, setupPending: logins.some((l) => l.accountId === i.id && l.needsSetup) };
   }
 
   function findOffer(id: string) {
@@ -255,19 +320,25 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         const family = db.families.find((f) => f.id === who.accountId);
         if (!family) throw new Error('Your family record is missing. Ask a manager to check your account.');
         if (!input.guardianName.trim()) throw new Error('Enter the parent or guardian’s name.');
+        if (input.guardianName.trim().length > NAME_MAX) throw new Error(`Keep the name under ${NAME_MAX} characters.`);
         if (!input.swimmers.length) throw new Error('Add at least one swimmer.');
         if (!input.preferredTimes.length) throw new Error('Add at least one day and time that works for lessons.');
         const timesProblem = checkAvailability(input.preferredTimes);
         if (timesProblem) throw new Error(timesProblem);
+        const phoneProblem = checkPhone(input.phone, true);
+        if (phoneProblem) throw new Error(phoneProblem);
         for (const sw of input.swimmers) {
           if (!sw.name.trim()) throw new Error('Every swimmer needs a name.');
-          if (!(sw.age >= 1 && sw.age <= 99)) throw new Error(`Enter an age from 1 to 99 for ${sw.name}.`);
+          if (sw.name.trim().length > NAME_MAX) throw new Error(`Keep each swimmer’s name under ${NAME_MAX} characters.`);
+          const ageProblem = checkSwimmerAge(sw.age, sw.name.trim());
+          if (ageProblem) throw new Error(ageProblem);
         }
+        // The membership number comes from the club's list at sign-up. Lessons are billed to it, so setup never
+        // changes it (input.memberId is ignored, as in complete_setup in schema.sql).
         Object.assign(family, {
           guardianName: input.guardianName.trim(),
           email: normalizeEmail(input.email),
           phone: input.phone.trim(),
-          memberId: input.memberId.trim() || family.memberId,
           preferredTimes: sortWindows(input.preferredTimes),
         });
         for (const sw of input.swimmers) {
@@ -294,6 +365,9 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         const ins = db.instructors.find((i) => i.id === who.accountId);
         if (!ins) throw new Error('Your instructor record is missing. Ask a manager to check your account.');
         if (!input.name.trim()) throw new Error('Enter your name.');
+        if (input.name.trim().length > NAME_MAX) throw new Error(`Keep the name under ${NAME_MAX} characters.`);
+        const years = input.yearsExperience;
+        if (!Number.isInteger(years) || years < 0 || years > YEARS_MAX) throw new Error(`Years teaching has to be a number from 0 to ${YEARS_MAX}.`);
         if (!input.levelsTaught.length) throw new Error('Pick at least one level you teach.');
         if (input.preferredAges.min > input.preferredAges.max) throw new Error('The youngest age has to be at most the oldest.');
         const problem = checkAvailability(input.availability);
@@ -310,6 +384,9 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         displayName = ins.name;
       } else {
         if (!input.name.trim()) throw new Error('Enter your name.');
+        if (input.name.trim().length > NAME_MAX) throw new Error(`Keep the name under ${NAME_MAX} characters.`);
+        const phoneProblem = checkPhone(input.phone);
+        if (phoneProblem) throw new Error(phoneProblem);
         const problem = input.teaches ? checkAvailability(input.availability) : undefined;
         if (problem) throw new Error(problem);
         managers[who.accountId] = {
@@ -338,21 +415,31 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       sampleSignIn.set(null);
     },
 
-    getInstructors: async () => reply(db.instructors),
-    getInstructor: async (id) => reply(db.instructors.find((i) => i.id === id)),
+    getInstructors: async () => reply(db.instructors.map(withSetupStatus)),
+    getInstructor: async (id) => {
+      const i = db.instructors.find((x) => x.id === id);
+      return reply(i && withSetupStatus(i));
+    },
 
     async createInstructorAccount(input) {
       requireRole('manager');
       if (!input.name.trim()) throw new Error('Enter the instructor’s name.');
+      if (input.name.trim().length > NAME_MAX) throw new Error(`Keep the name under ${NAME_MAX} characters.`);
+      if (input.email?.trim() && !looksLikeEmail(input.email)) throw new Error('That email doesn’t look right.');
+      const years = input.yearsExperience ?? 0;
+      if (!Number.isInteger(years) || years < 0 || years > YEARS_MAX) throw new Error('Years teaching has to be a number from 0 to 70.');
+      if ((input.bio ?? '').length > 500) throw new Error('Keep the bio under 500 characters.');
+      const ages = input.preferredAges ?? { min: 3, max: 17 };
+      if (!(ages.min >= 3 && ages.max <= 17 && ages.min <= ages.max)) throw new Error('Enter the ages they teach, from 3 to 17.');
       if (input.password.length < 8) throw new Error('The password needs at least 8 characters.');
       const instructorId = newId('ins');
       db.instructors.push({
         id: instructorId,
         name: input.name.trim(),
         gender: input.gender ?? 'unspecified',
-        yearsExperience: input.yearsExperience ?? 0,
-        bio: input.bio ?? '',
-        preferredAges: input.preferredAges ?? { min: 3, max: 17 },
+        yearsExperience: years,
+        bio: input.bio?.trim() ?? '',
+        preferredAges: ages,
         levelsTaught: input.levelsTaught ?? ['beginner'],
         active: true,
         tier: input.tier ?? 'junior',
@@ -365,6 +452,9 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         accountId: instructorId,
         displayName: input.name.trim(),
         password: input.password,
+        // Prefills their email in setup; they still confirm it with a code.
+        email: input.email?.trim() ? normalizeEmail(input.email) : undefined,
+        emailVerified: false,
         // They fill in their own profile and weekly availability on first sign-in.
         needsSetup: true,
       });
@@ -382,8 +472,28 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       return reply(db.families.filter((f) => who.role !== 'family' || f.id === who.accountId));
     },
 
-    getSwimmers: async (filter) =>
-      reply(db.swimmers.filter((s) => !filter.familyId || s.familyId === filter.familyId)),
+    getSwimmers: async (filter) => {
+      // Same read rule as the database (instructor_works_with_family): an
+      // instructor gets a swimmer's notes (allergies, medical needs) only for
+      // families they work with. Everyone else's come without them.
+      const ins = me?.role === 'instructor' ? me.accountId : undefined;
+      const worksWith = (familyId: string) =>
+        db.requests.some(
+          (r) =>
+            r.familyId === familyId &&
+            (r.instructorId === ins ||
+              db.slots.find((x) => x.id === r.slotId)?.instructorId === ins ||
+              (r.status === 'pending' && !r.slotId && !r.instructorId)),
+        ) ||
+        db.lessonRecords.some((x) => x.familyId === familyId && x.instructorId === ins) ||
+        db.swimmers.some((w) => w.familyId === familyId && w.assignedInstructorId === ins) ||
+        db.offers.some((o) => o.instructorId === ins && o.swimmerIds.some((id) => db.swimmers.find((w) => w.id === id)?.familyId === familyId));
+      return reply(
+        db.swimmers
+          .filter((s) => !filter.familyId || s.familyId === filter.familyId)
+          .map((s) => (!ins || !s.notes || worksWith(s.familyId) ? s : { ...s, notes: undefined })),
+      );
+    },
 
     async updateSwimmer(swimmerId, details) {
       const who = requireRole('family', 'manager');
@@ -392,7 +502,14 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       if (who.role === 'family' && swimmer.familyId !== who.accountId) {
         throw new Error('You can only edit your own swimmers.');
       }
-      Object.assign(swimmer, details);
+      if (details.name !== undefined && !details.name.trim()) throw new Error('Enter the swimmer’s name.');
+      if (details.age !== undefined) {
+        const ageProblem = checkSwimmerAge(details.age, details.name?.trim() || swimmer.name);
+        if (ageProblem) throw new Error(ageProblem);
+      }
+      // Only the fields on the details page (not the instructor or waitlist, which staff set).
+      const editable = ['name', 'pronouns', 'age', 'experience', 'parentEstimatedLevel', 'goals', 'notes'] as const;
+      for (const k of editable) if (k in details) Object.assign(swimmer, { [k]: details[k] });
       notify();
       return reply(swimmer);
     },
@@ -415,6 +532,9 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         const r = input.recurrence;
         if (!r?.endDate) throw new Error('A weekly series needs a start and an end date.');
         if (r.endDate < input.start.slice(0, 10)) throw new Error('The end date is before the first lesson.');
+        if (r.endDate > addDaysTo(input.start, 7 * (MAX_SERIES_WEEKS - 1)).slice(0, 10)) {
+          throw new Error(`A weekly series can be at most ${MAX_SERIES_WEEKS} weeks long.`);
+        }
       }
       checkInstructorFree(input);
       const slot: Slot = { lessonType: 'private', ...input, id: newId('slot'), status: 'open', createdAt: now() };
@@ -504,6 +624,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       const r = findRequest(requestId);
       if (r.status === 'approved') return reply(r);
       if (r.status !== 'pending') throw new Error(`Only pending requests can be approved (this one is ${r.status}).`);
+      requireTime(r, 'approved');
       return setStatus(r, 'approved');
     },
 
@@ -528,10 +649,23 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       if (r.status !== 'approved') {
         throw new Error(`Checkout opens after a manager approves the request (this one is ${r.status}).`);
       }
+      requireTime(r, 'booked');
       return setStatus(r, 'confirmed');
     },
 
     async startCheckout(requestId) {
+      // Sample mode: the card button books it straight away (no money moves).
+      const who = requireRole('family', 'manager');
+      const r = findRequest(requestId);
+      if (r.status === 'approved' && (who.role === 'manager' || r.familyId === who.accountId) && r.slotId) {
+        const slot = db.slots.find((s) => s.id === r.slotId);
+        const instructor = db.instructors.find((i) => i.id === (r.instructorId ?? slot?.instructorId));
+        Object.assign(r, {
+          paymentMethod: 'card',
+          paymentRef: 'sample',
+          amountCents: lessonPriceCents(instructor?.tier, r.lessonType, r.lengthMinutes),
+        });
+      }
       const request = await this.confirmRequest(requestId);
       return { kind: 'confirmed', request };
     },
@@ -556,6 +690,9 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       }
       if (r.status !== 'confirmed') {
         throw new Error(`Only booked lessons get a lesson record (this one is ${r.status}).`);
+      }
+      if (!lessonStarted(input.lessonAt)) {
+        throw new Error('This lesson hasn’t happened yet. Fill out the slip once it has started.');
       }
       let x = db.lessonRecords.find((y) => y.requestId === r.id && y.lessonAt === input.lessonAt);
       if (x?.signedAt) throw new Error('This record is already signed, so it can’t be changed.');
@@ -587,6 +724,14 @@ export function createMemoryBackend(notify: () => void): DataBackend {
           ...fields,
         };
         db.lessonRecords.push(x);
+        // Tell the family there's a slip waiting for their signature (same text as the database trigger).
+        const swimmer = db.swimmers.find((s) => s.id === r.swimmerId)?.name ?? 'your swimmer';
+        pushNotification(
+          r.familyId,
+          `Lesson slip to sign: ${swimmer}`,
+          `${accountName(x.instructorId ?? '')} filled out the slip for the lesson on ${shortDay(x.lessonAt)}. Check it and sign under Lessons to sign, unless you already signed at the pool.`,
+          'request',
+        );
       }
       notify();
       return reply(x);
@@ -675,6 +820,10 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       if (slot.bookingType !== r.bookingType) {
         throw new Error(r.bookingType === 'recurring' ? 'This family wants a weekly time.' : 'This family wants a one-time lesson.');
       }
+      const wanted = r.lessonType ?? 'private';
+      if ((slot.lessonType ?? 'private') !== wanted) {
+        throw new Error(wanted === 'semi-private' ? 'This family wants a semi-private lesson.' : 'This family wants a private lesson.');
+      }
       const instructor = db.instructors.find((i) => i.id === who.accountId);
       const swimmer = db.swimmers.find((s) => s.id === r.swimmerId);
       if (instructor && swimmer && !isEligible(instructor, swimmer)) {
@@ -730,6 +879,17 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         createdAt: now(),
       };
       db.offers.push(o);
+      // Tell each family (once, even with siblings), same text as the notify_offer_sent() trigger.
+      const offered = db.swimmers.filter((s) => o.swimmerIds.includes(s.id));
+      for (const familyId of new Set(offered.map((s) => s.familyId))) {
+        const names = offered.filter((s) => s.familyId === familyId).map((s) => s.name.split(' ')[0]);
+        pushNotification(
+          familyId,
+          'New lesson time offered',
+          `The club offered ${names.join(' and ')} ${o.slotIds.length === 1 ? 'a time' : `${o.slotIds.length} times`} with ${accountName(instructorId)}. Answer it under “Offers for you” in My requests.`,
+          'request',
+        );
+      }
       notify();
       return reply(o);
     },
@@ -910,6 +1070,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       if (r.familyId !== who.accountId) throw new Error('You can only book your own requests.');
       if (r.status === 'confirmed') return reply(r);
       if (r.status !== 'approved') throw new Error(`Booking opens after a manager approves the request (this one is ${r.status}).`);
+      requireTime(r, 'booked');
       const family = db.families.find((f) => f.id === r.familyId)!;
       const member = db.clubMembers.find((m) => m.memberId === family.memberId);
       if (member && member.status !== 'active') {
@@ -949,9 +1110,10 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       );
     },
 
-    async markChargesBilled(month) {
+    async markChargesBilled(month, chargeIds) {
       requireRole('manager');
-      const due = db.charges.filter((c) => c.billingMonth === month && c.status === 'pending');
+      const ids = new Set(chargeIds);
+      const due = db.charges.filter((c) => c.billingMonth === month && c.status === 'pending' && ids.has(c.id));
       for (const c of due) Object.assign(c, { status: 'billed', billedAt: now() });
       notify();
       return reply(due.length);
@@ -992,7 +1154,17 @@ export function createMemoryBackend(notify: () => void): DataBackend {
 
     async getTrades() {
       requireRole('instructor', 'manager');
-      return reply([...db.trades].sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+      // Same as the trade_swimmer_levels() database function: the booked swimmers' levels on live trades.
+      const levels = (slotId: string) =>
+        liveOn(slotId).flatMap((r) => {
+          const swimmer = db.swimmers.find((s) => s.id === r.swimmerId);
+          return swimmer ? [matchLevel(swimmer)] : [];
+        });
+      return reply(
+        db.trades
+          .map((t) => (t.status === 'open' || t.status === 'claimed' ? { ...t, swimmerLevels: levels(t.slotId) } : t))
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+      );
     },
 
     async postTrade(input) {
@@ -1021,6 +1193,20 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         checkFreeFor(t.fromInstructorId, mine, [slot.id]);
       }
       checkFreeFor(who.accountId, slot, swapSlotId ? [swapSlotId] : []);
+      // Same level rule as picking up an "any instructor" request: the new
+      // instructor must teach every swimmer booked into the lesson (and for a
+      // swap, the poster must teach the swimmers in the time they get back).
+      const canTeach = (instructorId: string, slotId: string) => {
+        const instructor = db.instructors.find((i) => i.id === instructorId);
+        return liveOn(slotId).every((r) => {
+          const swimmer = db.swimmers.find((s) => s.id === r.swimmerId);
+          return !instructor || !swimmer || isEligible(instructor, swimmer);
+        });
+      };
+      if (!canTeach(who.accountId, slot.id)) throw new Error('This swimmer’s level isn’t one you teach.');
+      if (t.kind === 'swap' && swapSlotId && !canTeach(t.fromInstructorId, swapSlotId)) {
+        throw new Error(`${accountName(t.fromInstructorId)} doesn’t teach the level of the swimmer in that time.`);
+      }
       Object.assign(t, { status: 'claimed', takenByInstructorId: who.accountId, swapSlotId, claimedAt: now() });
       pushNotification('managers', 'Trade waiting for approval', `${accountName(who.accountId)} wants to take ${accountName(t.fromInstructorId)}’s lesson on ${shortDay(slot.start)}.`, 'trade');
       pushNotification(t.fromInstructorId, 'Someone took your trade', `${accountName(who.accountId)} took your lesson on ${shortDay(slot.start)}. A manager will approve it.`, 'trade');
@@ -1049,11 +1235,25 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         for (const id of [taker, t.fromInstructorId]) {
           pushNotification(id, 'Trade approved', `The lesson on ${shortDay(slot.start)} now belongs to ${accountName(taker)}.`, 'trade');
         }
+        // Tell the families whose lesson moved (for a swap, both lessons), once per family.
+        // Same text as decide_trade().
+        const moved: [Slot, string][] = [[slot, taker], ...(swap ? [[swap, t.fromInstructorId] as [Slot, string]] : [])];
+        for (const [s, to] of moved) {
+          const live = liveOn(s.id);
+          for (const familyId of new Set(live.map((r) => r.familyId))) {
+            const names = live
+              .filter((r) => r.familyId === familyId)
+              .map((r) => db.swimmers.find((w) => w.id === r.swimmerId)?.name.split(' ')[0] ?? 'Your swimmer');
+            const what = s.bookingType === 'recurring' ? `weekly lesson (from ${shortDay(s.start)})` : `lesson on ${shortDay(s.start)}`;
+            pushNotification(familyId, 'New instructor for your lesson', `${names.join(' and ')}’s ${what} is now with ${accountName(to)}. Same time and place.`, 'request');
+          }
+        }
       } else {
         if (!reason?.trim()) throw new Error('A denial reason is required.');
         // Back on the board for someone else.
         Object.assign(t, { status: 'open', takenByInstructorId: undefined, swapSlotId: undefined, claimedAt: undefined, denialReason: reason.trim(), decidedAt: now() });
         pushNotification(taker, 'Trade not approved', `The lesson on ${shortDay(slot.start)} stays with ${accountName(t.fromInstructorId)}. Reason: ${reason.trim()}`, 'trade');
+        pushNotification(t.fromInstructorId, 'Trade not approved', `A manager didn’t approve ${accountName(taker)} taking your lesson on ${shortDay(slot.start)}. It’s back on the trading board. Reason: ${reason.trim()}`, 'trade');
       }
       notify();
       return reply(t);
@@ -1148,7 +1348,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
     },
 
     getLiveRecordLinks: async () =>
-      reply({ message: 'The live Excel link works with the shared Supabase database. With sample data, use Download Excel.' }, 0),
+      reply({ message: 'The live Excel link isn’t available with sample data. Use Download Excel instead.' }, 0),
 
     async resetSampleData() {
       requireRole('manager');

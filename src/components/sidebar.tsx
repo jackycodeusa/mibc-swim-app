@@ -1,6 +1,6 @@
 import { router, useGlobalSearchParams, usePathname, type Href } from 'expo-router';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { BackHandler, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { BackHandler, Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing,
   interpolate,
@@ -15,6 +15,7 @@ import { Icon, type IconName } from '@/components/icons';
 import { PressScale } from '@/components/motion';
 import { Avatar } from '@/components/profile-menu';
 import { ThemedText } from '@/components/themed-text';
+import { contactMailto } from '@/constants/club';
 import { FloatingShadow, Radius, Spacing } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
 import { useProfilePhotos } from '@/features/profile/photo';
@@ -61,10 +62,13 @@ interface SidebarState {
 
 const SidebarContext = createContext<SidebarState | null>(null);
 
-/** The section of the home screen that is showing, from the address (?section=). */
-export function useSection<T extends string>(fallback: T): T {
+/**
+ * The section of the home screen that is showing, from the address (?section=).
+ * An unknown section (a mistyped or old link) shows the fallback.
+ */
+export function useSection<T extends string>(fallback: T, known: readonly { key: T }[]): T {
   const { section } = useGlobalSearchParams<{ section?: string }>();
-  return (section as T) || fallback;
+  return known.find((s) => s.key === section)?.key ?? fallback;
 }
 
 /** Wraps a role's screens and draws the sidebar over them. */
@@ -159,6 +163,7 @@ export function MenuButton() {
       accessibilityRole="button"
       accessibilityLabel={ctx.open ? 'Close menu' : 'Open menu'}
       accessibilityState={{ expanded: ctx.open }}
+      aria-expanded={ctx.open}
       hitSlop={8}
       onPress={() => ctx.setOpen(!ctx.open)}
       style={({ hovered }) => [styles.menuButton, hovered && { backgroundColor: theme.backgroundElement }]}>
@@ -175,7 +180,11 @@ function SidebarPanel({ home, groups, defaultSection }: { home: string; groups: 
   const { width: screenWidth } = useWindowDimensions();
   const width = Math.min(312, Math.round(screenWidth * 0.84));
   const pathname = usePathname();
-  const section = useSection(defaultSection);
+  const sections = useMemo(
+    () => groups.flatMap((g) => g.items.filter((i) => i.section).map((i) => ({ key: i.section! }))),
+    [groups],
+  );
+  const section = useSection(defaultSection, sections);
   const session = useSession();
   const photos = useProfilePhotos();
 
@@ -206,15 +215,22 @@ function SidebarPanel({ home, groups, defaultSection }: { home: string; groups: 
     }
   }
 
+  const panelRef = useRef<ComponentRef<typeof Animated.View>>(null);
+  useFocusTrap(panelRef, ctx.open);
+
   let index = 0;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents={ctx.open ? 'auto' : 'none'}>
       <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, backdrop]}>
-        <Pressable style={styles.fill} accessibilityLabel="Close menu" onPress={() => setOpen(false)} />
+        {/* Clicking outside closes; keyboard and screen reader users have the close button instead. */}
+        <Pressable style={styles.fill} aria-hidden focusable={false} onPress={() => setOpen(false)} />
       </Animated.View>
 
       <Animated.View
-        accessibilityRole="menu"
+        ref={panelRef}
+        role="dialog"
+        aria-modal
+        aria-label="Menu"
         style={[
           styles.panel,
           { width, backgroundColor: theme.background, borderColor: theme.backgroundSelected, paddingTop: insets.top },
@@ -235,7 +251,7 @@ function SidebarPanel({ home, groups, defaultSection }: { home: string; groups: 
         {session && (
           <Stagger progress={progress} index={index++}>
             <View style={[styles.who, { backgroundColor: theme.page }]}>
-              <Avatar photo={photos[session.accountId]} size={40} label="Your profile picture" />
+              <Avatar photo={photos[session.accountId]} size={40} name={session.displayName} label="Your profile picture" />
               <View style={styles.whoText}>
                 <ThemedText type="smallBold" numberOfLines={1}>
                   {session.displayName}
@@ -248,8 +264,11 @@ function SidebarPanel({ home, groups, defaultSection }: { home: string; groups: 
           </Stagger>
         )}
 
-        <ScrollView contentContainerStyle={[styles.groups, { paddingBottom: insets.bottom + Spacing.four }]}>
-          {groups.map((group) => (
+        <ScrollView
+          role="navigation"
+          aria-label="Main"
+          contentContainerStyle={[styles.groups, { paddingBottom: insets.bottom + Spacing.four }]}>
+          {[...groups, ABOUT_GROUP].map((group) => (
             <View key={group.title} style={styles.group}>
               <Stagger progress={progress} index={index++}>
                 <ThemedText type="small" themeColor="textSecondary" style={styles.groupTitle}>
@@ -275,6 +294,58 @@ function SidebarPanel({ home, groups, defaultSection }: { home: string; groups: 
   );
 }
 
+/** Policy pages and the club contact, at the bottom of every role's menu. */
+const ABOUT_GROUP: NavGroup = {
+  title: 'About',
+  items: [
+    { key: 'privacy', href: '/privacy' as Href, label: 'Privacy Policy', icon: 'note' },
+    { key: 'terms', href: '/terms' as Href, label: 'Terms of Use', icon: 'note' },
+    { key: 'contact', label: 'Contact the club', icon: 'inbox', onPress: () => Linking.openURL(contactMailto('MIBC Swim question')) },
+  ],
+};
+
+/**
+ * Web keyboard support for the open sidebar: focus moves into it, Tab and
+ * Shift+Tab stay inside it, and focus goes back where it was on close.
+ */
+function useFocusTrap(ref: { current: unknown }, open: boolean) {
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !open) return;
+    const panel = ref.current as unknown as HTMLElement | null;
+    if (!panel) return;
+    const previous = document.activeElement as HTMLElement | null;
+    const focusables = () =>
+      Array.from(panel.querySelectorAll<HTMLElement>('a[href], button, input, [tabindex]:not([tabindex="-1"])')).filter(
+        (el) => !el.hasAttribute('disabled') && el.getAttribute('aria-hidden') !== 'true',
+      );
+    const t = setTimeout(() => focusables()[0]?.focus(), 30);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return;
+      const list = focusables();
+      if (!list.length) return;
+      const first = list[0];
+      const last = list[list.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      if (!active || !panel.contains(active)) {
+        e.preventDefault();
+        first.focus();
+      } else if (e.shiftKey && active === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => {
+      clearTimeout(t);
+      document.removeEventListener('keydown', onKey, true);
+      if (previous && document.contains(previous)) previous.focus();
+    };
+  }, [ref, open]);
+}
+
 /** Each row drops in a moment after the one above it, so the menu "pours" down. */
 function Stagger({ progress, index, children }: { progress: SharedValue<number>; index: number; children: ReactNode }) {
   const start = Math.min(0.15 + index * 0.035, 0.6);
@@ -290,8 +361,9 @@ function SidebarRow({ item, active, onPress }: { item: NavItem; active: boolean;
   const color = item.danger ? theme.danger : active ? theme.tint : theme.text;
   return (
     <PressScale
-      accessibilityRole="menuitem"
+      accessibilityRole={item.onPress ? 'button' : 'link'}
       accessibilityState={{ selected: active }}
+      aria-current={active ? 'page' : undefined}
       scaleTo={0.97}
       onPress={onPress}
       style={({ pressed, hovered }) => [
@@ -335,7 +407,7 @@ const styles = StyleSheet.create({
   menuButton: {
     width: 40,
     height: 40,
-    borderRadius: 20,
+    borderRadius: Radius.small,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -371,7 +443,7 @@ const styles = StyleSheet.create({
     minWidth: 22,
     height: 22,
     lineHeight: 22,
-    borderRadius: 11,
+    borderRadius: Radius.small,
     paddingHorizontal: 6,
     textAlign: 'center',
     fontSize: 12,

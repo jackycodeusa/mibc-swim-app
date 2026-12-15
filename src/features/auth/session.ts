@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 import { restoreSession, signOutOfBackend, type SignedInAccount } from '@/data/api';
-import { saveLastMember } from '@/data/remember';
+import { rememberMe, saveLastMember } from '@/data/remember';
 
 /**
  * Who is signed in right now. With "Remember me" on (the default), the
@@ -110,8 +110,10 @@ export function hideSigningIn() {
 export async function finishSignIn(account: SignedInAccount, open: () => void) {
   await wait(450);
   setSession(account);
-  // So the login screen can offer "Sign in as Pat" next time.
-  if (account.memberId) saveLastMember({ memberId: account.memberId, displayName: account.displayName });
+  // So the login screen can offer "Sign in as Pat" next time, unless Remember
+  // me is off (a shared computer): then forget whoever was saved before too.
+  if (!rememberMe()) saveLastMember(undefined);
+  else if (account.memberId) saveLastMember({ memberId: account.memberId, displayName: account.displayName });
   open();
   setBubble({ kind: 'in', done: true, name: account.displayName.split(' ')[0] });
   await wait(900);

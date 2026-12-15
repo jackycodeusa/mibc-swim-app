@@ -7,13 +7,13 @@ import { Box, BoxGrid } from '@/components/controls';
 import { Chevron, FadeInSoft, FadeOutSoft, PressScale, SlidingHighlight, useFrames } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { CardShadow, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { BorderWidth, CardShadow, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 /** Scrollable page with consistent padding. `wide` gives calendars more room on a computer; `narrow` suits a sign-in form. */
 export function Screen({ children, wide, narrow }: { children: ReactNode; wide?: boolean; narrow?: boolean }) {
   return (
-    <ThemedView type="page" style={styles.fill}>
+    <ThemedView type="page" role="main" style={styles.fill}>
       <ScrollView
         contentContainerStyle={[styles.content, wide && styles.contentWide, narrow && styles.contentNarrow]}
         contentInsetAdjustmentBehavior="automatic">
@@ -27,7 +27,9 @@ export function Section({ title, hint, children }: { title: string; hint?: strin
   return (
     <View style={styles.section}>
       <View style={styles.sectionHead}>
-        <ThemedText style={styles.sectionTitle}>{title}</ThemedText>
+        <ThemedText role="heading" aria-level={2} style={styles.sectionTitle}>
+          {title}
+        </ThemedText>
         {hint && hint.length <= 90 && (
           <ThemedText type="small" themeColor="textSecondary">
             {hint}
@@ -41,7 +43,7 @@ export function Section({ title, hint, children }: { title: string; hint?: strin
 
 export function Card({ children }: { children: ReactNode }) {
   return (
-    <ThemedView style={[styles.card, styles.raised, { borderColor: useTheme().backgroundSelected, boxShadow: CardShadow }]}>
+    <ThemedView style={[styles.card, { borderColor: useTheme().backgroundSelected, boxShadow: CardShadow }]}>
       {children}
     </ThemedView>
   );
@@ -52,11 +54,14 @@ export function Button({
   onPress,
   variant = 'primary',
   disabled,
+  accessibilityLabel,
 }: {
   title: string;
   onPress: () => void;
   variant?: 'primary' | 'secondary' | 'danger';
   disabled?: boolean;
+  /** A fuller name for screen readers when several buttons share a title. Start it with the title. */
+  accessibilityLabel?: string;
 }) {
   const theme = useTheme();
   const secondary = variant === 'secondary';
@@ -64,6 +69,7 @@ export function Button({
   return (
     <PressScale
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       onPress={onPress}
       disabled={disabled}
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
@@ -89,26 +95,47 @@ export function Button({
 export function PageHeader({ title, subtitle }: { title: string; subtitle?: string }) {
   return (
     <View style={styles.header}>
-      <ThemedText style={styles.headerTitle}>{title}</ThemedText>
+      <ThemedText role="heading" aria-level={1} style={styles.headerTitle}>
+        {title}
+      </ThemedText>
       {subtitle && <ThemedText themeColor="textSecondary">{subtitle}</ThemedText>}
     </View>
   );
 }
 
-/** One figure in a SummaryBar, e.g. "2  Waiting for review". The dot matches the calendar color. */
+/**
+ * One figure in a StatRow, e.g. "2  Waiting for review". A square colour bar
+ * on the left matches the calendar colour. Figures wrap rather than cut off,
+ * so money and dates are always shown in full.
+ */
 export function StatTile({ value, label, color }: { value: string | number; label: string; color?: string }) {
   const theme = useTheme();
   return (
-    <View style={styles.stat}>
-      <View style={styles.statTop}>
-        <View style={[styles.statDot, { backgroundColor: color ?? theme.link }]} />
-        <ThemedText style={styles.statValue} numberOfLines={1}>
-          {value}
-        </ThemedText>
-      </View>
-      <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
+    <View style={[styles.stat, { borderLeftColor: color ?? theme.link }]}>
+      <ThemedText style={styles.statValue}>{value}</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
         {label}
       </ThemedText>
+    </View>
+  );
+}
+
+/**
+ * A boxed "nothing here" message with one line of guidance, so an empty list
+ * still looks like a deliberate part of the page.
+ */
+export function EmptyState({ title, hint }: { title: string; hint?: string }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.empty, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
+      <ThemedText type="smallBold" style={styles.emptyTitle}>
+        {title}
+      </ThemedText>
+      {hint && (
+        <ThemedText type="small" themeColor="textSecondary">
+          {hint}
+        </ThemedText>
+      )}
     </View>
   );
 }
@@ -158,6 +185,7 @@ export function Tabs<T extends string>({
             <PressScale
               accessibilityRole="tab"
               accessibilityState={{ selected }}
+              aria-selected={selected}
               onPress={() => onChange(t.value)}
               style={styles.tab}>
               <ThemedText
@@ -179,14 +207,21 @@ export function Tabs<T extends string>({
 }
 
 /** A grid of same-size boxes; each child is a ListRow. The app's standard way to show people, lessons and records. */
-export function List({ children, empty, min = 260 }: { children?: ReactNode; empty?: string; min?: number }) {
+export function List({
+  children,
+  empty,
+  emptyHint,
+  min = 260,
+}: {
+  children?: ReactNode;
+  empty?: string;
+  /** One line of guidance under the empty message. */
+  emptyHint?: string;
+  min?: number;
+}) {
   const items = Array.isArray(children) ? children.flat().filter(Boolean) : children ? [children] : [];
   if (items.length === 0) {
-    return empty ? (
-      <ThemedText type="small" themeColor="textSecondary">
-        {empty}
-      </ThemedText>
-    ) : null;
+    return empty ? <EmptyState title={empty} hint={emptyHint} /> : null;
   }
   return <BoxGrid min={min}>{items}</BoxGrid>;
 }
@@ -237,6 +272,7 @@ export function Disclosure({ title, children }: { title: string; children: React
       <PressScale
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
+        aria-expanded={open}
         onPress={() => setOpen(!open)}
         style={styles.disclosure}>
         <Chevron open={open} color={theme.textSecondary} />
@@ -323,20 +359,33 @@ const styles = StyleSheet.create({
     fontWeight: 800,
     letterSpacing: -1.2,
   },
-  raised: { borderWidth: 0 },
-  stat: { flexGrow: 1, flexBasis: 0, minWidth: 90, gap: Spacing.half },
-  statTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  statDot: { width: 8, height: 8, borderRadius: 4 },
-  statValue: {
-    fontSize: 30,
-    lineHeight: 36,
-    fontWeight: 800,
-    letterSpacing: -0.8,
+  stat: {
+    flexGrow: 1,
+    flexBasis: 130,
+    gap: Spacing.half,
+    borderLeftWidth: 4,
+    paddingLeft: Spacing.two + Spacing.one,
   },
+  statValue: {
+    fontSize: 28,
+    lineHeight: 34,
+    fontWeight: 800,
+    letterSpacing: -0.6,
+  },
+  empty: {
+    borderWidth: BorderWidth,
+    borderStyle: 'dashed',
+    borderRadius: Radius.card,
+    paddingVertical: Spacing.four,
+    paddingHorizontal: Spacing.four,
+    gap: Spacing.one,
+  },
+  emptyTitle: { fontSize: 16, lineHeight: 22 },
   statRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: Spacing.three,
+    borderWidth: BorderWidth,
     borderRadius: Radius.card,
     paddingVertical: Spacing.three + Spacing.one,
     paddingHorizontal: Spacing.four,
@@ -371,6 +420,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.two,
     alignSelf: 'flex-start',
+    minHeight: 44,
   },
   tabSelected: {
     borderRadius: Radius.pill,
@@ -411,6 +461,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.6,
   },
   card: {
+    borderWidth: BorderWidth,
     padding: Spacing.four,
     borderRadius: Radius.card,
     gap: Spacing.two,
@@ -420,7 +471,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.three - Spacing.one,
     paddingHorizontal: Spacing.four,
     borderRadius: Radius.button,
-    borderWidth: 1,
+    borderWidth: BorderWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },

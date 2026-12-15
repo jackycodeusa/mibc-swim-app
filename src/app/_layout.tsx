@@ -1,13 +1,16 @@
 import { StatusBar } from 'expo-status-bar';
-import { DefaultTheme, router, Stack, ThemeProvider, type Theme } from 'expo-router';
-import { useEffect, useRef } from 'react';
+import { DefaultTheme, router, Stack, ThemeProvider, usePathname, type Href, type Theme } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { useColorScheme } from 'react-native';
 
 import { AuthBubble } from '@/components/auth-bubble';
+import { DocumentTitle } from '@/components/document-title';
+import { NetworkNotice } from '@/components/network-notice';
 import { useStackOptions } from '@/components/stack-options';
 import { Colors, font } from '@/constants/theme';
 import { LoadingScreen } from '@/components/loading-screen';
 import { startRestore, useRestoring, useSession } from '@/features/auth/session';
+import { initialAddress, landingFor } from '@/features/navigation/landing';
 
 function navTheme(scheme: 'light' | 'dark'): Theme {
   const base = DefaultTheme;
@@ -39,15 +42,33 @@ export default function RootLayout() {
   const restoring = useRestoring();
   const role = session?.needsSetup ? undefined : session?.role;
 
-  // Remember me: sign back in from this device's saved sign-in, then open
-  // the right first screen (setup for a brand-new account, otherwise home).
+  // Remember me: sign back in from this device's saved sign-in. A reload or
+  // deep link to a page their role may see stays there (e.g.
+  // /family?section=book); anything else opens setup or their home.
   const opened = useRef(false);
+  const address = useRef(initialAddress());
+  // The loading screen stays up until that first move has arrived, so the
+  // sign-in page or a 404 doesn't flash on a reload. `landing` is the path
+  // being opened (null once there is nothing to wait for).
+  const [landing, setLanding] = useState<string | null>();
+  const pathname = usePathname();
+  const trim = (path: string) => path.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
   useEffect(() => startRestore(), []);
   useEffect(() => {
     if (restoring || opened.current) return;
     opened.current = true;
-    if (session) setTimeout(() => router.replace(session.needsSetup ? '/setup' : `/${session.role}`), 0);
+    setTimeout(() => {
+      if (!session) return setLanding(null);
+      const to = landingFor(address.current, session);
+      router.replace(to as Href);
+      setLanding(trim(to));
+      // Never hold the cover for long, whatever happens.
+      setTimeout(() => setLanding(null), 3000);
+    }, 0);
   }, [restoring, session]);
+  // Arrived: stop waiting, so later moves never bring the cover back.
+  if (landing && trim(pathname) === landing) setLanding(null);
+  const covered = restoring || landing === undefined || !!landing;
   const stackOptions = useStackOptions();
   return (
     <ThemeProvider value={navTheme(colorScheme)}>
@@ -74,9 +95,15 @@ export default function RootLayout() {
             options={{ title: session?.needsSetup ? 'Welcome' : 'Your profile', headerBackVisible: !session?.needsSetup }}
           />
         </Stack.Protected>
+        {/* Open to everyone, signed in or out. */}
+        <Stack.Screen name="privacy" options={{ title: 'Privacy Policy' }} />
+        <Stack.Screen name="terms" options={{ title: 'Terms of Use' }} />
+        <Stack.Screen name="+not-found" options={{ title: 'Page not found' }} />
       </Stack>
+      <DocumentTitle />
+      <NetworkNotice />
       <AuthBubble />
-      {restoring && <LoadingScreen />}
+      {covered && <LoadingScreen />}
     </ThemeProvider>
   );
 }

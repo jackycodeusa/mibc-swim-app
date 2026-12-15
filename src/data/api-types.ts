@@ -79,7 +79,7 @@ export type AccountSetup =
       guardianName: string;
       email: string;
       phone: string;
-      /** Club membership number. */
+      /** Club membership number, shown for reference. Setup keeps the one on the account and ignores this. */
       memberId: string;
       swimmers: SwimmerSetup[];
       /** Days and times that usually work for lessons. */
@@ -99,7 +99,7 @@ export type AccountSetup =
   | ({ role: 'manager' } & Omit<ManagerProfile, 'id'>);
 
 /** Fields a family can edit on their swimmer's details page. */
-export type SwimmerDetails = Pick<Swimmer, 'name' | 'pronouns' | 'age' | 'experience'>;
+export type SwimmerDetails = Pick<Swimmer, 'name' | 'pronouns' | 'age' | 'experience' | 'parentEstimatedLevel' | 'goals' | 'notes'>;
 
 export interface SlotFilter {
   instructorId?: string;
@@ -151,6 +151,8 @@ export interface NewOffer {
 /** What a manager fills in to add an instructor who can sign in. */
 export interface NewInstructorAccount {
   name: string;
+  /** Optional. Prefills their email in first-time setup (they still verify it). Sample data only for now. */
+  email?: string;
   /** At least 8 characters. The instructor signs in with it. */
   password: string;
   gender?: Gender;
@@ -333,8 +335,8 @@ export interface DataBackend {
   /** Book an approved lesson and add it to the family's club member account. */
   chargeToMemberAccount(requestId: string): Promise<Request>;
   getMemberCharges(filter: { familyId?: string; billingMonth?: string }): Promise<MemberCharge[]>;
-  /** Manager: mark a month's charges as sent with the club statement. */
-  markChargesBilled(billingMonth: string): Promise<number>;
+  /** Manager: mark these charges of a month (the ones on screen) as sent with the club statement. */
+  markChargesBilled(billingMonth: string, chargeIds: string[]): Promise<number>;
 
   getClubMembers(): Promise<ClubMember[]>;
   /** Add or update members. With replace, members not in the list are marked inactive. */

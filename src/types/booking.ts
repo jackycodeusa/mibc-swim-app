@@ -102,6 +102,8 @@ export interface Instructor {
   title?: string;
   /** When they can usually teach each week. */
   availability?: AvailabilityWindow[];
+  /** True while a brand-new instructor hasn't finished first-time setup (not stored, worked out when loaded). */
+  setupPending?: boolean;
 }
 
 export interface Swimmer {
@@ -127,7 +129,7 @@ export interface Swimmer {
 
 export interface Family {
   id: string;
-  /** The club membership number, e.g. "TEST-1001". */
+  /** The club membership number, e.g. "MIBC-1001". */
   memberId: string;
   guardianName: string;
   email: string;
@@ -345,7 +347,7 @@ export interface MemberCharge {
   /** Which lesson this is (one charge per lesson date, so a weekly series is billed month by month). */
   lessonAt?: string;
   amountCents: number;
-  /** e.g. "Ellie Example, 30-minute private lesson with Coach Rowan Tide, Mon Jan 11". */
+  /** e.g. "Ellie Morgan, 30-minute private lesson with Coach Rowan Tide, Mon Jan 11". */
   description: string;
   /** The statement it goes on, "YYYY-MM": the month of the lesson. */
   billingMonth: string;
@@ -394,6 +396,12 @@ export interface ShiftTrade {
   /** When someone last sent an SOS to every instructor about this lesson. */
   sosAt?: ISODateTime;
   createdAt: ISODateTime;
+  /**
+   * Levels of the swimmers booked into the lesson, for a live trade, so the
+   * board can tell an instructor who can't teach it (they may not be able to
+   * read the bookings themselves). Read only; not stored on the trade.
+   */
+  swimmerLevels?: SwimLevel[];
 }
 
 /** A message shown under the bell: a decision on a request, a trade, new praise. */

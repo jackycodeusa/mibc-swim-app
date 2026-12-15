@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import type { NavGroup } from '@/components/sidebar';
-import { getLessonRecords, getMemberCharges, getNotes, getRequests, getSlots, getTrades, getVouchers } from '@/data/api';
+import { BACKEND, getLessonRecords, getMemberCharges, getNotes, getRequests, getSlots, getTrades, getVouchers } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { signOut, useSession } from '@/features/auth/session';
 import { savedSlips, slipsToWrite } from '@/features/lesson-records/slips';
@@ -228,7 +228,8 @@ export function useManagerNav(): NavGroup[] {
         { key: 'staff', section: 'staff', label: 'Staff', icon: 'people' },
         { key: 'members', section: 'members', label: 'Club members', icon: 'id-card' },
         { key: 'add-instructor', href: '/manager/add-instructor', label: 'Add an instructor', icon: 'plus' },
-        { key: 'test-data', section: 'test-data', label: 'Test data', icon: 'gear' },
+        // Resetting only makes sense for the in-memory sample data.
+        ...(BACKEND === 'sample' ? [{ key: 'test-data', section: 'test-data' as const, label: 'Test data', icon: 'gear' as const }] : []),
       ],
     },
     {

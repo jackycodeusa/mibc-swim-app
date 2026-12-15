@@ -14,6 +14,9 @@ import type { Recurrence, Slot } from '@/types/booking';
 /** A series with no end date is checked this many weeks ahead. */
 export const OPEN_ENDED_WEEKS = 26;
 
+/** The longest weekly series: 52 weeks (same cap as create_slot and occurrences_of in schema.sql). */
+export const MAX_SERIES_WEEKS = 52;
+
 export interface Occurrence {
   /** When this lesson starts (after any one-date change). */
   start: string;
@@ -44,7 +47,8 @@ export function occurrences(slot: Pick<Slot, 'start' | 'bookingType' | 'recurren
   const r: Partial<Recurrence> = slot.recurrence ?? {};
   const last = r.endDate ?? addDaysTo(slot.start, 7 * (OPEN_ENDED_WEEKS - 1)).slice(0, 10);
   const out: Occurrence[] = [];
-  for (let t = slot.start; t.slice(0, 10) <= last && out.length < 104; t = addDaysTo(t, 7)) {
+  let week = 0;
+  for (let t = slot.start; t.slice(0, 10) <= last && week < MAX_SERIES_WEEKS; t = addDaysTo(t, 7), week++) {
     const date = t.slice(0, 10);
     const change = r.exceptions?.[date];
     if (change === null) continue; // skipped this week

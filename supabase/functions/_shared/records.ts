@@ -43,7 +43,7 @@ export interface RecordSources {
     start: string;
     lengthMinutes: number;
     bookingType: string;
-    recurrence?: { weekday: string; startDate: string; endDate?: string };
+    recurrence?: { weekday: string; startDate: string; endDate?: string; exceptions?: Record<string, string | null> };
     status: string;
     note?: string;
   }[];
@@ -112,6 +112,25 @@ export const LEVEL_NAMES: Record<string, string> = {
   'swim-team': 'Swim team',
 };
 
+export const GENDER_NAMES: Record<string, string> = {
+  female: 'Female',
+  male: 'Male',
+  nonbinary: 'Nonbinary',
+  unspecified: 'Prefer not to say',
+};
+
+/** A family's preferred instructor gender, in words. */
+export function preferredGenderText(gender?: string): string {
+  if (!gender || gender === 'unspecified') return 'No preference';
+  return GENDER_NAMES[gender] ?? gender;
+}
+
+export const TIER_NAMES: Record<string, string> = {
+  junior: 'Junior Instructor',
+  director: 'Aquatics Director',
+  coordinator: 'Aquatics Coordinator',
+};
+
 export const STATUS_NAMES: Record<string, string> = {
   pending: 'Waiting for review',
   approved: 'Approved, not paid',
@@ -166,6 +185,15 @@ export function pacificDate(iso?: string): string {
     });
   } catch {
     return dateText(iso);
+  }
+}
+
+/** A UTC timestamp as a Pacific date key, "2026-12-12" (for file names). */
+export function pacificDayKey(iso: string): string {
+  try {
+    return new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
+  } catch {
+    return iso.slice(0, 10);
   }
 }
 
@@ -262,7 +290,7 @@ export function buildRecordTables(src: RecordSources): RecordTable[] {
         .filter((s) => s.familyId === f.id)
         .map((s) => s.name)
         .join(', '),
-      f.preferredInstructorGender ?? '',
+      preferredGenderText(f.preferredInstructorGender),
       f.id,
     ]);
 
@@ -287,7 +315,8 @@ export function buildRecordTables(src: RecordSources): RecordTable[] {
     .map((i): Cell[] => [
       i.name,
       i.active ? 'Yes' : 'No',
-      i.gender,
+      TIER_NAMES[i.tier ?? 'junior'] ?? 'Junior Instructor',
+      GENDER_NAMES[i.gender] ?? i.gender,
       i.yearsExperience,
       i.levelsTaught.map((l) => LEVEL_NAMES[l] ?? l).join(', '),
       `${i.preferredAges.min}–${i.preferredAges.max}`,
@@ -298,7 +327,7 @@ export function buildRecordTables(src: RecordSources): RecordTable[] {
   // Roster: who teaches whom. One row per instructor and swimmer, so it grows
   // by itself when a new instructor or family is added.
   const LIVE = ['pending', 'approved', 'confirmed'];
-  const TIER: Record<string, string> = { junior: 'Junior Instructor', director: 'Aquatics Director', coordinator: 'Aquatics Coordinator' };
+  const TIER = TIER_NAMES;
   const rosterRow = (i: RecordSources['instructors'][number] | undefined, sw: RecordSources['swimmers'][number] | undefined, r?: RecordSources['requests'][number]): Cell[] => {
     const s = slot(r?.slotId);
     const f = fam(sw?.familyId);
@@ -382,9 +411,9 @@ export function buildRecordTables(src: RecordSources): RecordTable[] {
     },
     {
       name: 'Families',
-      header: ['Member ID', 'Parent or guardian', 'Email', 'Phone', 'Swimmers', 'Preferred instructor', 'Family ID'],
+      header: ['Member ID', 'Parent or guardian', 'Email', 'Phone', 'Swimmers', 'Preferred instructor gender', 'Family ID'],
       rows: families,
-      widths: [12, 22, 26, 13, 28, 12, 12],
+      widths: [12, 22, 26, 13, 28, 18, 12],
     },
     {
       name: 'Swimmers',
@@ -394,9 +423,9 @@ export function buildRecordTables(src: RecordSources): RecordTable[] {
     },
     {
       name: 'Instructors',
-      header: ['Name', 'Active', 'Gender', 'Years', 'Teaches', 'Ages', 'Bio', 'Instructor ID'],
+      header: ['Name', 'Active', 'Role', 'Gender', 'Years', 'Teaches', 'Ages', 'Bio', 'Instructor ID'],
       rows: instructors,
-      widths: [20, 7, 11, 6, 30, 7, 50, 12],
+      widths: [20, 7, 20, 17, 6, 30, 7, 50, 12],
     },
   ];
 }

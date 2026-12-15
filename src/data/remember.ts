@@ -47,7 +47,12 @@ export const authStorage = {
   getItem: (k: string) => (rememberMe() ? safe(() => deviceStore.getItem(k), null) : (sessionOnly.get(k) ?? null)),
   setItem: (k: string, v: string) => {
     if (rememberMe()) safe(() => deviceStore.setItem(k, v), undefined);
-    else sessionOnly.set(k, v);
+    else {
+      sessionOnly.set(k, v);
+      // Remember me is off: don't leave an older saved sign-in on this device
+      // (it would come back if someone ticked Remember me later).
+      safe(() => deviceStore.removeItem(k), undefined);
+    }
   },
   removeItem: (k: string) => {
     sessionOnly.delete(k);

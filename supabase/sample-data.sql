@@ -7,32 +7,47 @@
 -- can reload the sample data any time from the app (Reset sample data).
 -- =============================================================================
 
--- Put every booking table back to the sample data. Manager only.
--- Instructors a manager added (with a login) are kept.
+-- Put the SAMPLE bookings back to how they started. Manager only.
+-- Only touches the fictional sample people and what belongs to them (the
+-- ids below come from src/data/sample-data.ts): sample families, swimmers,
+-- instructors, slots and requests, and their charges, notes, trades,
+-- offers and notifications. Families who signed up with a real membership
+-- number, instructors a manager added, and everything of theirs are kept.
+-- (A real family's request on a sample instructor's slot is removed with
+-- that slot: sample instructors are fictional.)
 create or replace function public.reset_sample_data() returns void
 language plpgsql security definer set search_path = public as $$
 begin
-  if auth.uid() is not null and public.my_role() is distinct from 'manager' then
+  -- From the app: managers only. The SQL Editor (no sign-in) may run it too.
+  if public.my_role() is distinct from 'manager'
+     and (auth.uid() is not null or coalesce(auth.role(), '') in ('anon', 'authenticated')) then
     raise exception 'Only a manager can reset the sample data.' using errcode = '42501';
   end if;
   -- Team features (supabase/team-features.sql), when that file has been run.
   -- The club member list is kept: it's the club's, not sample bookings.
   if to_regclass('public.shift_trades') is not null then
-    delete from public.shift_trades where true;
-    delete from public.notifications where true;
-    delete from public.notes where true;
-    delete from public.member_charges where true;
+    delete from public.shift_trades
+      where slot_id in ('slot-1', 'slot-2', 'slot-3', 'slot-4', 'slot-5', 'slot-6', 'slot-7', 'slot-8', 'slot-9', 'slot-10', 'slot-11', 'slot-12', 'slot-13', 'slot-14', 'slot-15', 'slot-16', 'slot-17', 'slot-18', 'slot-19', 'slot-20', 'slot-21', 'slot-22', 'slot-23', 'slot-24', 'slot-25', 'slot-26', 'slot-27', 'slot-28', 'slot-past') or from_instructor_id in ('ins-1', 'ins-2', 'ins-3', 'ins-4', 'ins-5', 'ins-6', 'ins-7', 'ins-8')
+         or taken_by_instructor_id in ('ins-1', 'ins-2', 'ins-3', 'ins-4', 'ins-5', 'ins-6', 'ins-7', 'ins-8')
+         or slot_id in (select id from public.slots where instructor_id in ('ins-1', 'ins-2', 'ins-3', 'ins-4', 'ins-5', 'ins-6', 'ins-7', 'ins-8'));
+    delete from public.notifications where account_id in ('fam-1', 'fam-2', 'fam-3', 'fam-4', 'ins-1', 'ins-2', 'ins-3', 'ins-4', 'ins-5', 'ins-6', 'ins-7', 'ins-8', 'mgr-03', 'mgr-11');
+    delete from public.notes
+      where family_id in ('fam-1', 'fam-2', 'fam-3', 'fam-4') or swimmer_id in ('sw-1', 'sw-2', 'sw-3', 'sw-4')
+         or instructor_id in ('ins-1', 'ins-2', 'ins-3', 'ins-4', 'ins-5', 'ins-6', 'ins-7', 'ins-8');
+    delete from public.member_charges
+      where family_id in ('fam-1', 'fam-2', 'fam-3', 'fam-4') or request_id in ('req-1', 'req-2', 'req-3', 'req-past')
+         or request_id in (select q.id from public.requests q join public.slots s on s.id = q.slot_id
+                           where s.instructor_id in ('ins-1', 'ins-2', 'ins-3', 'ins-4', 'ins-5', 'ins-6', 'ins-7', 'ins-8'));
   end if;
-  delete from public.offers where true;
-  delete from public.requests where true;
-  delete from public.slots where true;
-  delete from public.swimmers where true;
-  -- Families who signed up with a membership number keep their account (but not their bookings).
-  delete from public.families
-    where id not in (select family_id from public.profiles where family_id is not null)
-       or id in ('fam-1', 'fam-2', 'fam-3', 'fam-4');
-  delete from public.instructors
-    where id not in (select instructor_id from public.profiles where instructor_id is not null);
+  delete from public.offers
+    where instructor_id in ('ins-1', 'ins-2', 'ins-3', 'ins-4', 'ins-5', 'ins-6', 'ins-7', 'ins-8') or swimmer_ids && array['sw-1', 'sw-2', 'sw-3', 'sw-4']::text[];
+  delete from public.requests
+    where id in ('req-1', 'req-2', 'req-3', 'req-past') or family_id in ('fam-1', 'fam-2', 'fam-3', 'fam-4') or swimmer_id in ('sw-1', 'sw-2', 'sw-3', 'sw-4')
+       or slot_id in (select id from public.slots where id in ('slot-1', 'slot-2', 'slot-3', 'slot-4', 'slot-5', 'slot-6', 'slot-7', 'slot-8', 'slot-9', 'slot-10', 'slot-11', 'slot-12', 'slot-13', 'slot-14', 'slot-15', 'slot-16', 'slot-17', 'slot-18', 'slot-19', 'slot-20', 'slot-21', 'slot-22', 'slot-23', 'slot-24', 'slot-25', 'slot-26', 'slot-27', 'slot-28', 'slot-past') or instructor_id in ('ins-1', 'ins-2', 'ins-3', 'ins-4', 'ins-5', 'ins-6', 'ins-7', 'ins-8'));
+  delete from public.vouchers where instructor_id in ('ins-1', 'ins-2', 'ins-3', 'ins-4', 'ins-5', 'ins-6', 'ins-7', 'ins-8');
+  delete from public.slots where id in ('slot-1', 'slot-2', 'slot-3', 'slot-4', 'slot-5', 'slot-6', 'slot-7', 'slot-8', 'slot-9', 'slot-10', 'slot-11', 'slot-12', 'slot-13', 'slot-14', 'slot-15', 'slot-16', 'slot-17', 'slot-18', 'slot-19', 'slot-20', 'slot-21', 'slot-22', 'slot-23', 'slot-24', 'slot-25', 'slot-26', 'slot-27', 'slot-28', 'slot-past') or instructor_id in ('ins-1', 'ins-2', 'ins-3', 'ins-4', 'ins-5', 'ins-6', 'ins-7', 'ins-8');
+  delete from public.swimmers where id in ('sw-1', 'sw-2', 'sw-3', 'sw-4') or family_id in ('fam-1', 'fam-2', 'fam-3', 'fam-4');
+  delete from public.families where id in ('fam-1', 'fam-2', 'fam-3', 'fam-4');
 
   insert into public.instructors (id, name, photo_url, gender, age, years_experience, bio, preferred_age_min, preferred_age_max, levels_taught, active, tier, title, availability) values
     ('ins-1', 'Coach Rowan Tide', null, 'female', 24, 5, 'Loves teaching first-time swimmers to float and kick with confidence.', 4, 9, array['beginner', 'intermediate']::text[], true, 'junior', null, '[{"weekday":"tue","from":"15:30","to":"18:30"},{"weekday":"wed","from":"15:30","to":"18:30"},{"weekday":"sat","from":"09:00","to":"12:00"}]'::jsonb),
@@ -46,22 +61,22 @@ begin
   on conflict (id) do update set name = excluded.name, photo_url = excluded.photo_url, gender = excluded.gender, age = excluded.age, years_experience = excluded.years_experience, bio = excluded.bio, preferred_age_min = excluded.preferred_age_min, preferred_age_max = excluded.preferred_age_max, levels_taught = excluded.levels_taught, active = excluded.active, tier = excluded.tier, title = excluded.title, availability = excluded.availability;
 
   insert into public.families (id, member_id, guardian_name, email, phone, preferred_instructor_gender, preferred_times) values
-    ('fam-1', 'TEST-1001', 'Pat Example', 'pat@example.com', '555-0101', null, '[{"weekday":"tue","from":"15:30","to":"17:30"},{"weekday":"wed","from":"16:00","to":"18:00"}]'::jsonb),
-    ('fam-2', 'TEST-1002', 'Jordan Sample', 'jordan@example.com', '555-0102', 'male', '[{"weekday":"mon","from":"17:00","to":"19:00"},{"weekday":"sat","from":"10:00","to":"12:00"}]'::jsonb),
-    ('fam-3', 'TEST-1003', 'Casey Demo', 'casey@example.com', '555-0103', null, '[{"weekday":"thu","from":"16:00","to":"17:30"}]'::jsonb),
-    ('fam-4', 'TEST-1004', 'New Family', '', '', null, '[]'::jsonb);
+    ('fam-1', 'MIBC-1001', 'Pat Morgan', 'pat.morgan@example.com', '555-0101', null, '[{"weekday":"tue","from":"15:30","to":"17:30"},{"weekday":"wed","from":"16:00","to":"18:00"}]'::jsonb),
+    ('fam-2', 'MIBC-1002', 'Jordan Rivera', 'jordan.rivera@example.com', '555-0102', 'male', '[{"weekday":"mon","from":"17:00","to":"19:00"},{"weekday":"sat","from":"10:00","to":"12:00"}]'::jsonb),
+    ('fam-3', 'MIBC-1003', 'Casey Nguyen', 'casey.nguyen@example.com', '555-0103', null, '[{"weekday":"thu","from":"16:00","to":"17:30"}]'::jsonb),
+    ('fam-4', 'MIBC-1004', 'New Family', '', '', null, '[]'::jsonb);
 
   insert into public.swimmers (id, family_id, name, pronouns, photo_url, age, parent_estimated_level, assessed_level, experience, goals, notes, assigned_instructor_id, on_waitlist) values
-    ('sw-1', 'fam-1', 'Ellie Example', 'she/her', null, 6, 'beginner', null, 'Two summers of group lessons.', 'Swim one width without a noodle.', '', 'ins-1', false),
-    ('sw-2', 'fam-2', 'Max Sample', 'he/him', null, 11, 'intermediate', 'advanced', 'Swims freestyle and backstroke.', 'Get ready for swim team tryouts.', '', null, true),
-    ('sw-3', 'fam-1', 'Sam Example', 'he/him', null, 8, 'beginner', null, 'One summer of group lessons.', 'Swim to the wall and back.', '', 'ins-1', false),
-    ('sw-4', 'fam-3', 'Lily Demo', 'she/her', null, 7, 'beginner', null, 'Comfortable putting her face in.', 'Float on her back on her own.', '', 'ins-1', false);
+    ('sw-1', 'fam-1', 'Ellie Morgan', 'she/her', null, 6, 'beginner', null, 'Two summers of group lessons.', 'Swim one width without a noodle.', '', 'ins-1', false),
+    ('sw-2', 'fam-2', 'Max Rivera', 'he/him', null, 11, 'intermediate', 'advanced', 'Swims freestyle and backstroke.', 'Get ready for swim team tryouts.', '', null, true),
+    ('sw-3', 'fam-1', 'Sam Morgan', 'he/him', null, 8, 'beginner', null, 'One summer of group lessons.', 'Swim to the wall and back.', '', 'ins-1', false),
+    ('sw-4', 'fam-3', 'Lily Nguyen', 'she/her', null, 7, 'beginner', null, 'Comfortable putting her face in.', 'Float on her back on her own.', '', 'ins-1', false);
 
   insert into public.slots (id, instructor_id, start_at, length_minutes, booking_type, recurrence, lesson_type, status, note, created_at) values
     ('slot-1', 'ins-1', '2027-01-12T16:00:00', 30, 'one-time', null, 'private', 'open', 'Back-to-back with 16:30', '2026-12-08T12:00:00'),
     ('slot-2', 'ins-1', '2027-01-12T16:30:00', 30, 'one-time', null, 'private', 'open', null, '2026-12-08T12:00:00'),
     ('slot-3', 'ins-2', '2027-01-14T17:00:00', 60, 'recurring', '{"weekday":"thu","startTime":"17:00","startDate":"2027-01-14","endDate":"2027-03-11"}'::jsonb, 'private', 'pending', null, '2026-12-08T12:00:00'),
-    ('slot-4', 'ins-1', '2027-01-11T15:30:00', 30, 'one-time', null, 'private', 'confirmed', 'Ellie Example, assigned swimmer', '2026-12-08T12:00:00'),
+    ('slot-4', 'ins-1', '2027-01-11T15:30:00', 30, 'one-time', null, 'private', 'confirmed', 'Regular time for an assigned swimmer', '2026-12-08T12:00:00'),
     ('slot-5', 'ins-1', '2027-01-13T16:00:00', 30, 'recurring', '{"weekday":"wed","startTime":"16:00","startDate":"2027-01-13","endDate":"2027-03-10"}'::jsonb, 'private', 'open', 'Weekly Wednesday spot', '2026-12-08T12:00:00'),
     ('slot-6', 'ins-1', '2027-01-15T17:00:00', 60, 'one-time', null, 'private', 'open', 'Good for beginners', '2026-12-08T12:00:00'),
     ('slot-7', 'ins-1', '2027-01-16T09:00:00', 60, 'one-time', null, 'private', 'open', 'Saturday morning drop-in', '2026-12-08T12:00:00'),
@@ -87,17 +102,32 @@ begin
     ('slot-27', 'ins-7', '2027-01-14T15:30:00', 30, 'recurring', '{"weekday":"thu","startTime":"15:30","startDate":"2027-01-14","endDate":"2027-03-11","exceptions":{"2027-02-11":"2027-02-12T15:30:00"}}'::jsonb, 'private', 'open', 'Weekly. Feb 11 moves to Fri Feb 12', '2026-12-21T12:00:00'),
     ('slot-28', 'ins-1', '2027-01-15T16:00:00', 30, 'one-time', null, 'semi-private', 'open', 'Semi-private for siblings or friends', '2026-12-21T12:00:00');
 
-  insert into public.requests (id, family_id, swimmer_id, slot_id, instructor_id, path, booking_type, length_minutes, lesson_type, preferred_times, status, denial_reason, paid_at, payment_ref, created_at, updated_at) values
-    ('req-1', 'fam-2', 'sw-2', 'slot-3', 'ins-2', 'waitlist-recurring', 'recurring', 60, 'private', null, 'pending', null, null, null, '2026-12-08T13:00:00', '2026-12-08T13:00:00'),
-    ('req-2', 'fam-1', 'sw-1', 'slot-4', 'ins-1', 'assigned-back-to-back', 'one-time', 30, 'private', null, 'confirmed', null, '2026-12-08T14:00:00', 'sample', '2026-12-08T13:30:00', '2026-12-08T14:00:00'),
-    ('req-3', 'fam-2', 'sw-2', null, null, 'waitlist-drop-in', 'one-time', 60, 'private', 'Weekday afternoons after 4 PM', 'pending', null, null, null, '2026-12-21T09:00:00', '2026-12-21T09:00:00');
+  insert into public.requests (id, family_id, swimmer_id, slot_id, instructor_id, path, booking_type, length_minutes, lesson_type, preferred_times, status, denial_reason, paid_at, payment_ref, amount_cents, created_at, updated_at) values
+    ('req-1', 'fam-2', 'sw-2', 'slot-3', 'ins-2', 'waitlist-recurring', 'recurring', 60, 'private', null, 'pending', null, null, null, null, '2026-12-08T13:00:00', '2026-12-08T13:00:00'),
+    ('req-2', 'fam-1', 'sw-1', 'slot-4', 'ins-1', 'assigned-back-to-back', 'one-time', 30, 'private', null, 'confirmed', null, '2026-12-08T14:00:00', 'sample', 4000, '2026-12-08T13:30:00', '2026-12-08T14:00:00'),
+    ('req-3', 'fam-2', 'sw-2', null, null, 'waitlist-drop-in', 'one-time', 60, 'private', 'Weekday afternoons after 4 PM', 'pending', null, null, null, null, '2026-12-21T09:00:00', '2026-12-21T09:00:00');
+
+  -- One paid lesson that already happened: Ellie with Coach Rowan Tide, 3 days
+  -- before today (Pacific) at 3 PM, booked 10 days ago. Matches pastLesson() in
+  -- src/data/backends/memory.ts. Worked out here, at reset time, so the slip,
+  -- sign, voucher and approve screens always have a lesson to show (the rest
+  -- of the sample data has fixed dates). Skipped if it would clash with a slot.
+  insert into public.slots (id, instructor_id, start_at, length_minutes, booking_type, lesson_type, status, note, created_at)
+  values ('slot-past', 'ins-1', ((now() at time zone 'America/Los_Angeles')::date - 3) + time '15:00', 30,
+    'one-time', 'private', 'confirmed', 'Already happened: fill out the slip',
+    (((now() at time zone 'America/Los_Angeles')::date - 10) + time '12:00') at time zone 'America/Los_Angeles')
+  on conflict do nothing;
+  insert into public.requests (id, family_id, swimmer_id, slot_id, instructor_id, path, booking_type, length_minutes,
+    lesson_type, status, paid_at, payment_ref, amount_cents, created_at, updated_at)
+  select 'req-past', 'fam-1', 'sw-1', 'slot-past', 'ins-1', 'assigned-back-to-back', 'one-time', 30,
+    'private', 'confirmed', b.at, 'sample', 4000, b.at, b.at
+  from (select (((now() at time zone 'America/Los_Angeles')::date - 10) + time '12:00')
+               at time zone 'America/Los_Angeles' as at) b
+  where exists (select 1 from public.slots where id = 'slot-past');
 
   -- Profile pictures belong to the account, so a reset keeps them.
   update public.instructors i set photo_url = p.photo_url from public.account_photos p where p.account_id = i.id;
   update public.families f set photo_url = p.photo_url from public.account_photos p where p.account_id = f.id;
-  -- Families who signed up lost their swimmers in the reset, so they add them again.
-  update public.profiles set needs_setup = true
-    where role = 'family' and family_id not in ('fam-1', 'fam-2', 'fam-3', 'fam-4');
   -- The brand-new test accounts go back to needing first-time setup.
   update public.profiles set needs_setup = true, email = null, email_verified_at = null,
     display_name = case member_id when '09' then 'New Family' when '10' then 'New Instructor' when '11' then 'New Manager' else display_name end
@@ -105,8 +135,17 @@ begin
   delete from public.manager_profiles
     where account_id in ('mgr-11');
 end $$;
-revoke execute on function public.reset_sample_data() from public, anon;
+revoke execute on function public.reset_sample_data() from public, anon, authenticated;
 grant execute on function public.reset_sample_data() to authenticated;
+
+-- Sample checkout (confirm_request in payments_mode 'sample') books lessons
+-- with no money only for these fictional families. schema.sql has a version
+-- that says no to everyone; this one lists the sample family ids.
+create or replace function public.is_sample_family(p_family_id text) returns boolean
+language sql immutable set search_path = public as $$
+  select coalesce(p_family_id in ('fam-1', 'fam-2', 'fam-3', 'fam-4'), false)
+$$;
+revoke execute on function public.is_sample_family(text) from public, anon, authenticated;
 
 -- Test sign-ins (member ID + password swim-test-2027).
 do $$
@@ -114,7 +153,7 @@ declare uid uuid;
 begin
   uid := public.make_login(public.member_email('01'), 'swim-test-2027');
   insert into public.profiles (user_id, member_id, role, family_id, instructor_id, display_name, needs_setup)
-  values (uid, '01', 'family', 'fam-1', null, 'Pat Example', false)
+  values (uid, '01', 'family', 'fam-1', null, 'Pat Morgan', false)
   on conflict (user_id) do update set member_id = excluded.member_id, role = excluded.role,
     family_id = excluded.family_id, instructor_id = excluded.instructor_id,
     display_name = excluded.display_name;
@@ -126,13 +165,13 @@ begin
     display_name = excluded.display_name;
   uid := public.make_login(public.member_email('03'), 'swim-test-2027');
   insert into public.profiles (user_id, member_id, role, family_id, instructor_id, display_name, needs_setup)
-  values (uid, '03', 'manager', null, null, 'Sample Manager', false)
+  values (uid, '03', 'manager', null, null, 'Alex Chen', false)
   on conflict (user_id) do update set member_id = excluded.member_id, role = excluded.role,
     family_id = excluded.family_id, instructor_id = excluded.instructor_id,
     display_name = excluded.display_name;
   uid := public.make_login(public.member_email('04'), 'swim-test-2027');
   insert into public.profiles (user_id, member_id, role, family_id, instructor_id, display_name, needs_setup)
-  values (uid, '04', 'family', 'fam-2', null, 'Jordan Sample', false)
+  values (uid, '04', 'family', 'fam-2', null, 'Jordan Rivera', false)
   on conflict (user_id) do update set member_id = excluded.member_id, role = excluded.role,
     family_id = excluded.family_id, instructor_id = excluded.instructor_id,
     display_name = excluded.display_name;
@@ -144,7 +183,7 @@ begin
     display_name = excluded.display_name;
   uid := public.make_login(public.member_email('06'), 'swim-test-2027');
   insert into public.profiles (user_id, member_id, role, family_id, instructor_id, display_name, needs_setup)
-  values (uid, '06', 'family', 'fam-3', null, 'Casey Demo', false)
+  values (uid, '06', 'family', 'fam-3', null, 'Casey Nguyen', false)
   on conflict (user_id) do update set member_id = excluded.member_id, role = excluded.role,
     family_id = excluded.family_id, instructor_id = excluded.instructor_id,
     display_name = excluded.display_name;

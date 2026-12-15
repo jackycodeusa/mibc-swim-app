@@ -13,7 +13,7 @@ export const EVENT_KINDS: Record<EventKind, { label: string; color: string; help
   approved: { label: 'Approved', color: '#8E44D6', help: 'Approved. The family finishes forms and payment next.' },
   booked: { label: 'Booked', color: '#1E9B55', help: 'The lesson is confirmed.' },
   cancelled: { label: 'Cancelled', color: '#98A1AD', help: 'This time was withdrawn.' },
-  trade: { label: 'Up for grabs', color: '#E0457B', help: 'Another instructor can’t teach this lesson. Take it, and a manager approves the trade.' },
+  trade: { label: 'Up for grabs', color: '#3A4FB8', help: 'Another instructor can’t teach this lesson. Take it, and a manager approves the trade.' },
 };
 
 /** One lesson time on the calendar, with everything the details panel shows. */
@@ -25,7 +25,7 @@ export interface CalendarEvent {
   kind: EventKind;
   /** Short text for the calendar cell, e.g. "Ellie" or "Open". */
   label: string;
-  /** Longer title for the hover card and details, e.g. "Lesson with Ellie Example". */
+  /** Longer title for the hover card and details, e.g. "Ellie Morgan with Coach Rowan Tide". */
   title: string;
   slot: Slot;
   instructor?: Instructor;
@@ -35,6 +35,11 @@ export interface CalendarEvent {
   family?: Family;
   /** Every live request on the slot (two for a full semi-private lesson). */
   requests: Request[];
+  /**
+   * Everyone booked into the lesson, one entry per live request. `theirs` marks
+   * another family's swimmer in the family view (shown only as "another family").
+   */
+  people: { request: Request; swimmer?: Swimmer; family?: Family; theirs: boolean }[];
   /** Places still free (a semi-private lesson holds two). */
   spotsLeft: number;
   /** Which week of a weekly series this is. */
@@ -91,24 +96,32 @@ export function buildEvents({ slots, requests = [], instructors = [], swimmers =
     const instructor = instructors.find((i) => i.id === slot.instructorId);
     const swimmer = request ? swimmers.find((s) => s.id === request.swimmerId) : undefined;
     const family = request ? families.find((f) => f.id === request.familyId) : undefined;
+    const people = live.map((r) => ({
+      request: r,
+      swimmer: swimmers.find((s) => s.id === r.swimmerId),
+      family: families.find((f) => f.id === r.familyId),
+      theirs: !!myFamilyId && r.familyId !== myFamilyId,
+    }));
     const spotsLeft = Math.max(0, capacity(slot) - live.length);
     const kind = kindOf(slot, request, myFamilyId);
     const mine = !!myFamilyId && request?.familyId === myFamilyId;
     const coach = shortName(instructor?.name) || 'Coach';
-    const who = swimmer?.name;
+    // Everyone this viewer may see by name (a family sees only their own swimmers).
+    const names = people.filter((p) => !p.theirs && p.swimmer).map((p) => p.swimmer!.name);
+    const who = names.length ? names.join(' and ') : undefined;
 
     let label: string;
     let title: string;
     if (kind === 'open') {
-      label = myFamilyId ? coach : live.length ? `${shortName(swimmer?.name)} +1 spot` : 'Open';
+      label = myFamilyId ? coach : live.length ? `${shortName(swimmer?.name)} +${spotsLeft} spot` : 'Open';
       title = `${capacity(slot) > 1 ? 'Semi-private' : 'Open'} lesson with ${instructor?.name ?? 'an instructor'}${
-        live.length ? ` (${spotsLeft} spot left)` : ''
+        live.length ? ` (${spotsLeft} ${spotsLeft === 1 ? 'place' : 'places'} left)` : ''
       }`;
     } else if (kind === 'cancelled') {
       label = 'Cancelled';
       title = `Cancelled time with ${instructor?.name ?? 'an instructor'}`;
     } else {
-      label = who ? shortName(who) : EVENT_KINDS[kind].label;
+      label = names.length ? names.map((n) => shortName(n)).join(' & ') : EVENT_KINDS[kind].label;
       title = who ? `${who} with ${instructor?.name ?? 'an instructor'}` : `${EVENT_KINDS[kind].label} lesson`;
     }
     if (mine && myFamilyId) label = `${label} (yours)`;
@@ -126,6 +139,7 @@ export function buildEvents({ slots, requests = [], instructors = [], swimmers =
       swimmer,
       family,
       requests: live,
+      people,
       spotsLeft,
       occurrence: { start: slot.start, date: slot.start.slice(0, 10), moved: false },
       mine,
@@ -176,7 +190,7 @@ export const LEVEL_LABEL: Record<string, string> = {
 };
 
 export const PATH_LABEL: Record<Request['path'], string> = {
-  'assigned-back-to-back': 'Has an instructor already',
-  'waitlist-drop-in': 'Waitlist, one-time opening',
-  'waitlist-recurring': 'Waitlist, regular weekly time',
+  'assigned-back-to-back': 'Returning student, kept their regular time',
+  'waitlist-drop-in': 'From the waitlist, one-time opening',
+  'waitlist-recurring': 'From the waitlist, weekly time',
 };

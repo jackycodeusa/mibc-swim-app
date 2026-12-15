@@ -22,6 +22,13 @@ and the Google Sheet) switch on once someone at the club adds the keys below.
 3. **Pay securely** opens Stripe's checkout page. Families can pay by card, Apple Pay, Google Pay or Link. Card numbers go straight to Stripe; they never touch the app or our database.
 4. When Stripe confirms the payment, the lesson is booked and appears as **Booked** everywhere within a second or two.
 
+Safety checks (server side):
+
+- A weekly series is charged once per lesson date (quantity = number of dates, skipped weeks left out), worked out on the server with `occurrences_of`, the same as charging it to the member account.
+- One payment page per request: the Stripe session id is saved on the request (`checkout_session_id`, open for 30 minutes). Tapping **Pay** again returns to the same page, and **Charge to member account** is blocked while it is open. A paid lesson can't be charged to the member account.
+- `stripe-webhook` checks Stripe charged exactly the expected amount before booking. A payment that can't book the lesson (wrong amount, already paid another way, cancelled or denied meanwhile) is flagged on the request (`refund_needed_ref`), sent to the managers as a **Refund needed** notification, and logged with `REFUND NEEDED`. Refund it in the Stripe dashboard.
+- `sample` mode books without money **only for the fictional sample families** (family ids `fam-1` to `fam-4`, set by `supabase/sample-data.sql` in `public.is_sample_family`). Real members use `MIBC-` numbers too, so the check is on the family id, not the number. A real member gets "Online payment isn't set up yet" and can charge the lesson to their member account.
+
 Prices: the club hasn't set prices yet (`LESSON_PRICES` in `src/types/booking.ts` is `null`), so the app shows and charges **sample prices** ($35 for 30 minutes, $65 for 60 minutes). The server decides the price, never the phone.
 
 Payment modes, set in the database (`app_settings.payments_mode`):
@@ -67,7 +74,10 @@ key into the app, the repo, or a chat. Secrets go only into Supabase.
 
 ### 1. Update the database
 
-In the Supabase dashboard, open **SQL Editor**, paste all of `supabase/schema.sql`, click **Run**, then do the same with `supabase/sample-data.sql`. (This resets the test data, as usual.)
+In the Supabase dashboard, open **SQL Editor**, paste all of `supabase/schema.sql`, click **Run**, then do the same with `supabase/team-features.sql` and then `supabase/sample-data.sql`. (This resets the test data, as usual.)
+
+If your project ran an older version, rotate the live Excel token afterwards (it used to be readable by every signed-in account):
+`update public.app_secrets set records_link_token = replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '');`
 
 ### 2. Install the Supabase command line tool and link the project
 
@@ -100,7 +110,10 @@ The project ref is the part of the Supabase URL before `.supabase.co`.
 7. Turn on test payments: in the Supabase **SQL Editor** run
    `update public.app_settings set payments_mode = 'stripe-test';`
 8. Optional: Apple Pay and Google Pay are on by default in Stripe's **Settings → Payment methods**.
-9. Optional, for the website version: add the secret `APP_WEB_URL` (for example `https://mibc-swim.example.org`) so Stripe can send families back to it. Phones and `localhost` already work.
+9. For the website version: add the secret `APP_WEB_URL` (for example `https://mibc-swim.example.org`) so Stripe can send families back to it. The return address must have exactly that origin (scheme, host and port). Phones and `http://localhost:8081` / `:8082` / `:19006` already work.
+10. Add the secret `ALLOWED_ORIGINS` (comma-separated web origins, e.g. `https://mibc-swim.example.org,http://localhost:8081`) so only the app's own web pages can call the functions from a browser. Unset means any origin (`*`), for testing only. `APP_WEB_URL` is always allowed.
+
+Errors: the functions show the app a short, general message and write the details to the function's logs (**Edge Functions → Logs** in Supabase).
 
 Test it: approve a request as manager (03), sign in as the family, tap **Pay and book**, pay with `4242 4242 4242 4242`. The lesson turns **Booked** a few seconds later, and the payment shows in Stripe under **Payments**.
 
@@ -119,6 +132,8 @@ Use the club's Google account.
    - `GOOGLE_SHEET_ID`: the sheet ID.
    - Optional `CLUB_LOCATION`: the pool's address, shown on every event.
 7. Sign in as a manager and tap **Sync Google now** in the *Records* card. It reports how many events it wrote. After that, it runs by itself after every change.
+
+Who can run the sync: a manager (or the server, after a payment) syncs the whole calendar and the sheet, and a full sync also removes events whose booking was deleted. A family or instructor's app only asks to update the one booking they just changed (calendar only). Skipped weeks of a series are left out of the repeating event, and moved weeks show at their new time.
 
 If Google says key creation is disabled, the Google account belongs to an
 organization that blocks service account keys; use the club's own Google

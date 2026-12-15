@@ -1,14 +1,16 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Switch, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 
 import { Button, Screen } from '@/components/basics';
+import { Toggle } from '@/components/controls';
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { font, Radius, Spacing } from '@/constants/theme';
-import { BACKEND, signIn } from '@/data/api';
+import { BACKEND, SHOW_TEST_ACCOUNTS, signIn } from '@/data/api';
 import { saveLastMember, setRememberMe, useRememberedOnDevice } from '@/data/remember';
 import { finishSignIn, hideSigningIn, showSigningIn } from '@/features/auth/session';
+import { LegalFooter } from '@/features/legal/legal-page';
 import { QuoteRotator } from '@/features/quotes/quote-rotator';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -83,12 +85,12 @@ export default function Login() {
       </ThemedText>
 
       <View style={styles.form}>
-        <ThemedText style={styles.heading}>{saved ? 'Welcome back.' : 'Sign in.'}</ThemedText>
+        <ThemedText role="heading" aria-level={1} style={styles.heading}>{saved ? 'Welcome back.' : 'Sign in.'}</ThemedText>
 
         {saved && (
           <View style={[styles.saved, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
             <View style={[styles.initial, { backgroundColor: theme.tintSoft }]}>
-              <ThemedText style={[styles.initialText, { color: theme.link }]}>{saved.displayName.slice(0, 1)}</ThemedText>
+              <ThemedText style={[styles.initialText, { color: theme.link }]}>{Array.from(saved.displayName)[0] ?? ''}</ThemedText>
             </View>
             <View style={{ flex: 1 }}>
               <ThemedText type="smallBold">{saved.displayName}</ThemedText>
@@ -127,6 +129,7 @@ export default function Login() {
             placeholderTextColor={theme.textSecondary}
             autoCapitalize="characters"
             autoCorrect={false}
+            autoComplete="username"
             returnKeyType="go"
             onSubmitEditing={() => submit()}
             accessibilityLabel="Member ID"
@@ -139,11 +142,14 @@ export default function Login() {
             style={inputStyle}
             value={password}
             onChangeText={setPassword}
-            placeholder={saved ? 'Password (blank for test accounts)' : 'Leave blank for test accounts'}
+            placeholder={
+              !SHOW_TEST_ACCOUNTS ? 'Password' : saved ? 'Password (blank for test accounts)' : 'Leave blank for test accounts'
+            }
             placeholderTextColor={theme.textSecondary}
             secureTextEntry
             autoCapitalize="none"
             autoCorrect={false}
+            autoComplete="current-password"
             returnKeyType="go"
             onSubmitEditing={() => submit()}
             accessibilityLabel="Password"
@@ -151,7 +157,7 @@ export default function Login() {
         </View>
 
         {error && (
-          <ThemedText type="small" style={{ color: theme.danger }}>
+          <ThemedText role="alert" aria-live="assertive" type="small" style={{ color: theme.danger }}>
             {error}
           </ThemedText>
         )}
@@ -162,12 +168,7 @@ export default function Login() {
               Stay signed in on this device. Turn off on a shared computer.
             </ThemedText>
           </View>
-          <Switch
-            value={remember}
-            onValueChange={setRemember}
-            trackColor={{ true: theme.tint, false: theme.backgroundSelected }}
-            accessibilityLabel="Remember me"
-          />
+          <Toggle value={remember} onChange={setRemember} accessibilityLabel="Remember me" />
         </View>
         {!saved && <Button title={busy ? 'Signing in…' : 'Sign in'} onPress={() => submit()} disabled={busy} />}
         <PressScale accessibilityRole="link" onPress={() => router.push('/sign-up')} style={styles.signUp}>
@@ -180,39 +181,43 @@ export default function Login() {
         </PressScale>
       </View>
 
-      <View style={[styles.divider, { borderTopColor: theme.backgroundSelected }]}>
-        <ThemedText type="small" themeColor="textSecondary" style={styles.center}>
-          Or use a test account
-        </ThemedText>
-        <View style={styles.testGrid}>
-          {TEST_IDS.map(({ id, label: name }) => (
-            <View key={id} style={styles.testButton}>
-              <Button
-                title={`${id}: ${name}`}
-                variant="secondary"
-                disabled={busy}
-                onPress={() => {
-                  setForgot(true);
-                  setMemberId(id);
-                  setPassword('');
-                  submit(id, '');
-                }}
-              />
-            </View>
-          ))}
+      {/* Test accounts: sample data, or the shared test project with EXPO_PUBLIC_SHOW_TEST_ACCOUNTS=1 only. */}
+      {SHOW_TEST_ACCOUNTS && (
+        <View style={[styles.divider, { borderTopColor: theme.backgroundSelected }]}>
+          <ThemedText type="small" themeColor="textSecondary" style={styles.center}>
+            Or use a test account
+          </ThemedText>
+          <View style={styles.testGrid}>
+            {TEST_IDS.map(({ id, label: name }) => (
+              <View key={id} style={styles.testButton}>
+                <Button
+                  title={`${id}: ${name}`}
+                  variant="secondary"
+                  disabled={busy}
+                  onPress={() => {
+                    setForgot(true);
+                    setMemberId(id);
+                    setPassword('');
+                    submit(id, '');
+                  }}
+                />
+              </View>
+            ))}
+          </View>
+          <ThemedText type="small" themeColor="textSecondary" style={styles.center}>
+            01 family, 02 instructor, 03 manager, 04 and 05 are a second family and instructor. 09, 10 and 11
+            are brand-new accounts that go through first-time setup (a manager can reset them).{' '}
+            {BACKEND === 'supabase'
+              ? 'Connected to the shared test database; changes are saved for everyone.'
+              : 'Using sample data; reloading resets the bookings (you stay signed in).'}
+          </ThemedText>
         </View>
-        <ThemedText type="small" themeColor="textSecondary" style={styles.center}>
-          01 family, 02 instructor, 03 manager, 04 and 05 are a second family and instructor. 09, 10 and 11
-          are brand-new accounts that go through first-time setup (a manager can reset them).{' '}
-          {BACKEND === 'supabase'
-            ? 'Connected to the shared test database; changes are saved for everyone.'
-            : 'Using sample data; reloading resets the bookings (you stay signed in).'}
-        </ThemedText>
-      </View>
+      )}
 
       <View style={styles.quote}>
         <QuoteRotator compact />
       </View>
+      <LegalFooter />
     </Screen>
   );
 }
@@ -243,7 +248,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.card,
     padding: Spacing.three,
   },
-  initial: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  initial: { width: 40, height: 40, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
   initialText: { fontSize: 18, lineHeight: 22, fontWeight: 700 },
   rememberRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   signUp: { paddingVertical: Spacing.one },

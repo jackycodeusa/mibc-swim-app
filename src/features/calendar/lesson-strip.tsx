@@ -4,10 +4,10 @@ import Animated, { FadeInRight } from 'react-native-reanimated';
 
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { Radius, Spacing } from '@/constants/theme';
+import { BorderWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-import { formatShortTime } from './dates';
+import { formatShortTime, pacificNow } from './dates';
 import { EVENT_KINDS, shortName, type CalendarEvent } from './events';
 
 const CARD_W = 168;
@@ -16,10 +16,15 @@ const PAST_DAYS = 14;
 const AHEAD_DAYS = 60;
 const MAX = 30;
 
-function dayLabel(start: string, now: Date) {
+/** Days between two "2027-01-12" keys. */
+const dayNumber = (key: string) => Date.UTC(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, Number(key.slice(8, 10))) / 86_400_000;
+
+/** A Pacific wall-clock time ("2027-01-12T16:00") moved by whole days. */
+const shiftDays = (key: string, days: number) => new Date(Date.parse(`${key}Z`) + days * 86_400_000).toISOString().slice(0, 16);
+
+function dayLabel(start: string, nowKey: string) {
   const d = new Date(start);
-  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-  const diff = Math.round((day(d) - day(now)) / 86_400_000);
+  const diff = Math.round(dayNumber(start) - dayNumber(nowKey));
   if (diff === 0) return 'Today';
   if (diff === 1) return 'Tomorrow';
   if (diff === -1) return 'Yesterday';
@@ -43,13 +48,15 @@ export function LessonStrip({
   title?: string;
 }) {
   const theme = useTheme();
-  const [now] = useState(() => new Date());
+  // Lesson starts are Pacific wall-clock times, so "now" is too.
+  const [nowKey] = useState(() => pacificNow().slice(0, 16));
   const scroller = useRef<ScrollViewInstance>(null);
+  const [boxW, setBoxW] = useState(0);
+  const [contentW, setContentW] = useState(0);
 
-  const { items, firstUpcoming } = useMemo(() => {
-    const from = new Date(now.getTime() - PAST_DAYS * 86_400_000).toISOString().slice(0, 16);
-    const to = new Date(now.getTime() + AHEAD_DAYS * 86_400_000).toISOString().slice(0, 16);
-    const nowKey = now.toISOString().slice(0, 16);
+  const { items, nextBooked, focus } = useMemo(() => {
+    const from = shiftDays(nowKey, -PAST_DAYS);
+    const to = shiftDays(nowKey, AHEAD_DAYS);
     const lessons = events
       .filter((e) => e.kind === 'booked' || e.kind === 'approved' || e.kind === 'pending')
       .sort((a, b) => a.start.localeCompare(b.start));
@@ -58,29 +65,39 @@ export function LessonStrip({
     if (shown.length === 0) shown = lessons.filter((e) => e.start >= nowKey).slice(0, MAX);
     const past = shown.filter((e) => e.start < nowKey).slice(-Math.floor(MAX / 3));
     const upcoming = shown.filter((e) => e.start >= nowKey).slice(0, MAX - past.length);
-    return { items: [...past, ...upcoming], firstUpcoming: past.length };
-  }, [events, now]);
+    const all = [...past, ...upcoming];
+    // "Next" is the next booked lesson, not one still waiting for review or payment.
+    const nextBooked = all.findIndex((e, i) => i >= past.length && e.kind === 'booked');
+    // The strip opens on (and outlines) the next booked lesson, or else the first one coming up.
+    return { items: all, nextBooked, focus: nextBooked >= 0 ? nextBooked : past.length };
+  }, [events, nowKey]);
 
   useEffect(() => {
-    if (!firstUpcoming) return;
-    const t = setTimeout(() => scroller.current?.scrollTo({ x: Math.max(0, firstUpcoming - 0.5) * (CARD_W + GAP), animated: true }), 350);
+    if (!focus) return;
+    const t = setTimeout(() => scroller.current?.scrollTo({ x: Math.max(0, focus - 0.5) * (CARD_W + GAP), animated: true }), 350);
     return () => clearTimeout(t);
-  }, [firstUpcoming]);
+  }, [focus]);
 
   if (items.length === 0) return null;
-  const nowKey = now.toISOString().slice(0, 16);
+  // Only say "scroll sideways" when there is something off to the side.
+  const overflows = boxW > 0 && contentW > boxW + 1;
+  // One lesson on a phone fills the width instead of sitting in a small card.
+  const cardW = items.length === 1 && boxW > 0 && boxW < 600 ? boxW : CARD_W;
 
   return (
-    <View style={styles.wrap}>
+    <View style={styles.wrap} onLayout={(e) => setBoxW(e.nativeEvent.layout.width)}>
       <View style={styles.head}>
         <ThemedText type="smallBold">{title}</ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
-          {Platform.OS === 'web' ? 'Scroll sideways' : 'Swipe sideways'}
-        </ThemedText>
+        {overflows && (
+          <ThemedText type="small" themeColor="textSecondary">
+            {Platform.OS === 'web' ? 'Scroll sideways' : 'Swipe sideways'}
+          </ThemedText>
+        )}
       </View>
       <ScrollView
         ref={scroller}
         horizontal
+        onContentSizeChange={(w) => setContentW(w)}
         showsHorizontalScrollIndicator={Platform.OS === 'web'}
         snapToInterval={CARD_W + GAP}
         decelerationRate="fast"
@@ -91,35 +108,33 @@ export function LessonStrip({
           const name =
             who === 'instructor'
               ? (e.instructor?.name ?? 'Instructor')
-              : e.requests.length > 1
-                ? e.requests.length + ' swimmers'
+              : e.people.length > 1
+                ? e.people.map((p) => shortName(p.swimmer?.name) || 'Swimmer').join(' & ')
                 : (e.swimmer?.name ?? e.label);
           return (
             <Animated.View key={e.id} entering={FadeInRight.delay(Math.min(i, 8) * 45).duration(260)}>
               <PressScale
-                accessibilityRole="button"
-                accessibilityLabel={`${dayLabel(e.start, now)}, ${formatShortTime(e.start)}, ${name}, ${past ? 'done' : kind.label}`}
+                accessibilityRole={onPress ? 'button' : undefined}
                 disabled={!onPress}
                 onPress={() => onPress?.(e)}
                 style={({ hovered }) => [
                   styles.card,
                   {
-                    width: CARD_W,
-                    borderColor: i === firstUpcoming ? theme.tint : theme.backgroundSelected,
-                    backgroundColor: hovered ? theme.page : theme.background,
-                    opacity: past ? 0.7 : 1,
+                    width: cardW,
+                    borderColor: i === focus ? theme.tint : theme.backgroundSelected,
+                    backgroundColor: hovered && onPress ? theme.page : past ? theme.backgroundElement : theme.background,
                   },
                 ]}>
                 <View style={[styles.bar, { backgroundColor: kind.color }]} />
                 <ThemedText type="small" themeColor="textSecondary">
-                  {i === firstUpcoming ? 'Next: ' : ''}
-                  {dayLabel(e.start, now)}
+                  {i === nextBooked ? 'Next: ' : ''}
+                  {dayLabel(e.start, nowKey)}
                 </ThemedText>
                 <ThemedText style={styles.time}>{formatShortTime(e.start)}</ThemedText>
                 <ThemedText type="smallBold" numberOfLines={1}>
-                  {who === 'instructor' ? shortName(name) : name}
+                  {name}
                 </ThemedText>
-                <ThemedText type="small" style={{ color: kind.color }} numberOfLines={1}>
+                <ThemedText type="smallBold" themeColor="textSecondary" numberOfLines={1}>
                   {past ? 'Done' : kind.label}
                 </ThemedText>
                 <ThemedText type="small" themeColor="textSecondary">
@@ -137,9 +152,9 @@ export function LessonStrip({
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.two },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-  row: { gap: GAP, paddingVertical: Spacing.one, paddingRight: Spacing.three },
+  row: { gap: GAP, paddingVertical: Spacing.one },
   card: {
-    borderWidth: 1,
+    borderWidth: BorderWidth,
     borderRadius: Radius.card,
     padding: Spacing.three,
     paddingTop: Spacing.three + 4,

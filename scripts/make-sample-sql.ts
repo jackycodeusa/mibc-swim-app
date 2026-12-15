@@ -59,6 +59,19 @@ const instructorCols = sampleInstructors.map((i) => ({
   title: i.title,
   availability: new Json(i.availability ?? []),
 }));
+/** `('a', 'b')` for an SQL in (...) list. */
+const list = (ids: string[]) => `(${ids.map(lit).join(', ')})`;
+const sampleFamilyIds = list(sampleFamilies.map((f) => f.id));
+const sampleSwimmerIds = list(sampleSwimmers.map((s) => s.id));
+const sampleInstructorIds = list(sampleInstructors.map((i) => i.id));
+// slot-past / req-past: the lesson that already happened (below), as in
+// pastLesson() in src/data/backends/memory.ts.
+const sampleSlotIds = list([...sampleSlots.map((s) => s.id), 'slot-past']);
+const sampleRequestIds = list([...sampleRequests.map((r) => r.id), 'req-past']);
+const sampleAccountIds = list([
+  ...new Set([...sampleFamilies.map((f) => f.id), ...sampleInstructors.map((i) => i.id), ...TEST_ACCOUNTS.map((a) => a.accountId)]),
+]);
+
 const instructorUpsert =
   '\n  on conflict (id) do update set ' +
   Object.keys(instructorCols[0])
@@ -75,32 +88,47 @@ const sql = `-- ================================================================
 -- can reload the sample data any time from the app (Reset sample data).
 -- =============================================================================
 
--- Put every booking table back to the sample data. Manager only.
--- Instructors a manager added (with a login) are kept.
+-- Put the SAMPLE bookings back to how they started. Manager only.
+-- Only touches the fictional sample people and what belongs to them (the
+-- ids below come from src/data/sample-data.ts): sample families, swimmers,
+-- instructors, slots and requests, and their charges, notes, trades,
+-- offers and notifications. Families who signed up with a real membership
+-- number, instructors a manager added, and everything of theirs are kept.
+-- (A real family's request on a sample instructor's slot is removed with
+-- that slot: sample instructors are fictional.)
 create or replace function public.reset_sample_data() returns void
 language plpgsql security definer set search_path = public as $$
 begin
-  if auth.uid() is not null and public.my_role() is distinct from 'manager' then
+  -- From the app: managers only. The SQL Editor (no sign-in) may run it too.
+  if public.my_role() is distinct from 'manager'
+     and (auth.uid() is not null or coalesce(auth.role(), '') in ('anon', 'authenticated')) then
     raise exception 'Only a manager can reset the sample data.' using errcode = '42501';
   end if;
   -- Team features (supabase/team-features.sql), when that file has been run.
   -- The club member list is kept: it's the club's, not sample bookings.
   if to_regclass('public.shift_trades') is not null then
-    delete from public.shift_trades where true;
-    delete from public.notifications where true;
-    delete from public.notes where true;
-    delete from public.member_charges where true;
+    delete from public.shift_trades
+      where slot_id in ${sampleSlotIds} or from_instructor_id in ${sampleInstructorIds}
+         or taken_by_instructor_id in ${sampleInstructorIds}
+         or slot_id in (select id from public.slots where instructor_id in ${sampleInstructorIds});
+    delete from public.notifications where account_id in ${sampleAccountIds};
+    delete from public.notes
+      where family_id in ${sampleFamilyIds} or swimmer_id in ${sampleSwimmerIds}
+         or instructor_id in ${sampleInstructorIds};
+    delete from public.member_charges
+      where family_id in ${sampleFamilyIds} or request_id in ${sampleRequestIds}
+         or request_id in (select q.id from public.requests q join public.slots s on s.id = q.slot_id
+                           where s.instructor_id in ${sampleInstructorIds});
   end if;
-  delete from public.offers where true;
-  delete from public.requests where true;
-  delete from public.slots where true;
-  delete from public.swimmers where true;
-  -- Families who signed up with a membership number keep their account (but not their bookings).
-  delete from public.families
-    where id not in (select family_id from public.profiles where family_id is not null)
-       or id in (${sampleFamilies.map((f) => lit(f.id)).join(', ')});
-  delete from public.instructors
-    where id not in (select instructor_id from public.profiles where instructor_id is not null);
+  delete from public.offers
+    where instructor_id in ${sampleInstructorIds} or swimmer_ids && ${lit(sampleSwimmers.map((s) => s.id))};
+  delete from public.requests
+    where id in ${sampleRequestIds} or family_id in ${sampleFamilyIds} or swimmer_id in ${sampleSwimmerIds}
+       or slot_id in (select id from public.slots where id in ${sampleSlotIds} or instructor_id in ${sampleInstructorIds});
+  delete from public.vouchers where instructor_id in ${sampleInstructorIds};
+  delete from public.slots where id in ${sampleSlotIds} or instructor_id in ${sampleInstructorIds};
+  delete from public.swimmers where id in ${sampleSwimmerIds} or family_id in ${sampleFamilyIds};
+  delete from public.families where id in ${sampleFamilyIds};
 
 ${insert('instructors', instructorCols, instructorUpsert)}
 ${insert(
@@ -165,16 +193,32 @@ ${insert(
     denial_reason: r.denialReason,
     paid_at: r.status === 'confirmed' ? (r.paidAt ?? r.updatedAt) : null,
     payment_ref: r.status === 'confirmed' ? (r.paymentRef ?? 'sample') : null,
+    amount_cents: r.amountCents,
     created_at: r.createdAt,
     updated_at: r.updatedAt,
   })),
 )}
+  -- One paid lesson that already happened: Ellie with Coach Rowan Tide, 3 days
+  -- before today (Pacific) at 3 PM, booked 10 days ago. Matches pastLesson() in
+  -- src/data/backends/memory.ts. Worked out here, at reset time, so the slip,
+  -- sign, voucher and approve screens always have a lesson to show (the rest
+  -- of the sample data has fixed dates). Skipped if it would clash with a slot.
+  insert into public.slots (id, instructor_id, start_at, length_minutes, booking_type, lesson_type, status, note, created_at)
+  values ('slot-past', 'ins-1', ((now() at time zone 'America/Los_Angeles')::date - 3) + time '15:00', 30,
+    'one-time', 'private', 'confirmed', 'Already happened: fill out the slip',
+    (((now() at time zone 'America/Los_Angeles')::date - 10) + time '12:00') at time zone 'America/Los_Angeles')
+  on conflict do nothing;
+  insert into public.requests (id, family_id, swimmer_id, slot_id, instructor_id, path, booking_type, length_minutes,
+    lesson_type, status, paid_at, payment_ref, amount_cents, created_at, updated_at)
+  select 'req-past', 'fam-1', 'sw-1', 'slot-past', 'ins-1', 'assigned-back-to-back', 'one-time', 30,
+    'private', 'confirmed', b.at, 'sample', 4000, b.at, b.at
+  from (select (((now() at time zone 'America/Los_Angeles')::date - 10) + time '12:00')
+               at time zone 'America/Los_Angeles' as at) b
+  where exists (select 1 from public.slots where id = 'slot-past');
+
   -- Profile pictures belong to the account, so a reset keeps them.
   update public.instructors i set photo_url = p.photo_url from public.account_photos p where p.account_id = i.id;
   update public.families f set photo_url = p.photo_url from public.account_photos p where p.account_id = f.id;
-  -- Families who signed up lost their swimmers in the reset, so they add them again.
-  update public.profiles set needs_setup = true
-    where role = 'family' and family_id not in (${sampleFamilies.map((f) => lit(f.id)).join(', ')});
   -- The brand-new test accounts go back to needing first-time setup.
   update public.profiles set needs_setup = true, email = null, email_verified_at = null,
     display_name = case member_id ${TEST_ACCOUNTS.filter((a) => a.firstTime)
@@ -184,8 +228,17 @@ ${insert(
   delete from public.manager_profiles
     where account_id in (${TEST_ACCOUNTS.filter((a) => a.firstTime && a.role === 'manager').map((a) => lit(a.accountId)).join(', ')});
 end $$;
-revoke execute on function public.reset_sample_data() from public, anon;
+revoke execute on function public.reset_sample_data() from public, anon, authenticated;
 grant execute on function public.reset_sample_data() to authenticated;
+
+-- Sample checkout (confirm_request in payments_mode 'sample') books lessons
+-- with no money only for these fictional families. schema.sql has a version
+-- that says no to everyone; this one lists the sample family ids.
+create or replace function public.is_sample_family(p_family_id text) returns boolean
+language sql immutable set search_path = public as $$
+  select coalesce(p_family_id in ${sampleFamilyIds}, false)
+$$;
+revoke execute on function public.is_sample_family(text) from public, anon, authenticated;
 
 -- Test sign-ins (member ID + password ${TEST_PASSWORD}).
 do $$

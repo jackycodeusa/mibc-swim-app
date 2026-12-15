@@ -3,6 +3,7 @@ import type { Voucher } from '@/types/booking';
 import {
   dateText,
   pacificDate,
+  pacificDayKey,
   timeText,
   type RecordSources,
   type RecordTable,
@@ -46,7 +47,7 @@ export function voucherTable(v: Voucher, src: RecordSources): RecordTable {
 export async function downloadVoucher(v: Voucher): Promise<string> {
   const src = await loadRecordSources();
   const coach = src.instructors.find((i) => i.id === v.instructorId)?.name ?? 'coach';
-  const name = `voucher-${coach.replace(/^Coach\s+/i, '').replace(/\s+/g, '-')}-${v.turnedInAt.slice(0, 10)}.xlsx`;
+  const name = `voucher-${coach.replace(/^Coach\s+/i, '').replace(/\s+/g, '-')}-${pacificDayKey(v.turnedInAt)}.xlsx`;
   await saveFile(name, buildXlsx([voucherTable(v, src)]), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   return name;
 }

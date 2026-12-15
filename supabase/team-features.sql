@@ -19,6 +19,8 @@
 --   5. Praise and feedback for instructors, manager-only notes about
 --      families, staff-only notes about swimmers.
 --   6. A secret link for the live Excel file (live-excel Edge Function).
+--   7. Who can read what, and which functions the app may call (at the end,
+--      for BOTH files: always run this file after schema.sql).
 -- =============================================================================
 
 -- ---- 0. Who-am-I: the signed-in account's id (fam-1, ins-1, mgr-03) --------------
@@ -53,10 +55,36 @@ exception when duplicate_object then null; end $$;
 
 -- Families can charge lessons to their member account (on by default).
 alter table public.app_settings add column if not exists member_billing boolean not null default true;
--- Secret for the live Excel link. Change it to stop old links working:
---   update public.app_settings set records_link_token = replace(gen_random_uuid()::text, '-', '');
-alter table public.app_settings add column if not exists records_link_token text not null
-  default replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '');
+
+-- Server-only secrets (one row). Nobody can read this table from the app:
+-- Row Level Security is on with no policies, and anon/authenticated have no
+-- grants. Only security-definer functions and the service role read it.
+--   records_link_token: the secret in the live Excel link. To turn every old
+--   link off (do this once now if your project ran an older version of this
+--   file, where the token was readable by every signed-in account):
+--     update public.app_secrets set records_link_token =
+--       replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '');
+create table if not exists public.app_secrets (
+  id boolean primary key default true check (id),
+  records_link_token text not null
+    default replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '')
+);
+alter table public.app_secrets enable row level security;
+revoke all on public.app_secrets from public, anon, authenticated;
+-- Move the token out of app_settings (older versions kept it there, where
+-- every signed-in account could read it), keeping the same value so links
+-- already in Excel keep working until the club rotates it.
+do $$ begin
+  if exists (select 1 from information_schema.columns
+             where table_schema = 'public' and table_name = 'app_settings' and column_name = 'records_link_token') then
+    execute $q$
+      insert into public.app_secrets (id, records_link_token)
+      select true, records_link_token from public.app_settings where records_link_token is not null limit 1
+      on conflict (id) do nothing $q$;
+    alter table public.app_settings drop column records_link_token;
+  end if;
+end $$;
+insert into public.app_secrets default values on conflict (id) do nothing;
 
 -- One row per lesson charged to a member account (a weekly series has one row
 -- per lesson date, on the statement for the month it happens). The club's
@@ -115,9 +143,17 @@ begin
   if not found or q.family_id is distinct from public.my_family_id() then
     raise exception 'You can only book your own requests.' using errcode = '42501';
   end if;
-  if q.status = 'confirmed' then return public.request_json(q); end if; -- duplicate tap
+  if q.status = 'confirmed' then
+    if q.payment_method = 'member-account' then return public.request_json(q); end if; -- duplicate tap
+    raise exception 'This lesson is already paid and booked.' using errcode = '22023';
+  end if;
   if q.status <> 'approved' then
     raise exception 'Booking opens after a manager approves the request (this one is %).', q.status using errcode = '22023';
+  end if;
+  -- A card payment page is open for this lesson: don't let it be paid twice.
+  if q.checkout_session_id is not null and q.checkout_session_expires_at > now() then
+    raise exception 'A card payment for this lesson is still open. Finish it, or try again in about 30 minutes.'
+      using errcode = '22023';
   end if;
   if not coalesce((select member_billing from public.app_settings), true) then
     raise exception 'Charging lessons to member accounts is turned off. Please pay by card.' using errcode = '22023';
@@ -153,14 +189,17 @@ begin
   return public.request_json(q);
 end $$;
 
--- Manager: the month's charges went out with the club statement.
-create or replace function public.mark_charges_billed(p_month text) returns int
+-- Manager: these charges (the ones on screen for the month) went out with
+-- the club statement. Takes the charge ids, so a charge added after the
+-- manager downloaded the month is never marked billed by mistake.
+drop function if exists public.mark_charges_billed(text);
+create or replace function public.mark_charges_billed(p_month text, p_charge_ids text[]) returns int
 language plpgsql security definer set search_path = public as $$
 declare n int;
 begin
   perform public.require_role('manager');
   update public.member_charges set status = 'billed', billed_at = now()
-    where billing_month = p_month and status = 'pending';
+    where billing_month = p_month and status = 'pending' and id = any (coalesce(p_charge_ids, '{}'));
   get diagnostics n = row_count;
   return n;
 end $$;
@@ -281,7 +320,11 @@ begin
   if length(coalesce(p_password, '')) < 8 then
     raise exception 'The password needs at least 8 characters.' using errcode = '22023';
   end if;
-  select * into fam from public.families where upper(member_id) = v_id;
+  -- Attach to an existing family record only if no login uses it yet.
+  select * into fam from public.families f where upper(f.member_id) = v_id;
+  if found and exists (select 1 from public.profiles p where p.family_id = fam.id) then
+    raise exception 'An account already uses that membership number. Sign in with it instead.' using errcode = '23505';
+  end if;
   if not found then
     insert into public.families (member_id, guardian_name, email)
     values (m.member_id, concat_ws(' ', m.first_name, m.last_name), coalesce(m.email, ''))
@@ -356,6 +399,19 @@ begin
   return public.trade_json(t);
 end $$;
 
+-- Can this instructor teach every swimmer booked into the slot? Same level
+-- rule as pick_up_request() and the app's isEligible(): an active instructor
+-- who teaches the swimmer's level (the coach's assessment, else the parent's estimate).
+create or replace function public.can_teach_slot(p_instructor_id text, p_slot_id text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((
+    select i.active and not exists (
+      select 1 from public.requests q join public.swimmers w on w.id = q.swimmer_id
+      where q.slot_id = p_slot_id and q.status in ('pending', 'approved', 'confirmed')
+        and not (coalesce(w.assessed_level, w.parent_estimated_level) = any (i.levels_taught)))
+    from public.instructors i where i.id = p_instructor_id), false)
+$$;
+
 create or replace function public.claim_trade(p_trade_id text, p_swap_slot_id text default null) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare t public.shift_trades; me text := public.my_instructor_id(); s public.slots; mine public.slots; clash timestamp;
@@ -381,6 +437,14 @@ begin
   if clash is not null then
     raise exception 'You already teach then (%).', public.day_text(clash) using errcode = '23P01';
   end if;
+  if not public.can_teach_slot(me, s.id) then
+    raise exception 'This swimmer''s level isn''t one you teach.' using errcode = '22023';
+  end if;
+  if t.kind = 'swap' and not public.can_teach_slot(t.from_instructor_id, mine.id) then
+    raise exception '% doesn''t teach the level of the swimmer in that time.',
+      coalesce((select name from public.instructors where id = t.from_instructor_id), 'The other instructor')
+      using errcode = '22023';
+  end if;
   update public.shift_trades set status = 'claimed', taken_by_instructor_id = me,
     swap_slot_id = case when t.kind = 'swap' then p_swap_slot_id end, claimed_at = now()
     where id = t.id returning * into t;
@@ -392,6 +456,24 @@ begin
     (select name from public.instructors where id = me) || ' took your lesson on ' || public.day_text(s.start_at)
       || '. A manager will approve it.', 'trade');
   return public.trade_json(t);
+end $$;
+
+-- The booked swimmers' levels on each live trade, for the trading board: an
+-- instructor can't read another instructor's bookings, but needs to know
+-- whether they can teach a lesson before taking it. Levels only, no names.
+create or replace function public.trade_swimmer_levels()
+returns table (trade_id text, levels text[])
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform public.require_role('instructor', 'manager');
+  return query
+    select t.id,
+           coalesce(array_agg(coalesce(w.assessed_level, w.parent_estimated_level)) filter (where w.id is not null), '{}')
+    from public.shift_trades t
+    left join public.requests q on q.slot_id = t.slot_id and q.status in ('pending', 'approved', 'confirmed')
+    left join public.swimmers w on w.id = q.swimmer_id
+    where t.status in ('open', 'claimed')
+    group by t.id;
 end $$;
 
 -- Manager approves (the lesson moves to the new instructor, and for a swap the
@@ -432,6 +514,24 @@ begin
       'The lesson on ' || public.day_text(s.start_at) || ' now belongs to '
         || (select name from public.instructors where id = taker) || '.', 'trade')
       from unnest(array[taker, t.from_instructor_id]) x;
+    -- Tell the families whose lesson moved (for a swap, both lessons), once per family.
+    perform public.push_notification(m.family_id, 'New instructor for your lesson',
+      m.names || '''s ' || case when m.booking_type = 'recurring'
+        then 'weekly lesson (from ' || public.day_text(m.start_at) || ')'
+        else 'lesson on ' || public.day_text(m.start_at) end
+        || ' is now with ' || coalesce((select name from public.instructors where id = m.to_id), 'a new instructor')
+        || '. Same time and place.', 'request')
+    from (
+      select q.family_id, ms.booking_type, ms.start_at, ms.to_id,
+             string_agg(split_part(w.name, ' ', 1), ' and ' order by w.name) as names
+      from (select s.id, s.booking_type, s.start_at, taker as to_id
+            union all
+            select x.id, x.booking_type, x.start_at, t.from_instructor_id
+            from public.slots x where x.id = t.swap_slot_id) ms
+      join public.requests q on q.slot_id = ms.id and q.status in ('pending', 'approved', 'confirmed')
+      join public.swimmers w on w.id = q.swimmer_id
+      group by q.family_id, ms.id, ms.booking_type, ms.start_at, ms.to_id
+    ) m;
   else
     if length(trim(coalesce(p_reason, ''))) = 0 then
       raise exception 'A denial reason is required.' using errcode = '22023';
@@ -442,6 +542,10 @@ begin
     perform public.push_notification(taker, 'Trade not approved',
       'The lesson on ' || public.day_text(s.start_at) || ' stays with '
         || (select name from public.instructors where id = t.from_instructor_id) || '. Reason: ' || trim(p_reason), 'trade');
+    perform public.push_notification(t.from_instructor_id, 'Trade not approved',
+      'A manager didn''t approve ' || coalesce((select name from public.instructors where id = taker), 'the other instructor')
+        || ' taking your lesson on ' || public.day_text(s.start_at) || '. It''s back on the trading board. Reason: '
+        || trim(p_reason), 'trade');
   end if;
   return public.trade_json(t);
 end $$;
@@ -517,7 +621,7 @@ begin
     case when new.status = 'approved' then 'Approved: ' else 'Not approved: ' end
       || coalesce(who, 'your swimmer') || '''s lesson' || when_text,
     case when new.status = 'approved'
-      then 'A manager approved it. Open it to charge it to your member account and book it.'
+      then 'A manager approved it. Book it from My requests to charge it to your member account.'
       else 'Reason: ' || coalesce(new.denial_reason, '') end,
     'request');
   return new;
@@ -525,6 +629,27 @@ end $$;
 drop trigger if exists requests_notify_decision on public.requests;
 create trigger requests_notify_decision after update of status on public.requests
   for each row execute function public.notify_request_decision();
+
+-- When a manager sends an offer, tell each family once (siblings share one notice).
+create or replace function public.notify_offer_sent() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare f record;
+begin
+  for f in
+    select w.family_id, string_agg(split_part(w.name, ' ', 1), ' and ' order by w.name) as names
+    from public.swimmers w where w.id = any (new.swimmer_ids) group by w.family_id
+  loop
+    perform public.push_notification(f.family_id, 'New lesson time offered',
+      'The club offered ' || f.names || ' '
+        || case when cardinality(new.slot_ids) = 1 then 'a time' else cardinality(new.slot_ids) || ' times' end
+        || coalesce(' with ' || (select name from public.instructors where id = new.instructor_id), '')
+        || '. Answer it under “Offers for you” in My requests.', 'request');
+  end loop;
+  return new;
+end $$;
+drop trigger if exists offers_notify_sent on public.offers;
+create trigger offers_notify_sent after insert on public.offers
+  for each row execute function public.notify_offer_sent();
 
 -- ---- 5. Praise, feedback and notes ----------------------------------------------------
 
@@ -600,7 +725,7 @@ create or replace function public.get_records_link_token() returns text
 language plpgsql stable security definer set search_path = public as $$
 begin
   perform public.require_role('manager');
-  return (select records_link_token from public.app_settings);
+  return (select records_link_token from public.app_secrets);
 end $$;
 
 -- ---- 7. Who can read what (Row Level Security) ---------------------------------------------
@@ -640,23 +765,64 @@ create policy "notes by role" on public.notes
           or (kind in ('praise', 'feedback') and instructor_id = public.my_instructor_id())))
   );
 
--- Functions: signed-in only, except sign-up (anyone, before signing in).
-revoke execute on function
-  public.my_account_id(), public.charge_to_member_account(text), public.mark_charges_billed(text),
-  public.get_club_members(), public.save_club_members(jsonb, boolean), public.set_club_member_status(text, text),
-  public.register_family(text, text, text), public.post_trade(text, text, text), public.claim_trade(text, text),
-  public.decide_trade(text, boolean, text), public.withdraw_trade(text), public.sos_trade(text), public.mark_notifications_read(),
-  public.add_note(text, text, text, text, text), public.get_records_link_token(),
-  public.push_notification(text, text, text, text), public.trade_clash(text, text, text[]), public.club_member_json(public.club_members)
-from public, anon;
+-- ---- Function permissions (for schema.sql AND this file) ----------------------
+-- Supabase lets anon and authenticated run every new function by default.
+-- Take that away for the whole schema, then allow only the functions the app
+-- calls with supabase.rpc() (src/data/backends/supabase.ts) and the who-am-I
+-- helpers the read rules above use. Internal helpers (push_notification,
+-- instructor_clash, swimmer_clash, occurrences_of, first_clash, make_login,
+-- club_member_json, ...) and server-only functions (issue_email_code,
+-- mark_request_paid: service role only) are NOT granted. Each granted
+-- function still checks the caller's role itself.
+-- When you add a function the app calls, add it here too.
+revoke execute on all functions in schema public from public, anon, authenticated;
 grant execute on function
-  public.my_account_id(), public.charge_to_member_account(text), public.mark_charges_billed(text),
+  -- helpers used by Row Level Security policies
+  public.my_role(), public.my_family_id(), public.my_instructor_id(), public.my_account_id(),
+  public.instructor_works_with_family(text),
+  -- called by the app (schema.sql)
+  public.whoami(),
+  public.create_slot(text, timestamp, int, text, jsonb, text, text),
+  public.cancel_slot(text),
+  public.create_request(text, text, text, text, text, text, int, text, text),
+  public.approve_request(text), public.deny_request(text, text), public.confirm_request(text),
+  public.update_swimmer(text, jsonb),
+  public.save_lesson_record(text, timestamp, text, text, text[], text),
+  public.sign_lesson_record(text, text, text),
+  public.dispute_lesson_record(text, text),
+  public.turn_in_voucher(), public.approve_voucher(text),
+  public.create_instructor_account(text, text, text, int, text, text[], int, int, text),
+  public.instructor_sign_lesson_record(text, text, text),
+  public.move_occurrence(text, text, timestamp),
+  public.pick_up_request(text, text),
+  public.send_offer(text, text[], text[], text[], text),
+  public.release_offer_fallback(text), public.answer_offer(text, text, text),
+  public.withdraw_offer(text),
+  public.set_my_photo(text),
+  public.complete_setup(jsonb),
+  public.verify_email_code(text, text),
+  public.instructor_family_directory(), public.instructor_swimmer_directory(),
+  -- called by the app (this file)
+  public.charge_to_member_account(text), public.mark_charges_billed(text, text[]),
   public.get_club_members(), public.save_club_members(jsonb, boolean), public.set_club_member_status(text, text),
   public.post_trade(text, text, text), public.claim_trade(text, text),
-  public.decide_trade(text, boolean, text), public.withdraw_trade(text), public.sos_trade(text), public.mark_notifications_read(),
+  public.decide_trade(text, boolean, text), public.withdraw_trade(text), public.sos_trade(text),
+  public.trade_swimmer_levels(),
+  public.mark_notifications_read(),
   public.add_note(text, text, text, text, text), public.get_records_link_token()
 to authenticated;
+-- Sign-up happens before signing in.
 grant execute on function public.register_family(text, text, text) to anon, authenticated;
+-- Server only (Edge Functions with the service role key).
+grant execute on function public.issue_email_code(uuid, text), public.mark_request_paid(text, text, int),
+  public.occurrences_of(timestamp, int, text, jsonb) to service_role;
+-- Reset sample data (supabase/sample-data.sql), when it has been loaded.
+-- It checks inside that the caller is a manager.
+do $$ begin
+  if to_regprocedure('public.reset_sample_data()') is not null then
+    grant execute on function public.reset_sample_data() to authenticated;
+  end if;
+end $$;
 
 -- ---- 8. Realtime --------------------------------------------------------------------
 
@@ -675,12 +841,69 @@ end $$;
 
 -- ---- 9. Sample member list (fictional) ----------------------------------------------------
 -- Only added when the list is empty, so a real list is never touched.
--- TEST-2001 Rivera, TEST-2002 Nguyen and TEST-2003 Okafor can try sign-up.
+-- MIBC-2001 Okafor, MIBC-2002 Patel and MIBC-2003 Garcia can try sign-up.
+-- Same list as sampleClubMembers in src/data/sample-data.ts.
 insert into public.club_members (member_id, last_name, first_name, status)
 select * from (values
-  ('TEST-1001', 'Example', 'Pat', 'active'), ('TEST-1002', 'Sample', 'Jordan', 'active'),
-  ('TEST-1003', 'Demo', 'Casey', 'active'), ('TEST-1004', 'Family', 'New', 'active'),
-  ('TEST-2001', 'Rivera', 'Sam', 'active'), ('TEST-2002', 'Nguyen', 'Alex', 'active'),
-  ('TEST-2003', 'Okafor', 'Jamie', 'active'), ('TEST-2004', 'Lee', 'Robin', 'inactive')
+  ('MIBC-1001', 'Morgan', 'Pat', 'active'), ('MIBC-1002', 'Rivera', 'Jordan', 'active'),
+  ('MIBC-1003', 'Nguyen', 'Casey', 'active'), ('MIBC-1004', 'Brooks', 'Taylor', 'active'),
+  ('MIBC-2001', 'Okafor', 'Jamie', 'active'), ('MIBC-2002', 'Patel', 'Priya', 'active'),
+  ('MIBC-2003', 'Garcia', 'Diego', 'active'), ('MIBC-2004', 'Lee', 'Robin', 'inactive')
 ) v
 where not exists (select 1 from public.club_members);
+
+-- ---- 10. Booking and slip guards ---------------------------------------------------------
+-- Same rules as src/data/backends/memory.ts. Triggers, so the functions above
+-- stay as they are.
+
+-- A request needs a lesson time (an instructor picked it up, or it came from
+-- an offer) before it can be approved or booked.
+create or replace function public.require_lesson_time() returns trigger
+language plpgsql as $$
+begin
+  if new.status in ('approved', 'confirmed') and new.status is distinct from old.status and new.slot_id is null then
+    raise exception 'This request has no instructor and time yet, so it can''t be approved or booked. An instructor picks it up first, or a manager sends the family an offer.'
+      using errcode = '22023';
+  end if;
+  return new;
+end $$;
+drop trigger if exists requests_require_time on public.requests;
+create trigger requests_require_time before update of status on public.requests
+  for each row execute function public.require_lesson_time();
+
+-- No slip for a lesson that hasn't started yet (lesson times are Pacific wall-clock).
+create or replace function public.lesson_record_not_future() returns trigger
+language plpgsql as $$
+begin
+  if new.lesson_at > (now() at time zone 'America/Los_Angeles') then
+    raise exception 'This lesson hasn''t happened yet. Fill out the slip once it has started.' using errcode = '22023';
+  end if;
+  return new;
+end $$;
+drop trigger if exists lesson_records_not_future on public.lesson_records;
+create trigger lesson_records_not_future before insert on public.lesson_records
+  for each row execute function public.lesson_record_not_future();
+
+-- Tell the family when a new slip is waiting for their signature.
+create or replace function public.notify_slip_to_sign() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare who text; coach text;
+begin
+  select name into who from public.swimmers where id = new.swimmer_id;
+  select name into coach from public.instructors where id = new.instructor_id;
+  perform public.push_notification(new.family_id,
+    'Lesson slip to sign: ' || coalesce(who, 'your swimmer'),
+    coalesce(coach, 'Your instructor') || ' filled out the slip for the lesson on ' || public.day_text(new.lesson_at)
+      || '. Check it and sign under Lessons to sign, unless you already signed at the pool.',
+    'request');
+  return new;
+end $$;
+drop trigger if exists lesson_records_notify_family on public.lesson_records;
+create trigger lesson_records_notify_family after insert on public.lesson_records
+  for each row execute function public.notify_slip_to_sign();
+
+-- These trigger functions are created after the grants in section 7, so they
+-- still have Postgres's default EXECUTE grant. Nobody needs to call them
+-- (a trigger fires without that privilege), so take it away.
+revoke execute on function public.require_lesson_time(), public.lesson_record_not_future(),
+  public.notify_slip_to_sign() from public, anon, authenticated;

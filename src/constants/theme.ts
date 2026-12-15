@@ -13,22 +13,23 @@ import { Platform, type TextStyle } from 'react-native';
 
 const milk = {
   /** Soft navy instead of black. */
-  text: '#1D1D1F',
-  textSecondary: '#5A5F6B',
+  text: '#14161C',
+  /** Quiet text. At least 4.5:1 on every fill below (page, element, tintSoft). */
+  textSecondary: '#474C58',
   /** Cards, sheets, inputs. */
   background: '#FFFFFF',
   /** Behind the cards on every screen: a milky pale blue. */
   page: '#F5F5F7',
   /** Quiet fills: segment controls, out-of-month days, hovered rows. */
   backgroundElement: '#EDEEF2',
-  /** Borders and dividers. */
-  backgroundSelected: '#D9DCE3',
+  /** Borders and dividers: navy-tinted so cards read as solid boxes. */
+  backgroundSelected: '#C9D1E0',
   /** Soft club navy, for button fills and highlights. */
   tint: '#1E3A6D',
   /** Hovered or pressed button fill. */
   tintHover: '#162C54',
   /** Blue for links and secondary buttons. */
-  link: '#1F4E9C',
+  link: '#1C4789',
   tintSoft: '#E4EAF5',
   onTint: '#FFFFFF',
   /** Top bar. */
@@ -96,15 +97,19 @@ export const Spacing = {
   six: 64,
 } as const;
 
-/** Corner rounding: soft cards, pill buttons. */
+/** Corner rounding: small and square-ish. Nothing in the app is a circle or a full pill. */
 export const Radius = {
   small: 6,
-  input: 12,
-  button: 14,
-  card: 20,
-  sheet: 22,
-  pill: 999,
+  input: 8,
+  button: 8,
+  card: 12,
+  sheet: 14,
+  /** Badges, counts and tags: a small radius, never fully round. */
+  pill: 6,
 } as const;
+
+/** Card and box border width: a solid, heavier outline. */
+export const BorderWidth = 1.5;
 
 /** Only floating things (menus, popups) get a shadow. */
 export const FloatingShadow = '0px 10px 40px rgba(31, 42, 68, 0.18)';

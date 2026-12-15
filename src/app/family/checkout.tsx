@@ -8,6 +8,7 @@ import { Spacing } from '@/constants/theme';
 import { chargeToMemberAccount, getFamily, getInstructors, getRequests, getSettings, getSlots, getSwimmers } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { useSession } from '@/features/auth/session';
+import { LegalFooter } from '@/features/legal/legal-page';
 import { formatLongDate, formatTimeRange } from '@/features/calendar/dates';
 import { openCheckout, type CheckoutOutcome } from '@/features/payments/open-checkout';
 import { dollars, LESSON_TYPE_LABEL, lessonPrice } from '@/features/payments/price';
@@ -41,6 +42,15 @@ export default function Checkout() {
   const mode = settings?.paymentsMode ?? 'sample';
   const price = request ? lessonPrice(instructor, request.lessonType, request.lengthMinutes) : undefined;
   const booked = request?.status === 'confirmed';
+  // A weekly series costs the per-lesson price for every lesson date (skipped
+  // weeks don't count), the same count the member charges and Stripe use.
+  const lessons = request?.bookingType === 'recurring' && slot ? lessonCount(slot) : 1;
+  // Once booked: a member-account booking stores the per-lesson price (one
+  // charge per date); a card payment stores what Stripe charged in all.
+  const paidTotal = booked && request?.paymentMethod !== 'member-account' ? request?.amountCents : undefined;
+  const storedUnit = booked && request?.paymentMethod === 'member-account' ? request.amountCents : undefined;
+  const unitCents = paidTotal !== undefined ? Math.round(paidTotal / lessons) : (storedUnit ?? price?.cents);
+  const totalCents = paidTotal ?? (unitCents !== undefined ? unitCents * lessons : undefined);
 
   if (!request) {
     return (
@@ -80,10 +90,14 @@ export default function Checkout() {
     request.paymentMethod === 'member-account'
       ? `Charged to member account ${family?.memberId ?? ''}. It will be on your next club statement.`
       : request.paymentMethod === 'card'
-        ? 'Paid by card.'
+        ? mode === 'sample'
+          ? 'Paid by card (sample checkout: no money moved).'
+          : 'Paid by card.'
         : request.paymentMethod === 'desk'
           ? 'Paid at the front desk.'
-          : undefined;
+          : request.paymentMethod === 'sample'
+            ? 'Paid by card (sample checkout: no money moved).'
+            : undefined;
 
   const waiting = !booked && (outcome === 'paid' || outcome === 'opened');
 
@@ -108,10 +122,17 @@ export default function Checkout() {
           label="Repeats"
           value={request.bookingType === 'recurring' && slot ? `Weekly, ${lessonCount(slot)} lessons` : 'One-time lesson'}
         />
-        {price && (
+        {price && totalCents !== undefined && (
           <View style={styles.total}>
             <ThemedText type="smallBold">Total</ThemedText>
-            <ThemedText style={styles.amount}>{dollars(request.amountCents ?? price.cents)}</ThemedText>
+            <View style={styles.totalRight}>
+              <ThemedText style={styles.amount}>{dollars(totalCents)}</ThemedText>
+              {lessons > 1 && unitCents !== undefined && (
+                <ThemedText type="small" themeColor="textSecondary">
+                  ({dollars(unitCents)} × {lessons} lessons)
+                </ThemedText>
+              )}
+            </View>
           </View>
         )}
         {price && (
@@ -137,6 +158,11 @@ export default function Checkout() {
         </>
       ) : request.status !== 'approved' ? (
         <ThemedText type="small">Payment opens after a manager approves this request.</ThemedText>
+      ) : !request.slotId ? (
+        <ThemedText type="small">
+          This lesson doesn’t have a set time yet, so it can’t be booked. You can book it once an instructor and time
+          are picked.
+        </ThemedText>
       ) : waiting ? (
         <Card>
           <ThemedText type="smallBold">Waiting for Stripe to confirm…</ThemedText>
@@ -166,7 +192,7 @@ export default function Checkout() {
             </Card>
           )}
           <Button
-            title={busy === 'card' ? 'Opening secure checkout…' : `${memberBilling ? 'Or pay' : 'Pay'} ${price ? dollars(price.cents) : ''} by card`}
+            title={busy === 'card' ? 'Opening secure checkout…' : `${memberBilling ? 'Or pay' : 'Pay'} ${totalCents !== undefined ? dollars(totalCents) : ''} by card`}
             variant={memberBilling ? 'secondary' : 'primary'}
             disabled={!!busy}
             onPress={pay}
@@ -177,7 +203,7 @@ export default function Checkout() {
             </ThemedText>
           )}
           {error && (
-            <ThemedText type="small" style={{ color: theme.danger }}>
+            <ThemedText role="alert" aria-live="assertive" type="small" style={{ color: theme.danger }}>
               {error}
             </ThemedText>
           )}
@@ -193,6 +219,7 @@ export default function Checkout() {
           )}
         </>
       )}
+      <LegalFooter />
     </Screen>
   );
 }
@@ -215,5 +242,6 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', gap: Spacing.two },
   label: { width: 90 },
   total: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: Spacing.one },
+  totalRight: { alignItems: 'flex-end' },
   amount: { fontSize: 22, lineHeight: 28, fontWeight: 700 },
 });

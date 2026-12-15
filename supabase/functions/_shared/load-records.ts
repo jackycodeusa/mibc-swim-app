@@ -12,18 +12,57 @@ type Row = Record<string, any>;
 const opt = <T>(v: T | null) => (v === null ? undefined : v);
 const wall = (v: unknown) => String(v).slice(0, 19).replace(' ', 'T');
 
-export async function loadRecordSources(admin: SupabaseClient): Promise<RecordSources> {
+/**
+ * With `requestId`, only the rows that one booking needs (the request, its
+ * slot, swimmer, family, instructors, lesson records and charges), for a
+ * one-booking calendar update; without it, every row.
+ */
+export async function loadRecordSources(admin: SupabaseClient, requestId?: string): Promise<RecordSources> {
+  // Which rows to read from each table: column -> allowed values. None = all.
+  let only: Record<string, [string, string[]]> | undefined;
+  if (requestId) {
+    const { data: q, error } = await admin.from('requests').select('*').eq('id', requestId).maybeSingle();
+    if (error) throw new Error(`requests: ${error.message}`);
+    const { data: slot } = q?.slot_id
+      ? await admin.from('slots').select('instructor_id').eq('id', q.slot_id).maybeSingle()
+      : { data: null };
+    const ids = (...v: unknown[]) => v.filter((x): x is string => typeof x === 'string' && !!x);
+    only = {
+      requests: ['id', ids(q?.id)],
+      slots: ['id', ids(q?.slot_id)],
+      families: ['id', ids(q?.family_id)],
+      swimmers: ['id', ids(q?.swimmer_id)],
+      instructors: ['id', ids(q?.instructor_id, slot?.instructor_id)],
+      lesson_records: ['request_id', ids(q?.id)],
+      member_charges: ['request_id', ids(q?.id)],
+    };
+  }
+  // Supabase returns at most 1,000 rows per request, so read in pages.
+  const PAGE = 1000;
+  const pages = async (table: string) => {
+    const rows: Row[] = [];
+    const filter = only?.[table];
+    if (filter && filter[1].length === 0) return { rows, error: null };
+    for (let from = 0; ; from += PAGE) {
+      let query = admin.from(table).select('*');
+      if (filter) query = query.in(filter[0], filter[1]);
+      const { data, error } = await query.order('id').range(from, from + PAGE - 1);
+      if (error) return { rows, error };
+      rows.push(...(data as Row[]));
+      if (!data || data.length < PAGE) return { rows, error: null };
+    }
+  };
   const all = async (table: string) => {
-    const { data, error } = await admin.from(table).select('*');
+    const { rows, error } = await pages(table);
     if (error) throw new Error(`${table}: ${error.message}`);
-    return data as Row[];
+    return rows;
   };
   const [ins, fam, sw, sl, rq, rec] = await Promise.all(
     ['instructors', 'families', 'swimmers', 'slots', 'requests', 'lesson_records'].map(all),
   );
   // Member billing exists once supabase/team-features.sql has been run.
-  const { data: chargeRows, error: chargeError } = await admin.from('member_charges').select('*');
-  const charges = chargeError ? undefined : (chargeRows as Row[]);
+  const { rows: chargeRows, error: chargeError } = await pages('member_charges');
+  const charges = chargeError ? undefined : chargeRows;
   return {
     instructors: ins.map((r) => ({
       id: r.id,

@@ -13,7 +13,7 @@ import { useProfilePhotos } from '@/features/profile/photo';
 import { matchLevel } from '@/features/scheduling/matching';
 import type { Family, Swimmer, Weekday } from '@/types/booking';
 
-/** "Pat Example" -> "Example family". */
+/** "Pat Morgan" -> "Morgan family". */
 export function familyName(f: Family) {
   const last = f.guardianName.trim().split(/\s+/).pop();
   return last ? `${last} family` : 'Family';
@@ -59,7 +59,7 @@ export function FamilyMatches({ instructorId }: { instructorId: string }) {
         </ThemedText>
       </ThemedText>
 
-      <DayPicker days={days} value={day} onChange={setDay} countFor={(d) => freeOn(d).length} />
+      <DayPicker days={days} value={day} onChange={setDay} countFor={(d) => freeOn(d).length} noun={['family', 'families']} />
 
       <ThemedText type="smallBold" themeColor="textSecondary" style={styles.heading}>
         {list.length ? `${list.length} famil${list.length === 1 ? 'y' : 'ies'} free on ${dayName}` : `No families free on ${dayName}`}
@@ -71,7 +71,11 @@ export function FamilyMatches({ instructorId }: { instructorId: string }) {
             <PersonCard name={familyName(f)} photo={photos[f.id]} about={`Parent: ${f.guardianName}`}>
               <View style={styles.kids}>
                 {kidsOf(f).map((s) => (
-                  <Fact key={s.id} label={s.name.split(' ')[0]} value={kidLine(s)} />
+                  <View key={s.id} style={styles.kids}>
+                    <Fact label={s.name.split(' ')[0]} value={kidLine(s)} />
+                    {/* Only there for families you work with (the database leaves it out otherwise). */}
+                    <Fact label="Notes" value={s.notes} />
+                  </View>
                 ))}
               </View>
               <TimeSlots times={slotsOn(day, f.preferredTimes)} fits={mine.length ? (t) => slotFits(day, t, mine) : undefined} />

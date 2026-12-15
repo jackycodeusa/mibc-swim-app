@@ -101,6 +101,14 @@ const backend: DataBackend = supabase ? createSupabaseBackend(supabase, notify) 
 export const BACKEND: 'supabase' | 'sample' = supabase ? 'supabase' : 'sample';
 
 /**
+ * Show the one-tap test account buttons on the login screen, and let a blank
+ * password mean the test password. On with sample data (nothing real to
+ * protect). With Supabase, only when .env sets EXPO_PUBLIC_SHOW_TEST_ACCOUNTS=1
+ * (the shared test project). Leave it unset for the club's real app.
+ */
+export const SHOW_TEST_ACCOUNTS = BACKEND === 'sample' || process.env.EXPO_PUBLIC_SHOW_TEST_ACCOUNTS === '1';
+
+/**
  * Duplicate-tap guard: while a write is still in flight, the same call with
  * the same arguments gets the same answer instead of running again.
  * (The database also refuses duplicates, so two phones can't double-book.)
@@ -119,11 +127,13 @@ function once<T>(name: string, args: unknown[], run: () => Promise<T>): Promise<
 
 /**
  * Sign in with a member ID. Returns the account and its role, or undefined if
- * the member ID or password is wrong. Test accounts (01 to 05) use
- * TEST_PASSWORD, so the password can be left out for them.
+ * the member ID or password is wrong. When test accounts are shown
+ * (SHOW_TEST_ACCOUNTS), a blank password means TEST_PASSWORD.
  */
-export function signIn(memberId: string, password: string = TEST_PASSWORD): Promise<SignedInAccount | undefined> {
-  return once('signIn', [memberId], () => backend.signIn(memberId, password || TEST_PASSWORD));
+export function signIn(memberId: string, password = ''): Promise<SignedInAccount | undefined> {
+  const pw = password || (SHOW_TEST_ACCOUNTS ? TEST_PASSWORD : '');
+  if (!pw) return Promise.resolve(undefined);
+  return once('signIn', [memberId.trim(), pw], () => backend.signIn(memberId, pw));
 }
 
 /** End the backend session. The app's signOut() in features/auth calls this. */
@@ -410,9 +420,12 @@ export function getMemberCharges(filter: { familyId?: string; billingMonth?: str
   return backend.getMemberCharges(filter);
 }
 
-/** Manager: the month's charges went out with the club statement. Returns how many. */
-export function markChargesBilled(billingMonth: string): Promise<number> {
-  return once('markChargesBilled', [billingMonth], () => backend.markChargesBilled(billingMonth));
+/**
+ * Manager: these charges of the month (the ones on screen) went out with the
+ * club statement. Returns how many. Charges added since aren't touched.
+ */
+export function markChargesBilled(billingMonth: string, chargeIds: string[]): Promise<number> {
+  return once('markChargesBilled', [billingMonth, chargeIds], () => backend.markChargesBilled(billingMonth, chargeIds));
 }
 
 // ---- club member list -------------------------------------------------------------

@@ -1,11 +1,12 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Linking, Modal, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
+import { contactMailto } from '@/constants/club';
 import { FloatingShadow, Radius, Spacing, Tint, TintText } from '@/constants/theme';
 import { signOut, useSession } from '@/features/auth/session';
 import { pickAndSaveProfilePhoto, removeProfilePhoto, useProfilePhotos } from '@/features/profile/photo';
@@ -15,33 +16,50 @@ const BLUE = Tint;
 const LINK = TintText;
 const ROLE_LABEL = { family: 'Family', instructor: 'Instructor', manager: 'Manager' } as const;
 
-/** Small person icon drawn with plain views, so it looks the same on iPhone and web. */
-function PersonIcon() {
-  return (
-    <View style={styles.icon}>
-      <View style={styles.head} />
-      <View style={styles.body} />
-    </View>
-  );
+/** "Coach Rowan Tide" -> "RT", "Pat" -> "P". */
+export function initialsOf(name?: string) {
+  return (name ?? '')
+    .replace(/^Coach\s+/i, '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => Array.from(w)[0] ?? '')
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
 }
 
-/** A round profile picture, or the person icon when there isn't one. */
-export function Avatar({ photo, size = 32, label }: { photo?: string; size?: number; label?: string }) {
-  if (!photo) return size === 32 ? <PersonIcon /> : <View style={[styles.icon, { width: size, height: size, borderRadius: size / 2 }]}><PersonIcon /></View>;
+/**
+ * A square profile picture, or a square navy tile with the person's initials
+ * when there isn't one. Never a circle.
+ */
+export function Avatar({ photo, size = 32, label, name }: { photo?: string; size?: number; label?: string; name?: string }) {
+  const box = { width: size, height: size, borderRadius: Math.max(4, Math.round(size / 8)) };
+  if (!photo) {
+    const letters = initialsOf(name);
+    return (
+      <View style={[styles.icon, box]} accessibilityLabel={label} role={label ? 'img' : undefined}>
+        {letters ? (
+          <ThemedText style={[styles.initials, { fontSize: Math.round(size * 0.38), lineHeight: Math.round(size * 0.5) }]}>
+            {letters}
+          </ThemedText>
+        ) : (
+          <View style={styles.person}>
+            <View style={[styles.head, { width: size * 0.3, height: size * 0.3 }]} />
+            <View style={[styles.body, { width: size * 0.56, height: size * 0.22 }]} />
+          </View>
+        )}
+      </View>
+    );
+  }
   return (
-    <Image
-      source={photo}
-      contentFit="cover"
-      accessibilityLabel={label ?? 'Profile picture'}
-      style={[styles.photo, { width: size, height: size, borderRadius: size / 2 }]}
-    />
+    <Image source={photo} contentFit="cover" accessibilityLabel={label ?? 'Profile picture'} style={[styles.photo, box]} />
   );
 }
 
 /**
  * Person icon (or profile picture) for the top right of every signed-in view.
  * Tapping it opens a menu with who is signed in, profile picture, the family's
- * student details, and Sign out.
+ * swimmer details, and Sign out.
  */
 export function ProfileMenu() {
   const session = useSession();
@@ -78,16 +96,20 @@ export function ProfileMenu() {
         onPress={() => setOpen(true)}
         hitSlop={8}
         style={styles.iconButton}>
-        <Avatar photo={photo} label="Your profile picture" />
+        <Avatar photo={photo} name={session.displayName} label="Your profile picture" />
       </PressScale>
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <Pressable style={styles.backdrop} accessibilityLabel="Close menu" onPress={() => setOpen(false)}>
+        <View style={styles.backdrop}>
+          {/* Clicking outside closes; Escape does the same from the keyboard. */}
+          <Pressable style={StyleSheet.absoluteFill} aria-hidden focusable={false} onPress={() => setOpen(false)} />
           <Animated.View
+            role="dialog"
+            aria-label="Account menu"
             entering={FadeInUp.duration(180)}
             style={[styles.menu, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
             <View style={[styles.menuHeader, styles.headerRow]}>
-              <Avatar photo={photo} size={48} label="Your profile picture" />
+              <Avatar photo={photo} size={48} name={session.displayName} label="Your profile picture" />
               <View style={{ flex: 1 }}>
                 <ThemedText type="smallBold">{session.displayName}</ThemedText>
                 <ThemedText type="small" themeColor="textSecondary">
@@ -101,7 +123,7 @@ export function ProfileMenu() {
             />
             {photo && !busy && <MenuItem label="Remove profile picture" onPress={() => changePhoto(removeProfilePhoto)} />}
             {error && (
-              <ThemedText type="small" style={styles.error}>
+              <ThemedText role="alert" type="small" style={styles.error}>
                 {error}
               </ThemedText>
             )}
@@ -110,11 +132,24 @@ export function ProfileMenu() {
               onPress={() => go(() => router.push('/setup'))}
             />
             {session.role === 'family' && (
-              <MenuItem label="Edit student's details" onPress={() => go(() => router.push('/family/student'))} />
+              <MenuItem label="Edit swimmer’s details" onPress={() => go(() => router.push('/family/student'))} />
             )}
+            <MenuItem
+              label="Request account deletion"
+              onPress={() =>
+                go(() =>
+                  Linking.openURL(
+                    contactMailto(
+                      'Account deletion request',
+                      `Please delete my MIBC Swim account${session.memberId ? ` (member ID ${session.memberId})` : ''} and the information in it.\n\nName: ${session.displayName}`,
+                    ),
+                  ),
+                )
+              }
+            />
             <MenuItem label="Sign out" onPress={() => go(signOut)} danger />
           </Animated.View>
-        </Pressable>
+        </View>
       </Modal>
     </>
   );
@@ -139,19 +174,16 @@ function MenuItem({ label, onPress, danger }: { label: string; onPress: () => vo
 const styles = StyleSheet.create({
   iconButton: { marginRight: Spacing.two },
   icon: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
     backgroundColor: BLUE,
-    borderWidth: 1.5,
-    borderColor: '#ffffff',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
+    overflow: 'hidden',
   },
-  // Head plus shoulders is 20px tall, centered in the 32px bubble.
-  head: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#ffffff' },
-  body: { width: 18, height: 8, borderTopLeftRadius: 9, borderTopRightRadius: 9, backgroundColor: '#ffffff' },
+  initials: { color: '#ffffff', fontWeight: 800, letterSpacing: 0.3 },
+  // A plain head-and-shoulders made of squares, for someone with no name yet.
+  person: { alignItems: 'center', gap: 2 },
+  head: { borderRadius: 2, backgroundColor: '#ffffff' },
+  body: { borderTopLeftRadius: 3, borderTopRightRadius: 3, backgroundColor: '#ffffff' },
   backdrop: { flex: 1, backgroundColor: 'rgba(31, 42, 68, 0.25)', alignItems: 'flex-end' },
   menu: {
     marginTop: 96,
@@ -164,7 +196,7 @@ const styles = StyleSheet.create({
   },
   menuHeader: { padding: Spacing.three, gap: Spacing.half },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  photo: { borderWidth: 1.5, borderColor: '#ffffff' },
+  photo: { borderWidth: 1.5, borderColor: '#ffffff', overflow: 'hidden' },
   error: { color: '#B4483C', paddingHorizontal: Spacing.three, paddingBottom: Spacing.two },
   menuItem: { paddingVertical: Spacing.two + Spacing.one, paddingHorizontal: Spacing.three, borderTopWidth: 1 },
 });

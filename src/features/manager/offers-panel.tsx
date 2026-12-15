@@ -171,6 +171,8 @@ function RunCard({ run, instructor, swimmers }: { run: Slot[]; instructor?: Inst
   const [held, setHeld] = useState<string[]>(run.slice(Math.max(1, swimmers.length)).map((s) => s.id));
   const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
   const now = run.filter((s) => !held.includes(s.id)).map((s) => s.id);
+  // Siblings share a family: count families, not swimmers.
+  const familyCount = new Set(swimmers.filter((s) => who.includes(s.id)).map((s) => s.familyId)).size;
 
   return (
     <Box>
@@ -198,7 +200,7 @@ function RunCard({ run, instructor, swimmers }: { run: Slot[]; instructor?: Inst
           </ThemedText>
           <Chips options={swimmers.map((s) => ({ value: s.id, label: s.name }))} values={who} onChange={(id) => setWho((w) => toggle(w, id))} />
           <SendButton
-            title={`Offer ${now.length} time${now.length === 1 ? '' : 's'} to ${who.length} famil${who.length === 1 ? 'y' : 'ies'}`}
+            title={`Offer ${now.length} time${now.length === 1 ? '' : 's'} to ${familyCount} famil${familyCount === 1 ? 'y' : 'ies'}${familyCount !== who.length ? ` (${who.length} swimmers)` : ''}`}
             disabled={now.length === 0 || who.length === 0}
             input={{ kind: 'back-to-back', slotIds: now, fallbackSlotIds: held, swimmerIds: who }}
           />

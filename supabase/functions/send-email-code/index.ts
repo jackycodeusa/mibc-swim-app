@@ -10,16 +10,24 @@
  *   RESEND_API_KEY  - sends the email through Resend (resend.com).
  *   EMAIL_FROM      - the sender, e.g. "MIBC Swim <swim@yourclub.org>" (a
  *                     domain verified in Resend).
- * Without RESEND_API_KEY the function is in test mode: nothing is emailed and
- * the code comes back to the app, which shows it on screen. Set
- * EMAIL_TEST_CODES=off to refuse instead (do this before real families use it).
+ * TEST MODE: only when RESEND_API_KEY is NOT set, nothing is emailed and the
+ * code comes back to the app (testCode), which shows it on screen, so the demo
+ * works without an email service. Set EMAIL_TEST_CODES=off to refuse instead
+ * (do this before real families use it; docs/before-launch.md). Once
+ * RESEND_API_KEY is set the code is never returned to the app.
+ * NEVER IN LIVE MODE: when app_settings.payments_mode is 'stripe-live' (read
+ * with the service role), the code is never returned either, whatever
+ * EMAIL_TEST_CODES says: a live club must send real emails. If the setting
+ * can't be read, the function also refuses rather than show the code.
+ *
+ * issue_email_code() returns the plain code, so only the service role may run
+ * it (it is not granted to signed-in accounts; see team-features.sql).
  */
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-import { cors, env, json } from '../_shared/http.ts';
+import { env, failed, json, serve } from '../_shared/http.ts';
 
-Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+serve(async (req) => {
   try {
     const authHeader = req.headers.get('Authorization');
     if (!authHeader) return json({ error: 'Please sign in first.' }, 401);
@@ -35,13 +43,25 @@ Deno.serve(async (req) => {
     if (!user?.user || !who) return json({ error: 'Please sign in first.' }, 401);
 
     const { data: code, error } = await admin.rpc('issue_email_code', { p_user_id: user.user.id, p_email: email });
-    if (error) return json({ error: error.message }, 400);
+    if (error) {
+      // 22023 = a plain-English rule from issue_email_code (bad email, one code a minute).
+      if (error.code === '22023') return json({ error: error.message }, 400);
+      return failed('issue_email_code', error);
+    }
 
     const apiKey = Deno.env.get('RESEND_API_KEY');
     if (!apiKey) {
-      if (Deno.env.get('EMAIL_TEST_CODES') === 'off') {
+      // Never show the code once the club takes real payments (or if we can't tell).
+      const { data: settings, error: settingsError } = await admin
+        .from('app_settings')
+        .select('payments_mode')
+        .maybeSingle();
+      if (settingsError) console.error('send-email-code: could not read payments_mode', settingsError.message);
+      const live = !!settingsError || settings?.payments_mode === 'stripe-live';
+      if (live || Deno.env.get('EMAIL_TEST_CODES') === 'off') {
         return json({ error: 'Email isn’t set up yet. Ask a manager to add the email service.' }, 503);
       }
+      // Test mode (no email service yet): show the code in the app.
       return json({ sent: false, testCode: code });
     }
 
@@ -57,9 +77,12 @@ Deno.serve(async (req) => {
           `It works for 10 minutes. If you didn't ask for it, you can ignore this email.\n`,
       }),
     });
-    if (!res.ok) return json({ error: 'The email could not be sent. Check the address and try again.' }, 502);
+    if (!res.ok) {
+      console.error('Resend', res.status, await res.text().catch(() => ''));
+      return json({ error: 'The email could not be sent. Check the address and try again.' }, 502);
+    }
     return json({ sent: true });
   } catch (e) {
-    return json({ error: (e as Error).message }, 500);
+    return failed('send-email-code', e);
   }
 });

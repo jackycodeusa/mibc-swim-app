@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, FadeInUp, ZoomIn } from 'react-native-reanimated';
@@ -42,6 +43,13 @@ export function NotificationBell() {
     if (unread) markNotificationsRead().catch(() => {});
   }
 
+  /** A family's request decisions open My requests, where an approved lesson is booked. */
+  const opensRequests = (n: AppNotification) => session.role === 'family' && n.kind === 'request';
+  function openRequests() {
+    setOpen(false);
+    router.navigate({ pathname: '/family', params: { section: 'requests' } });
+  }
+
   return (
     <>
       <PressScale
@@ -77,14 +85,23 @@ export function NotificationBell() {
                   key={n.id}
                   entering={FadeInDown.delay(Math.min(i, 6) * 35).duration(200)}
                   style={[styles.item, { borderTopColor: theme.backgroundSelected }, !n.readAt && { backgroundColor: theme.tintSoft }]}>
-                  <Icon name={KIND_ICON[n.kind] ?? 'bell'} size={18} color={theme.link} />
-                  <View style={{ flex: 1 }}>
-                    <ThemedText type="smallBold">{n.title}</ThemedText>
-                    {!!n.body && <ThemedText type="small">{n.body}</ThemedText>}
-                    <ThemedText type="small" themeColor="textSecondary">
-                      {ago(n.createdAt)}
-                    </ThemedText>
-                  </View>
+                  <PressScale
+                    accessibilityRole={opensRequests(n) ? 'link' : undefined}
+                    disabled={!opensRequests(n)}
+                    onPress={openRequests}
+                    scaleTo={0.99}
+                    containerStyle={{ flex: 1 }}
+                    style={styles.itemBody}>
+                    <Icon name={KIND_ICON[n.kind] ?? 'bell'} size={18} color={theme.link} />
+                    <View style={{ flex: 1 }}>
+                      <ThemedText type="smallBold">{n.title}</ThemedText>
+                      {!!n.body && <ThemedText type="small">{n.body}</ThemedText>}
+                      <ThemedText type="small" themeColor="textSecondary">
+                        {ago(n.createdAt)}
+                      </ThemedText>
+                      {opensRequests(n) && <ThemedText type="linkPrimary">Open My requests</ThemedText>}
+                    </View>
+                  </PressScale>
                 </Animated.View>
               ))}
             </ScrollView>
@@ -103,7 +120,7 @@ const styles = StyleSheet.create({
     right: -4,
     minWidth: 18,
     height: 18,
-    borderRadius: 9,
+    borderRadius: 4,
     paddingHorizontal: 4,
     backgroundColor: '#D9473B',
     alignItems: 'center',
@@ -123,5 +140,6 @@ const styles = StyleSheet.create({
   },
   head: { padding: Spacing.three },
   empty: { padding: Spacing.three },
-  item: { flexDirection: 'row', gap: Spacing.two, padding: Spacing.three, borderTopWidth: 1 },
+  item: { flexDirection: 'row', padding: Spacing.three, borderTopWidth: 1 },
+  itemBody: { flexDirection: 'row', gap: Spacing.two },
 });

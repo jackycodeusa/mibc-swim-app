@@ -13,7 +13,7 @@ import {
 import { PressScale, SlidingHighlight, useFrames } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { FloatingShadow, Radius, Spacing, Tint, TintText } from '@/constants/theme';
+import { BorderWidth, FloatingShadow, Radius, Spacing, Tint, TintText } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import {
@@ -37,7 +37,7 @@ import { EVENT_KINDS, type CalendarEvent, type EventKind } from './events';
 const BLUE = Tint;
 const LINK = TintText;
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-/** Calendars at least this wide show event names in the month grid; narrower ones show dots. */
+/** Calendars at least this wide show event names in the month grid; narrower ones show a count and colour bars. */
 const WIDE = 560;
 const CHIPS_PER_CELL = 3;
 const TOOLTIP_WIDTH = 280;
@@ -122,14 +122,14 @@ export function EventCalendar({ events, loading, kinds, initialMode = 'month', .
       {/* Toolbar: arrows, Today, the range, and the layout switch. */}
       <View style={[styles.toolbar, !wide && styles.toolbarNarrow]}>
         <View style={styles.navRow}>
-          <IconButton label="‹" accessibilityLabel="Previous" onPress={() => setPickedDate(step(anchor, mode, -1))} />
+          <IconButton label="‹" accessibilityLabel="Previous" onPress={() => setPickedDate((cur) => step(cur ?? anchor, mode, -1))} />
           <PressScale
             accessibilityRole="button"
             onPress={() => setPickedDate(new Date())}
             style={[styles.todayButton, { borderColor: theme.backgroundSelected }]}>
             <ThemedText type="smallBold">Today</ThemedText>
           </PressScale>
-          <IconButton label="›" accessibilityLabel="Next" onPress={() => setPickedDate(step(anchor, mode, 1))} />
+          <IconButton label="›" accessibilityLabel="Next" onPress={() => setPickedDate((cur) => step(cur ?? anchor, mode, 1))} />
           <ThemedText style={styles.rangeLabel} numberOfLines={1}>
             {rangeLabel(anchor, mode)}
           </ThemedText>
@@ -147,14 +147,14 @@ export function EventCalendar({ events, loading, kinds, initialMode = 'month', .
                 key={kind}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: !off }}
+                aria-checked={!off}
                 accessibilityLabel={`Show ${label}`}
                 onPress={() => toggleKind(kind)}
-                style={[styles.legendItem, { opacity: off ? 0.45 : 1 }]}>
-                <View
-                  style={[styles.legendDot, { backgroundColor: off ? 'transparent' : color, borderColor: color }]}
-                />
-                <ThemedText type="small" themeColor="textSecondary" style={off && styles.strike}>
-                  {label}
+                containerStyle={styles.legendCell}
+                style={[styles.legendItem, { borderColor: off ? theme.backgroundSelected : color, backgroundColor: theme.background }]}>
+                <View style={[styles.legendSwatch, { backgroundColor: off ? 'transparent' : color, borderColor: color }]} />
+                <ThemedText type="small" themeColor={off ? 'textSecondary' : 'text'} style={styles.legendLabel}>
+                  {off ? `${label} (hidden)` : label}
                 </ThemedText>
               </PressScale>
             );
@@ -262,6 +262,7 @@ export function ModeSwitch({ mode, onChange }: { mode: CalendarMode; onChange: (
             <PressScale
               accessibilityRole="button"
               accessibilityState={{ selected }}
+              aria-pressed={selected}
               onPress={() => onChange(value)}
               style={styles.segmentItem}>
               <ThemedText type={selected ? 'smallBold' : 'small'} themeColor={selected ? 'text' : 'textSecondary'}>
@@ -294,7 +295,6 @@ function EventChip({
   const theme = useTheme();
   const [hovered, setHovered] = useState(false);
   const { color } = EVENT_KINDS[event.kind];
-  const faded = event.kind === 'cancelled';
 
   function hoverIn(e: MouseEvent) {
     setHovered(true);
@@ -326,11 +326,10 @@ function EventChip({
         {
           backgroundColor: hovered ? `${color}55` : `${color}2E`,
           borderLeftColor: color,
-          opacity: faded ? 0.6 : 1,
         },
         Platform.OS === 'web' && ({ cursor: 'pointer' } as ViewStyle),
       ]}>
-      <ThemedText numberOfLines={1} style={[styles.chipText, { color: theme.text }, faded && styles.strike]}>
+      <ThemedText numberOfLines={1} style={[styles.chipText, { color: theme.text }]}>
         <ThemedText style={[styles.chipTime, { color }]}>{formatShortTime(event.start)} </ThemedText>
         {event.label}
       </ThemedText>
@@ -368,12 +367,15 @@ function EventSummary({
           {event.slot.bookingType === 'recurring' ? ', weekly' : ''}
         </ThemedText>
         {event.instructor && <ThemedText type="small">Instructor: {event.instructor.name}</ThemedText>}
-        {people && event.swimmer && (
-          <ThemedText type="small">
-            Swimmer: {event.swimmer.name}, age {event.swimmer.age}
-            {event.family ? `\nGuardian: ${event.family.guardianName}` : ''}
-          </ThemedText>
-        )}
+        {people &&
+          event.people
+            .filter((p) => !p.theirs && p.swimmer)
+            .map((p) => (
+              <ThemedText key={p.request.id} type="small">
+                Swimmer: {p.swimmer!.name}, age {p.swimmer!.age}
+                {p.family ? `\nGuardian: ${p.family.guardianName}` : ''}
+              </ThemedText>
+            ))}
         {!event.request && event.kind !== 'cancelled' && (
           <ThemedText type="small" themeColor="textSecondary">
             No swimmer enrolled yet
@@ -469,6 +471,7 @@ function MonthGrid({
                   containerStyle={StyleSheet.absoluteFill}
                   accessibilityRole="button"
                   accessibilityState={{ selected: isSelected }}
+                  aria-pressed={isSelected}
                   accessibilityLabel={`${formatLongDate(day)}, ${dayEvents.length} lesson${dayEvents.length === 1 ? '' : 's'}`}
                   onPress={() => onPickDay(day)}
                   style={StyleSheet.absoluteFill}
@@ -478,7 +481,7 @@ function MonthGrid({
                   style={[
                     styles.dateNumber,
                     isToday && { backgroundColor: BLUE },
-                    isSelected && !isToday && { borderWidth: 1.5, borderColor: LINK },
+                    isSelected && !isToday && { borderWidth: BorderWidth, borderColor: LINK },
                     !wide && { alignSelf: 'center' },
                   ]}>
                   <ThemedText
@@ -502,14 +505,19 @@ function MonthGrid({
                     )}
                   </View>
                 ) : (
-                  <View style={styles.dots} pointerEvents="none">
-                    {dayEvents.slice(0, 4).map((event) => (
-                      <View
-                        key={event.id}
-                        style={[styles.cellDot, { backgroundColor: EVENT_KINDS[event.kind].color }]}
-                      />
-                    ))}
-                  </View>
+                  dayEvents.length > 0 && (
+                    <>
+                      <ThemedText style={[styles.countChip, { backgroundColor: theme.tintSoft, color: theme.tint }]} pointerEvents="none">
+                        {dayEvents.length}
+                      </ThemedText>
+                      {/* One square-ended colour bar per lesson (up to four) along the bottom of the cell. */}
+                      <View style={styles.bars} pointerEvents="none">
+                        {dayEvents.slice(0, 4).map((event) => (
+                          <View key={event.id} style={[styles.bar, { backgroundColor: EVENT_KINDS[event.kind].color }]} />
+                        ))}
+                      </View>
+                    </>
+                  )
                 )}
               </View>
             );
@@ -607,6 +615,9 @@ function EventRow({ event, onOpen }: { event: CalendarEvent; onOpen: (e: Calenda
   const theme = useTheme();
   const [hovered, setHovered] = useState(false);
   const { color } = EVENT_KINDS[event.kind];
+  const split = event.title.indexOf(' with ');
+  const who = split > 0 ? event.title.slice(0, split) : event.title;
+  const withWhom = split > 0 ? event.title.slice(split + 1) : '';
   return (
     <PressScale
       accessibilityRole="button"
@@ -618,7 +629,6 @@ function EventRow({ event, onOpen }: { event: CalendarEvent; onOpen: (e: Calenda
       style={[
         styles.row,
         { backgroundColor: hovered ? theme.backgroundSelected : theme.backgroundElement, borderLeftColor: color },
-        event.kind === 'cancelled' && { opacity: 0.6 },
       ]}>
       <View style={styles.rowTime}>
         <ThemedText type="smallBold">{formatShortTime(event.start)}</ThemedText>
@@ -627,9 +637,13 @@ function EventRow({ event, onOpen }: { event: CalendarEvent; onOpen: (e: Calenda
         </ThemedText>
       </View>
       <View style={styles.rowBody}>
-        <ThemedText type="smallBold" numberOfLines={1}>
-          {event.title}
-        </ThemedText>
+        {/* "Ellie Example with Coach Rowan Tide": the swimmer on one line, the instructor on the next, never cut off. */}
+        <ThemedText type="smallBold">{who}</ThemedText>
+        {!!withWhom && (
+          <ThemedText type="small" themeColor="textSecondary">
+            {withWhom}
+          </ThemedText>
+        )}
         <View style={styles.rowMeta}>
           <KindBadge event={event} />
           {event.slot.bookingType === 'recurring' && (
@@ -650,19 +664,19 @@ const styles = StyleSheet.create({
   toolbarNarrow: { flexDirection: 'column', alignItems: 'stretch' },
   navRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexShrink: 1 },
   iconButton: {
-    width: 36,
-    height: 36,
+    width: 44,
+    height: 44,
     borderRadius: Radius.button,
-    borderWidth: 1,
+    borderWidth: BorderWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
   iconButtonText: { fontSize: 24, lineHeight: 26 },
   todayButton: {
-    borderWidth: 1,
+    borderWidth: BorderWidth,
     borderRadius: Radius.button,
     paddingHorizontal: Spacing.three,
-    height: 36,
+    height: 44,
     justifyContent: 'center',
   },
   rangeLabel: {
@@ -683,21 +697,21 @@ const styles = StyleSheet.create({
   },
   segmentCell: { flex: 1 },
   segmentItemSelected: { borderRadius: Radius.input, boxShadow: '0px 1px 3px rgba(31, 42, 68, 0.15)' },
-  legend: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    columnGap: Spacing.three,
-    rowGap: Spacing.one,
-  },
+  // The legend is a grid of equal boxes (two across on a phone), so no label is left alone on a line.
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  legendCell: { flexGrow: 1, flexBasis: 100 },
   legendItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.one + Spacing.half,
-    paddingVertical: Spacing.half,
+    gap: Spacing.two,
+    minHeight: 40,
+    paddingHorizontal: Spacing.two + Spacing.half,
+    borderWidth: BorderWidth,
+    borderRadius: Radius.small,
   },
-  legendDot: { width: 10, height: 10, borderRadius: 5, borderWidth: 1.5 },
-  month: { borderWidth: 1, borderRadius: Radius.card, overflow: 'hidden' },
+  legendSwatch: { width: 12, height: 12, borderRadius: 2, borderWidth: BorderWidth },
+  legendLabel: { flexShrink: 1 },
+  month: { borderWidth: BorderWidth, borderRadius: Radius.card, overflow: 'hidden' },
   monthRow: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth },
   monthHead: { flex: 1, textAlign: 'center', paddingVertical: Spacing.two },
   monthCell: {
@@ -709,19 +723,29 @@ const styles = StyleSheet.create({
     gap: Spacing.half,
   },
   monthCellWide: { minHeight: 104 },
-  monthCellNarrow: { minHeight: 52, alignItems: 'center' },
+  monthCellNarrow: { minHeight: 56, alignItems: 'center', paddingBottom: 10 },
   dateNumber: {
     minWidth: 26,
     height: 26,
-    borderRadius: 13,
+    borderRadius: Radius.small,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: Spacing.one,
   },
   cellChips: { gap: 3 },
   more: { color: LINK, paddingHorizontal: Spacing.one },
-  dots: { flexDirection: 'row', gap: 3, justifyContent: 'center' },
-  cellDot: { width: 6, height: 6, borderRadius: 3 },
+  countChip: {
+    minWidth: 20,
+    paddingHorizontal: 3,
+    borderRadius: 3,
+    overflow: 'hidden',
+    fontSize: 11,
+    lineHeight: 16,
+    fontWeight: 800,
+    textAlign: 'center',
+  },
+  bars: { position: 'absolute', left: 3, right: 3, bottom: 3, flexDirection: 'row', gap: 2 },
+  bar: { flex: 1, height: 4, borderRadius: 1 },
   chip: {
     borderLeftWidth: 3,
     borderRadius: Radius.small,
@@ -732,8 +756,7 @@ const styles = StyleSheet.create({
   chipText: { fontSize: 12, lineHeight: 16, fontWeight: 600 },
   chipTime: { fontSize: 12, lineHeight: 16, fontWeight: 700 },
   chipSub: { fontSize: 11, lineHeight: 14 },
-  strike: { textDecorationLine: 'line-through' },
-  week: { flexDirection: 'row', borderWidth: 1, borderRadius: Radius.card, overflow: 'hidden' },
+  week: { flexDirection: 'row', borderWidth: BorderWidth, borderRadius: Radius.card, overflow: 'hidden' },
   weekCol: { flex: 1, flexBasis: 0, minWidth: 0, borderRightWidth: StyleSheet.hairlineWidth, minHeight: 220 },
   weekHead: { alignItems: 'center', paddingVertical: Spacing.two, gap: Spacing.half },
   weekChips: { gap: Spacing.one, padding: Spacing.one },
@@ -760,7 +783,7 @@ const styles = StyleSheet.create({
   },
   summary: {
     borderRadius: Radius.card,
-    borderWidth: 1,
+    borderWidth: BorderWidth,
     overflow: 'hidden',
     boxShadow: FloatingShadow,
   },
