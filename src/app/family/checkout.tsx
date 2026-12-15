@@ -42,6 +42,15 @@ export default function Checkout() {
   const mode = settings?.paymentsMode ?? 'sample';
   const price = request ? lessonPrice(instructor, request.lessonType, request.lengthMinutes) : undefined;
   const booked = request?.status === 'confirmed';
+  // A weekly series costs the per-lesson price for every lesson date (skipped
+  // weeks don't count), the same count the member charges and Stripe use.
+  const lessons = request?.bookingType === 'recurring' && slot ? lessonCount(slot) : 1;
+  // Once booked: a member-account booking stores the per-lesson price (one
+  // charge per date); a card payment stores what Stripe charged in all.
+  const paidTotal = booked && request?.paymentMethod !== 'member-account' ? request?.amountCents : undefined;
+  const storedUnit = booked && request?.paymentMethod === 'member-account' ? request.amountCents : undefined;
+  const unitCents = paidTotal !== undefined ? Math.round(paidTotal / lessons) : (storedUnit ?? price?.cents);
+  const totalCents = paidTotal ?? (unitCents !== undefined ? unitCents * lessons : undefined);
 
   if (!request) {
     return (
@@ -113,10 +122,17 @@ export default function Checkout() {
           label="Repeats"
           value={request.bookingType === 'recurring' && slot ? `Weekly, ${lessonCount(slot)} lessons` : 'One-time lesson'}
         />
-        {price && (
+        {price && totalCents !== undefined && (
           <View style={styles.total}>
             <ThemedText type="smallBold">Total</ThemedText>
-            <ThemedText style={styles.amount}>{dollars(request.amountCents ?? price.cents)}</ThemedText>
+            <View style={styles.totalRight}>
+              <ThemedText style={styles.amount}>{dollars(totalCents)}</ThemedText>
+              {lessons > 1 && unitCents !== undefined && (
+                <ThemedText type="small" themeColor="textSecondary">
+                  ({dollars(unitCents)} × {lessons} lessons)
+                </ThemedText>
+              )}
+            </View>
           </View>
         )}
         {price && (
@@ -176,7 +192,7 @@ export default function Checkout() {
             </Card>
           )}
           <Button
-            title={busy === 'card' ? 'Opening secure checkout…' : `${memberBilling ? 'Or pay' : 'Pay'} ${price ? dollars(price.cents) : ''} by card`}
+            title={busy === 'card' ? 'Opening secure checkout…' : `${memberBilling ? 'Or pay' : 'Pay'} ${totalCents !== undefined ? dollars(totalCents) : ''} by card`}
             variant={memberBilling ? 'secondary' : 'primary'}
             disabled={!!busy}
             onPress={pay}
@@ -226,5 +242,6 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', gap: Spacing.two },
   label: { width: 90 },
   total: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: Spacing.one },
+  totalRight: { alignItems: 'flex-end' },
   amount: { fontSize: 22, lineHeight: 28, fontWeight: 700 },
 });
