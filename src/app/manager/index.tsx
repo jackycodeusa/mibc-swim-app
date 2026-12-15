@@ -355,12 +355,13 @@ function PendingRow({
       ) : (
         <>
           <View style={styles.actions}>
+            {!hasTime && (
+              <ThemedText type="smallBold" style={styles.waiting}>
+                Waiting for an instructor to pick it up
+              </ThemedText>
+            )}
             <Button title="Deny…" variant="secondary" disabled={busy} onPress={() => setDenying(true)} />
-            <Button
-              title="Approve"
-              disabled={busy || !hasTime}
-              onPress={() => run(() => approveRequest(request.id))}
-            />
+            {hasTime && <Button title="Approve" disabled={busy} onPress={() => run(() => approveRequest(request.id))} />}
           </View>
           {!hasTime && (
             <ThemedText type="small" themeColor="textSecondary" style={styles.hint}>
@@ -383,4 +384,5 @@ const styles = StyleSheet.create({
   narrowButton: { alignSelf: 'flex-start', minWidth: 220 },
   resetRow: { flexDirection: 'row', gap: Spacing.two, alignSelf: 'flex-start' },
   hint: { textAlign: 'right' },
+  waiting: { flex: 1, alignSelf: 'center' },
 });
