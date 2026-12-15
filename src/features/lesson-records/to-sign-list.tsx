@@ -47,11 +47,11 @@ export function LessonsToSign({ familyId, emptyText }: { familyId: string; empty
           {unsigned.map((x) => (
             <Card key={x.id}>
               <ThemedText type="smallBold">
-                {swimmer(x)} · {formatLongDate(x.lessonAt)}
+                {swimmer(x)}, {formatLongDate(x.lessonAt)}
               </ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
                 With {coach(x)}
-                {x.skills.length ? ` · ${x.skills.slice(0, 3).join(', ')}${x.skills.length > 3 ? '…' : ''}` : ''}
+                {x.skills.length ? `, ${x.skills.slice(0, 3).join(', ')}${x.skills.length > 3 ? '…' : ''}` : ''}
               </ThemedText>
               <Button
                 title="Review and sign"
@@ -94,7 +94,7 @@ function SignedAtPool({ record, swimmerName, coachName }: { record: LessonRecord
   return (
     <Card>
       <ThemedText type="smallBold">
-        {swimmerName} · {formatLongDate(record.lessonAt)}
+        {swimmerName}, {formatLongDate(record.lessonAt)}
       </ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
         Signed by “{record.signedName}” on {coachName}’s phone

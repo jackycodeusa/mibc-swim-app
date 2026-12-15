@@ -1,10 +1,12 @@
+import * as Linking from 'expo-linking';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, Share, StyleSheet, View } from 'react-native';
 
 import { Button, Card } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
-import { BACKEND, syncGoogle } from '@/data/api';
+import { BACKEND, getLiveRecordLinks, syncGoogle } from '@/data/api';
+import { useData } from '@/data/use-data';
 import { useTheme } from '@/hooks/use-theme';
 
 import { downloadRecordsWorkbook } from './export';
@@ -66,6 +68,7 @@ export function RecordsCard() {
             </View>
           )}
         </View>
+        <LiveLinks />
         {message && <ThemedText type="small">{message}</ThemedText>}
         {error && (
           <ThemedText type="small" style={{ color: theme.danger }}>
@@ -73,6 +76,64 @@ export function RecordsCard() {
           </ThemedText>
         )}
     </Card>
+  );
+}
+
+/**
+ * The live Excel link: Excel connects to it once (Data > Get Data > From
+ * Web), then Refresh All pulls the newest roster, lessons and billing. New
+ * instructors and families show up as new rows by themselves.
+ */
+function LiveLinks() {
+  const { data: links } = useData(() => getLiveRecordLinks());
+  const [copied, setCopied] = useState(false);
+  const [help, setHelp] = useState(false);
+  if (!links) return null;
+  if (!links.excelUrl) {
+    return (
+      <ThemedText type="small" themeColor="textSecondary">
+        {links.message}
+      </ThemedText>
+    );
+  }
+  const url = links.excelUrl;
+  async function copy() {
+    if (Platform.OS === 'web' && navigator.clipboard) {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } else {
+      await Share.share({ message: url });
+    }
+  }
+  return (
+    <View style={{ gap: Spacing.two }}>
+      <ThemedText type="smallBold">Live Excel sheet</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        A link that always has the newest roster (instructor, level, swimmer, family and member ID), lessons and member billing.
+        Share it only with staff.
+      </ThemedText>
+      <View style={styles.row}>
+        <View style={styles.grow}>
+          <Button title={copied ? 'Copied' : Platform.OS === 'web' ? 'Copy live Excel link' : 'Share live Excel link'} variant="secondary" onPress={copy} />
+        </View>
+        {links.googleSheetUrl && (
+          <View style={styles.grow}>
+            <Button title="Open the Google Sheet" variant="secondary" onPress={() => Linking.openURL(links.googleSheetUrl!)} />
+          </View>
+        )}
+      </View>
+      <ThemedText type="linkPrimary" accessibilityRole="button" onPress={() => setHelp(!help)}>
+        {help ? 'Hide steps' : 'How to connect Excel'}
+      </ThemedText>
+      {help && (
+        <ThemedText type="small">
+          1. In Excel, open a blank workbook.{'\n'}2. Data → Get Data → From Other Sources → From Web, paste the link, OK.{'\n'}3. Tick
+          the tabs you want (Roster, Lessons, Member billing…) and click Load.{'\n'}4. Data → Refresh All whenever you want the latest.
+          To refresh on open: Data → Queries & Connections, right-click each query → Properties → Refresh data when opening the file.
+        </ThemedText>
+      )}
+    </View>
   );
 }
 

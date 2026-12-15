@@ -1,12 +1,12 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, TextInput } from 'react-native';
+import Animated, { FadeInDown, LinearTransition, ZoomIn } from 'react-native-reanimated';
 
 import { Button, Card, formatWhen, Screen, Section } from '@/components/basics';
-import { PressScale } from '@/components/motion';
+import { Fact, Segmented, SelectMenu } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { font, Radius, Spacing, Tint, TintText } from '@/constants/theme';
+import { font, Radius, Spacing } from '@/constants/theme';
 import { createSlot, getInstructor, getSlots } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { SAMPLE_INSTRUCTOR_ID } from '@/data/session';
@@ -16,6 +16,10 @@ import {
   parseSlotForm,
   POOL_CLOSE,
   POOL_OPEN,
+  startTimeOptions,
+  twelveHour,
+  typeUsDate,
+  usFromIsoDate,
   type SlotFormErrors,
   type SlotFormValues,
 } from '@/features/instructor/slot-form';
@@ -81,134 +85,143 @@ export default function SlotEditor() {
   ];
   const preview = parseSlotForm(values, instructorId);
 
+  const timeOptions = startTimeOptions();
   return (
     <Screen>
-      <ThemedText themeColor="textSecondary">
-        Open a lesson time. Families who can book with you will see it right away.
-      </ThemedText>
+      <Animated.View entering={FadeInDown.duration(260)}>
+        <ThemedText themeColor="textSecondary">
+          Open a lesson time. Families who can book with you will see it right away.
+        </ThemedText>
+      </Animated.View>
 
-      <Section title="Repeats">
-        <Segment<BookingType>
-          options={[
-            { value: 'one-time', label: 'One time' },
-            { value: 'recurring', label: 'Every week' },
-          ]}
-          value={values.bookingType ?? 'one-time'}
-          onChange={(v) => set('bookingType', v)}
-        />
-      </Section>
+      <Step index={1}>
+        <Section title="Repeats">
+          <Segmented<BookingType>
+            options={[
+              { value: 'one-time', label: 'One time' },
+              { value: 'recurring', label: 'Every week' },
+            ]}
+            value={values.bookingType ?? 'one-time'}
+            onChange={(v) => set('bookingType', v)}
+          />
+        </Section>
+      </Step>
 
-      <Section title={values.bookingType === 'recurring' ? 'First lesson date' : 'Date'}>
-        <TextInput
-          style={inputStyle}
-          value={values.date}
-          onChangeText={(t) => set('date', t)}
-          placeholder="2027-01-16"
-          placeholderTextColor={theme.textSecondary}
-          keyboardType="numbers-and-punctuation"
-          autoCorrect={false}
-          accessibilityLabel="Date, YYYY-MM-DD"
-        />
-        {errors.date && <ErrorText>{errors.date}</ErrorText>}
-      </Section>
-
-      {values.bookingType === 'recurring' && (
-        <Section title="Last lesson date">
+      <Step index={2}>
+        <Section title={values.bookingType === 'recurring' ? 'First lesson date' : 'Date'}>
           <TextInput
             style={inputStyle}
-            value={values.endDate}
-            onChangeText={(t) => set('endDate', t)}
-            placeholder="2027-03-10"
+            value={values.date}
+            onChangeText={(t) => set('date', typeUsDate(t))}
+            placeholder="MM/DD/YYYY"
             placeholderTextColor={theme.textSecondary}
-            keyboardType="numbers-and-punctuation"
+            keyboardType="number-pad"
+            maxLength={10}
             autoCorrect={false}
-            accessibilityLabel="Last lesson date, YYYY-MM-DD"
+            accessibilityLabel="Date, month/day/year"
           />
-          <ThemedText type="small" themeColor="textSecondary">
-            The same day and time every week, Pacific Time. You can change or skip one week later.
-          </ThemedText>
-          {errors.endDate && <ErrorText>{errors.endDate}</ErrorText>}
+          {errors.date && <ErrorText>{errors.date}</ErrorText>}
         </Section>
+      </Step>
+
+      {values.bookingType === 'recurring' && (
+        <Animated.View entering={FadeInDown.duration(220)}>
+          <Section title="Last lesson date">
+            <TextInput
+              style={inputStyle}
+              value={values.endDate}
+              onChangeText={(t) => set('endDate', typeUsDate(t))}
+              placeholder="MM/DD/YYYY"
+              placeholderTextColor={theme.textSecondary}
+              keyboardType="number-pad"
+              maxLength={10}
+              autoCorrect={false}
+              accessibilityLabel="Last lesson date, month/day/year"
+            />
+            <ThemedText type="small" themeColor="textSecondary">
+              The same day and time every week, Pacific Time. You can change or skip one week later.
+            </ThemedText>
+            {errors.endDate && <ErrorText>{errors.endDate}</ErrorText>}
+          </Section>
+        </Animated.View>
       )}
 
-      <Section title="Start time">
-        <TextInput
-          style={inputStyle}
-          value={values.time}
-          onChangeText={(t) => set('time', t)}
-          placeholder="16:30"
-          placeholderTextColor={theme.textSecondary}
-          keyboardType="numbers-and-punctuation"
-          autoCorrect={false}
-          accessibilityLabel="Start time, 24-hour"
-        />
-        <ThemedText type="small" themeColor="textSecondary">
-          24-hour time, between {POOL_OPEN} and {POOL_CLOSE}.
-        </ThemedText>
-        {errors.time && <ErrorText>{errors.time}</ErrorText>}
-      </Section>
+      <Step index={3}>
+        <Section title="Start time">
+          <SelectMenu
+            title="Start time"
+            placeholder="Pick a start time"
+            searchPlaceholder="Type a time, like 4:30"
+            options={timeOptions}
+            value={values.time || undefined}
+            onChange={(t) => set('time', t)}
+          />
+          <ThemedText type="small" themeColor="textSecondary">
+            Between {twelveHour(POOL_OPEN)} and {twelveHour(POOL_CLOSE)}.
+          </ThemedText>
+          {errors.time && <ErrorText>{errors.time}</ErrorText>}
+        </Section>
+      </Step>
 
-      <Section title="Length">
-        <ThemedView style={styles.segment}>
-          {([30, 60] as LessonLength[]).map((len) => {
-            const selected = values.lengthMinutes === len;
-            return (
-              <PressScale
-                key={len}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                onPress={() => set('lengthMinutes', len)}
-                containerStyle={{ flex: 1 }}
-                style={[styles.segmentItem, { borderColor: Tint }, selected && { backgroundColor: Tint }]}>
-                <ThemedText style={selected ? styles.segmentTextSelected : styles.segmentText}>{len} min</ThemedText>
-              </PressScale>
-            );
-          })}
-        </ThemedView>
-      </Section>
+      <Step index={4}>
+        <Section title="Length">
+          <Segmented<'30' | '60'>
+            options={[
+              { value: '30', label: '30 minutes' },
+              { value: '60', label: '60 minutes' },
+            ]}
+            value={String(values.lengthMinutes) as '30' | '60'}
+            onChange={(v) => set('lengthMinutes', Number(v) as LessonLength)}
+          />
+        </Section>
+      </Step>
 
-      <Section title="Lesson type">
-        <Segment<LessonType>
-          options={[
-            { value: 'private', label: 'Private (1 swimmer)' },
-            { value: 'semi-private', label: 'Semi-private (2)' },
-          ]}
-          value={values.lessonType ?? 'private'}
-          onChange={(v) => set('lessonType', v)}
-        />
-        <ThemedText type="small" themeColor="textSecondary">
-          {dollars(lessonPrice(me, values.lessonType, values.lengthMinutes).cents)} per person, from your slip’s price list.
-        </ThemedText>
-      </Section>
+      <Step index={5}>
+        <Section title="Lesson type">
+          <Segmented<LessonType>
+            options={[
+              { value: 'private', label: 'Private (1 swimmer)' },
+              { value: 'semi-private', label: 'Semi-private (2)' },
+            ]}
+            value={values.lessonType ?? 'private'}
+            onChange={(v) => set('lessonType', v)}
+          />
+          <ThemedText type="small" themeColor="textSecondary">
+            {dollars(lessonPrice(me, values.lessonType, values.lengthMinutes).cents)} per person, from your slip’s price list.
+          </ThemedText>
+        </Section>
+      </Step>
 
-      <Section title="Note for families (optional)">
-        <TextInput
-          style={inputStyle}
-          value={values.note}
-          onChangeText={(t) => set('note', t)}
-          placeholder="Good for beginners"
-          placeholderTextColor={theme.textSecondary}
-          maxLength={120}
-        />
-        {errors.note && <ErrorText>{errors.note}</ErrorText>}
-      </Section>
+      <Step index={6}>
+        <Section title="Note for families (optional)">
+          <TextInput
+            style={inputStyle}
+            value={values.note}
+            onChangeText={(t) => set('note', t)}
+            placeholder="Good for beginners"
+            placeholderTextColor={theme.textSecondary}
+            maxLength={120}
+          />
+          {errors.note && <ErrorText>{errors.note}</ErrorText>}
+        </Section>
+      </Step>
 
       {preview.ok && (
-        <Card>
-          <ThemedText type="smallBold">{formatWhen(preview.slot.start)}</ThemedText>
-          <ThemedText type="small">
-            {preview.slot.lengthMinutes} min · {preview.slot.lessonType === 'semi-private' ? 'semi-private' : 'private'} ·{' '}
-            {preview.slot.bookingType === 'recurring' ? `weekly, ${occurrences(preview.slot).length} lessons` : 'one-time'}
-            {preview.slot.note ? ` · ${preview.slot.note}` : ''}
-          </ThemedText>
-          {preview.slot.bookingType === 'recurring' && (
-            <ThemedText type="small" themeColor="textSecondary">
-              {occurrences(preview.slot)
-                .map((o) => shortDay(o.start))
-                .join(' · ')}
-            </ThemedText>
-          )}
-        </Card>
+        <Animated.View entering={ZoomIn.duration(220)} layout={LinearTransition}>
+          <Card>
+            <ThemedText type="smallBold">{formatWhen(preview.slot.start)}</ThemedText>
+            <Fact label="Length" value={`${preview.slot.lengthMinutes} minutes`} />
+            <Fact label="Lesson" value={preview.slot.lessonType === 'semi-private' ? 'Semi-private' : 'Private'} />
+            <Fact
+              label="Repeats"
+              value={preview.slot.bookingType === 'recurring' ? `Every week, ${occurrences(preview.slot).length} lessons` : 'One time'}
+            />
+            <Fact label="Note" value={preview.slot.note} />
+            {preview.slot.bookingType === 'recurring' && (
+              <Fact label="Dates" value={occurrences(preview.slot).map((o) => usFromIsoDate(o.start)).join(', ')} />
+            )}
+          </Card>
+        </Animated.View>
       )}
 
       {saveError && <ErrorText>{saveError}</ErrorText>}
@@ -222,33 +235,9 @@ export default function SlotEditor() {
   );
 }
 
-function Segment<T extends string>({
-  options,
-  value,
-  onChange,
-}: {
-  options: { value: T; label: string }[];
-  value: T;
-  onChange: (v: T) => void;
-}) {
-  return (
-    <ThemedView style={styles.segment}>
-      {options.map((o) => {
-        const selected = value === o.value;
-        return (
-          <PressScale
-            key={o.value}
-            accessibilityRole="button"
-            accessibilityState={{ selected }}
-            onPress={() => onChange(o.value)}
-            containerStyle={{ flex: 1 }}
-            style={[styles.segmentItem, { borderColor: Tint }, selected && { backgroundColor: Tint }]}>
-            <ThemedText style={selected ? styles.segmentTextSelected : styles.segmentText}>{o.label}</ThemedText>
-          </PressScale>
-        );
-      })}
-    </ThemedView>
-  );
+/** Each part of the form slides up in turn when the screen opens. */
+function Step({ index, children }: { index: number; children: ReactNode }) {
+  return <Animated.View entering={FadeInDown.delay(index * 50).duration(260)}>{children}</Animated.View>;
 }
 
 function ErrorText({ children }: { children: string }) {
@@ -268,15 +257,5 @@ const styles = StyleSheet.create({
     fontSize: 16,
     ...font(500),
   },
-  segment: { flexDirection: 'row', gap: Spacing.two },
-  segmentItem: {
-    flex: 1,
-    borderWidth: 1,
-    borderRadius: Radius.button,
-    paddingVertical: Spacing.two,
-    alignItems: 'center',
-  },
-  segmentText: { color: TintText },
-  segmentTextSelected: { color: '#ffffff', fontWeight: 600 },
   error: { color: '#B4483C' },
 });

@@ -94,8 +94,8 @@ export default function LessonRecordScreen() {
   return (
     <Screen>
       <PageHeader
-        title={`${swimmer.name} · ${shortDate}`}
-        subtitle={`${formatShortTime(date)} · ${request.lengthMinutes} min · Parent: ${family?.guardianName ?? '…'}`}
+        title={`${swimmer.name}, ${shortDate}`}
+        subtitle={`${formatShortTime(date)}, ${request.lengthMinutes} min, Parent: ${family?.guardianName ?? '…'}`}
       />
 
       {dates.length > 1 && (
@@ -201,7 +201,7 @@ function RecordForDate({
     return (
       <>
         <ThemedText type="smallBold" style={{ color: EVENT_KINDS.booked.color }}>
-          ✓ Signed by both sides and complete
+          Signed by both sides and complete
         </ThemedText>
         {slip()}
       </>
@@ -296,7 +296,7 @@ function RecordForDate({
           value={notes}
           onChangeText={setNotes}
           multiline
-          placeholder="e.g. Floated on her own for 5 seconds!"
+          placeholder="Floated on her own for 5 seconds!"
           placeholderTextColor={theme.textSecondary}
           accessibilityLabel="Notes for the family"
           style={[styles.notes, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}

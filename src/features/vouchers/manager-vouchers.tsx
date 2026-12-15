@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, List, ListRow, Section } from '@/components/basics';
+import { Button, Section } from '@/components/basics';
+import { Box, BoxGrid, Fact } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { approveVoucher, getFamilies, getInstructors, getLessonRecords, getSwimmers, getVouchers } from '@/data/api';
@@ -35,50 +36,61 @@ export function ManagerVouchers() {
 
   return (
     <View style={{ gap: Spacing.four }}>
-      <Section title="Vouchers" hint="Coaches turn in their signed lessons here. Approve, then download for billing.">
-        <List empty="No vouchers turned in yet.">
-          {(vouchers ?? []).map((v, i) => (
-            <VoucherRow key={v.id} voucher={v} first={i === 0} coachName={coach(v.instructorId)} />
+      <Section
+        title="Instructor pay"
+        hint="After each lesson the instructor and parent sign a lesson slip. Instructors turn in their signed slips here to get paid. Approve them, then download the list for payroll.">
+        {vouchers && vouchers.length === 0 && (
+          <ThemedText type="small" themeColor="textSecondary">
+            No signed slips turned in yet.
+          </ThemedText>
+        )}
+        <BoxGrid min={260}>
+          {(vouchers ?? []).map((v) => (
+            <Box key={v.id}>
+              <VoucherRow voucher={v} coachName={coach(v.instructorId)} />
+            </Box>
           ))}
-        </List>
+        </BoxGrid>
       </Section>
 
       {lateUnsigned.length > 0 && (
         <Section title={`Not signed after 48 hours (${lateUnsigned.length})`} hint="Like a missing slip. Follow up with the family.">
-          <List>
-            {lateUnsigned.map((x, i) => (
-              <ListRow
-                key={x.id}
-                first={i === 0}
-                title={`${swimmer(x)?.name ?? 'Swimmer'} · ${formatLongDate(x.lessonAt)}`}
-                detail={`${coach(x.instructorId)} · Parent: ${parent(x)?.guardianName ?? ''}${parent(x)?.phone ? `, ${parent(x)?.phone}` : ''}`}
-                right={<Tag label="Not signed" tone="waiting" />}
-              />
+          <BoxGrid min={260}>
+            {lateUnsigned.map((x) => (
+              <Box key={x.id}>
+                <Tag label="Not signed" tone="waiting" />
+                <ThemedText type="smallBold">{swimmer(x)?.name ?? 'Swimmer'}</ThemedText>
+                <Fact label="Lesson" value={formatLongDate(x.lessonAt)} />
+                <Fact label="Instructor" value={coach(x.instructorId)} />
+                <Fact label="Parent" value={parent(x)?.guardianName} />
+                <Fact label="Phone" value={parent(x)?.phone} />
+              </Box>
             ))}
-          </List>
+          </BoxGrid>
         </Section>
       )}
 
       {reported.length > 0 && (
         <Section title={`Reported by parents (${reported.length})`} hint="Signed on the coach’s phone, and the parent said it wasn’t them.">
-          <List>
-            {reported.map((x, i) => (
-              <ListRow
-                key={x.id}
-                first={i === 0}
-                title={`${swimmer(x)?.name ?? 'Swimmer'} · ${formatLongDate(x.lessonAt)}`}
-                detail={`${coach(x.instructorId)} · Signed as “${x.signedName}”${x.disputeReason ? ` · Parent says: ${x.disputeReason}` : ''}`}
-                right={<Tag label="Reported" tone="problem" />}
-              />
+          <BoxGrid min={260}>
+            {reported.map((x) => (
+              <Box key={x.id}>
+                <Tag label="Reported" tone="problem" />
+                <ThemedText type="smallBold">{swimmer(x)?.name ?? 'Swimmer'}</ThemedText>
+                <Fact label="Lesson" value={formatLongDate(x.lessonAt)} />
+                <Fact label="Instructor" value={coach(x.instructorId)} />
+                <Fact label="Signed as" value={`“${x.signedName}”`} />
+                <Fact label="Parent says" value={x.disputeReason} />
+              </Box>
             ))}
-          </List>
+          </BoxGrid>
         </Section>
       )}
     </View>
   );
 }
 
-function VoucherRow({ voucher, first, coachName }: { voucher: Voucher; first: boolean; coachName: string }) {
+function VoucherRow({ voucher, coachName }: { voucher: Voucher; coachName: string }) {
   const theme = useTheme();
   const [busy, setBusy] = useState<'approve' | 'excel'>();
   const [error, setError] = useState<string>();
@@ -97,11 +109,13 @@ function VoucherRow({ voucher, first, coachName }: { voucher: Voucher; first: bo
   }
 
   return (
-    <ListRow
-      first={first}
-      title={`${coachName} · ${voucher.recordIds.length} signed lesson${voucher.recordIds.length === 1 ? '' : 's'}`}
-      detail={`Turned in ${formatLongDate(voucher.turnedInAt)}${voucher.approvedAt ? ` · Approved ${formatLongDate(voucher.approvedAt)}` : ''}`}
-      right={voucher.status === 'approved' ? <Tag label="Approved" tone="done" /> : <Tag label="To approve" tone="waiting" />}>
+    <View style={{ gap: Spacing.two, flex: 1 }}>
+      {voucher.status === 'approved' ? <Tag label="Approved" tone="done" /> : <Tag label="To approve" tone="waiting" />}
+      <ThemedText type="smallBold">{coachName}</ThemedText>
+      <Fact label="Signed slips" value={voucher.recordIds.length} />
+      <Fact label="Turned in" value={formatLongDate(voucher.turnedInAt)} />
+      <Fact label="Approved" value={voucher.approvedAt ? formatLongDate(voucher.approvedAt) : ''} />
+      <View style={{ flex: 1 }} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, marginTop: Spacing.two }}>
         {voucher.status !== 'approved' && (
           <Button title={busy === 'approve' ? 'Approving…' : 'Approve'} disabled={!!busy} onPress={() => run('approve')} />
@@ -113,6 +127,6 @@ function VoucherRow({ voucher, first, coachName }: { voucher: Voucher; first: bo
           {error}
         </ThemedText>
       )}
-    </ListRow>
+    </View>
   );
 }

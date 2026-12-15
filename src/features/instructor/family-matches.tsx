@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
+import { BoxGrid, Fact } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { getFamilies, getInstructor, getSwimmers } from '@/data/api';
@@ -44,8 +45,8 @@ export function FamilyMatches({ instructorId }: { instructorId: string }) {
   const kidLine = (s: Swimmer) => {
     const level = matchLevel(s);
     const tag =
-      s.assignedInstructorId === instructorId ? ' · your student' : s.onWaitlist ? ' · on the waitlist' : '';
-    return `${s.name.split(' ')[0]}, ${s.age} · ${LEVEL_LABEL[level]}${tag}`;
+      s.assignedInstructorId === instructorId ? ', your student' : s.onWaitlist ? ', on the waitlist' : '';
+    return `Age ${s.age}, ${LEVEL_LABEL[level]}${tag}`;
   };
 
   return (
@@ -64,22 +65,20 @@ export function FamilyMatches({ instructorId }: { instructorId: string }) {
         {list.length ? `${list.length} famil${list.length === 1 ? 'y' : 'ies'} free on ${dayName}` : `No families free on ${dayName}`}
       </ThemedText>
 
-      <View style={styles.grid}>
+      <BoxGrid min={260}>
         {list.map((f) => (
-          <View key={`${day}-${f.id}`} style={styles.cell}>
+          <View key={`${day}-${f.id}`} style={{ flex: 1 }}>
             <PersonCard name={familyName(f)} photo={photos[f.id]} about={`Parent: ${f.guardianName}`}>
               <View style={styles.kids}>
                 {kidsOf(f).map((s) => (
-                  <ThemedText key={s.id} type="small">
-                    • {kidLine(s)}
-                  </ThemedText>
+                  <Fact key={s.id} label={s.name.split(' ')[0]} value={kidLine(s)} />
                 ))}
               </View>
               <TimeSlots times={slotsOn(day, f.preferredTimes)} fits={mine.length ? (t) => slotFits(day, t, mine) : undefined} />
             </PersonCard>
           </View>
         ))}
-      </View>
+      </BoxGrid>
     </View>
   );
 }
@@ -87,7 +86,5 @@ export function FamilyMatches({ instructorId }: { instructorId: string }) {
 const styles = StyleSheet.create({
   page: { gap: Spacing.three },
   heading: { textTransform: 'uppercase', letterSpacing: 0.6, fontSize: 12, marginTop: Spacing.one },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
-  cell: { flexGrow: 1, flexBasis: 300 },
   kids: { gap: 2 },
 });

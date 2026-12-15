@@ -39,8 +39,8 @@ export function NewSlips({ instructorId }: { instructorId: string }) {
       key={`${t.slotId}-${t.date}`}
       first={i === 0}
       title={t.requests.map((r) => name(r.swimmerId)).join(' & ')}
-      detail={`${shortDate(t.date)} · ${formatShortTime(t.date)} · ${t.requests[0].lengthMinutes} min${
-        t.requests.length > 1 ? ' · semi-private' : ''
+      detail={`${shortDate(t.date)}, ${formatShortTime(t.date)}, ${t.requests[0].lengthMinutes} min${
+        t.requests.length > 1 ? ', semi-private' : ''
       }`}
       right={<Button title={label} onPress={() => openSlip(t.requests[0].id, t.date)} />}
     />
@@ -69,9 +69,9 @@ function SlipRow({ x, first, name, voucherApproved }: { x: LessonRecord; first: 
   return (
     <ListRow
       first={first}
-      title={`${name} · ${shortDate(x.lessonAt)}`}
-      detail={`${formatShortTime(x.lessonAt)} · ${x.lengthMinutes} min${x.attendance === 'no-show' ? ' · didn’t come' : ''}${
-        x.signedName ? ` · signed by ${x.signedName}` : ''
+      title={`${name}, ${shortDate(x.lessonAt)}`}
+      detail={`${formatShortTime(x.lessonAt)}, ${x.lengthMinutes} min${x.attendance === 'no-show' ? ', didn’t come' : ''}${
+        x.signedName ? `, signed by ${x.signedName}` : ''
       }`}
       right={
         <View style={{ gap: Spacing.one, alignItems: 'flex-end' }}>

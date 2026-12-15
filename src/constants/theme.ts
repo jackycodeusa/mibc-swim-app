@@ -13,27 +13,27 @@ import { Platform, type TextStyle } from 'react-native';
 
 const milk = {
   /** Soft navy instead of black. */
-  text: '#1F2A44',
-  textSecondary: '#6B7A90',
+  text: '#1D1D1F',
+  textSecondary: '#5A5F6B',
   /** Cards, sheets, inputs. */
   background: '#FFFFFF',
   /** Behind the cards on every screen: a milky pale blue. */
-  page: '#F1F5FA',
+  page: '#F5F5F7',
   /** Quiet fills: segment controls, out-of-month days, hovered rows. */
-  backgroundElement: '#E6EDF6',
+  backgroundElement: '#EDEEF2',
   /** Borders and dividers. */
-  backgroundSelected: '#D5DFEC',
+  backgroundSelected: '#D9DCE3',
   /** Soft club navy, for button fills and highlights. */
-  tint: '#3E5C8A',
+  tint: '#1E3A6D',
   /** Hovered or pressed button fill. */
-  tintHover: '#334E78',
+  tintHover: '#162C54',
   /** Blue for links and secondary buttons. */
-  link: '#36547F',
-  tintSoft: '#E3ECF7',
+  link: '#1F4E9C',
+  tintSoft: '#E4EAF5',
   onTint: '#FFFFFF',
   /** Top bar. */
-  header: '#F1F5FA',
-  onHeader: '#1F2A44',
+  header: '#FFFFFF',
+  onHeader: '#1D1D1F',
   danger: '#B4483C',
 } as const;
 
@@ -100,14 +100,17 @@ export const Spacing = {
 export const Radius = {
   small: 6,
   input: 12,
-  button: 999,
-  card: 18,
+  button: 14,
+  card: 20,
   sheet: 22,
   pill: 999,
 } as const;
 
 /** Only floating things (menus, popups) get a shadow. */
 export const FloatingShadow = '0px 10px 40px rgba(31, 42, 68, 0.18)';
+
+/** Cards and boxes sit slightly off the page, so the screen feels solid. */
+export const CardShadow = '0px 1px 3px rgba(0, 0, 0, 0.06), 0px 10px 30px rgba(0, 0, 0, 0.08)';
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;

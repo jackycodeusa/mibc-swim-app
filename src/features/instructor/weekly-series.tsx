@@ -10,6 +10,8 @@ import { formatShortTime } from '@/features/calendar/dates';
 import { repeatText } from '@/features/calendar/events';
 import { Chips } from '@/features/lesson-records/chips';
 import { addDaysTo, occurrences, shortDay, type Occurrence } from '@/features/scheduling/series';
+import { SelectMenu } from '@/components/controls';
+import { isoFromUsDate, startTimeOptions, typeUsDate, usFromIsoDate } from '@/features/instructor/slot-form';
 import { useTheme } from '@/hooks/use-theme';
 import type { Slot } from '@/types/booking';
 
@@ -58,10 +60,10 @@ function SeriesCard({ slot, who }: { slot: Slot; who: string[] }) {
       <View style={styles.head}>
         <View style={{ flex: 1 }}>
           <ThemedText type="smallBold">
-            {repeatText(slot)} · {formatShortTime(slot.start)}
+            {repeatText(slot)}, {formatShortTime(slot.start)}
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            {slot.lengthMinutes} min · {slot.lessonType === 'semi-private' ? 'semi-private' : 'private'} ·{' '}
+            {slot.lengthMinutes} min, {slot.lessonType === 'semi-private' ? 'semi-private' : 'private'},{' '}
             {who.length ? who.join(' and ') : 'open for families'}
           </ThemedText>
         </View>
@@ -85,7 +87,7 @@ function SeriesCard({ slot, who }: { slot: Slot; who: string[] }) {
 function ChangeOneDate({ slot, usual, current }: { slot: Slot; usual: Occurrence; current?: string | null }) {
   const theme = useTheme();
   const now = current ?? usual.start;
-  const [date, setDate] = useState(now.slice(0, 10));
+  const [typed, setTyped] = useState(usFromIsoDate(now.slice(0, 10)));
   const [time, setTime] = useState(now.slice(11, 16));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -106,8 +108,9 @@ function ChangeOneDate({ slot, usual, current }: { slot: Slot; usual: Occurrence
   }
 
   function move() {
+    const date = isoFromUsDate(typed);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
-      setError('Use YYYY-MM-DD and 24-hour time, for example 16:30.');
+      setError('Type the date as month/day/year, like 01/20/2027, and pick a time.');
       return;
     }
     if (date < addDaysTo(usual.date, -6) || date > addDaysTo(usual.date, 6)) {
@@ -125,8 +128,18 @@ function ChangeOneDate({ slot, usual, current }: { slot: Slot; usual: Occurrence
         {current === null ? ' (skipped)' : current ? ` (moved to ${shortDay(current)} ${formatShortTime(current)})` : ''}
       </ThemedText>
       <View style={styles.row}>
-        <TextInput style={input} value={date} onChangeText={setDate} accessibilityLabel="New date, YYYY-MM-DD" />
-        <TextInput style={input} value={time} onChangeText={setTime} accessibilityLabel="New start time, 24-hour" />
+        <TextInput
+          style={input}
+          value={typed}
+          onChangeText={(t) => setTyped(typeUsDate(t))}
+          placeholder="MM/DD/YYYY"
+          keyboardType="number-pad"
+          maxLength={10}
+          accessibilityLabel="New date, month/day/year"
+        />
+        <View style={{ flex: 1, minWidth: 160 }}>
+          <SelectMenu title="New start time" options={startTimeOptions()} value={time} onChange={setTime} />
+        </View>
       </View>
       <View style={styles.row}>
         <Button title={busy ? 'Saving…' : 'Move this week'} disabled={busy} onPress={move} />

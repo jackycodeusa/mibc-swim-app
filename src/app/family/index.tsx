@@ -1,18 +1,18 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
+import { View } from 'react-native';
 
 import {
   Button,
   Disclosure,
   formatWhen,
-  List,
-  ListRow,
   PageTop,
   Screen,
   StatRow,
   StatTile,
   StatusPill,
 } from '@/components/basics';
+import { Box, BoxGrid, Fact } from '@/components/controls';
 import { TabPanel } from '@/components/motion';
 import { useSection } from '@/components/sidebar';
 import { ThemedText } from '@/components/themed-text';
@@ -24,6 +24,7 @@ import { EventCalendar } from '@/features/calendar/event-calendar';
 import { EVENT_KINDS, shortName, type CalendarEvent } from '@/features/calendar/events';
 import { useCalendarEvents } from '@/features/calendar/use-calendar-events';
 import { openInGoogleCalendar } from '@/features/google/calendar-link';
+import { InstructorDirectory } from '@/features/directory/directory';
 import { AskAnyInstructor } from '@/features/family/ask-any-instructor';
 import { InstructorMatches } from '@/features/family/instructor-matches';
 import { MySwimmers, PastLessons } from '@/features/family/my-swimmers';
@@ -33,6 +34,9 @@ import { Chips } from '@/features/lesson-records/chips';
 import { LessonsToSign } from '@/features/lesson-records/to-sign-list';
 import { dollars, LESSON_TYPE_LABEL, lessonPrice } from '@/features/payments/price';
 import { occurrences, shortDay } from '@/features/scheduling/series';
+import { MemberAccount } from '@/features/billing/member-account';
+import { LessonStrip } from '@/features/calendar/lesson-strip';
+import { FamilyFeedback } from '@/features/notes/notes';
 import type { Swimmer } from '@/types/booking';
 
 /**
@@ -90,6 +94,7 @@ export default function FamilyHome() {
             <StatTile value={waiting} label="Waiting for review" color={EVENT_KINDS.pending.color} />
             <StatTile value={openCount} label="Open times" color={EVENT_KINDS.open.color} />
           </StatRow>
+          <LessonStrip events={events.filter((e) => e.mine)} who="instructor" title="Your recent and upcoming lessons" />
         </>
       )}
 
@@ -100,6 +105,12 @@ export default function FamilyHome() {
             <OffersForYou familyId={familyId} />
             <MySwimmers familyId={familyId} />
           </>
+        ) : tab === 'account' ? (
+          <MemberAccount familyId={familyId} />
+        ) : tab === 'feedback' ? (
+          <FamilyFeedback familyId={familyId} />
+        ) : tab === 'search-instructors' ? (
+          <InstructorDirectory />
         ) : tab === 'instructors' ? (
           <InstructorMatches familyId={familyId} />
         ) : tab === 'swimmers' ? (
@@ -133,25 +144,35 @@ export default function FamilyHome() {
         ) : (
           <>
             <OffersForYou familyId={familyId} />
-            <List empty="No requests yet. Pick an open time under Book a lesson.">
-              {myRequests?.map((r, i) => {
+            {myRequests && myRequests.length === 0 && (
+              <ThemedText type="small" themeColor="textSecondary">
+                No requests yet. Pick an open time under Book a lesson.
+              </ThemedText>
+            )}
+            <BoxGrid min={260}>
+              {myRequests?.map((r) => {
                 const when = slotTime(r.slotId);
                 return (
-                  <ListRow
-                    key={r.id}
-                    first={i === 0}
-                    title={when ? formatWhen(when) : 'No set time'}
-                    detail={`${swimmers?.find((s) => s.id === r.swimmerId)?.name.split(' ')[0] ?? ''} · ${instructorName(r.instructorId)} · ${
-                      r.lengthMinutes
-                    } min · ${LESSON_TYPE_LABEL[r.lessonType ?? 'private'].toLowerCase()} · ${r.bookingType === 'recurring' ? 'weekly' : 'one-time'}${
-                      r.preferredTimes && !r.slotId ? ` · Waiting for an instructor (${r.preferredTimes})` : ''
-                    }${r.pickedUpAt ? ' · An instructor picked this up' : ''}${r.denialReason ? ` · Reason: ${r.denialReason}` : ''}`}
-                    right={<StatusPill status={r.status} />}>
-                    {r.status === 'approved' && <Button title="Pay and book" onPress={() => goToCheckout(r.id)} />}
-                  </ListRow>
+                  <Box key={r.id}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                      <ThemedText type="smallBold" style={{ flex: 1 }}>
+                        {when ? formatWhen(when) : 'No set time'}
+                      </ThemedText>
+                      <StatusPill status={r.status} />
+                    </View>
+                    <Fact label="Swimmer" value={swimmers?.find((s) => s.id === r.swimmerId)?.name.split(' ')[0]} />
+                    <Fact label="Instructor" value={instructorName(r.instructorId)} />
+                    <Fact label="Lesson" value={`${r.lengthMinutes} min, ${LESSON_TYPE_LABEL[r.lessonType ?? 'private'].toLowerCase()}`} />
+                    <Fact label="Repeats" value={r.bookingType === 'recurring' ? 'Every week' : 'One time'} />
+                    <Fact label="Times" value={r.preferredTimes && !r.slotId ? `Waiting for an instructor (${r.preferredTimes})` : ''} />
+                    <Fact label="Update" value={r.pickedUpAt ? 'An instructor picked this up' : ''} />
+                    <Fact label="Reason" value={r.denialReason} />
+                    <View style={{ flex: 1 }} />
+                    {r.status === 'approved' && <Button title="Book it" onPress={() => goToCheckout(r.id)} />}
+                  </Box>
                 );
               })}
-            </List>
+            </BoxGrid>
           </>
         )}
       </TabPanel>
@@ -213,8 +234,8 @@ function FamilyActions({
     return (
       <>
         <ThemedText type="small">
-          {LESSON_TYPE_LABEL[event.slot.lessonType ?? 'private']} lesson · {dollars(price)} per person
-          {weeks.length ? `, per lesson · ${weeks.length} weekly lessons` : ''}
+          {LESSON_TYPE_LABEL[event.slot.lessonType ?? 'private']} lesson, {dollars(price)} per person
+          {weeks.length ? `, per lesson, ${weeks.length} weekly lessons` : ''}
         </ThemedText>
         {weeks.length > 0 && (
           <ThemedText type="small" themeColor="textSecondary">
@@ -249,7 +270,7 @@ function FamilyActions({
     const id = event.request.id;
     return (
       <Button
-        title="Approved! Pay and book"
+        title="Approved! Book it"
         onPress={() => {
           close();
           // Let the details panel finish closing before the next screen opens.

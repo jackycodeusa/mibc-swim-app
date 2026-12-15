@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 
-import { ProfileMenu } from '@/components/profile-menu';
+import { HeaderActions } from '@/components/header-actions';
 import { MenuButton, SidebarProvider } from '@/components/sidebar';
 import { useStackOptions } from '@/components/stack-options';
 import { MANAGER_SECTIONS, sectionTitle, useManagerNav, type ManagerSection } from '@/features/navigation/role-nav';
@@ -17,7 +17,7 @@ export default function ManagerLayout() {
           options={({ route }) => ({
             title: sectionTitle(MANAGER_SECTIONS, (route.params as { section?: ManagerSection })?.section ?? 'requests'),
             headerLeft: () => <MenuButton />,
-            headerRight: () => <ProfileMenu />,
+            headerRight: () => <HeaderActions />,
           })}
         />
         <Stack.Screen name="add-instructor" options={{ title: 'Add an instructor', presentation: 'modal' }} />

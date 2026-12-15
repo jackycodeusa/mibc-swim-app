@@ -191,8 +191,10 @@ export interface Request {
   denialReason?: string;
   /** When the family finished (sample) checkout. Set once status is "confirmed". */
   paidAt?: ISODateTime;
-  /** Stripe Checkout session id, or "sample" / "manager" when no card was charged. */
+  /** Stripe Checkout session id, or "sample" / "manager" / "member-account" when no card was charged. */
   paymentRef?: string;
+  /** How the lesson was paid for. Unset until it is booked. */
+  paymentMethod?: PaymentMethod;
   /** What the family paid, in cents. Unset for sample checkout. */
   amountCents?: number;
   createdAt: ISODateTime;
@@ -322,3 +324,108 @@ export const LESSON_SKILLS = [
   'Entries and diving',
   'Water safety',
 ] as const;
+
+/**
+ * How a booked lesson was paid for:
+ * - member-account: added to the family's club member account and billed with
+ *   their monthly club statement (the usual way).
+ * - card: paid online by card through Stripe.
+ * - desk: a manager marked it paid at the front desk (cash or check).
+ * - sample: sample checkout while testing, no money moves.
+ */
+export type PaymentMethod = 'member-account' | 'card' | 'desk' | 'sample';
+
+/** One lesson charged to a family's club member account, waiting for the monthly statement. */
+export interface MemberCharge {
+  id: string;
+  familyId: string;
+  /** The club membership number the charge goes on. */
+  memberId: string;
+  requestId: string;
+  /** Which lesson this is (one charge per lesson date, so a weekly series is billed month by month). */
+  lessonAt?: string;
+  amountCents: number;
+  /** e.g. "Ellie Example, 30-minute private lesson with Coach Rowan Tide, Mon Jan 11". */
+  description: string;
+  /** The statement it goes on, "YYYY-MM": the month of the lesson. */
+  billingMonth: string;
+  /** pending = not on a statement yet; billed = sent with the club's statement. */
+  status: 'pending' | 'billed';
+  createdAt: ISODateTime;
+  billedAt?: ISODateTime;
+}
+
+/**
+ * The club's list of membership numbers. A family can only create an account
+ * with a number on this list that is active, and the last name has to match.
+ */
+export interface ClubMember {
+  memberId: string;
+  lastName: string;
+  firstName?: string;
+  email?: string;
+  status: 'active' | 'inactive';
+  /** True once a family has signed up with this number. */
+  registered: boolean;
+  addedAt: ISODateTime;
+}
+
+/**
+ * Instructor trading board, like a shift board. An instructor puts one of
+ * their lessons up for trade:
+ * - giveaway: any instructor can take it.
+ * - swap: the instructor taking it gives one of their own times back.
+ * Another instructor claims it, then a manager approves (the lesson moves to
+ * them) or denies (it goes back on the board).
+ */
+export interface ShiftTrade {
+  id: string;
+  slotId: string;
+  fromInstructorId: string;
+  kind: 'giveaway' | 'swap';
+  note?: string;
+  status: 'open' | 'claimed' | 'approved' | 'denied' | 'withdrawn';
+  takenByInstructorId?: string;
+  /** For a swap: the taker's time that goes to the first instructor. */
+  swapSlotId?: string;
+  claimedAt?: ISODateTime;
+  decidedAt?: ISODateTime;
+  denialReason?: string;
+  /** When someone last sent an SOS to every instructor about this lesson. */
+  sosAt?: ISODateTime;
+  createdAt: ISODateTime;
+}
+
+/** A message shown under the bell: a decision on a request, a trade, new praise. */
+export interface AppNotification {
+  id: string;
+  /** Who it's for: fam-1, ins-1, or "managers" for every manager. */
+  accountId: string;
+  title: string;
+  body: string;
+  /** What it's about, so the app can open it: "request", "trade", "note". */
+  kind: 'request' | 'trade' | 'note' | 'payment';
+  readAt?: ISODateTime;
+  createdAt: ISODateTime;
+}
+
+/**
+ * Notes and feedback, with who can read them:
+ * - praise / feedback: a family about an instructor. The instructor and managers read it.
+ * - family-note: an instructor or manager about a family. Managers only.
+ * - swimmer-note: staff about a swimmer. Instructors and managers, never the family.
+ */
+export type NoteKind = 'praise' | 'feedback' | 'family-note' | 'swimmer-note';
+
+export interface Note {
+  id: string;
+  kind: NoteKind;
+  /** Account id of who wrote it (fam-1, ins-1, mgr-03). */
+  authorId: string;
+  authorName: string;
+  instructorId?: string;
+  familyId?: string;
+  swimmerId?: string;
+  body: string;
+  createdAt: ISODateTime;
+}

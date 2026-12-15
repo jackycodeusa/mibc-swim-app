@@ -126,7 +126,7 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
                   label="Lesson"
                   value={`${LESSON_TYPE_LABEL[event.slot.lessonType ?? 'private']}, ${dollars(
                     lessonPrice(event.instructor, event.slot.lessonType, event.slot.lengthMinutes).cents,
-                  )} per person${event.slot.lessonType === 'semi-private' ? ` · ${event.spotsLeft} of 2 places free` : ''}`}
+                  )} per person${event.slot.lessonType === 'semi-private' ? `, ${event.spotsLeft} of 2 places free` : ''}`}
                 />
                 <Detail label="Repeats" value={repeatText(event.slot)} />
                 {event.occurrence.moved && (

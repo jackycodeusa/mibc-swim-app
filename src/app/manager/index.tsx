@@ -6,13 +6,12 @@ import { StyleSheet, View } from 'react-native';
 import {
   Button,
   formatWhen,
-  List,
-  ListRow,
   PageTop,
   Screen,
   Section,
   StatusPill,
 } from '@/components/basics';
+import { Box, BoxGrid, Fact, matchesSearch, SearchBox } from '@/components/controls';
 import { TabPanel } from '@/components/motion';
 import { useSection } from '@/components/sidebar';
 import { ThemedText } from '@/components/themed-text';
@@ -31,14 +30,21 @@ import { useData } from '@/data/use-data';
 import { useSession } from '@/features/auth/session';
 import { EventCalendar } from '@/features/calendar/event-calendar';
 import { LEVEL_LABEL } from '@/features/calendar/events';
+import { GoogleCalendarBar } from '@/features/google/calendar-bar';
 import { useCalendarEvents } from '@/features/calendar/use-calendar-events';
 import { ManagerCalendarActions } from '@/features/manager/calendar-actions';
 import { ErrorText, Field } from '@/features/manager/field';
 import { RecordsCard } from '@/features/records/records-card';
+import { ManagerBilling } from '@/features/billing/manager-billing';
+import { ClubMembersPanel } from '@/features/members/club-members';
+import { FamilyDirectory, InstructorDirectory } from '@/features/directory/directory';
+import { AllFeedback } from '@/features/notes/notes';
+import { ManagerTrades } from '@/features/trades/manager-trades';
 import { ManagerVouchers } from '@/features/vouchers/manager-vouchers';
 import { OffersPanel } from '@/features/manager/offers-panel';
 import { CardGrid, InstructorCard } from '@/features/manager/instructor-card';
 import { MANAGER_SECTIONS, type ManagerSection } from '@/features/navigation/role-nav';
+import { Tag } from '@/features/vouchers/tag';
 import { useTheme } from '@/hooks/use-theme';
 import type { Instructor, Request } from '@/types/booking';
 
@@ -66,13 +72,13 @@ export default function ManagerHome() {
   };
   const extra = (r: Request) =>
     [
-      r.lessonType === 'semi-private' && 'semi-private',
-      r.pickedUpAt && `picked up by ${name(instructors, r.instructorId)}`,
-      !r.slotId && r.preferredTimes && `works for them: ${r.preferredTimes}`,
+      `${r.lengthMinutes} min ${r.lessonType === 'semi-private' ? 'semi-private' : 'private'}, ${r.bookingType === 'recurring' ? 'every week' : 'one time'}`,
+      r.pickedUpAt && `Picked up by ${name(instructors, r.instructorId)}`,
+      !r.slotId && r.preferredTimes && `Works for them: ${r.preferredTimes}`,
     ]
       .filter(Boolean)
-      .map((x) => ` · ${x}`)
-      .join('');
+      .join('\n');
+  const [query, setQuery] = useState('');
 
   const pending = requests?.filter((r) => r.status === 'pending') ?? [];
   const decided = requests?.filter((r) => r.status !== 'pending') ?? [];
@@ -87,6 +93,7 @@ export default function ManagerHome() {
     { instructor: undefined, items: pending.filter((r) => !r.instructorId) },
   ]
     .filter((g) => g.instructor || g.items.length)
+    .filter((g) => matchesSearch(query, g.instructor?.name ?? 'Any instructor', ...g.items.map((r) => name(swimmers, r.swimmerId))))
     .sort((a, b) => b.items.length - a.items.length);
 
   async function reset() {
@@ -116,10 +123,17 @@ export default function ManagerHome() {
 
       <TabPanel index={MANAGER_SECTIONS.findIndex((s) => s.key === tab)}>
         {tab === 'offers' && <OffersPanel />}
+        {tab === 'trades' && <ManagerTrades />}
+        {tab === 'billing' && <ManagerBilling />}
+        {tab === 'members' && <ClubMembersPanel />}
+        {tab === 'feedback' && <AllFeedback />}
+        {tab === 'search-coaches' && <InstructorDirectory forManager />}
+        {tab === 'search-families' && <FamilyDirectory forManager />}
 
         {tab === 'requests' && (
           <>
             {loading && !requests && <ThemedText themeColor="textSecondary">Loading…</ThemedText>}
+            <SearchBox value={query} onChange={setQuery} placeholder="Search instructors or swimmers" />
             {!(loading && !requests) && (
               <CardGrid>
                 {groups.map(({ instructor, items }) => (
@@ -130,7 +144,7 @@ export default function ManagerHome() {
                         first={i === 0}
                         request={r}
                         title={name(swimmers, r.swimmerId)}
-                        detail={`${when(r)} · ${r.lengthMinutes} min · ${r.bookingType === 'recurring' ? 'weekly' : 'one-time'}${extra(r)}`}
+                        detail={`${when(r)}\n${extra(r)}`}
                       />
                     ))}
                   </InstructorCard>
@@ -142,20 +156,34 @@ export default function ManagerHome() {
 
         {tab === 'decided' && (
           <Section title={`Decided (${decided.length})`} hint="Requests you or another manager approved or denied.">
-            <List empty="Nothing decided yet.">
-              {decided.map((r, i) => (
-                <ListRow
-                  key={r.id}
-                  first={i === 0}
-                  title={name(swimmers, r.swimmerId)}
-                  detail={`${name(instructors, r.instructorId)} · ${when(r)}${r.denialReason ? ` · Reason: ${r.denialReason}` : ''}`}
-                  right={<StatusPill status={r.status} />}
-                />
-              ))}
-            </List>
+            <SearchBox value={query} onChange={setQuery} placeholder="Search swimmers or instructors" />
+            {decided.length === 0 && (
+              <ThemedText type="small" themeColor="textSecondary">
+                Nothing decided yet.
+              </ThemedText>
+            )}
+            <BoxGrid min={250}>
+              {decided
+                .filter((r) => matchesSearch(query, name(swimmers, r.swimmerId), name(instructors, r.instructorId)))
+                .map((r) => (
+                  <Box key={r.id}>
+                    <View style={styles.boxTop}>
+                      <ThemedText type="smallBold" style={{ flex: 1 }}>
+                        {name(swimmers, r.swimmerId)}
+                      </ThemedText>
+                      <StatusPill status={r.status} />
+                    </View>
+                    <Fact label="Instructor" value={name(instructors, r.instructorId)} />
+                    <Fact label="When" value={when(r)} />
+                    <Fact label="Lesson" value={extra(r)} />
+                    <Fact label="Reason" value={r.denialReason} />
+                  </Box>
+                ))}
+            </BoxGrid>
           </Section>
         )}
 
+        {tab === 'calendar' && <GoogleCalendarBar />}
         {tab === 'calendar' && (
           <EventCalendar
             events={events}
@@ -175,19 +203,30 @@ export default function ManagerHome() {
 
         {tab === 'staff' && (
           <Section title={`Instructors (${instructors?.length ?? 0})`}>
-            <List empty="No instructors yet.">
-              {instructors?.map((i, n) => (
-                <ListRow
-                  key={i.id}
-                  first={n === 0}
-                  title={i.name}
-                  detail={`${i.levelsTaught.map((l) => LEVEL_LABEL[l]).join(', ')}${i.active ? '' : ' · inactive'}`}
-                />
-              ))}
-            </List>
-            <View style={styles.narrowButton}>
+            <View style={styles.searchRow}>
+              <View style={{ flex: 1, minWidth: 220 }}>
+                <SearchBox value={query} onChange={setQuery} placeholder="Search staff by name or level" />
+              </View>
               <Button title="Add an instructor" variant="secondary" onPress={() => router.push('/manager/add-instructor')} />
             </View>
+            <BoxGrid min={240}>
+              {instructors
+                ?.filter((i) => matchesSearch(query, i.name, i.title, ...i.levelsTaught.map((l) => LEVEL_LABEL[l])))
+                .map((i) => (
+                  <Box key={i.id}>
+                    <View style={styles.boxTop}>
+                      <ThemedText type="smallBold" style={{ flex: 1 }}>
+                        {i.name}
+                      </ThemedText>
+                      <Tag label={i.active ? 'Active' : 'Inactive'} tone={i.active ? 'done' : 'problem'} />
+                    </View>
+                    <Fact label="Role" value={i.title ?? (i.tier === 'junior' ? 'Junior instructor' : 'Instructor')} />
+                    <Fact label="Levels" value={i.levelsTaught.map((l) => LEVEL_LABEL[l]).join(', ')} />
+                    <Fact label="Ages" value={`${i.preferredAges.min} to ${i.preferredAges.max}`} />
+                    <Fact label="Experience" value={`${i.yearsExperience} years`} />
+                  </Box>
+                ))}
+            </BoxGrid>
           </Section>
         )}
 
@@ -268,7 +307,7 @@ function PendingRow({
             label="Reason for the family (required)"
             value={reason}
             onChangeText={setReason}
-            placeholder="e.g. The coach is full that week"
+            placeholder="The coach is full that week"
             multiline
           />
           <View style={styles.actions}>
@@ -290,5 +329,7 @@ function PendingRow({
 const styles = StyleSheet.create({
   item: { gap: Spacing.one, paddingTop: Spacing.two + Spacing.one },
   actions: { flexDirection: 'row', gap: Spacing.two, justifyContent: 'flex-end', marginTop: Spacing.two },
+  boxTop: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
+  searchRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three, alignItems: 'center' },
   narrowButton: { alignSelf: 'flex-start', minWidth: 220 },
 });

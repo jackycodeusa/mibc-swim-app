@@ -5,7 +5,7 @@
  * show the white slip and the higher price list.
  * Dates are in January 2027 so they sit ahead of the demo.
  */
-import type { Family, Instructor, Request, Slot, Swimmer } from '@/types/booking';
+import type { ClubMember, Family, Instructor, Request, Slot, Swimmer } from '@/types/booking';
 
 export const sampleInstructors: Instructor[] = [
   {
@@ -555,4 +555,21 @@ export const sampleRequests: Request[] = [
     createdAt: '2026-12-21T09:00:00',
     updatedAt: '2026-12-21T09:00:00',
   },
+];
+
+/**
+ * The club's member list (fictional). TEST-1001 to TEST-1004 belong to the
+ * sample families. TEST-2001 to TEST-2003 haven't signed up yet: use one with
+ * its last name on "New family? Create your account" to try sign-up.
+ * TEST-2004 is inactive, so sign-up refuses it.
+ */
+export const sampleClubMembers: Omit<ClubMember, 'registered' | 'addedAt'>[] = [
+  { memberId: 'TEST-1001', lastName: 'Example', firstName: 'Pat', status: 'active' },
+  { memberId: 'TEST-1002', lastName: 'Sample', firstName: 'Jordan', status: 'active' },
+  { memberId: 'TEST-1003', lastName: 'Demo', firstName: 'Casey', status: 'active' },
+  { memberId: 'TEST-1004', lastName: 'Family', firstName: 'New', status: 'active' },
+  { memberId: 'TEST-2001', lastName: 'Rivera', firstName: 'Sam', status: 'active' },
+  { memberId: 'TEST-2002', lastName: 'Nguyen', firstName: 'Alex', status: 'active' },
+  { memberId: 'TEST-2003', lastName: 'Okafor', firstName: 'Jamie', status: 'active' },
+  { memberId: 'TEST-2004', lastName: 'Lee', firstName: 'Robin', status: 'inactive' },
 ];

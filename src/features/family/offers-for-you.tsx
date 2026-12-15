@@ -15,7 +15,7 @@ import type { Instructor, Offer, Slot, Swimmer } from '@/types/booking';
 /**
  * Times a manager offered this family: a regular weekly time matched to a
  * waitlist swimmer, or back-to-back times with the swimmer's own instructor.
- * Accept one (it's approved already, so next is Pay and book) or decline.
+ * Accept one (it's approved already, so next is Book it) or decline.
  * Hidden when there's nothing to answer.
  */
 export function OffersForYou({ familyId }: { familyId: string }) {
@@ -93,9 +93,9 @@ function OfferCard({ offer, swimmer, slots, instructor }: { offer: Offer; swimme
           return (
             <View key={slot.id} style={{ gap: Spacing.one }}>
               <ThemedText type="small">
-                {formatWhen(slot.start)} · {slot.lengthMinutes} min ·{' '}
+                {formatWhen(slot.start)}, {slot.lengthMinutes} min,{' '}
                 {dollars(lessonPrice(instructor, slot.lessonType, slot.lengthMinutes).cents)} per person
-                {slot.bookingType === 'recurring' ? ` · ${repeatText(slot)}` : ''}
+                {slot.bookingType === 'recurring' ? `, ${repeatText(slot)}` : ''}
               </ThemedText>
               {slot.bookingType === 'recurring' && (
                 <ThemedText type="small" themeColor="textSecondary">

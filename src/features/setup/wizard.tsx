@@ -2,6 +2,8 @@ import { useState, type ReactNode } from 'react';
 import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { Button, Card, Screen } from '@/components/basics';
+import Animated, { FadeInDown } from 'react-native-reanimated';
+
 import { TabPanel } from '@/components/motion';
 import { Avatar } from '@/components/profile-menu';
 import { ThemedText } from '@/components/themed-text';
@@ -59,6 +61,43 @@ export function Wizard({
     } finally {
       setBusy(false);
     }
+  }
+
+  // Already set up: show every part on one page to change and save, not the first-time steps.
+  if (session && !session.needsSetup) {
+    const parts = steps.filter((x) => x.title !== 'Check and save');
+    const saveAll = async () => {
+      const problem = parts.map((x) => x.check?.()).find(Boolean);
+      setError(problem ? { message: problem, fromCheck: false } : undefined);
+      if (problem) return;
+      setBusy(true);
+      try {
+        await onFinish();
+      } catch (e) {
+        setError({ message: (e as Error).message, fromCheck: false });
+      } finally {
+        setBusy(false);
+      }
+    };
+    return (
+      <Screen narrow>
+        {parts.map((x, i) => (
+          <Animated.View key={x.title} entering={FadeInDown.delay(i * 60).duration(240)} style={styles.step}>
+            <View style={styles.stepHead}>
+              <ThemedText style={styles.stepTitle}>{x.title}</ThemedText>
+              {x.hint && <ThemedText themeColor="textSecondary">{x.hint}</ThemedText>}
+            </View>
+            {x.content}
+          </Animated.View>
+        ))}
+        {error && (
+          <ThemedText type="small" style={{ color: theme.danger }} accessibilityRole="alert">
+            {error.message}
+          </ThemedText>
+        )}
+        <Button title={busy ? 'Saving…' : 'Save changes'} disabled={busy} onPress={saveAll} />
+      </Screen>
+    );
   }
 
   return (

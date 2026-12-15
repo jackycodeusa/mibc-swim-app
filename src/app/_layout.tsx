@@ -1,11 +1,13 @@
 import { StatusBar } from 'expo-status-bar';
-import { DefaultTheme, Stack, ThemeProvider, type Theme } from 'expo-router';
+import { DefaultTheme, router, Stack, ThemeProvider, type Theme } from 'expo-router';
+import { useEffect, useRef } from 'react';
 import { useColorScheme } from 'react-native';
 
 import { AuthBubble } from '@/components/auth-bubble';
 import { useStackOptions } from '@/components/stack-options';
 import { Colors, font } from '@/constants/theme';
-import { useSession } from '@/features/auth/session';
+import { LoadingScreen } from '@/components/loading-screen';
+import { startRestore, useRestoring, useSession } from '@/features/auth/session';
 
 function navTheme(scheme: 'light' | 'dark'): Theme {
   const base = DefaultTheme;
@@ -34,7 +36,18 @@ function navTheme(scheme: 'light' | 'dark'): Theme {
 export default function RootLayout() {
   const colorScheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const session = useSession();
+  const restoring = useRestoring();
   const role = session?.needsSetup ? undefined : session?.role;
+
+  // Remember me: sign back in from this device's saved sign-in, then open
+  // the right first screen (setup for a brand-new account, otherwise home).
+  const opened = useRef(false);
+  useEffect(() => startRestore(), []);
+  useEffect(() => {
+    if (restoring || opened.current) return;
+    opened.current = true;
+    if (session) setTimeout(() => router.replace(session.needsSetup ? '/setup' : `/${session.role}`), 0);
+  }, [restoring, session]);
   const stackOptions = useStackOptions();
   return (
     <ThemeProvider value={navTheme(colorScheme)}>
@@ -43,6 +56,7 @@ export default function RootLayout() {
       <Stack screenOptions={stackOptions}>
         <Stack.Protected guard={!session}>
           <Stack.Screen name="index" options={{ title: 'MIBC Swim Lessons' }} />
+          <Stack.Screen name="sign-up" options={{ title: 'Create your account' }} />
         </Stack.Protected>
         <Stack.Protected guard={role === 'family'}>
           <Stack.Screen name="family" options={{ headerShown: false }} />
@@ -62,6 +76,7 @@ export default function RootLayout() {
         </Stack.Protected>
       </Stack>
       <AuthBubble />
+      {restoring && <LoadingScreen />}
     </ThemeProvider>
   );
 }

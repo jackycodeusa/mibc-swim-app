@@ -1,12 +1,15 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, Switch, TextInput, View } from 'react-native';
 
 import { Button, Screen } from '@/components/basics';
+import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { font, Radius, Spacing } from '@/constants/theme';
 import { BACKEND, signIn } from '@/data/api';
+import { saveLastMember, setRememberMe, useRememberedOnDevice } from '@/data/remember';
 import { finishSignIn, hideSigningIn, showSigningIn } from '@/features/auth/session';
+import { QuoteRotator } from '@/features/quotes/quote-rotator';
 import { useTheme } from '@/hooks/use-theme';
 
 const TEST_IDS = [
@@ -26,8 +29,16 @@ const TEST_IDS = [
  */
 export default function Login() {
   const theme = useTheme();
-  const [memberId, setMemberId] = useState('');
+  // The last member who signed in on this device: their ID is filled in, and
+  // "Sign in as Pat" signs them in with one tap.
+  const device = useRememberedOnDevice();
+  const [forgot, setForgot] = useState(false);
+  const saved = forgot ? undefined : device?.member;
+  const [typedId, setMemberId] = useState<string>();
+  const memberId = typedId ?? saved?.memberId ?? '';
   const [password, setPassword] = useState('');
+  const [rememberChoice, setRemember] = useState<boolean>();
+  const remember = rememberChoice ?? device?.remember ?? true;
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
 
@@ -38,6 +49,7 @@ export default function Login() {
       return;
     }
     setBusy(true);
+    setRememberMe(remember);
     showSigningIn();
     try {
       const account = await signIn(id, pw);
@@ -71,9 +83,41 @@ export default function Login() {
       </ThemedText>
 
       <View style={styles.form}>
-        <ThemedText style={styles.heading}>Sign in.</ThemedText>
+        <ThemedText style={styles.heading}>{saved ? 'Welcome back.' : 'Sign in.'}</ThemedText>
 
-        <View style={styles.field}>
+        {saved && (
+          <View style={[styles.saved, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
+            <View style={[styles.initial, { backgroundColor: theme.tintSoft }]}>
+              <ThemedText style={[styles.initialText, { color: theme.link }]}>{saved.displayName.slice(0, 1)}</ThemedText>
+            </View>
+            <View style={{ flex: 1 }}>
+              <ThemedText type="smallBold">{saved.displayName}</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                Member ID {saved.memberId}
+              </ThemedText>
+            </View>
+            <PressScale
+              accessibilityRole="button"
+              onPress={() => {
+                saveLastMember(undefined);
+                setForgot(true);
+                setMemberId('');
+              }}>
+              <ThemedText type="small" style={{ color: theme.link }}>
+                Not you?
+              </ThemedText>
+            </PressScale>
+          </View>
+        )}
+        {saved && (
+          <Button
+            title={busy ? 'Signing in…' : `Sign in as ${saved.displayName.split(' ')[0]}`}
+            disabled={busy}
+            onPress={() => submit(saved.memberId, password)}
+          />
+        )}
+
+        <View style={[styles.field, saved && { display: 'none' }]}>
           {label('Member ID')}
           <TextInput
             style={inputStyle}
@@ -95,7 +139,7 @@ export default function Login() {
             style={inputStyle}
             value={password}
             onChangeText={setPassword}
-            placeholder="Leave blank for test accounts"
+            placeholder={saved ? 'Password (blank for test accounts)' : 'Leave blank for test accounts'}
             placeholderTextColor={theme.textSecondary}
             secureTextEntry
             autoCapitalize="none"
@@ -111,7 +155,29 @@ export default function Login() {
             {error}
           </ThemedText>
         )}
-        <Button title={busy ? 'Signing in…' : 'Sign in'} onPress={() => submit()} disabled={busy} />
+        <View style={styles.rememberRow}>
+          <View style={{ flex: 1 }}>
+            <ThemedText type="smallBold">Remember me</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              Stay signed in on this device. Turn off on a shared computer.
+            </ThemedText>
+          </View>
+          <Switch
+            value={remember}
+            onValueChange={setRemember}
+            trackColor={{ true: theme.tint, false: theme.backgroundSelected }}
+            accessibilityLabel="Remember me"
+          />
+        </View>
+        {!saved && <Button title={busy ? 'Signing in…' : 'Sign in'} onPress={() => submit()} disabled={busy} />}
+        <PressScale accessibilityRole="link" onPress={() => router.push('/sign-up')} style={styles.signUp}>
+          <ThemedText type="small" style={styles.center}>
+            New family?{' '}
+            <ThemedText type="smallBold" style={{ color: theme.link }}>
+              Create your account with your club membership number
+            </ThemedText>
+          </ThemedText>
+        </PressScale>
       </View>
 
       <View style={[styles.divider, { borderTopColor: theme.backgroundSelected }]}>
@@ -122,10 +188,11 @@ export default function Login() {
           {TEST_IDS.map(({ id, label: name }) => (
             <View key={id} style={styles.testButton}>
               <Button
-                title={`${id} · ${name}`}
+                title={`${id}: ${name}`}
                 variant="secondary"
                 disabled={busy}
                 onPress={() => {
+                  setForgot(true);
                   setMemberId(id);
                   setPassword('');
                   submit(id, '');
@@ -135,12 +202,16 @@ export default function Login() {
           ))}
         </View>
         <ThemedText type="small" themeColor="textSecondary" style={styles.center}>
-          01 family · 02 instructor · 03 manager · 04 and 05 are a second family and instructor. 09, 10 and 11
+          01 family, 02 instructor, 03 manager, 04 and 05 are a second family and instructor. 09, 10 and 11
           are brand-new accounts that go through first-time setup (a manager can reset them).{' '}
           {BACKEND === 'supabase'
             ? 'Connected to the shared test database; changes are saved for everyone.'
-            : 'Using sample data; reloading resets it.'}
+            : 'Using sample data; reloading resets the bookings (you stay signed in).'}
         </ThemedText>
+      </View>
+
+      <View style={styles.quote}>
+        <QuoteRotator compact />
       </View>
     </Screen>
   );
@@ -164,4 +235,17 @@ const styles = StyleSheet.create({
   divider: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: Spacing.four, gap: Spacing.three },
   testGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   testButton: { flexGrow: 1, flexBasis: 140 },
+  saved: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    borderWidth: 1,
+    borderRadius: Radius.card,
+    padding: Spacing.three,
+  },
+  initial: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  initialText: { fontSize: 18, lineHeight: 22, fontWeight: 700 },
+  rememberRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  signUp: { paddingVertical: Spacing.one },
+  quote: { marginTop: Spacing.four },
 });

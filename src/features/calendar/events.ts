@@ -5,14 +5,15 @@ import type { Family, Instructor, Request, Slot, Swimmer, Weekday } from '@/type
  * What a calendar entry means to the person looking at it. Each kind has its
  * own color and plain-English label, shown in the legend.
  */
-export type EventKind = 'open' | 'pending' | 'approved' | 'booked' | 'cancelled';
+export type EventKind = 'open' | 'pending' | 'approved' | 'booked' | 'cancelled' | 'trade';
 
 export const EVENT_KINDS: Record<EventKind, { label: string; color: string; help: string }> = {
-  open: { label: 'Open', color: '#4F86C6', help: 'Anyone eligible can request this time.' },
-  pending: { label: 'Waiting for review', color: '#C98A2E', help: 'A family asked for this time. A manager reviews it next.' },
-  approved: { label: 'Approved', color: '#9A6FA8', help: 'Approved. The family finishes forms and payment next.' },
-  booked: { label: 'Booked', color: '#5C8F5E', help: 'The lesson is confirmed.' },
-  cancelled: { label: 'Cancelled', color: '#A0958A', help: 'This time was withdrawn.' },
+  open: { label: 'Open', color: '#2B7BE4', help: 'Anyone eligible can request this time.' },
+  pending: { label: 'Waiting for review', color: '#E08600', help: 'A family asked for this time. A manager reviews it next.' },
+  approved: { label: 'Approved', color: '#8E44D6', help: 'Approved. The family finishes forms and payment next.' },
+  booked: { label: 'Booked', color: '#1E9B55', help: 'The lesson is confirmed.' },
+  cancelled: { label: 'Cancelled', color: '#98A1AD', help: 'This time was withdrawn.' },
+  trade: { label: 'Up for grabs', color: '#E0457B', help: 'Another instructor can’t teach this lesson. Take it, and a manager approves the trade.' },
 };
 
 /** One lesson time on the calendar, with everything the details panel shows. */

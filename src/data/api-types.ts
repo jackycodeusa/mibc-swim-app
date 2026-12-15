@@ -3,6 +3,12 @@
  * interface every backend implements. Screens import these from '@/data/api'.
  */
 import type {
+  AppNotification,
+  ClubMember,
+  MemberCharge,
+  Note,
+  NoteKind,
+  ShiftTrade,
   AvailabilityWindow,
   BookingType,
   Family,
@@ -32,6 +38,8 @@ export interface SignedInAccount {
   /** Family id, instructor id, or manager id, depending on role. */
   accountId: string;
   displayName: string;
+  /** The member ID they sign in with. */
+  memberId?: string;
   /** True until they finish the first-time setup (their details, swimmers, availability). */
   needsSetup?: boolean;
   /** The email they verified with a code, if any. */
@@ -194,6 +202,56 @@ export type CheckoutStart = { kind: 'redirect'; url: string } | { kind: 'confirm
 export interface AppSettings {
   /** 'sample' = no money moves; 'stripe-test' / 'stripe-live' = Stripe Checkout. */
   paymentsMode: 'sample' | 'stripe-test' | 'stripe-live';
+  /** Families can charge lessons to their club member account (on by default). */
+  memberBilling: boolean;
+}
+
+/** A family signing up with their club membership number. */
+export interface FamilySignUp {
+  memberId: string;
+  lastName: string;
+  /** At least 8 characters. */
+  password: string;
+}
+
+/** One row of the club's member list, as a manager types or pastes it. */
+export interface ClubMemberInput {
+  memberId: string;
+  lastName: string;
+  firstName?: string;
+  email?: string;
+  status?: ClubMember['status'];
+}
+
+export interface NewTrade {
+  slotId: string;
+  kind: ShiftTrade['kind'];
+  note?: string;
+}
+
+export interface NewNote {
+  kind: NoteKind;
+  body: string;
+  instructorId?: string;
+  familyId?: string;
+  swimmerId?: string;
+}
+
+export interface NoteFilter {
+  kind?: NoteKind;
+  instructorId?: string;
+  familyId?: string;
+  swimmerId?: string;
+}
+
+/** Links to the club records that update by themselves. */
+export interface LiveRecordLinks {
+  /** An .xlsx link Excel can connect to (Data > From Web) and refresh. Managers only. */
+  excelUrl?: string;
+  /** The club's Google Sheet, when Google sync is set up. */
+  googleSheetUrl?: string;
+  /** Why there is no link yet, in plain English. */
+  message?: string;
 }
 
 export interface GoogleSyncResult {
@@ -266,4 +324,36 @@ export interface DataBackend {
   syncGoogle(requestId?: string): Promise<GoogleSyncResult>;
 
   resetSampleData(): Promise<void>;
+
+  /** Sign back in from the last session saved on this device (Remember me). */
+  restoreSession(): Promise<SignedInAccount | undefined>;
+  /** Make a family account from a club membership number on the member list. */
+  registerFamily(input: FamilySignUp): Promise<SignedInAccount>;
+
+  /** Book an approved lesson and add it to the family's club member account. */
+  chargeToMemberAccount(requestId: string): Promise<Request>;
+  getMemberCharges(filter: { familyId?: string; billingMonth?: string }): Promise<MemberCharge[]>;
+  /** Manager: mark a month's charges as sent with the club statement. */
+  markChargesBilled(billingMonth: string): Promise<number>;
+
+  getClubMembers(): Promise<ClubMember[]>;
+  /** Add or update members. With replace, members not in the list are marked inactive. */
+  saveClubMembers(rows: ClubMemberInput[], replace: boolean): Promise<number>;
+  setClubMemberStatus(memberId: string, status: ClubMember['status']): Promise<void>;
+
+  getTrades(): Promise<ShiftTrade[]>;
+  postTrade(input: NewTrade): Promise<ShiftTrade>;
+  claimTrade(tradeId: string, swapSlotId?: string): Promise<ShiftTrade>;
+  decideTrade(tradeId: string, approve: boolean, reason?: string): Promise<ShiftTrade>;
+  /** SOS: tell every other instructor this open lesson still needs someone. Once an hour. Returns how many were told. */
+  sosTrade(tradeId: string): Promise<{ trade: ShiftTrade; notified: number }>;
+  withdrawTrade(tradeId: string): Promise<ShiftTrade>;
+
+  getNotifications(): Promise<AppNotification[]>;
+  markNotificationsRead(): Promise<void>;
+
+  getNotes(filter: NoteFilter): Promise<Note[]>;
+  addNote(input: NewNote): Promise<Note>;
+
+  getLiveRecordLinks(): Promise<LiveRecordLinks>;
 }

@@ -4,13 +4,13 @@ import type { BookingType, LessonLength, LessonType, Slot } from '@/types/bookin
 
 /** What the instructor types into the slot editor. */
 export interface SlotFormValues {
-  date: string; // YYYY-MM-DD (the first lesson, for a weekly series)
-  time: string; // HH:mm, 24-hour
+  date: string; // MM/DD/YYYY as typed (the first lesson, for a weekly series)
+  time: string; // HH:mm, picked from a 12-hour list
   lengthMinutes: LessonLength;
   note: string;
   /** One-time, or the same time every week. One-time when unset. */
   bookingType?: BookingType;
-  /** Last lesson date of a weekly series, YYYY-MM-DD. */
+  /** Last lesson date of a weekly series, MM/DD/YYYY. */
   endDate?: string;
   /** Private when unset. */
   lessonType?: LessonType;
@@ -23,6 +23,48 @@ export type SlotFormResult =
   | { ok: false; errors: SlotFormErrors };
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const US_DATE_RE = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/;
+
+/** "01/16/2027" (or "2027-01-16") -> "2027-01-16". Anything else is returned as typed, and fails the date check. */
+export function isoFromUsDate(text: string) {
+  const t = text.trim();
+  const us = US_DATE_RE.exec(t);
+  if (us) return `${us[3]}-${us[1].padStart(2, '0')}-${us[2].padStart(2, '0')}`;
+  return t;
+}
+
+/** "2027-01-16" -> "01/16/2027" */
+export function usFromIsoDate(iso: string) {
+  const m = DATE_RE.exec(iso.slice(0, 10));
+  return m ? `${m[2]}/${m[3]}/${m[1]}` : iso;
+}
+
+/** Adds the slashes while someone types a date: "011620" -> "01/16/20". */
+export function typeUsDate(text: string) {
+  const digits = text.replace(/\D/g, '').slice(0, 8);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+}
+
+/** "16:30" -> "4:30 PM" */
+export function twelveHour(time: string) {
+  const [h, m] = time.split(':').map(Number);
+  const hour = h % 12 === 0 ? 12 : h % 12;
+  return `${hour}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+/** Every start time the pool allows, 15 minutes apart, as dropdown choices. */
+export function startTimeOptions() {
+  const [openH, openM] = POOL_OPEN.split(':').map(Number);
+  const [closeH, closeM] = POOL_CLOSE.split(':').map(Number);
+  const out: { value: string; label: string }[] = [];
+  for (let t = openH * 60 + openM; t < closeH * 60 + closeM; t += 15) {
+    const value = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+    out.push({ value, label: twelveHour(value) });
+  }
+  return out;
+}
 const TIME_RE = /^([01]?\d|2[0-3]):([0-5]\d)$/;
 
 /** Earliest and latest lesson start times the pool allows (24-hour). */
@@ -39,11 +81,12 @@ export function parseSlotForm(
   now: Date = new Date(),
 ): SlotFormResult {
   const errors: SlotFormErrors = {};
+  values = { ...values, date: isoFromUsDate(values.date), endDate: values.endDate === undefined ? undefined : isoFromUsDate(values.endDate) };
 
   const dateMatch = DATE_RE.exec(values.date.trim());
   let validDate = false;
   if (!dateMatch) {
-    errors.date = 'Use the format YYYY-MM-DD, for example 2027-01-16.';
+    errors.date = 'Type the date as month/day/year, like 01/16/2027.';
   } else {
     const [, y, m, d] = dateMatch.map(Number);
     const check = new Date(y, m - 1, d);
@@ -55,7 +98,7 @@ export function parseSlotForm(
   let hh = 0;
   let mm = 0;
   if (!timeMatch) {
-    errors.time = 'Use 24-hour time, for example 16:30.';
+    errors.time = 'Pick a start time.';
   } else {
     hh = Number(timeMatch[1]);
     mm = Number(timeMatch[2]);
@@ -63,7 +106,7 @@ export function parseSlotForm(
     const [openH, openM] = POOL_OPEN.split(':').map(Number);
     const [closeH, closeM] = POOL_CLOSE.split(':').map(Number);
     if (startMin < openH * 60 + openM || startMin + values.lengthMinutes > closeH * 60 + closeM) {
-      errors.time = `Lessons must fit between ${POOL_OPEN} and ${POOL_CLOSE}.`;
+      errors.time = `Lessons must fit between ${twelveHour(POOL_OPEN)} and ${twelveHour(POOL_CLOSE)}.`;
     }
   }
 
@@ -77,7 +120,7 @@ export function parseSlotForm(
   const endDate = (values.endDate ?? '').trim();
   if (weekly) {
     const m = DATE_RE.exec(endDate);
-    if (!m) errors.endDate = 'Use the format YYYY-MM-DD for the last lesson.';
+    if (!m) errors.endDate = 'Type the last lesson date as month/day/year, like 03/10/2027.';
     else if (dateMatch && endDate < values.date.trim()) errors.endDate = 'The last lesson is before the first one.';
     else if (dateMatch && endDate > addYear(values.date.trim())) errors.endDate = 'Keep a series to one year or less.';
   }

@@ -1,12 +1,16 @@
 import { useSyncExternalStore } from 'react';
 
-import { signOutOfBackend, type SignedInAccount } from '@/data/api';
+import { restoreSession, signOutOfBackend, type SignedInAccount } from '@/data/api';
+import { saveLastMember } from '@/data/remember';
 
 /**
- * Who is signed in right now. Kept in memory like the rest of the sample data,
- * so reloading the app signs you out.
+ * Who is signed in right now. With "Remember me" on (the default), the
+ * sign-in is saved on this device, so reloading the app keeps you signed in.
  */
 let current: SignedInAccount | null = null;
+/** True while the app checks for a saved sign-in, so the login screen doesn't flash. */
+let restoring = true;
+let restoreStarted = false;
 const listeners = new Set<() => void>();
 
 function emit() {
@@ -24,6 +28,31 @@ function getSnapshot() {
   return current;
 }
 
+/** Check once, at start-up, for a sign-in saved on this device. */
+export function startRestore() {
+  if (restoreStarted) return;
+  restoreStarted = true;
+  const giveUp = setTimeout(finish, 6000); // a slow network shouldn't hold the app
+  restoreSession()
+    .then((account) => {
+      if (account && restoring) current = account;
+    })
+    .finally(() => {
+      clearTimeout(giveUp);
+      finish();
+    });
+  function finish() {
+    if (!restoring) return;
+    restoring = false;
+    emit();
+  }
+}
+
+/** True until the saved sign-in check is done. */
+export function useRestoring() {
+  return useSyncExternalStore(subscribe, () => restoring, () => restoring);
+}
+
 export function setSession(account: SignedInAccount) {
   current = account;
   emit();
@@ -32,7 +61,7 @@ export function setSession(account: SignedInAccount) {
 /** Swap in the account's latest details, e.g. once they finish first-time setup. */
 export function updateSession(account: SignedInAccount) {
   if (!current || current.accountId !== account.accountId) return;
-  current = account;
+  current = { ...account, memberId: account.memberId ?? current.memberId };
   emit();
 }
 
@@ -81,6 +110,8 @@ export function hideSigningIn() {
 export async function finishSignIn(account: SignedInAccount, open: () => void) {
   await wait(450);
   setSession(account);
+  // So the login screen can offer "Sign in as Pat" next time.
+  if (account.memberId) saveLastMember({ memberId: account.memberId, displayName: account.displayName });
   open();
   setBubble({ kind: 'in', done: true, name: account.displayName.split(' ')[0] });
   await wait(900);

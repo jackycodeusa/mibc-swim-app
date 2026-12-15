@@ -45,7 +45,7 @@ export function ManagerSetup({
       steps={[
         {
           title: 'About you',
-          hint: 'Instructors see this when you approve their lessons and vouchers.',
+          hint: 'Instructors see this when you approve their lessons and pay.',
           check: () => {
             if (!name.trim()) return 'Enter your name.';
             if (!email.trim()) return 'Enter your work email.';
@@ -55,7 +55,7 @@ export function ManagerSetup({
           content: (
             <>
               <TextBox label="Your name" value={name} onChangeText={setName} placeholder="First and last name" autoCapitalize="words" />
-              <TextBox label="Job title" value={title} onChangeText={setTitle} placeholder="e.g. Aquatics Director" autoCapitalize="words" />
+              <TextBox label="Job title" value={title} onChangeText={setTitle} placeholder="Aquatics Director" autoCapitalize="words" />
               <EmailVerify label="Work email" email={email} onChangeEmail={setEmail} />
               <TextBox label="Work phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
               <PhotoPicker hint="Shows next to your name in the app." />

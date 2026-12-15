@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import type { NavGroup } from '@/components/sidebar';
-import { getLessonRecords, getRequests, getSlots, getVouchers } from '@/data/api';
+import { getLessonRecords, getMemberCharges, getNotes, getRequests, getSlots, getTrades, getVouchers } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { signOut, useSession } from '@/features/auth/session';
 import { savedSlips, slipsToWrite } from '@/features/lesson-records/slips';
@@ -19,7 +19,10 @@ export type InstructorSection =
   | 'submitted-slips'
   | 'voucher'
   | 'requests'
-  | 'families';
+  | 'families'
+  | 'trades'
+  | 'feedback'
+  | 'search-families';
 
 export const INSTRUCTOR_SECTIONS: { key: InstructorSection; title: string }[] = [
   { key: 'schedule', title: 'My schedule' },
@@ -30,30 +33,56 @@ export const INSTRUCTOR_SECTIONS: { key: InstructorSection; title: string }[] = 
   { key: 'voucher', title: 'Turn in for pay' },
   { key: 'requests', title: 'Requests' },
   { key: 'families', title: 'Matching families' },
+  { key: 'trades', title: 'Trading board' },
+  { key: 'feedback', title: 'Feedback and notes' },
+  { key: 'search-families', title: 'Search families' },
 ];
 
-export type FamilySection = 'home' | 'book' | 'instructors' | 'swimmers' | 'past' | 'to-sign' | 'requests';
+export type FamilySection = 'home' | 'book' | 'instructors' | 'search-instructors' | 'swimmers' | 'past' | 'to-sign' | 'requests' | 'account' | 'feedback';
 
 export const FAMILY_SECTIONS: { key: FamilySection; title: string }[] = [
   { key: 'home', title: 'Overview' },
   { key: 'book', title: 'Book a lesson' },
   { key: 'instructors', title: 'Instructors' },
+  { key: 'search-instructors', title: 'Search instructors' },
   { key: 'swimmers', title: 'My swimmers' },
   { key: 'past', title: 'Previous lessons' },
   { key: 'to-sign', title: 'Lessons to sign' },
   { key: 'requests', title: 'Requests and payments' },
+  { key: 'account', title: 'Member account' },
+  { key: 'feedback', title: 'Praise and feedback' },
 ];
 
-export type ManagerSection = 'requests' | 'decided' | 'offers' | 'calendar' | 'vouchers' | 'records' | 'staff' | 'test-data';
+export type ManagerSection =
+  | 'requests'
+  | 'decided'
+  | 'offers'
+  | 'calendar'
+  | 'trades'
+  | 'vouchers'
+  | 'billing'
+  | 'records'
+  | 'staff'
+  | 'members'
+  | 'feedback'
+  | 'search-coaches'
+  | 'search-families'
+  | 'test-data';
 
 export const MANAGER_SECTIONS: { key: ManagerSection; title: string }[] = [
   { key: 'requests', title: 'Waiting for review' },
   { key: 'decided', title: 'Decided requests' },
   { key: 'offers', title: 'Offers' },
   { key: 'calendar', title: 'All lessons' },
-  { key: 'vouchers', title: 'Coach vouchers' },
+  { key: 'trades', title: 'Instructor trades' },
+  { key: 'vouchers', title: 'Instructor pay' },
+  { key: 'billing', title: 'Member billing' },
   { key: 'records', title: 'All records' },
   { key: 'staff', title: 'Staff' },
+  { key: 'members', title: 'Club members' },
+  { key: 'feedback', title: 'All feedback and notes' },
+  { key: 'search-coaches', title: 'Search coaches' },
+  { key: 'search-families', title: 'Search families' },
   { key: 'test-data', title: 'Test data' },
 ];
 
@@ -73,6 +102,8 @@ export function useInstructorNav(): NavGroup[] {
   const saved = records ? savedSlips(records).length : 0;
   const ready = records?.filter((x) => x.signedAt && x.instructorSignedAt && !x.disputedAt && !x.voucherId).length ?? 0;
   const pending = new Set(requests?.filter((r) => r.status === 'pending').map((r) => r.id)).size;
+  const { data: trades } = useData(() => getTrades().catch(() => []));
+  const onBoard = trades?.filter((t) => t.status === 'open' && t.fromInstructorId !== instructorId).length ?? 0;
   return [
     {
       title: 'Teaching',
@@ -80,6 +111,7 @@ export function useInstructorNav(): NavGroup[] {
         { key: 'schedule', section: 'schedule', label: 'My schedule', icon: 'calendar' },
         { key: 'weekly', section: 'weekly', label: 'Weekly lessons', icon: 'repeat' },
         { key: 'slot', href: '/instructor/slot-editor', label: 'Open a time slot', icon: 'plus' },
+        { key: 'trades', section: 'trades', label: 'Trading board', icon: 'swap', count: onBoard },
       ],
     },
     {
@@ -95,7 +127,9 @@ export function useInstructorNav(): NavGroup[] {
       title: 'Families',
       items: [
         { key: 'requests', section: 'requests', label: 'Requests', icon: 'inbox', count: pending },
+        { key: 'search-families', section: 'search-families', label: 'Search families', icon: 'search' },
         { key: 'families', section: 'families', label: 'Matching families', icon: 'people' },
+        { key: 'feedback', section: 'feedback', label: 'Feedback and notes', icon: 'star' },
       ],
     },
     {
@@ -118,6 +152,7 @@ export function useFamilyNav(): NavGroup[] {
         { key: 'home', section: 'home', label: 'Overview', icon: 'home' },
         { key: 'book', section: 'book', label: 'Book a lesson', icon: 'calendar' },
         { key: 'instructors', section: 'instructors', label: 'Instructors', icon: 'people' },
+        { key: 'search-instructors', section: 'search-instructors', label: 'Search instructors', icon: 'search' },
       ],
     },
     {
@@ -130,7 +165,11 @@ export function useFamilyNav(): NavGroup[] {
     },
     {
       title: 'Requests and payments',
-      items: [{ key: 'requests', section: 'requests', label: 'My requests', icon: 'inbox', count: waiting }],
+      items: [
+        { key: 'requests', section: 'requests', label: 'My requests', icon: 'inbox', count: waiting },
+        { key: 'account', section: 'account', label: 'Member account', icon: 'receipt' },
+        { key: 'feedback', section: 'feedback', label: 'Praise and feedback', icon: 'star' },
+      ],
     },
     {
       title: 'Account',
@@ -144,7 +183,21 @@ export function useManagerNav(): NavGroup[] {
   const { data: vouchers } = useData(() => getVouchers());
   const pending = requests?.filter((r) => r.status === 'pending').length ?? 0;
   const turnedIn = vouchers?.filter((v) => v.status === 'turned-in').length ?? 0;
+  const { data: trades } = useData(() => getTrades().catch(() => []));
+  const { data: charges } = useData(() => getMemberCharges().catch(() => []));
+  const { data: notes } = useData(() => getNotes().catch(() => []));
+  const claimed = trades?.filter((t) => t.status === 'claimed').length ?? 0;
+  const toBill = new Set(charges?.filter((c) => c.status === 'pending').map((c) => c.memberId)).size;
+  const [weekAgo] = useState(() => new Date(Date.now() - 7 * 86_400_000).toISOString());
+  const newFeedback = notes?.filter((n) => (n.kind === 'feedback' || n.kind === 'family-note') && n.createdAt > weekAgo).length ?? 0;
   return [
+    {
+      title: 'Search',
+      items: [
+        { key: 'search-coaches', section: 'search-coaches', label: 'Search coaches', icon: 'search' },
+        { key: 'search-families', section: 'search-families', label: 'Search families', icon: 'search' },
+      ],
+    },
     {
       title: 'Requests',
       items: [
@@ -157,19 +210,23 @@ export function useManagerNav(): NavGroup[] {
       items: [
         { key: 'calendar', section: 'calendar', label: 'All lessons', icon: 'calendar' },
         { key: 'offers', section: 'offers', label: 'Offers', icon: 'gift' },
+        { key: 'trades', section: 'trades', label: 'Instructor trades', icon: 'swap', count: claimed },
       ],
     },
     {
       title: 'Records and pay',
       items: [
-        { key: 'vouchers', section: 'vouchers', label: 'Coach vouchers', icon: 'wallet', count: turnedIn },
+        { key: 'vouchers', section: 'vouchers', label: 'Instructor pay', icon: 'wallet', count: turnedIn },
+        { key: 'billing', section: 'billing', label: 'Member billing', icon: 'receipt', count: toBill },
         { key: 'records', section: 'records', label: 'All records', icon: 'chart' },
+        { key: 'feedback', section: 'feedback', label: 'All feedback and notes', icon: 'star', count: newFeedback },
       ],
     },
     {
       title: 'Staff and settings',
       items: [
         { key: 'staff', section: 'staff', label: 'Staff', icon: 'people' },
+        { key: 'members', section: 'members', label: 'Club members', icon: 'id-card' },
         { key: 'add-instructor', href: '/manager/add-instructor', label: 'Add an instructor', icon: 'plus' },
         { key: 'test-data', section: 'test-data', label: 'Test data', icon: 'gear' },
       ],

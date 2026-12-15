@@ -171,7 +171,7 @@ function StudentForm({ swimmer }: { swimmer: Swimmer }) {
       </Section>
       {form.pronounChoice === 'other' &&
         field('otherPronouns', 'Other pronouns', {
-          placeholder: 'e.g. xe/xem',
+          placeholder: 'xe/xem',
           autoCapitalize: 'none',
           autoCorrect: false,
           autoFocus: true,

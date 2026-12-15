@@ -5,7 +5,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { Avatar } from '@/components/profile-menu';
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { Radius, Spacing } from '@/constants/theme';
+import { CardShadow, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { AvailabilityWindow, Weekday } from '@/types/booking';
 
@@ -128,7 +128,7 @@ export function PersonCard({
   return (
     <Animated.View
       entering={FadeIn.duration(220)}
-      style={[styles.card, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
+      style={[styles.card, { backgroundColor: theme.background, borderColor: theme.backgroundSelected, boxShadow: CardShadow }]}>
       <View style={styles.cardTop}>
         <Avatar photo={photo} size={44} label={name} />
         <View style={styles.cardText}>
@@ -163,8 +163,8 @@ const styles = StyleSheet.create({
   },
   dayCount: { fontSize: 18, fontWeight: 700, lineHeight: 22 },
   slots: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  slot: { borderWidth: 1, borderRadius: Radius.pill, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one },
-  card: { borderWidth: 1, borderRadius: Radius.card, padding: Spacing.three, gap: Spacing.three },
+  slot: { borderWidth: 1, borderRadius: Radius.small, paddingHorizontal: Spacing.two + 2, paddingVertical: Spacing.one },
+  card: { flex: 1, borderWidth: 1, borderRadius: Radius.card, padding: Spacing.three, gap: Spacing.three },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   cardText: { flex: 1, gap: 2 },
   cardName: { fontSize: 17, fontWeight: 600 },

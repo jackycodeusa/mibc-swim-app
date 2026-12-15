@@ -14,6 +14,9 @@ Tick items off in a pull request when they're done.
 - [ ] **Stripe keys.** Add `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`, and set `payments_mode` to `stripe-test` for a demo. Use `stripe-live` only after the club approves prices and the payment forms. See [payments-and-google.md](payments-and-google.md), step 3.
 - [ ] **Google Calendar and Sheet.** Add `GOOGLE_SERVICE_ACCOUNT_JSON`, `GOOGLE_CALENDAR_ID` and `GOOGLE_SHEET_ID` if the demo shows them. See [payments-and-google.md](payments-and-google.md), step 4.
 
+- [ ] **Team features in Supabase.** Run `supabase/team-features.sql` (adds tables, wipes nothing), then `supabase/sample-data.sql`, then `npx supabase functions deploy live-excel --no-verify-jwt` and redeploy `google-sync`. See [team-features.md](team-features.md).
+- [ ] **Real member list.** Paste the club's member numbers and last names into the manager *Members* tab, so families can sign up.
+
 ## For the demo
 
 - [ ] As a manager, tap **Reset sample data** so the test accounts start fresh. This makes 09, 10 and 11 new again, so first-time setup can be shown.

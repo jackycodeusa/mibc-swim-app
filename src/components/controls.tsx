@@ -1,0 +1,446 @@
+import { useState, type ReactNode } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View, type LayoutChangeEvent } from 'react-native';
+import Animated, { FadeIn, FadeInDown, FadeInUp } from 'react-native-reanimated';
+
+import { Icon } from '@/components/icons';
+import { PressScale, SlidingHighlight, useFrames } from '@/components/motion';
+import { ThemedText } from '@/components/themed-text';
+import { CardShadow, FloatingShadow, font, Radius, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+
+/**
+ * The app's standard pickers and layouts, so every screen looks the same:
+ * - Segmented: a few choices side by side in one bar (like Month / Week / Day).
+ * - SelectMenu: a dropdown that opens a list with a search box, for longer lists.
+ * - CheckBoxes: square tick boxes when more than one can be picked.
+ * - SearchBox, and BoxGrid for laying out cards as same-size boxes.
+ */
+
+export interface Option<T extends string> {
+  value: T;
+  label: string;
+  /** A second line under the label in a dropdown. */
+  detail?: string;
+}
+
+/** A few choices in one bar. The selected one slides over. */
+export function Segmented<T extends string>({
+  options,
+  value,
+  onChange,
+  disabled,
+  stretch = true,
+}: {
+  options: readonly Option<T>[];
+  value?: T;
+  onChange: (next: T) => void;
+  disabled?: boolean;
+  /** Fill the width (default), or hug the labels. */
+  stretch?: boolean;
+}) {
+  const theme = useTheme();
+  const { frames, onLayoutAt } = useFrames(options.length);
+  const index = options.findIndex((o) => o.value === value);
+  return (
+    <View
+      accessibilityRole="radiogroup"
+      style={[styles.segmented, { backgroundColor: theme.backgroundElement }, !stretch && { alignSelf: 'flex-start' }]}>
+      {index >= 0 && (
+        <SlidingHighlight frames={frames} index={index} style={[styles.segmentOn, { backgroundColor: theme.background }]} />
+      )}
+      {options.map((o, i) => {
+        const on = o.value === value;
+        return (
+          <View key={o.value} onLayout={onLayoutAt(i)} style={stretch && styles.segmentCell}>
+            <PressScale
+              accessibilityRole="radio"
+              accessibilityState={{ checked: on, disabled }}
+              disabled={disabled}
+              onPress={() => onChange(o.value)}
+              style={styles.segment}>
+              <ThemedText
+                type={on ? 'smallBold' : 'small'}
+                themeColor={on ? 'text' : 'textSecondary'}
+                numberOfLines={1}
+                style={styles.segmentText}>
+                {o.label}
+              </ThemedText>
+            </PressScale>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+/** A square tick box. */
+export function TickBox({ on, size = 20 }: { on: boolean; size?: number }) {
+  const theme = useTheme();
+  return (
+    <View
+      style={[
+        styles.tick,
+        { width: size, height: size, borderColor: on ? theme.tint : theme.textSecondary, backgroundColor: on ? theme.tint : 'transparent' },
+      ]}>
+      {on && (
+        <Animated.View entering={FadeIn.duration(120)}>
+          <Icon name="check" size={size - 4} color={theme.onTint} />
+        </Animated.View>
+      )}
+    </View>
+  );
+}
+
+/** Square tick boxes for picking several from a short list. */
+export function CheckBoxes<T extends string>({
+  options,
+  values,
+  onChange,
+  disabled,
+}: {
+  options: readonly Option<T>[];
+  values: T[];
+  onChange: (toggled: T) => void;
+  disabled?: boolean;
+}) {
+  const theme = useTheme();
+  return (
+    <View style={styles.checkGrid}>
+      {options.map((o) => {
+        const on = values.includes(o.value);
+        return (
+          <PressScale
+            key={o.value}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: on, disabled }}
+            disabled={disabled}
+            onPress={() => onChange(o.value)}
+            containerStyle={styles.checkCell}
+            style={({ hovered }) => [
+              styles.checkItem,
+              {
+                borderColor: on ? theme.tint : theme.backgroundSelected,
+                backgroundColor: on ? theme.tintSoft : hovered ? theme.page : theme.background,
+              },
+            ]}>
+            <TickBox on={on} />
+            <ThemedText type={on ? 'smallBold' : 'small'} style={styles.checkLabel}>
+              {o.label}
+            </ThemedText>
+          </PressScale>
+        );
+      })}
+    </View>
+  );
+}
+
+/** A search box with a magnifier icon. */
+export function SearchBox({
+  value,
+  onChange,
+  placeholder = 'Search',
+  autoFocus,
+}: {
+  value: string;
+  onChange: (text: string) => void;
+  placeholder?: string;
+  autoFocus?: boolean;
+}) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.search, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
+      <Icon name="search" size={18} color={theme.textSecondary} />
+      <TextInput
+        value={value}
+        onChangeText={onChange}
+        placeholder={placeholder}
+        placeholderTextColor={theme.textSecondary}
+        accessibilityLabel={placeholder}
+        autoFocus={autoFocus}
+        autoCorrect={false}
+        style={[styles.searchInput, { color: theme.text }]}
+      />
+      {!!value && (
+        <PressScale accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => onChange('')}>
+          <Icon name="close" size={16} color={theme.textSecondary} />
+        </PressScale>
+      )}
+    </View>
+  );
+}
+
+/** Does an item match the words typed in a search box? Every word must appear somewhere. */
+export function matchesSearch(query: string, ...fields: (string | number | undefined | null)[]) {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return true;
+  const text = fields.filter((f) => f !== undefined && f !== null).join(' ').toLowerCase();
+  return words.every((w) => text.includes(w));
+}
+
+/**
+ * A dropdown: a box showing the choice, which opens a list with a search box.
+ * One choice (`value`) or several (`values`, with tick boxes and a Done button).
+ */
+export function SelectMenu<T extends string>({
+  options,
+  value,
+  values,
+  onChange,
+  placeholder = 'Choose…',
+  title,
+  disabled,
+  searchPlaceholder,
+}: {
+  options: readonly Option<T>[];
+  value?: T;
+  values?: T[];
+  onChange: (next: T) => void;
+  placeholder?: string;
+  /** Heading of the open list. */
+  title?: string;
+  disabled?: boolean;
+  searchPlaceholder?: string;
+}) {
+  const theme = useTheme();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const multi = !!values;
+  const picked = multi ? options.filter((o) => values.includes(o.value)) : options.filter((o) => o.value === value);
+  const shown = options.filter((o) => matchesSearch(query, o.label, o.detail));
+  const summary =
+    picked.length === 0 ? placeholder : picked.length <= 2 ? picked.map((o) => o.label).join(', ') : `${picked.length} selected`;
+
+  const close = () => {
+    setOpen(false);
+    setQuery('');
+  };
+
+  return (
+    <>
+      <PressScale
+        accessibilityRole="button"
+        accessibilityLabel={title ? `${title}: ${summary}` : summary}
+        disabled={disabled}
+        onPress={() => setOpen(true)}
+        scaleTo={0.98}
+        style={({ hovered }) => [
+          styles.field,
+          { borderColor: hovered ? theme.tint : theme.backgroundSelected, backgroundColor: theme.background },
+          disabled && { opacity: 0.5 },
+        ]}>
+        <ThemedText numberOfLines={1} style={styles.fieldText} themeColor={picked.length ? 'text' : 'textSecondary'}>
+          {summary}
+        </ThemedText>
+        <Icon name="chevron-down" size={18} color={theme.textSecondary} />
+      </PressScale>
+
+      <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
+        <Pressable style={styles.backdrop} accessibilityLabel="Close list" onPress={close}>
+          <Animated.View
+            entering={FadeInUp.duration(180)}
+            onStartShouldSetResponder={() => true}
+            style={[styles.sheet, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
+            <View style={styles.sheetHead}>
+              <ThemedText type="smallBold" style={{ flex: 1 }}>
+                {title ?? placeholder}
+              </ThemedText>
+              <PressScale accessibilityRole="button" accessibilityLabel="Close" onPress={close}>
+                <Icon name="close" size={20} color={theme.textSecondary} />
+              </PressScale>
+            </View>
+            {options.length > 5 && (
+              <View style={styles.sheetSearch}>
+                <SearchBox value={query} onChange={setQuery} placeholder={searchPlaceholder ?? 'Search'} autoFocus />
+              </View>
+            )}
+            <ScrollView style={styles.sheetList} keyboardShouldPersistTaps="handled">
+              {shown.length === 0 && (
+                <ThemedText type="small" themeColor="textSecondary" style={styles.sheetEmpty}>
+                  Nothing matches “{query}”.
+                </ThemedText>
+              )}
+              {shown.map((o, i) => {
+                const on = multi ? values.includes(o.value) : o.value === value;
+                return (
+                  <Animated.View key={o.value} entering={FadeInDown.delay(Math.min(i, 8) * 20).duration(160)}>
+                    <PressScale
+                      accessibilityRole={multi ? 'checkbox' : 'radio'}
+                      accessibilityState={{ checked: on }}
+                      scaleTo={0.98}
+                      onPress={() => {
+                        onChange(o.value);
+                        if (!multi) close();
+                      }}
+                      style={({ hovered }) => [
+                        styles.option,
+                        { borderTopColor: theme.backgroundSelected },
+                        (hovered || on) && { backgroundColor: on ? theme.tintSoft : theme.page },
+                      ]}>
+                      {multi && <TickBox on={on} />}
+                      <View style={{ flex: 1 }}>
+                        <ThemedText type={on ? 'smallBold' : 'small'}>{o.label}</ThemedText>
+                        {!!o.detail && (
+                          <ThemedText type="small" themeColor="textSecondary">
+                            {o.detail}
+                          </ThemedText>
+                        )}
+                      </View>
+                      {!multi && on && <Icon name="check" size={18} color={theme.link} />}
+                    </PressScale>
+                  </Animated.View>
+                );
+              })}
+            </ScrollView>
+            {multi && (
+              <View style={[styles.sheetFoot, { borderTopColor: theme.backgroundSelected }]}>
+                <PressScale
+                  accessibilityRole="button"
+                  onPress={close}
+                  style={[styles.done, { backgroundColor: theme.tint }]}>
+                  <ThemedText type="smallBold" style={{ color: theme.onTint }}>
+                    Done
+                  </ThemedText>
+                </PressScale>
+              </View>
+            )}
+          </Animated.View>
+        </Pressable>
+      </Modal>
+    </>
+  );
+}
+
+/**
+ * Lays cards out as same-size boxes: as many columns as fit (each at least
+ * `min` wide), every box in a row the same height, the last row not stretched.
+ */
+export function BoxGrid({ children, min = 250, minHeight }: { children: ReactNode; min?: number; minHeight?: number }) {
+  const [width, setWidth] = useState(0);
+  const gap = Spacing.three;
+  const cols = width ? Math.max(1, Math.floor((width + gap) / (min + gap))) : 1;
+  const cell = width ? (width - gap * (cols - 1)) / cols : undefined;
+  const items = (Array.isArray(children) ? children.flat() : [children]).filter(Boolean) as ReactNode[];
+  return (
+    <View style={styles.grid} onLayout={(e: LayoutChangeEvent) => setWidth(Math.floor(e.nativeEvent.layout.width))}>
+      {items.map((child, i) => (
+        <Animated.View
+          key={(child as { key?: string }).key ?? i}
+          entering={FadeInDown.delay(Math.min(i, 8) * 40).duration(240)}
+          style={[styles.gridCell, cell ? { width: cell } : { width: '100%' }, minHeight ? { minHeight } : undefined]}>
+          {child}
+        </Animated.View>
+      ))}
+    </View>
+  );
+}
+
+/** A card that fills its BoxGrid cell. Tappable when given onPress. */
+export function Box({ children, onPress, highlight }: { children: ReactNode; onPress?: () => void; highlight?: string }) {
+  const theme = useTheme();
+  const base = [
+    styles.box,
+    { backgroundColor: theme.background, borderColor: highlight ?? theme.backgroundSelected, boxShadow: CardShadow },
+    highlight && { borderWidth: 2 },
+  ];
+  if (!onPress) return <View style={base}>{children}</View>;
+  return (
+    <PressScale
+      accessibilityRole="button"
+      onPress={onPress}
+      scaleTo={0.98}
+      containerStyle={{ flex: 1 }}
+      style={({ hovered }) => [base, hovered && { borderColor: theme.tint }]}>
+      {children}
+    </PressScale>
+  );
+}
+
+/** A label above a value, on its own line (instead of joining facts with dots). */
+export function Fact({ label, value }: { label: string; value?: string | number }) {
+  if (value === undefined || value === '') return null;
+  return (
+    <View style={styles.fact}>
+      <ThemedText type="small" themeColor="textSecondary" style={styles.factLabel} numberOfLines={1}>
+        {label}
+      </ThemedText>
+      <ThemedText type="smallBold" style={{ flex: 1, fontWeight: 600 }}>
+        {value}
+      </ThemedText>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  segmented: { flexDirection: 'row', padding: 3, borderRadius: Radius.button, maxWidth: '100%' },
+  segmentCell: { flex: 1 },
+  segmentOn: { borderRadius: Radius.button - 2, boxShadow: '0px 1px 4px rgba(31, 42, 68, 0.14)' },
+  segment: {
+    paddingVertical: Spacing.two,
+    paddingHorizontal: Spacing.three,
+    borderRadius: Radius.button - 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  segmentText: { textAlign: 'center' },
+  tick: { borderWidth: 1.5, borderRadius: 4, alignItems: 'center', justifyContent: 'center' },
+  checkGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  checkCell: { flexGrow: 1, flexBasis: 160 },
+  checkItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    borderWidth: 1,
+    borderRadius: Radius.button,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two + 2,
+  },
+  checkLabel: { flexShrink: 1 },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    borderWidth: 1,
+    borderRadius: Radius.input,
+    paddingHorizontal: Spacing.three,
+  },
+  searchInput: { flex: 1, minWidth: 0, paddingVertical: Spacing.two + Spacing.one, fontSize: 16, ...font(400), outlineStyle: 'none' } as object,
+  field: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    borderWidth: 1,
+    borderRadius: Radius.input,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two + Spacing.one,
+  },
+  fieldText: { flex: 1, fontSize: 16 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(31, 42, 68, 0.3)', alignItems: 'center', justifyContent: 'center', padding: Spacing.three },
+  sheet: {
+    width: 440,
+    maxWidth: '100%',
+    maxHeight: '80%',
+    borderRadius: Radius.card,
+    borderWidth: 1,
+    boxShadow: FloatingShadow,
+    overflow: 'hidden',
+  },
+  sheetHead: { flexDirection: 'row', alignItems: 'center', padding: Spacing.three, paddingBottom: Spacing.two },
+  sheetSearch: { paddingHorizontal: Spacing.three, paddingBottom: Spacing.two },
+  sheetList: { flexGrow: 0 },
+  sheetEmpty: { padding: Spacing.three },
+  option: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two + 2,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two + 4,
+    borderTopWidth: 1,
+  },
+  sheetFoot: { padding: Spacing.three, borderTopWidth: 1 },
+  done: { borderRadius: Radius.button, paddingVertical: Spacing.two + 2, alignItems: 'center' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three, alignItems: 'stretch' },
+  gridCell: { flexDirection: 'column' },
+  box: { flex: 1, borderWidth: 1, borderRadius: Radius.card, padding: Spacing.three + Spacing.one + Spacing.half, gap: Spacing.two },
+  fact: { flexDirection: 'row', gap: Spacing.two },
+  factLabel: { width: 96 },
+});

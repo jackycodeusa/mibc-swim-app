@@ -11,11 +11,17 @@
  * Both enforce the same rules: role checks, no overlapping slots, one live
  * request per slot, a reason for every denial, checkout only after approval.
  */
-import type { Family, Instructor, LessonRecord, ManagerProfile, Offer, Request, Slot, Swimmer, Voucher } from '@/types/booking';
+import type { AppNotification, ClubMember, MemberCharge, Note, ShiftTrade, Family, Instructor, LessonRecord, ManagerProfile, Offer, Request, Slot, Swimmer, Voucher } from '@/types/booking';
 
 import type {
   AccountSetup,
   AppSettings,
+  ClubMemberInput,
+  FamilySignUp,
+  LiveRecordLinks,
+  NewNote,
+  NewTrade,
+  NoteFilter,
   EmailCodeSent,
   CheckoutStart,
   CreatedInstructorAccount,
@@ -39,6 +45,12 @@ import { supabase } from './supabase-client';
 import { TEST_PASSWORD } from './test-accounts';
 
 export type {
+  ClubMemberInput,
+  FamilySignUp,
+  LiveRecordLinks,
+  NewNote,
+  NewTrade,
+  NoteFilter,
   AccountSetup,
   EmailCodeSent,
   AppSettings,
@@ -365,4 +377,115 @@ export function syncGoogle(): Promise<GoogleSyncResult> {
 /** Manager only: put every booking back to the sample data. */
 export function resetSampleData(): Promise<void> {
   return once('resetSampleData', [], () => backend.resetSampleData());
+}
+
+// ---- remember me and sign-up -----------------------------------------------------
+
+/** Sign back in from the session saved on this device. Undefined when there is none. */
+export function restoreSession(): Promise<SignedInAccount | undefined> {
+  return once('restoreSession', [], () => backend.restoreSession().catch(() => undefined));
+}
+
+/**
+ * A family makes their account with the club membership number on their
+ * statement and their last name. The number must be on the club's member list
+ * and active. Signs them in; they then go through first-time setup.
+ */
+export function registerFamily(input: FamilySignUp): Promise<SignedInAccount> {
+  return once('registerFamily', [input.memberId], () => backend.registerFamily(input));
+}
+
+// ---- charge to member account ----------------------------------------------------
+
+/**
+ * Family books an approved lesson by charging it to their club member account.
+ * It goes on the club's monthly member statement, like other club charges.
+ */
+export function chargeToMemberAccount(requestId: string): Promise<Request> {
+  return once('chargeToMemberAccount', [requestId], () => backend.chargeToMemberAccount(requestId));
+}
+
+/** Lesson charges on member accounts. A family sees only their own. */
+export function getMemberCharges(filter: { familyId?: string; billingMonth?: string } = {}): Promise<MemberCharge[]> {
+  return backend.getMemberCharges(filter);
+}
+
+/** Manager: the month's charges went out with the club statement. Returns how many. */
+export function markChargesBilled(billingMonth: string): Promise<number> {
+  return once('markChargesBilled', [billingMonth], () => backend.markChargesBilled(billingMonth));
+}
+
+// ---- club member list -------------------------------------------------------------
+
+/** Manager: every membership number on the club's list. */
+export function getClubMembers(): Promise<ClubMember[]> {
+  return backend.getClubMembers();
+}
+
+/** Manager: add or update members (from a pasted list or one at a time). Returns how many were saved. */
+export function saveClubMembers(rows: ClubMemberInput[], replace = false): Promise<number> {
+  return once('saveClubMembers', [rows, replace], () => backend.saveClubMembers(rows, replace));
+}
+
+export function setClubMemberStatus(memberId: string, status: ClubMember['status']): Promise<void> {
+  return once('setClubMemberStatus', [memberId, status], () => backend.setClubMemberStatus(memberId, status));
+}
+
+// ---- instructor trading board -------------------------------------------------------
+
+export function getTrades(): Promise<ShiftTrade[]> {
+  return backend.getTrades();
+}
+
+/** Instructor puts one of their lessons on the trading board. */
+export function postTrade(input: NewTrade): Promise<ShiftTrade> {
+  return once('postTrade', [input], () => backend.postTrade(input));
+}
+
+/** Another instructor takes it (for a swap, giving one of their own times back). Waits for a manager. */
+export function claimTrade(tradeId: string, swapSlotId?: string): Promise<ShiftTrade> {
+  return once('claimTrade', [tradeId, swapSlotId], () => backend.claimTrade(tradeId, swapSlotId));
+}
+
+/** Manager approves (the lesson moves) or denies (it goes back on the board) a claimed trade. */
+export function decideTrade(tradeId: string, approve: boolean, reason?: string): Promise<ShiftTrade> {
+  return once('decideTrade', [tradeId, approve], () => backend.decideTrade(tradeId, approve, reason));
+}
+
+/** SOS: notify every other instructor that this posted lesson still needs someone. */
+export function sosTrade(tradeId: string) {
+  return once('sosTrade', [tradeId], () => backend.sosTrade(tradeId));
+}
+
+export function withdrawTrade(tradeId: string): Promise<ShiftTrade> {
+  return once('withdrawTrade', [tradeId], () => backend.withdrawTrade(tradeId));
+}
+
+// ---- notifications ------------------------------------------------------------------
+
+/** The signed-in person's notifications, newest first. */
+export function getNotifications(): Promise<AppNotification[]> {
+  return backend.getNotifications();
+}
+
+export function markNotificationsRead(): Promise<void> {
+  return once('markNotificationsRead', [], () => backend.markNotificationsRead());
+}
+
+// ---- praise, feedback and staff notes ---------------------------------------------------
+
+/** Notes the signed-in person may read (the database hides the rest). */
+export function getNotes(filter: NoteFilter = {}): Promise<Note[]> {
+  return backend.getNotes(filter);
+}
+
+export function addNote(input: NewNote): Promise<Note> {
+  return once('addNote', [input], () => backend.addNote(input));
+}
+
+// ---- live records ------------------------------------------------------------------
+
+/** Manager: the live Excel link and the Google Sheet, when they're set up. */
+export function getLiveRecordLinks(): Promise<LiveRecordLinks> {
+  return backend.getLiveRecordLinks();
 }

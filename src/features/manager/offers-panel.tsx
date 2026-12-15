@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Button, Card, formatWhen, List, ListRow, Section } from '@/components/basics';
+import { Button, formatWhen, Section } from '@/components/basics';
+import { Box, BoxGrid, Fact } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import {
   getFamilies,
   getInstructors,
@@ -81,13 +82,14 @@ function WaitlistMatches({
   return (
     <Section
       title="Suggested weekly matches"
-      hint="Waitlist swimmers matched to open weekly times by level (a coach’s assessment first), age, the family’s instructor preference and the time. Review, then send the offer.">
+      hint="Waitlist swimmers matched to open weekly times.">
       {waitlist.length === 0 ? (
         <ThemedText type="small" themeColor="textSecondary">
           No waitlist swimmers need a weekly time right now.
         </ThemedText>
       ) : (
-        waitlist.map((swimmer) => {
+        <BoxGrid min={320}>
+        {waitlist.map((swimmer) => {
           const busy = (slot: Slot) =>
             requests.some((r) => {
               if (r.swimmerId !== swimmer.id || !LIVE.includes(r.status)) return false;
@@ -102,30 +104,22 @@ function WaitlistMatches({
             busy,
           }).slice(0, 3);
           return (
-            <Card key={swimmer.id}>
-              <ThemedText type="smallBold">
-                {swimmer.name}, age {swimmer.age}
+            <Box key={swimmer.id}>
+              <ThemedText type="smallBold" style={styles.title}>
+                {swimmer.name}
               </ThemedText>
+              <Fact label="Age" value={swimmer.age} />
               {matches.length === 0 ? (
                 <ThemedText type="small" themeColor="textSecondary">
-                  No open weekly time fits yet. Ask an eligible instructor to open one.
+                  No open weekly time fits yet.
                 </ThemedText>
               ) : (
-                <List>
-                  {matches.map((m, i) => (
-                    <ListRow
-                      key={m.slot.id}
-                      first={i === 0}
-                      title={`${m.instructor.name} · ${repeatText(m.slot)}, ${formatShortTime(m.slot.start)}`}
-                      detail={m.reasons.join(' · ')}
-                      right={<SendButton title="Send offer" input={{ kind: 'recurring-match', slotIds: [m.slot.id], swimmerIds: [swimmer.id] }} />}
-                    />
-                  ))}
-                </List>
+                matches.map((m) => <MatchOption key={m.slot.id} title={m.instructor.name} when={`${repeatText(m.slot)}, ${formatShortTime(m.slot.start)}`} why={m.reasons.join(', ')} input={{ kind: 'recurring-match', slotIds: [m.slot.id], swimmerIds: [swimmer.id] }} />)
               )}
-            </Card>
+            </Box>
           );
-        })
+        })}
+        </BoxGrid>
       )}
     </Section>
   );
@@ -136,22 +130,38 @@ function BackToBack({ slots, swimmers, instructors }: { slots: Slot[]; swimmers:
   return (
     <Section
       title="Back-to-back openings"
-      hint="Open times that sit end to end. Offer them to the families who already have this instructor, so lessons stack. Hold some back and release them only if the first times don’t work.">
+      hint="Open times end to end, for families who already have this instructor.">
       {runs.length === 0 ? (
         <ThemedText type="small" themeColor="textSecondary">
           No back-to-back open times right now.
         </ThemedText>
       ) : (
-        runs.map((run) => (
+        <BoxGrid min={340}>
+        {runs.map((run) => (
           <RunCard
             key={run[0].id}
             run={run}
             instructor={instructors.find((i) => i.id === run[0].instructorId)}
             swimmers={swimmers.filter((s) => s.assignedInstructorId === run[0].instructorId)}
           />
-        ))
+        ))}
+        </BoxGrid>
       )}
     </Section>
+  );
+}
+
+function MatchOption({ title, when, why, input }: { title: string; when: string; why: string; input: Parameters<typeof sendOffer>[0] }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.option, { backgroundColor: theme.backgroundElement }]}>
+      <ThemedText type="smallBold">{title}</ThemedText>
+      <ThemedText type="small">{when}</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        {why}
+      </ThemedText>
+      <SendButton title="Send offer" input={input} />
+    </View>
   );
 }
 
@@ -163,15 +173,17 @@ function RunCard({ run, instructor, swimmers }: { run: Slot[]; instructor?: Inst
   const now = run.filter((s) => !held.includes(s.id)).map((s) => s.id);
 
   return (
-    <Card>
-      <ThemedText type="smallBold">
-        {instructor?.name ?? 'Instructor'} · {formatWhen(run[0].start)} to {formatShortTime(run[run.length - 1].start)}
+    <Box>
+      <ThemedText type="smallBold" style={styles.title}>
+        {instructor?.name ?? 'Instructor'}
       </ThemedText>
+      <Fact label="From" value={formatWhen(run[0].start)} />
+      <Fact label="Until" value={formatShortTime(run[run.length - 1].start)} />
       <ThemedText type="small" themeColor="textSecondary">
-        Tap a time to hold it back (or offer it now).
+        Untick a time to hold it back.
       </ThemedText>
       <Chips
-        options={run.map((s) => ({ value: s.id, label: `${formatShortTime(s.start)}${held.includes(s.id) ? ' · held back' : ''}` }))}
+        options={run.map((s) => ({ value: s.id, label: `${formatShortTime(s.start)}${held.includes(s.id) ? ' (held back)' : ''}` }))}
         values={now}
         onChange={(id) => setHeld((h) => toggle(h, id))}
       />
@@ -192,7 +204,7 @@ function RunCard({ run, instructor, swimmers }: { run: Slot[]; instructor?: Inst
           />
         </>
       )}
-    </Card>
+    </Box>
   );
 }
 
@@ -257,31 +269,33 @@ function SentOffers({ offers, slots, swimmers, instructors }: { offers: Offer[];
   };
   return (
     <Section title="Sent offers">
+      <BoxGrid min={320}>
       {offers.map((o) => {
         const ins = instructors.find((i) => i.id === o.instructorId);
         return (
-          <Card key={o.id}>
+          <Box key={o.id}>
             <View style={styles.head}>
-              <ThemedText type="smallBold" style={{ flex: 1 }}>
-                {o.kind === 'recurring-match' ? 'Weekly match' : 'Back-to-back'} · {ins?.name}
+              <ThemedText type="smallBold" style={[styles.title, { flex: 1 }]}>
+                {ins?.name}
               </ThemedText>
               {o.status === 'open' ? <Tag label="Waiting" tone="waiting" /> : <Tag label="Closed" tone="done" />}
             </View>
-            <ThemedText type="small" themeColor="textSecondary">
-              Offered: {o.slotIds.map(time).join(', ')}
-              {o.fallbackSlotIds.length
-                ? ` · ${o.fallbackReleasedAt ? 'Released' : 'Held back'}: ${o.fallbackSlotIds.map(time).join(', ')}`
-                : ''}
-            </ThemedText>
+            <Fact label="Type" value={o.kind === 'recurring-match' ? 'Weekly match' : 'Back-to-back'} />
+            <Fact label="Offered" value={o.slotIds.map(time).join('\n')} />
+            {o.fallbackSlotIds.length > 0 && (
+              <Fact label={o.fallbackReleasedAt ? 'Released' : 'Held back'} value={o.fallbackSlotIds.map(time).join('\n')} />
+            )}
             {o.swimmerIds.map((id) => {
               const reply = o.replies.find((x) => x.swimmerId === id);
               return (
-                <ThemedText key={id} type="small">
-                  {swimmers.find((s) => s.id === id)?.name ?? 'Swimmer'}:{' '}
-                  {reply ? (reply.answer === 'accepted' ? `took ${time(reply.slotId ?? '')}` : 'said no thanks') : 'no answer yet'}
-                </ThemedText>
+                <Fact
+                  key={id}
+                  label={swimmers.find((s) => s.id === id)?.name ?? 'Swimmer'}
+                  value={reply ? (reply.answer === 'accepted' ? `Took ${time(reply.slotId ?? '')}` : 'Said no thanks') : 'No answer yet'}
+                />
               );
             })}
+            <View style={{ flex: 1 }} />
             {o.status === 'open' && (
               <View style={styles.row}>
                 {o.fallbackSlotIds.length > 0 && !o.fallbackReleasedAt && (
@@ -290,9 +304,10 @@ function SentOffers({ offers, slots, swimmers, instructors }: { offers: Offer[];
                 <ActionButton title="Withdraw" variant="secondary" run={() => withdrawOffer(o.id)} />
               </View>
             )}
-          </Card>
+          </Box>
         );
       })}
+      </BoxGrid>
     </Section>
   );
 }
@@ -300,5 +315,7 @@ function SentOffers({ offers, slots, swimmers, instructors }: { offers: Offer[];
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.four },
   head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  title: { fontSize: 17, lineHeight: 22 },
+  option: { borderRadius: Radius.small, padding: Spacing.three, gap: Spacing.one },
   row: { flexDirection: 'row', gap: Spacing.two, flexWrap: 'wrap', marginTop: Spacing.two },
 });

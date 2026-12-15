@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 
-import { ProfileMenu } from '@/components/profile-menu';
+import { HeaderActions } from '@/components/header-actions';
 import { MenuButton, SidebarProvider } from '@/components/sidebar';
 import { useStackOptions } from '@/components/stack-options';
 import { FAMILY_SECTIONS, sectionTitle, useFamilyNav, type FamilySection } from '@/features/navigation/role-nav';
@@ -17,11 +17,11 @@ export default function FamilyLayout() {
           options={({ route }) => ({
             title: sectionTitle(FAMILY_SECTIONS, (route.params as { section?: FamilySection })?.section ?? 'home'),
             headerLeft: () => <MenuButton />,
-            headerRight: () => <ProfileMenu />,
+            headerRight: () => <HeaderActions />,
           })}
         />
-        <Stack.Screen name="student" options={{ title: "Student's details", headerRight: () => <ProfileMenu /> }} />
-        <Stack.Screen name="checkout" options={{ title: 'Pay and book' }} />
+        <Stack.Screen name="student" options={{ title: "Student's details", headerRight: () => <HeaderActions /> }} />
+        <Stack.Screen name="checkout" options={{ title: 'Book a lesson' }} />
         <Stack.Screen name="sign-lesson" options={{ title: 'Lesson record' }} />
       </Stack>
     </SidebarProvider>

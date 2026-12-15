@@ -65,13 +65,13 @@ function PickUpCard({ request, swimmer, slots }: { request: Request; swimmer: Sw
   return (
     <Card>
       <ThemedText type="smallBold">
-        {swimmer.name}, age {swimmer.age} · {LEVEL_LABEL[matchLevel(swimmer)]}
+        {swimmer.name}, age {swimmer.age}, {LEVEL_LABEL[matchLevel(swimmer)]}
         {swimmer.assessedLevel ? ' (assessed)' : ''}
       </ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
-        {request.lengthMinutes} min · {request.bookingType === 'recurring' ? 'weekly' : 'one-time'} ·{' '}
+        {request.lengthMinutes} min, {request.bookingType === 'recurring' ? 'weekly' : 'one-time'},{' '}
         {request.lessonType === 'semi-private' ? 'semi-private' : 'private'}
-        {request.preferredTimes ? ` · Works for them: ${request.preferredTimes}` : ''}
+        {request.preferredTimes ? `, Works for them: ${request.preferredTimes}` : ''}
       </ThemedText>
       {fits.length === 0 ? (
         <ThemedText type="small" themeColor="textSecondary">

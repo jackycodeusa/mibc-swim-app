@@ -1,0 +1,159 @@
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { Button, formatWhen, Section } from '@/components/basics';
+import { Box, BoxGrid, Fact } from '@/components/controls';
+import { ThemedText } from '@/components/themed-text';
+import { Spacing } from '@/constants/theme';
+import { decideTrade, getInstructors, getRequests, getSlots, getSwimmers, getTrades, withdrawTrade } from '@/data/api';
+import { useData } from '@/data/use-data';
+import { ErrorText, Field } from '@/features/manager/field';
+import { Tag } from '@/features/vouchers/tag';
+import { useAction } from '@/hooks/use-action';
+import type { Instructor, Request, ShiftTrade, Slot, Swimmer } from '@/types/booking';
+
+import { SosButton } from './sos-button';
+import { swimmerNames, TRADE_KIND, TRADE_STATUS } from './trade-text';
+
+/**
+ * Manager: trades instructors agreed on, waiting for approval. Approving
+ * moves the lesson (and for a swap, the other time back); the families'
+ * bookings move with it. Denying puts it back on the board.
+ */
+export function ManagerTrades() {
+  const { data: trades } = useData(() => getTrades());
+  const { data: slots } = useData(() => getSlots());
+  const { data: requests } = useData(() => getRequests());
+  const { data: swimmers } = useData(() => getSwimmers());
+  const { data: instructors } = useData(() => getInstructors());
+  if (!trades || !slots || !instructors) return <ThemedText themeColor="textSecondary">Loading…</ThemedText>;
+  const ctx = { slots, requests: requests ?? [], swimmers: swimmers ?? [], instructors };
+  const waiting = trades.filter((t) => t.status === 'claimed');
+  const open = trades.filter((t) => t.status === 'open');
+  const done = trades.filter((t) => t.status === 'approved' || t.status === 'withdrawn').slice(0, 15);
+  const name = (id?: string) => instructors.find((i) => i.id === id)?.name ?? '';
+
+  return (
+    <View style={styles.wrap}>
+      <Section title={`Waiting for approval (${waiting.length})`}>
+        {waiting.length === 0 ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            No trades to approve.
+          </ThemedText>
+        ) : (
+          <BoxGrid min={300}>
+            {waiting.map((t) => (
+              <Box key={t.id}>
+                <Decide trade={t} {...ctx} />
+              </Box>
+            ))}
+          </BoxGrid>
+        )}
+      </Section>
+      <Section title={`On the board (${open.length})`} hint="Posted, nobody has taken them yet.">
+        {open.length === 0 && (
+          <ThemedText type="small" themeColor="textSecondary">
+            Nothing on the board.
+          </ThemedText>
+        )}
+        <BoxGrid min={260}>
+          {open.map((t) => {
+            const slot = slots.find((s) => s.id === t.slotId);
+            return (
+              <Box key={t.id}>
+                <Tag label={TRADE_KIND[t.kind]} tone="waiting" />
+                <ThemedText type="smallBold">{name(t.fromInstructorId)}</ThemedText>
+                <Fact label="Lesson" value={slot ? formatWhen(slot.start) : 'Removed'} />
+                <Fact label="Swimmer" value={swimmerNames(slot, ctx.requests, ctx.swimmers)} />
+                <Fact label="Note" value={t.note ? `“${t.note}”` : ''} />
+                <View style={{ flex: 1 }} />
+                <SosButton trade={t} />
+                <TakeDown id={t.id} />
+              </Box>
+            );
+          })}
+        </BoxGrid>
+      </Section>
+      <Section title="Recently decided">
+        {done.length === 0 && (
+          <ThemedText type="small" themeColor="textSecondary">
+            Nothing yet.
+          </ThemedText>
+        )}
+        <BoxGrid min={260}>
+          {done.map((t) => {
+            const slot = slots.find((s) => s.id === t.slotId);
+            return (
+              <Box key={t.id}>
+                <Tag label={TRADE_STATUS[t.status].label} tone={TRADE_STATUS[t.status].tone} />
+                <Fact label="From" value={name(t.fromInstructorId)} />
+                <Fact label="To" value={name(t.takenByInstructorId)} />
+                <Fact label="Lesson" value={slot ? formatWhen(slot.start) : 'Removed'} />
+              </Box>
+            );
+          })}
+        </BoxGrid>
+      </Section>
+    </View>
+  );
+}
+
+function TakeDown({ id }: { id: string }) {
+  const { busy, run } = useAction();
+  return <Button title={busy ? 'Taking down…' : 'Take it down'} variant="secondary" disabled={!!busy} onPress={() => run('x', () => withdrawTrade(id))} />;
+}
+
+function Decide({ trade, slots, requests, swimmers, instructors }: { trade: ShiftTrade; slots: Slot[]; requests: Request[]; swimmers: Swimmer[]; instructors: Instructor[] }) {
+  const name = (id?: string) => instructors.find((i) => i.id === id)?.name ?? '';
+  const slot = slots.find((s) => s.id === trade.slotId);
+  const swap = slots.find((s) => s.id === trade.swapSlotId);
+  const [denying, setDenying] = useState(false);
+  const [reason, setReason] = useState('');
+  const { busy, error, run } = useAction();
+  return (
+    <View style={styles.decide}>
+      <Tag label={TRADE_KIND[trade.kind]} tone="waiting" />
+      <Fact label="From" value={name(trade.fromInstructorId)} />
+      <Fact label="To" value={name(trade.takenByInstructorId)} />
+      <Fact label="Lesson" value={slot ? formatWhen(slot.start) : 'Removed'} />
+      <Fact label="Swimmer" value={swimmerNames(slot, requests, swimmers)} />
+      <Fact label="In return" value={swap ? formatWhen(swap.start) : ''} />
+      <Fact label="Note" value={trade.note ? `“${trade.note}”` : ''} />
+      <View style={{ flex: 1 }} />
+      {denying ? (
+        <>
+          <Field label="Why not? (the instructor sees this)" value={reason} onChangeText={setReason} />
+          <View style={styles.row}>
+            <View style={styles.grow}>
+              <Button
+                title={busy ? 'Sending…' : 'Deny trade'}
+                disabled={!!busy || !reason.trim()}
+                onPress={() => run('deny', () => decideTrade(trade.id, false, reason))}
+              />
+            </View>
+            <View style={styles.grow}>
+              <Button title="Back" variant="secondary" onPress={() => setDenying(false)} />
+            </View>
+          </View>
+        </>
+      ) : (
+        <View style={styles.row}>
+          <View style={styles.grow}>
+            <Button title={busy ? 'Approving…' : 'Approve trade'} disabled={!!busy} onPress={() => run('approve', () => decideTrade(trade.id, true))} />
+          </View>
+          <View style={styles.grow}>
+            <Button title="Deny" variant="secondary" disabled={!!busy} onPress={() => setDenying(true)} />
+          </View>
+        </View>
+      )}
+      <ErrorText>{error}</ErrorText>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { gap: Spacing.four },
+  decide: { flex: 1, gap: Spacing.two },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  grow: { flexGrow: 1, flexBasis: 140 },
+});
