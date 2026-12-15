@@ -7,7 +7,7 @@
  * a reason for every denial, and checkout only after approval.
  */
 import { addDaysTo, capacity, firstClash, MAX_SERIES_WEEKS, occurrences, shortDay } from '@/features/scheduling/series';
-import { isEligible } from '@/features/scheduling/matching';
+import { isEligible, matchLevel } from '@/features/scheduling/matching';
 import { checkAvailability, sortWindows } from '@/features/availability/availability';
 import { CODE_MINUTES, CODE_TRIES, looksLikeEmail, normalizeEmail } from '@/features/auth/email';
 import { describeChargeLesson, billingMonthOf } from '@/features/payments/member-billing';
@@ -1143,7 +1143,17 @@ export function createMemoryBackend(notify: () => void): DataBackend {
 
     async getTrades() {
       requireRole('instructor', 'manager');
-      return reply([...db.trades].sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+      // Same as the trade_swimmer_levels() database function: the booked swimmers' levels on live trades.
+      const levels = (slotId: string) =>
+        liveOn(slotId).flatMap((r) => {
+          const swimmer = db.swimmers.find((s) => s.id === r.swimmerId);
+          return swimmer ? [matchLevel(swimmer)] : [];
+        });
+      return reply(
+        db.trades
+          .map((t) => (t.status === 'open' || t.status === 'claimed' ? { ...t, swimmerLevels: levels(t.slotId) } : t))
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+      );
     },
 
     async postTrade(input) {
@@ -1172,6 +1182,20 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         checkFreeFor(t.fromInstructorId, mine, [slot.id]);
       }
       checkFreeFor(who.accountId, slot, swapSlotId ? [swapSlotId] : []);
+      // Same level rule as picking up an "any instructor" request: the new
+      // instructor must teach every swimmer booked into the lesson (and for a
+      // swap, the poster must teach the swimmers in the time they get back).
+      const canTeach = (instructorId: string, slotId: string) => {
+        const instructor = db.instructors.find((i) => i.id === instructorId);
+        return liveOn(slotId).every((r) => {
+          const swimmer = db.swimmers.find((s) => s.id === r.swimmerId);
+          return !instructor || !swimmer || isEligible(instructor, swimmer);
+        });
+      };
+      if (!canTeach(who.accountId, slot.id)) throw new Error('This swimmer’s level isn’t one you teach.');
+      if (t.kind === 'swap' && swapSlotId && !canTeach(t.fromInstructorId, swapSlotId)) {
+        throw new Error(`${accountName(t.fromInstructorId)} doesn’t teach the level of the swimmer in that time.`);
+      }
       Object.assign(t, { status: 'claimed', takenByInstructorId: who.accountId, swapSlotId, claimedAt: now() });
       pushNotification('managers', 'Trade waiting for approval', `${accountName(who.accountId)} wants to take ${accountName(t.fromInstructorId)}’s lesson on ${shortDay(slot.start)}.`, 'trade');
       pushNotification(t.fromInstructorId, 'Someone took your trade', `${accountName(who.accountId)} took your lesson on ${shortDay(slot.start)}. A manager will approve it.`, 'trade');

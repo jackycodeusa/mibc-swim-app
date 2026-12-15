@@ -10,10 +10,11 @@ import { useData } from '@/data/use-data';
 import { ErrorText, Field } from '@/features/manager/field';
 import { Tag } from '@/features/vouchers/tag';
 import { useAction } from '@/hooks/use-action';
+import { useTheme } from '@/hooks/use-theme';
 import type { Instructor, Request, ShiftTrade, Slot, Swimmer } from '@/types/booking';
 
 import { SosButton } from './sos-button';
-import { swimmerNames, TRADE_KIND, TRADE_STATUS } from './trade-text';
+import { cantTeachReason, slotLevels, swimmerNames, TRADE_KIND, TRADE_STATUS } from './trade-text';
 
 /**
  * Manager: trades instructors agreed on, waiting for approval. Approving
@@ -104,6 +105,14 @@ function Decide({ trade, slots, requests, swimmers, instructors }: { trade: Shif
   const [denying, setDenying] = useState(false);
   const [reason, setReason] = useState('');
   const { busy, error, run } = useAction();
+  const theme = useTheme();
+  // The server refuses a trade the taker can't teach; warn anyway in case the swimmer's level changed since.
+  const taker = instructors.find((i) => i.id === trade.takenByInstructorId);
+  const poster = instructors.find((i) => i.id === trade.fromInstructorId);
+  const warnings = [
+    cantTeachReason(taker, slotLevels(slot, requests, swimmers), false),
+    swap ? cantTeachReason(poster, slotLevels(swap, requests, swimmers), false) : undefined,
+  ].filter((w): w is string => !!w);
   return (
     <View style={styles.decide}>
       <Tag label={TRADE_KIND[trade.kind]} tone="waiting" />
@@ -113,6 +122,11 @@ function Decide({ trade, slots, requests, swimmers, instructors }: { trade: Shif
       <Fact label="Swimmer" value={swimmerNames(slot, requests, swimmers)} />
       <Fact label="In return" value={swap ? formatWhen(swap.start) : ''} />
       <Fact label="Note" value={trade.note ? `“${trade.note}”` : ''} />
+      {warnings.map((w) => (
+        <ThemedText key={w} type="small" style={{ color: theme.danger }}>
+          Check first: {w}
+        </ThemedText>
+      ))}
       <View style={{ flex: 1 }} />
       {denying ? (
         <>
