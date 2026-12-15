@@ -50,8 +50,8 @@ const LIVE: RequestStatus[] = ['pending', 'approved', 'confirmed'];
  * before today (Pacific) at 3 PM. The rest of the sample data is in January
  * 2027, and a slip can only be filled once a lesson has started, so without
  * this the slip, sign, voucher and approve screens would have nothing to show.
- * Worked out each time the sample data loads, so it only lives here: the
- * generated supabase/sample-data.sql keeps its fixed dates.
+ * Worked out each time the sample data loads. supabase/sample-data.sql
+ * (scripts/make-sample-sql.ts) inserts the same lesson, worked out in SQL.
  */
 function pastLesson(): { slot: Slot; request: Request } {
   const [y, m, d] = pacificNow().slice(0, 10).split('-').map(Number);

@@ -64,8 +64,10 @@ const list = (ids: string[]) => `(${ids.map(lit).join(', ')})`;
 const sampleFamilyIds = list(sampleFamilies.map((f) => f.id));
 const sampleSwimmerIds = list(sampleSwimmers.map((s) => s.id));
 const sampleInstructorIds = list(sampleInstructors.map((i) => i.id));
-const sampleSlotIds = list(sampleSlots.map((s) => s.id));
-const sampleRequestIds = list(sampleRequests.map((r) => r.id));
+// slot-past / req-past: the lesson that already happened (below), as in
+// pastLesson() in src/data/backends/memory.ts.
+const sampleSlotIds = list([...sampleSlots.map((s) => s.id), 'slot-past']);
+const sampleRequestIds = list([...sampleRequests.map((r) => r.id), 'req-past']);
 const sampleAccountIds = list([
   ...new Set([...sampleFamilies.map((f) => f.id), ...sampleInstructors.map((i) => i.id), ...TEST_ACCOUNTS.map((a) => a.accountId)]),
 ]);
@@ -196,6 +198,24 @@ ${insert(
     updated_at: r.updatedAt,
   })),
 )}
+  -- One paid lesson that already happened: Ellie with Coach Rowan Tide, 3 days
+  -- before today (Pacific) at 3 PM, booked 10 days ago. Matches pastLesson() in
+  -- src/data/backends/memory.ts. Worked out here, at reset time, so the slip,
+  -- sign, voucher and approve screens always have a lesson to show (the rest
+  -- of the sample data has fixed dates). Skipped if it would clash with a slot.
+  insert into public.slots (id, instructor_id, start_at, length_minutes, booking_type, lesson_type, status, note, created_at)
+  values ('slot-past', 'ins-1', ((now() at time zone 'America/Los_Angeles')::date - 3) + time '15:00', 30,
+    'one-time', 'private', 'confirmed', 'Already happened: fill out the slip',
+    (((now() at time zone 'America/Los_Angeles')::date - 10) + time '12:00') at time zone 'America/Los_Angeles')
+  on conflict do nothing;
+  insert into public.requests (id, family_id, swimmer_id, slot_id, instructor_id, path, booking_type, length_minutes,
+    lesson_type, status, paid_at, payment_ref, amount_cents, created_at, updated_at)
+  select 'req-past', 'fam-1', 'sw-1', 'slot-past', 'ins-1', 'assigned-back-to-back', 'one-time', 30,
+    'private', 'confirmed', b.at, 'sample', 4000, b.at, b.at
+  from (select (((now() at time zone 'America/Los_Angeles')::date - 10) + time '12:00')
+               at time zone 'America/Los_Angeles' as at) b
+  where exists (select 1 from public.slots where id = 'slot-past');
+
   -- Profile pictures belong to the account, so a reset keeps them.
   update public.instructors i set photo_url = p.photo_url from public.account_photos p where p.account_id = i.id;
   update public.families f set photo_url = p.photo_url from public.account_photos p where p.account_id = f.id;

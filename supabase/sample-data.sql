@@ -27,7 +27,7 @@ begin
   -- The club member list is kept: it's the club's, not sample bookings.
   if to_regclass('public.shift_trades') is not null then
     delete from public.shift_trades
-      where slot_id in ('slot-1', 'slot-2', 'slot-3', 'slot-4', 'slot-5', 'slot-6', 'slot-7', 'slot-8', 'slot-9', 'slot-10', 'slot-11', 'slot-12', 'slot-13', 'slot-14', 'slot-15', 'slot-16', 'slot-17', 'slot-18', 'slot-19', 'slot-20', 'slot-21', 'slot-22', 'slot-23', 'slot-24', 'slot-25', 'slot-26', 'slot-27', 'slot-28') or from_instructor_id in ('ins-1', 'ins-2', 'ins-3', 'ins-4', 'ins-5', 'ins-6', 'ins-7', 'ins-8')
+      where slot_id in ('slot-1', 'slot-2', 'slot-3', 'slot-4', 'slot-5', 'slot-6', 'slot-7', 'slot-8', 'slot-9', 'slot-10', 'slot-11', 'slot-12', 'slot-13', 'slot-14', 'slot-15', 'slot-16', 'slot-17', 'slot-18', 'slot-19', 'slot-20', 'slot-21', 'slot-22', 'slot-23', 'slot-24', 'slot-25', 'slot-26', 'slot-27', 'slot-28', 'slot-past') or from_instructor_id in ('ins-1', 'ins-2', 'ins-3', 'ins-4', 'ins-5', 'ins-6', 'ins-7', 'ins-8')
          or taken_by_instructor_id in ('ins-1', 'ins-2', 'ins-3', 'ins-4', 'ins-5', 'ins-6', 'ins-7', 'ins-8')
          or slot_id in (select id from public.slots where instructor_id in ('ins-1', 'ins-2', 'ins-3', 'ins-4', 'ins-5', 'ins-6', 'ins-7', 'ins-8'));
     delete from public.notifications where account_id in ('fam-1', 'fam-2', 'fam-3', 'fam-4', 'ins-1', 'ins-2', 'ins-3', 'ins-4', 'ins-5', 'ins-6', 'ins-7', 'ins-8', 'mgr-03', 'mgr-11');
@@ -35,17 +35,17 @@ begin
       where family_id in ('fam-1', 'fam-2', 'fam-3', 'fam-4') or swimmer_id in ('sw-1', 'sw-2', 'sw-3', 'sw-4')
          or instructor_id in ('ins-1', 'ins-2', 'ins-3', 'ins-4', 'ins-5', 'ins-6', 'ins-7', 'ins-8');
     delete from public.member_charges
-      where family_id in ('fam-1', 'fam-2', 'fam-3', 'fam-4') or request_id in ('req-1', 'req-2', 'req-3')
+      where family_id in ('fam-1', 'fam-2', 'fam-3', 'fam-4') or request_id in ('req-1', 'req-2', 'req-3', 'req-past')
          or request_id in (select q.id from public.requests q join public.slots s on s.id = q.slot_id
                            where s.instructor_id in ('ins-1', 'ins-2', 'ins-3', 'ins-4', 'ins-5', 'ins-6', 'ins-7', 'ins-8'));
   end if;
   delete from public.offers
     where instructor_id in ('ins-1', 'ins-2', 'ins-3', 'ins-4', 'ins-5', 'ins-6', 'ins-7', 'ins-8') or swimmer_ids && array['sw-1', 'sw-2', 'sw-3', 'sw-4']::text[];
   delete from public.requests
-    where id in ('req-1', 'req-2', 'req-3') or family_id in ('fam-1', 'fam-2', 'fam-3', 'fam-4') or swimmer_id in ('sw-1', 'sw-2', 'sw-3', 'sw-4')
-       or slot_id in (select id from public.slots where id in ('slot-1', 'slot-2', 'slot-3', 'slot-4', 'slot-5', 'slot-6', 'slot-7', 'slot-8', 'slot-9', 'slot-10', 'slot-11', 'slot-12', 'slot-13', 'slot-14', 'slot-15', 'slot-16', 'slot-17', 'slot-18', 'slot-19', 'slot-20', 'slot-21', 'slot-22', 'slot-23', 'slot-24', 'slot-25', 'slot-26', 'slot-27', 'slot-28') or instructor_id in ('ins-1', 'ins-2', 'ins-3', 'ins-4', 'ins-5', 'ins-6', 'ins-7', 'ins-8'));
+    where id in ('req-1', 'req-2', 'req-3', 'req-past') or family_id in ('fam-1', 'fam-2', 'fam-3', 'fam-4') or swimmer_id in ('sw-1', 'sw-2', 'sw-3', 'sw-4')
+       or slot_id in (select id from public.slots where id in ('slot-1', 'slot-2', 'slot-3', 'slot-4', 'slot-5', 'slot-6', 'slot-7', 'slot-8', 'slot-9', 'slot-10', 'slot-11', 'slot-12', 'slot-13', 'slot-14', 'slot-15', 'slot-16', 'slot-17', 'slot-18', 'slot-19', 'slot-20', 'slot-21', 'slot-22', 'slot-23', 'slot-24', 'slot-25', 'slot-26', 'slot-27', 'slot-28', 'slot-past') or instructor_id in ('ins-1', 'ins-2', 'ins-3', 'ins-4', 'ins-5', 'ins-6', 'ins-7', 'ins-8'));
   delete from public.vouchers where instructor_id in ('ins-1', 'ins-2', 'ins-3', 'ins-4', 'ins-5', 'ins-6', 'ins-7', 'ins-8');
-  delete from public.slots where id in ('slot-1', 'slot-2', 'slot-3', 'slot-4', 'slot-5', 'slot-6', 'slot-7', 'slot-8', 'slot-9', 'slot-10', 'slot-11', 'slot-12', 'slot-13', 'slot-14', 'slot-15', 'slot-16', 'slot-17', 'slot-18', 'slot-19', 'slot-20', 'slot-21', 'slot-22', 'slot-23', 'slot-24', 'slot-25', 'slot-26', 'slot-27', 'slot-28') or instructor_id in ('ins-1', 'ins-2', 'ins-3', 'ins-4', 'ins-5', 'ins-6', 'ins-7', 'ins-8');
+  delete from public.slots where id in ('slot-1', 'slot-2', 'slot-3', 'slot-4', 'slot-5', 'slot-6', 'slot-7', 'slot-8', 'slot-9', 'slot-10', 'slot-11', 'slot-12', 'slot-13', 'slot-14', 'slot-15', 'slot-16', 'slot-17', 'slot-18', 'slot-19', 'slot-20', 'slot-21', 'slot-22', 'slot-23', 'slot-24', 'slot-25', 'slot-26', 'slot-27', 'slot-28', 'slot-past') or instructor_id in ('ins-1', 'ins-2', 'ins-3', 'ins-4', 'ins-5', 'ins-6', 'ins-7', 'ins-8');
   delete from public.swimmers where id in ('sw-1', 'sw-2', 'sw-3', 'sw-4') or family_id in ('fam-1', 'fam-2', 'fam-3', 'fam-4');
   delete from public.families where id in ('fam-1', 'fam-2', 'fam-3', 'fam-4');
 
@@ -106,6 +106,24 @@ begin
     ('req-1', 'fam-2', 'sw-2', 'slot-3', 'ins-2', 'waitlist-recurring', 'recurring', 60, 'private', null, 'pending', null, null, null, null, '2026-12-08T13:00:00', '2026-12-08T13:00:00'),
     ('req-2', 'fam-1', 'sw-1', 'slot-4', 'ins-1', 'assigned-back-to-back', 'one-time', 30, 'private', null, 'confirmed', null, '2026-12-08T14:00:00', 'sample', 4000, '2026-12-08T13:30:00', '2026-12-08T14:00:00'),
     ('req-3', 'fam-2', 'sw-2', null, null, 'waitlist-drop-in', 'one-time', 60, 'private', 'Weekday afternoons after 4 PM', 'pending', null, null, null, null, '2026-12-21T09:00:00', '2026-12-21T09:00:00');
+
+  -- One paid lesson that already happened: Ellie with Coach Rowan Tide, 3 days
+  -- before today (Pacific) at 3 PM, booked 10 days ago. Matches pastLesson() in
+  -- src/data/backends/memory.ts. Worked out here, at reset time, so the slip,
+  -- sign, voucher and approve screens always have a lesson to show (the rest
+  -- of the sample data has fixed dates). Skipped if it would clash with a slot.
+  insert into public.slots (id, instructor_id, start_at, length_minutes, booking_type, lesson_type, status, note, created_at)
+  values ('slot-past', 'ins-1', ((now() at time zone 'America/Los_Angeles')::date - 3) + time '15:00', 30,
+    'one-time', 'private', 'confirmed', 'Already happened: fill out the slip',
+    (((now() at time zone 'America/Los_Angeles')::date - 10) + time '12:00') at time zone 'America/Los_Angeles')
+  on conflict do nothing;
+  insert into public.requests (id, family_id, swimmer_id, slot_id, instructor_id, path, booking_type, length_minutes,
+    lesson_type, status, paid_at, payment_ref, amount_cents, created_at, updated_at)
+  select 'req-past', 'fam-1', 'sw-1', 'slot-past', 'ins-1', 'assigned-back-to-back', 'one-time', 30,
+    'private', 'confirmed', b.at, 'sample', 4000, b.at, b.at
+  from (select (((now() at time zone 'America/Los_Angeles')::date - 10) + time '12:00')
+               at time zone 'America/Los_Angeles' as at) b
+  where exists (select 1 from public.slots where id = 'slot-past');
 
   -- Profile pictures belong to the account, so a reset keeps them.
   update public.instructors i set photo_url = p.photo_url from public.account_photos p where p.account_id = i.id;
