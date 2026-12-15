@@ -11,6 +11,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ClubLogo } from '@/components/club-logo';
 import { Icon, type IconName } from '@/components/icons';
 import { PressScale } from '@/components/motion';
 import { Avatar } from '@/components/profile-menu';
@@ -245,7 +246,7 @@ function SidebarPanel({ home, groups, defaultSection }: { home: string; groups: 
             style={({ hovered }) => [styles.menuButton, hovered && { backgroundColor: theme.backgroundElement }]}>
             <MenuGlyph progress={progress} color={theme.text} />
           </PressScale>
-          <ThemedText style={styles.brand}>MIBC Swim</ThemedText>
+          <ClubLogo height={26} align="flex-start" />
         </View>
 
         {session && (
@@ -403,7 +404,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.two,
     height: 56,
   },
-  brand: { fontSize: 17, fontWeight: 700, letterSpacing: -0.2 },
   menuButton: {
     width: 40,
     height: 40,

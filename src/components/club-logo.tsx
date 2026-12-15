@@ -1,0 +1,57 @@
+import { Image } from 'expo-image';
+import { StyleSheet, View } from 'react-native';
+
+import { ThemedText } from '@/components/themed-text';
+import { useTheme } from '@/hooks/use-theme';
+
+/** The logo from mibeachclub.com: 558 × 122 px, one navy colour on transparent. */
+const LOGO = require('@/assets/images/brand/club-logo.png');
+const LOGO_WHITE = require('@/assets/images/brand/club-logo-white.png');
+const RATIO = 558 / 122;
+
+/**
+ * The Mercer Island Beach Club logo, as the club shows it on its website.
+ * `height` sets the size; the width follows. `onDark` gives the white version
+ * for navy backgrounds. `label` adds a small spaced caption under it, such as
+ * "SWIM LESSONS", lined up with the logo's text.
+ */
+export function ClubLogo({
+  height = 40,
+  onDark = false,
+  label,
+  align = 'center',
+}: {
+  height?: number;
+  onDark?: boolean;
+  label?: string;
+  align?: 'center' | 'flex-start';
+}) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.wrap, { alignItems: align }]} accessibilityRole="image" accessibilityLabel={`Mercer Island Beach Club${label ? ` ${label}` : ''}`}>
+      <Image
+        source={onDark ? LOGO_WHITE : LOGO}
+        style={{ height, width: Math.round(height * RATIO) }}
+        contentFit="contain"
+        accessible={false}
+      />
+      {label && (
+        <View style={[styles.rule, { width: Math.round(height * RATIO), borderTopColor: onDark ? '#FFFFFF' : theme.tint }]}>
+          <ThemedText
+            style={[
+              styles.label,
+              { color: onDark ? '#FFFFFF' : theme.tint, fontSize: Math.max(11, Math.round(height * 0.3)) },
+            ]}>
+            {label.toUpperCase()}
+          </ThemedText>
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { gap: 6 },
+  rule: { borderTopWidth: 2, paddingTop: 6, alignItems: 'center' },
+  label: { fontWeight: 800, letterSpacing: 3, lineHeight: 18 },
+});

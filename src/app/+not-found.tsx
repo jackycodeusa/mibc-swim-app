@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { Button, Screen } from '@/components/basics';
+import { ClubLogo } from '@/components/club-logo';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
@@ -15,9 +16,7 @@ export default function NotFound() {
   return (
     <Screen narrow>
       <View style={styles.wrap}>
-        <ThemedText style={styles.wordmark}>
-          MIBC <ThemedText style={[styles.wordmark, { color: theme.link }]}>SWIM</ThemedText>
-        </ThemedText>
+        <ClubLogo height={40} label="Swim lessons" />
         <View style={[styles.code, { backgroundColor: theme.tint }]}>
           <ThemedText style={[styles.codeText, { color: theme.onTint }]}>404</ThemedText>
         </View>
@@ -37,10 +36,9 @@ export default function NotFound() {
 
 const styles = StyleSheet.create({
   wrap: { alignItems: 'center', gap: Spacing.three, paddingTop: Spacing.five },
-  wordmark: { fontSize: 15, lineHeight: 20, fontWeight: 600, letterSpacing: 1.5, textAlign: 'center' },
   code: { paddingHorizontal: Spacing.four, paddingVertical: Spacing.two },
   codeText: { fontSize: 40, lineHeight: 46, fontWeight: 800, letterSpacing: 2 },
-  heading: { fontSize: 32, lineHeight: 38, fontWeight: 700, letterSpacing: -0.5, textAlign: 'center' },
+  heading: { fontSize: 28, lineHeight: 34, fontWeight: 800, letterSpacing: 2, textTransform: 'uppercase', textAlign: 'center' },
   center: { textAlign: 'center' },
   button: { alignSelf: 'stretch' },
 });
