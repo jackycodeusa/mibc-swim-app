@@ -608,6 +608,27 @@ drop trigger if exists requests_notify_decision on public.requests;
 create trigger requests_notify_decision after update of status on public.requests
   for each row execute function public.notify_request_decision();
 
+-- When a manager sends an offer, tell each family once (siblings share one notice).
+create or replace function public.notify_offer_sent() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare f record;
+begin
+  for f in
+    select w.family_id, string_agg(split_part(w.name, ' ', 1), ' and ' order by w.name) as names
+    from public.swimmers w where w.id = any (new.swimmer_ids) group by w.family_id
+  loop
+    perform public.push_notification(f.family_id, 'New lesson time offered',
+      'The club offered ' || f.names || ' '
+        || case when cardinality(new.slot_ids) = 1 then 'a time' else cardinality(new.slot_ids) || ' times' end
+        || coalesce(' with ' || (select name from public.instructors where id = new.instructor_id), '')
+        || '. Answer it under “Offers for you” on your Overview.', 'request');
+  end loop;
+  return new;
+end $$;
+drop trigger if exists offers_notify_sent on public.offers;
+create trigger offers_notify_sent after insert on public.offers
+  for each row execute function public.notify_offer_sent();
+
 -- ---- 5. Praise, feedback and notes ----------------------------------------------------
 
 -- Who reads what:

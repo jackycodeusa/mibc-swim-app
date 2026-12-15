@@ -879,6 +879,17 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         createdAt: now(),
       };
       db.offers.push(o);
+      // Tell each family (once, even with siblings), same text as the notify_offer_sent() trigger.
+      const offered = db.swimmers.filter((s) => o.swimmerIds.includes(s.id));
+      for (const familyId of new Set(offered.map((s) => s.familyId))) {
+        const names = offered.filter((s) => s.familyId === familyId).map((s) => s.name.split(' ')[0]);
+        pushNotification(
+          familyId,
+          'New lesson time offered',
+          `The club offered ${names.join(' and ')} ${o.slotIds.length === 1 ? 'a time' : `${o.slotIds.length} times`} with ${accountName(instructorId)}. Answer it under “Offers for you” on your Overview.`,
+          'request',
+        );
+      }
       notify();
       return reply(o);
     },
