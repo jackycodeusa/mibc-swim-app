@@ -14,23 +14,26 @@ import Animated, {
   FadeIn,
   FadeOut,
   useAnimatedStyle,
+  ReduceMotion,
   useSharedValue,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 
+import { Motion } from '@/constants/theme';
+
 /**
- * Small, quick animations shared by the whole app, so everything moves the
- * same way on iPhone and web: buttons that give a little when pressed, a tab
- * highlight that slides, and content that wipes in from the side.
+ * Small, quick, calm animations shared by the whole app, so everything moves
+ * the same way on iPhone and web: buttons that dim slightly when pressed, a
+ * tab highlight that glides, and content that fades in. No springs or bounces,
+ * and the system "reduce motion" setting is respected.
  */
 
-const EASE = Easing.bezier(0.25, 0.1, 0.25, 1);
-const SPRING = { damping: 22, stiffness: 320, mass: 0.6 };
+export const EASE = Easing.bezier(0.2, 0, 0, 1);
+const TIMING = (duration: number) => ({ duration, easing: EASE, reduceMotion: ReduceMotion.System });
 
 /** Gentle fade for things that open and close (menus, folded sections). */
-export const FadeInSoft = FadeIn.duration(180);
-export const FadeOutSoft = FadeOut.duration(120);
+export const FadeInSoft = FadeIn.duration(Motion.menu).reduceMotion(ReduceMotion.System);
+export const FadeOutSoft = FadeOut.duration(Motion.press).reduceMotion(ReduceMotion.System);
 
 type PressStyle = StyleProp<ViewStyle> | ((state: { pressed: boolean; hovered?: boolean }) => StyleProp<ViewStyle>);
 
@@ -38,57 +41,48 @@ type PressStyle = StyleProp<ViewStyle> | ((state: { pressed: boolean; hovered?: 
 const SPACE_ROLES = ['checkbox', 'switch', 'radio'];
 
 /**
- * A Pressable that shrinks slightly while held and springs back on release.
+ * A Pressable that dims slightly while held, for calm, immediate feedback.
  * Drop-in for Pressable; `style` can still be a function of pressed/hovered.
  * On the web, Space presses a checkbox, switch or radio too (as in a browser).
  */
 export function PressScale({
   style,
   children,
-  scaleTo = 0.96,
   containerStyle,
   disabled,
-  onPressIn,
-  onPressOut,
   ...rest
 }: Omit<PressableProps, 'style'> & {
   style?: PressStyle;
   /** Style for the outer box, e.g. `{ flex: 1 }` when the button should stretch. */
   containerStyle?: StyleProp<ViewStyle>;
+  /** Kept for older callers; pressing now dims instead of shrinking. */
   scaleTo?: number;
   children?: ReactNode;
 }) {
-  const scale = useSharedValue(1);
-  const animated = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.get() }],
-  }));
-  const role = rest.role ?? rest.accessibilityRole;
+  const { scaleTo: _ignored, ...pressable } = rest as typeof rest & { scaleTo?: number };
+  const role = pressable.role ?? pressable.accessibilityRole;
   const spaceToggles = Platform.OS === 'web' && !!role && SPACE_ROLES.includes(role);
   const onKeyDown = spaceToggles
     ? (e: { key: string; target: unknown; currentTarget: unknown; preventDefault: () => void }) => {
         if (e.key !== ' ' || e.target !== e.currentTarget) return;
         e.preventDefault(); // don't scroll the page
-        if (!disabled) rest.onPress?.(e as never);
+        if (!disabled) pressable.onPress?.(e as never);
       }
     : undefined;
   return (
-    <Animated.View style={[containerStyle, animated]}>
+    <View style={containerStyle}>
       <Pressable
-        {...rest}
+        {...pressable}
         {...(onKeyDown && ({ onKeyDown } as object))}
         disabled={disabled}
-        onPressIn={(e) => {
-          if (!disabled) scale.set(withSpring(scaleTo, SPRING));
-          onPressIn?.(e);
-        }}
-        onPressOut={(e) => {
-          scale.set(withSpring(1, SPRING));
-          onPressOut?.(e);
-        }}
-        style={style as PressableProps['style']}>
+        style={(state: { pressed: boolean; hovered?: boolean }) => [
+          styles.pressable,
+          typeof style === 'function' ? style(state) : style,
+          state.pressed && !disabled && styles.pressed,
+        ]}>
         {children}
       </Pressable>
-    </Animated.View>
+    </View>
   );
 }
 
@@ -118,8 +112,8 @@ export function SlidingHighlight({
       width.set(frame.width);
       ready.current = true;
     } else {
-      x.set(withTiming(frame.x, { duration: 260, easing: EASE }));
-      width.set(withTiming(frame.width, { duration: 260, easing: EASE }));
+      x.set(withTiming(frame.x, TIMING(Motion.sheet)));
+      width.set(withTiming(frame.width, TIMING(Motion.sheet)));
     }
   }, [frame, x, width]);
 
@@ -147,7 +141,7 @@ export function useFrames(count: number) {
 }
 
 /**
- * Content that wipes in from the side when it first appears. Render it with a
+ * Content that fades in, drifting a few pixels from the side when it first appears. Render it with a
  * `key` of the selected tab, and `from` set to the side the new tab is on.
  */
 export function WipeIn({
@@ -161,9 +155,9 @@ export function WipeIn({
 }) {
   const progress = useSharedValue(0);
   useEffect(() => {
-    progress.set(withTiming(1, { duration: 280, easing: EASE }));
+    progress.set(withTiming(1, TIMING(Motion.sheet)));
   }, [progress]);
-  const offset = from === 'right' ? 28 : -28;
+  const offset = from === 'right' ? 8 : -8;
   const animated = useAnimatedStyle(() => ({
     opacity: progress.get(),
     transform: [{ translateX: (1 - progress.get()) * offset }],
@@ -193,7 +187,7 @@ export function TabPanel({ index, children }: { index: number; children: ReactNo
 export function Chevron({ open, color }: { open: boolean; color: string }) {
   const turn = useSharedValue(open ? 1 : 0);
   useEffect(() => {
-    turn.set(withTiming(open ? 1 : 0, { duration: 200, easing: EASE }));
+    turn.set(withTiming(open ? 1 : 0, TIMING(Motion.menu)));
   }, [open, turn]);
   const animated = useAnimatedStyle(() => ({
     transform: [{ rotate: `${turn.get() * 90}deg` }],
@@ -206,6 +200,8 @@ export function Chevron({ open, color }: { open: boolean; color: string }) {
 }
 
 const styles = StyleSheet.create({
+  pressable: Platform.OS === 'web' ? ({ transitionProperty: 'background-color, border-color, color, opacity, box-shadow', transitionDuration: `${Motion.press}ms`, transitionTimingFunction: 'ease-out' } as ViewStyle) : {},
+  pressed: { opacity: 0.82 },
   highlight: { position: 'absolute', top: 3, bottom: 3, left: 0 },
   /** Blocks inside a tab (a search box, a calendar bar, a grid) never touch. */
   panel: { gap: 24 },

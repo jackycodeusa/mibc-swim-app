@@ -7,7 +7,7 @@ import { Box, BoxGrid } from '@/components/controls';
 import { Chevron, FadeInSoft, FadeOutSoft, PressScale, SlidingHighlight, useFrames } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { BorderWidth, CardShadow, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { BorderWidth, CardShadow, MaxContentWidth, Radius, Spacing, StatusColors, Type, type StatusKey } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 /** Scrollable page with consistent padding. `wide` gives calendars more room on a computer; `narrow` suits a sign-in form. */
@@ -77,7 +77,7 @@ export function Button({
         secondary
           ? {
               backgroundColor: hovered || pressed ? theme.tintSoft : 'transparent',
-              borderColor: theme.link,
+              borderColor: theme.inputBorder,
             }
           : {
               backgroundColor: variant === 'danger' ? fill : hovered || pressed ? theme.tintHover : theme.tint,
@@ -104,18 +104,21 @@ export function PageHeader({ title, subtitle }: { title: string; subtitle?: stri
 }
 
 /**
- * One figure in a StatRow, e.g. "2  Waiting for review". A square colour bar
- * on the left matches the calendar colour. Figures wrap rather than cut off,
- * so money and dates are always shown in full.
+ * One figure in a StatRow: a small label above the value, e.g. "Waiting for
+ * review / 2". Figures wrap rather than cut off, so money and dates are
+ * always shown in full. `color` is kept for older callers and shows as a
+ * small dot beside the label.
  */
 export function StatTile({ value, label, color }: { value: string | number; label: string; color?: string }) {
-  const theme = useTheme();
   return (
-    <View style={[styles.stat, { borderLeftColor: color ?? theme.link }]}>
+    <View style={styles.stat}>
+      <View style={styles.statLabelRow}>
+        {color && <View style={[styles.statDot, { backgroundColor: color }]} />}
+        <ThemedText type="small" themeColor="textSecondary" style={styles.statLabel}>
+          {label}
+        </ThemedText>
+      </View>
       <ThemedText style={styles.statValue}>{value}</ThemedText>
-      <ThemedText type="small" themeColor="textSecondary">
-        {label}
-      </ThemedText>
     </View>
   );
 }
@@ -128,11 +131,14 @@ export function EmptyState({ title, hint }: { title: string; hint?: string }) {
   const theme = useTheme();
   return (
     <View style={[styles.empty, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
+      <View style={[styles.emptyMark, { backgroundColor: theme.tintSoft }]}>
+        <View style={[styles.emptyMarkInner, { borderColor: theme.tint }]} />
+      </View>
       <ThemedText type="smallBold" style={styles.emptyTitle}>
         {title}
       </ThemedText>
       {hint && (
-        <ThemedText type="small" themeColor="textSecondary">
+        <ThemedText type="small" themeColor="textSecondary" style={styles.emptyHint}>
           {hint}
         </ThemedText>
       )}
@@ -299,29 +305,12 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 export function StatusPill({ status }: { status: string }) {
+  const c = StatusColors[(status in StatusColors ? status : 'neutral') as StatusKey];
   return (
-    <ThemedText type="smallBold" style={[styles.pill, { backgroundColor: pillColor(status) }]}>
+    <ThemedText type="smallBold" style={[styles.pill, { backgroundColor: c.fill, color: c.text }]}>
       {STATUS_LABEL[status] ?? status}
     </ThemedText>
   );
-}
-
-function pillColor(status: string) {
-  switch (status) {
-    case 'open':
-      return 'rgba(124, 130, 240, 0.25)';
-    case 'pending':
-      return 'rgba(240, 170, 40, 0.25)';
-    case 'approved':
-      return 'rgba(155, 125, 255, 0.25)';
-    case 'confirmed':
-      return 'rgba(46, 184, 104, 0.25)';
-    case 'denied':
-    case 'cancelled':
-      return 'rgba(255, 107, 125, 0.22)';
-    default:
-      return 'rgba(255, 255, 255, 0.1)';
-  }
 }
 
 /** "Tue, Jan 12 at 4:00 PM" */
@@ -353,40 +342,42 @@ const styles = StyleSheet.create({
   contentWide: { maxWidth: 1100 },
   contentNarrow: { maxWidth: 440, paddingTop: Spacing.five },
   header: { gap: Spacing.one },
-  /** Like the headings on mibeachclub.com: bold, uppercase, spaced out, in club navy. */
-  headerTitle: {
-    fontSize: 32,
-    lineHeight: 38,
-    fontWeight: 800,
-    letterSpacing: 2,
-    textTransform: 'uppercase',
-  },
+  /** Sentence case, semibold, in club navy. */
+  headerTitle: { ...Type.h1 },
   stat: {
     flexGrow: 1,
-    flexBasis: 130,
-    gap: Spacing.half,
-    borderLeftWidth: 4,
-    paddingLeft: Spacing.two + Spacing.one,
+    flexBasis: 140,
+    gap: Spacing.one,
+    minWidth: 0,
   },
-  statValue: {
-    fontSize: 28,
-    lineHeight: 34,
-    fontWeight: 800,
-    letterSpacing: -0.6,
-  },
+  statLabelRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  statLabel: { flexShrink: 1 },
+  statDot: { width: 8, height: 8, borderRadius: 4 },
+  statValue: { ...Type.stat, fontVariant: ['tabular-nums'] },
   empty: {
     borderWidth: BorderWidth,
-    borderStyle: 'dashed',
     borderRadius: Radius.card,
-    paddingVertical: Spacing.four,
+    paddingVertical: Spacing.five,
     paddingHorizontal: Spacing.four,
     gap: Spacing.one,
+    alignItems: 'center',
   },
-  emptyTitle: { fontSize: 16, lineHeight: 22 },
+  emptyMark: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: Spacing.two,
+  },
+  emptyMarkInner: { width: 16, height: 12, borderWidth: 1.5, borderRadius: 3 },
+  emptyTitle: { fontSize: 16, lineHeight: 22, textAlign: 'center' },
+  emptyHint: { textAlign: 'center', maxWidth: 420 },
   statRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: Spacing.three,
+    rowGap: Spacing.three,
+    columnGap: Spacing.four,
     borderWidth: BorderWidth,
     borderRadius: Radius.card,
     paddingVertical: Spacing.three + Spacing.one,
@@ -426,14 +417,14 @@ const styles = StyleSheet.create({
   },
   tabSelected: {
     borderRadius: Radius.pill,
-    boxShadow: '0px 1px 4px rgba(31, 42, 68, 0.14)',
+    boxShadow: '0px 1px 2px rgba(16, 24, 40, 0.1)',
   },
   tabText: { fontSize: 15, lineHeight: 20, fontWeight: 500 },
-  tabTextSelected: { fontWeight: 700 },
+  tabTextSelected: { fontWeight: 600 },
   tabCount: {
     fontSize: 12,
     lineHeight: 18,
-    fontWeight: 700,
+    fontWeight: 600,
     minWidth: 20,
     textAlign: 'center',
     paddingHorizontal: 6,
@@ -441,7 +432,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   boxTop: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
-  boxTitle: { flex: 1, fontSize: 17, lineHeight: 22, letterSpacing: -0.2 },
+  boxTitle: { flex: 1, fontSize: 16, lineHeight: 22, letterSpacing: -0.1 },
   row: {
     paddingVertical: Spacing.three,
     paddingHorizontal: Spacing.four,
@@ -456,12 +447,7 @@ const styles = StyleSheet.create({
   rowText: { flexGrow: 1, flexShrink: 1, flexBasis: 220, gap: Spacing.half },
   section: { gap: Spacing.three },
   sectionHead: { gap: Spacing.half },
-  sectionTitle: {
-    fontSize: 26,
-    lineHeight: 32,
-    fontWeight: 800,
-    letterSpacing: -0.6,
-  },
+  sectionTitle: { ...Type.h2 },
   card: {
     borderWidth: BorderWidth,
     padding: Spacing.four,
@@ -469,7 +455,7 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   button: {
-    minHeight: 48,
+    minHeight: 44,
     paddingVertical: Spacing.three - Spacing.one,
     paddingHorizontal: Spacing.four,
     borderRadius: Radius.button,
@@ -477,13 +463,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  buttonText: { fontWeight: 700, fontSize: 16, lineHeight: 20, letterSpacing: -0.2 },
+  buttonText: { fontWeight: 600, fontSize: 15, lineHeight: 20, letterSpacing: -0.1 },
   pill: {
     alignSelf: 'flex-start',
     paddingHorizontal: Spacing.two + Spacing.one,
     paddingVertical: Spacing.half,
     borderRadius: Radius.small,
     overflow: 'hidden',
-    color: '#1F2A44',
+    fontSize: 13,
+    lineHeight: 20,
   },
 });
