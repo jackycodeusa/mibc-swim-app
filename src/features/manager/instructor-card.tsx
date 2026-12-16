@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { BoxGrid, Fact } from '@/components/controls';
-import { Avatar } from '@/components/profile-menu';
+import { Avatar } from '@/components/avatar';
 import { ThemedText } from '@/components/themed-text';
 import { BorderWidth, CardShadow, Radius, Spacing } from '@/constants/theme';
 import { describeAvailability } from '@/features/availability/availability';

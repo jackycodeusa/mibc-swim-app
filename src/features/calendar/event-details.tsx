@@ -2,11 +2,12 @@ import type { ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { SlideInDown, ZoomIn } from 'react-native-reanimated';
 
+import { Avatar } from '@/components/avatar';
 import { PressScale } from '@/components/motion';
-import { initialsOf } from '@/components/profile-menu';
 import { ThemedText } from '@/components/themed-text';
 import { BorderWidth, FloatingShadow, Radius, Spacing } from '@/constants/theme';
 import { dollars, LESSON_TYPE_LABEL, lessonPrice } from '@/features/payments/price';
+import { useProfilePhotos } from '@/features/profile/photo';
 import { useTheme } from '@/hooks/use-theme';
 
 import { formatLongDate, formatTimeRange } from './dates';
@@ -41,17 +42,12 @@ function Detail({ label, value }: { label: string; value?: ReactNode }) {
 }
 
 /** One person on the lesson: who they are and how to reach them. */
-function PersonCard({ role, name, children }: { role: string; name: string; children?: ReactNode }) {
+function PersonCard({ role, name, photo, children }: { role: string; name: string; photo?: string; children?: ReactNode }) {
   const theme = useTheme();
-  const initials = initialsOf(name);
   return (
     <View style={[styles.person, { borderColor: theme.backgroundSelected }]}>
       <View style={styles.personTop}>
-        <View style={[styles.avatar, { backgroundColor: theme.tint }]}>
-          <ThemedText type="smallBold" style={{ color: theme.onTint }}>
-            {initials}
-          </ThemedText>
-        </View>
+        <Avatar photo={photo} size={40} name={name} label={`${name}, ${role.toLowerCase()}`} />
         <View style={{ flex: 1 }}>
           <ThemedText type="smallBold">{name}</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
@@ -84,6 +80,7 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
   const theme = useTheme();
   const { width } = useWindowDimensions();
   const wide = width >= 640;
+  const photos = useProfilePhotos();
 
   return (
     <Modal visible={!!event} transparent animationType="fade" onRequestClose={onClose}>
@@ -138,7 +135,10 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
                 PEOPLE ON THIS LESSON
               </ThemedText>
               {event.instructor && (
-                <PersonCard role="Instructor" name={event.instructor.name}>
+                <PersonCard
+                  role="Instructor"
+                  name={event.instructor.name}
+                  photo={photos[event.instructor.id] ?? event.instructor.photoUrl}>
                   <ThemedText type="small" themeColor="textSecondary">
                     {event.instructor.bio}
                   </ThemedText>
@@ -159,7 +159,7 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
                   {event.people
                     .filter((p) => !p.theirs)
                     .map(({ request, swimmer }) => (
-                      <PersonCard key={request.id} role="Swimmer" name={swimmer?.name ?? 'Swimmer'}>
+                      <PersonCard key={request.id} role="Swimmer" name={swimmer?.name ?? 'Swimmer'} photo={swimmer?.photoUrl}>
                         {swimmer && (
                           <>
                             <Detail label="Pronouns" value={swimmer.pronouns} />
@@ -184,7 +184,11 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
                   {event.people
                     .filter((p, i, all) => !p.theirs && p.family && all.findIndex((q) => q.family?.id === p.family?.id) === i)
                     .map(({ family }) => (
-                      <PersonCard key={family!.id} role="Parent or guardian" name={family!.guardianName}>
+                      <PersonCard
+                        key={family!.id}
+                        role="Parent or guardian"
+                        name={family!.guardianName}
+                        photo={photos[family!.id] ?? family!.photoUrl}>
                         <Detail label="Phone" value={family!.phone} />
                         <Detail label="Email" value={family!.email} />
                       </PersonCard>
@@ -265,6 +269,5 @@ const styles = StyleSheet.create({
   sectionTitle: { marginTop: Spacing.one },
   person: { borderWidth: BorderWidth, borderRadius: Radius.card, padding: Spacing.three, gap: Spacing.two },
   personTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  avatar: { width: 36, height: 36, borderRadius: Radius.small, alignItems: 'center', justifyContent: 'center' },
   actions: { gap: Spacing.two, marginTop: Spacing.one },
 });

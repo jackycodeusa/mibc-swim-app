@@ -3,7 +3,7 @@ import { StyleSheet, TextInput, View } from 'react-native';
 
 import { Button, Card, Disclosure, EmptyState, Section, StatRow, StatTile } from '@/components/basics';
 import { Box, BoxGrid, Fact, matchesSearch, SearchBox, Toggle } from '@/components/controls';
-import { Avatar } from '@/components/profile-menu';
+import { Avatar } from '@/components/avatar';
 import { ThemedText } from '@/components/themed-text';
 import { BorderWidth, font, Radius, Spacing } from '@/constants/theme';
 import { getClubMembers, saveClubMembers, setClubMemberStatus, type ClubMemberInput } from '@/data/api';

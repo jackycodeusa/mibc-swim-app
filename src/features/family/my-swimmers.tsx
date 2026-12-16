@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Button, Section } from '@/components/basics';
 import { Box, BoxGrid, Fact } from '@/components/controls';
-import { Avatar } from '@/components/profile-menu';
+import { Avatar } from '@/components/avatar';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { getInstructors, getLessonRecords, getRequests, getSlots, getSwimmers } from '@/data/api';

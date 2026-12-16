@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
-import { Avatar } from '@/components/profile-menu';
+import { Avatar } from '@/components/avatar';
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { BorderWidth, CardShadow, Radius, Spacing } from '@/constants/theme';

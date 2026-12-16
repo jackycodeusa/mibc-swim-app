@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ClubLogo } from '@/components/club-logo';
 import { Icon, type IconName } from '@/components/icons';
 import { PressScale } from '@/components/motion';
-import { Avatar } from '@/components/profile-menu';
+import { Avatar } from '@/components/avatar';
 import { ThemedText } from '@/components/themed-text';
 import { contactMailto } from '@/constants/club';
 import { FloatingShadow, Radius, Spacing } from '@/constants/theme';
