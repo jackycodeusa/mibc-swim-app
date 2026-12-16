@@ -10,7 +10,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import type { AppNotification, ClubMember, GroupProgram, MembershipRule, PointEntry, ProgramSignup, WaitlistEntry, MemberCharge, Note, ShiftTrade, Family, Instructor, LessonRecord, ManagerProfile, Offer, Request, Slot, Swimmer, SwimLevel, Voucher } from '@/types/booking';
 
-import type { AppSettings, DataBackend, EmailCodeSent, GoogleSyncResult, SignedInAccount } from '../api-types';
+import type { AppSettings, DataBackend, DeletedAccount, EmailCodeSent, GoogleSyncResult, RestoreResult, SignedInAccount } from '../api-types';
 
 /** Keep in sync with public.member_email() in supabase/schema.sql. */
 export function memberEmail(memberId: string) {
@@ -615,6 +615,12 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
       await supabase.removeAllChannels();
       // The login is gone on the server; just forget the session on this device.
       await supabase.auth.signOut({ scope: 'local' });
+    },
+
+    getDeletedAccounts: () => read<DeletedAccount[]>('get_deleted_accounts'),
+    restoreDeletedAccount: (id) => write<RestoreResult>('restore_deleted_account', { p_id: id }),
+    async eraseDeletedAccount(id) {
+      await write('erase_deleted_account', { p_id: id });
     },
 
     async getInstructors() {
