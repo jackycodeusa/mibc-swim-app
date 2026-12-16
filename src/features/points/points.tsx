@@ -184,7 +184,7 @@ const styles = StyleSheet.create({
   periodRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, maxWidth: 420 },
   periodLabel: { flex: 1, textAlign: 'center', fontSize: 17 },
   arrow: { width: 44, height: 44, borderWidth: BorderWidth, borderRadius: Radius.button, alignItems: 'center', justifyContent: 'center' },
-  arrowText: { fontSize: 26, lineHeight: 28, fontWeight: 700 },
+  arrowText: { fontSize: 26, lineHeight: 28, fontWeight: 500 },
   boxTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   total: { fontSize: 17 },
   firstEntry: { borderTopWidth: 0, paddingTop: 0, marginTop: 0 },

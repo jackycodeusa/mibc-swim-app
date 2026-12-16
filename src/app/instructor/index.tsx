@@ -5,7 +5,9 @@ import { View } from 'react-native';
 import {
   Button,
   Disclosure,
+  EmptyState,
   formatWhen,
+  greeting,
   PageTop,
   Screen,
   StatRow,
@@ -64,9 +66,10 @@ export default function InstructorHome() {
       {tab === 'schedule' && (
         <>
           <PageTop
-            title={`Hi, ${me ? me.name.replace(/^Coach\s+/i, '').split(' ')[0] : '…'}`}
+            display
+            title={greeting(me?.name.replace(/^Coach\s+/i, '').split(' ')[0])}
             subtitle="Your lesson times and who is booked into them."
-            action={<Button title="+ Open a time slot" onPress={() => router.push('/instructor/slot-editor')} />}
+            action={<Button title="Open a time slot" onPress={() => router.push('/instructor/slot-editor')} />}
           />
           <StatRow>
             <StatTile value={count('booked')} label="Booked lessons" color={EVENT_KINDS.booked.color} />
@@ -104,9 +107,7 @@ export default function InstructorHome() {
         ) : tab === 'requests' ? (
           <>
             {requests.length === 0 && (
-              <ThemedText type="small" themeColor="textSecondary">
-                No requests yet.
-              </ThemedText>
+              <EmptyState title="No requests yet." hint="When a family asks for one of your lessons it shows up here." />
             )}
             <BoxGrid min={250}>
               {requests.map((r) => {

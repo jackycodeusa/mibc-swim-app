@@ -62,12 +62,12 @@ export default function SignLesson() {
         instructorSignature={signatures.instructor}
         memberSignature={signatures.member}
         instructorSignHere={
-          <ThemedText type="small" style={{ color: '#4A5A66', fontStyle: 'italic' }}>
+          <ThemedText type="small" themeColor="textSecondary" style={{ fontStyle: 'italic' }}>
             The instructor hasn’t signed yet.
           </ThemedText>
         }
         memberSignHere={
-          <ThemedText type="small" style={{ color: '#4A5A66', fontStyle: 'italic' }}>
+          <ThemedText type="small" themeColor="textSecondary" style={{ fontStyle: 'italic' }}>
             {happened ? 'Sign below.' : 'Sign after the lesson.'}
           </ThemedText>
         }

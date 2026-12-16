@@ -280,7 +280,7 @@ function SentOffers({ offers, slots, swimmers, instructors }: { offers: Offer[];
               <ThemedText type="smallBold" style={[styles.title, { flex: 1 }]}>
                 {ins?.name}
               </ThemedText>
-              {o.status === 'open' ? <Tag label="Waiting" tone="waiting" /> : <Tag label="Closed" tone="done" />}
+              {o.status === 'open' ? <Tag label="Waiting" tone="waiting" /> : <Tag label="Closed" tone="neutral" />}
             </View>
             <Fact label="Type" value={o.kind === 'recurring-match' ? 'Weekly match' : 'Back-to-back'} />
             <Fact label="Offered" value={o.slotIds.map(time).join('\n')} />

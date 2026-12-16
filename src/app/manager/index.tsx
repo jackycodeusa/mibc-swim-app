@@ -5,7 +5,9 @@ import { StyleSheet, View } from 'react-native';
 
 import {
   Button,
+  EmptyState,
   formatWhen,
+  greeting,
   PageTop,
   Screen,
   Section,
@@ -123,7 +125,8 @@ export default function ManagerHome() {
     <Screen wide>
       {tab === 'requests' && (
         <PageTop
-          title={`Hi, ${session?.displayName.split(' ')[0] ?? 'there'}`}
+          display
+            title={greeting(session?.displayName.split(' ')[0])}
           subtitle={
             pending.length
               ? `${pending.length} request${pending.length === 1 ? '' : 's'} waiting for review`
@@ -182,9 +185,7 @@ export default function ManagerHome() {
           <Section title={`Decided (${decided.length})`} hint="Requests you or another manager approved or denied.">
             <SearchBox value={query} onChange={setQuery} placeholder="Search swimmers or instructors" />
             {decided.length === 0 && (
-              <ThemedText type="small" themeColor="textSecondary">
-                Nothing decided yet.
-              </ThemedText>
+              <EmptyState title="Nothing decided yet." hint="Requests you approve or deny are listed here." />
             )}
             <BoxGrid min={250}>
               {decided
@@ -245,7 +246,7 @@ export default function ManagerHome() {
                       {setupUnfinished(i) ? (
                         <Tag label="Setup not finished" tone="waiting" />
                       ) : (
-                        <Tag label={i.active ? 'Active' : 'Inactive'} tone={i.active ? 'done' : 'problem'} />
+                        <Tag label={i.active ? 'Active' : 'Inactive'} tone={i.active ? 'done' : 'neutral'} />
                       )}
                     </View>
                     <Fact label="Role" value={i.title ?? (i.tier === 'junior' ? 'Junior instructor' : 'Instructor')} />

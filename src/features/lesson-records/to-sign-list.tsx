@@ -111,7 +111,7 @@ function SignedAtPool({ record, swimmerName, coachName }: { record: LessonRecord
             placeholder="What happened? (optional)"
             placeholderTextColor={theme.textSecondary}
             accessibilityLabel="What happened"
-            style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}
+            style={[styles.input, { color: theme.text, borderColor: theme.inputBorder, backgroundColor: theme.background }]}
           />
           <Button title={busy ? 'Sending…' : 'Report: this wasn’t me'} disabled={busy} onPress={report} />
           <Button

@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Button, Card, PageHeader, Screen, StatusPill } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Spacing, Type } from '@/constants/theme';
 import { chargeToMemberAccount, getFamily, getInstructors, getRequests, getSettings, getSlots, getSwimmers } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { useSession } from '@/features/auth/session';
@@ -243,5 +243,5 @@ const styles = StyleSheet.create({
   label: { width: 90 },
   total: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: Spacing.one },
   totalRight: { alignItems: 'flex-end' },
-  amount: { fontSize: 22, lineHeight: 28, fontWeight: 700 },
+  amount: { ...Type.stat, fontVariant: ['tabular-nums'] },
 });

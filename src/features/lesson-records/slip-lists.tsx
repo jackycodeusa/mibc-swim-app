@@ -43,7 +43,7 @@ export function NewSlips({ instructorId }: { instructorId: string }) {
         t.requests.length > 1 ? ', semi-private' : ''
       }`}
       right={
-        label ? <Button title={label} onPress={() => openSlip(t.requests[0].id, t.date)} /> : <Tag label="After the lesson" tone="waiting" />
+        label ? <Button title={label} onPress={() => openSlip(t.requests[0].id, t.date)} /> : <Tag label="After the lesson" tone="neutral" />
       }
     />
   );

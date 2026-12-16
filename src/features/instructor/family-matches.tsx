@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { BoxGrid, Fact } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
@@ -30,6 +30,8 @@ export function FamilyMatches({ instructorId }: { instructorId: string }) {
   const { data: swimmers } = useData(() => getSwimmers());
   const photos = useProfilePhotos();
   const days = weekFromToday();
+  // On narrow phones the word under each day's count gets cut to “coa…”: say it once above the strip instead.
+  const narrow = useWindowDimensions().width < 420;
   const kidsOf = (f: Family) => (swimmers ?? []).filter((s) => s.familyId === f.id);
   const freeOn = (d: Weekday) =>
     (families ?? []).filter((f) => kidsOf(f).length > 0 && slotsOn(d, f.preferredTimes).length > 0);
@@ -59,7 +61,14 @@ export function FamilyMatches({ instructorId }: { instructorId: string }) {
         </ThemedText>
       </ThemedText>
 
-      <DayPicker days={days} value={day} onChange={setDay} countFor={(d) => freeOn(d).length} noun={['family', 'families']} />
+      <View style={styles.strip}>
+        {narrow && (
+          <ThemedText type="small" themeColor="textSecondary">
+            Families free each day
+          </ThemedText>
+        )}
+        <DayPicker days={days} value={day} onChange={setDay} countFor={(d) => freeOn(d).length} noun={narrow ? [' ', ' '] : ['family', 'families']} />
+      </View>
 
       <ThemedText type="smallBold" themeColor="textSecondary" style={styles.heading}>
         {list.length ? `${list.length} famil${list.length === 1 ? 'y' : 'ies'} free on ${dayName}` : `No families free on ${dayName}`}
@@ -89,6 +98,7 @@ export function FamilyMatches({ instructorId }: { instructorId: string }) {
 
 const styles = StyleSheet.create({
   page: { gap: Spacing.three },
-  heading: { textTransform: 'uppercase', letterSpacing: 0.6, fontSize: 12, marginTop: Spacing.one },
+  heading: { marginTop: Spacing.one },
+  strip: { gap: Spacing.one },
   kids: { gap: 2 },
 });

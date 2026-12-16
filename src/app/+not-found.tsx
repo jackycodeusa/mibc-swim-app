@@ -4,23 +4,21 @@ import { StyleSheet, View } from 'react-native';
 import { Button, Screen } from '@/components/basics';
 import { ClubLogo } from '@/components/club-logo';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Spacing, Type } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
-import { useTheme } from '@/hooks/use-theme';
 
 /** Any address the app doesn't have: say so plainly and offer the way home. */
 export default function NotFound() {
-  const theme = useTheme();
   const session = useSession();
   const home = !session ? '/' : session.needsSetup ? '/setup' : (`/${session.role}` as const);
   return (
     <Screen narrow>
       <View style={styles.wrap}>
         <ClubLogo height={40} label="Swim lessons" />
-        <View style={[styles.code, { backgroundColor: theme.tint }]}>
-          <ThemedText style={[styles.codeText, { color: theme.onTint }]}>404</ThemedText>
-        </View>
-        <ThemedText role="heading" aria-level={1} style={styles.heading}>
+        <ThemedText themeColor="textSecondary" style={styles.codeText}>
+          Error 404
+        </ThemedText>
+        <ThemedText role="heading" aria-level={1} themeColor="tint" style={styles.heading}>
           This page isn’t here.
         </ThemedText>
         <ThemedText themeColor="textSecondary" style={styles.center}>
@@ -36,9 +34,8 @@ export default function NotFound() {
 
 const styles = StyleSheet.create({
   wrap: { alignItems: 'center', gap: Spacing.three, paddingTop: Spacing.five },
-  code: { paddingHorizontal: Spacing.four, paddingVertical: Spacing.two },
-  codeText: { fontSize: 40, lineHeight: 46, fontWeight: 800, letterSpacing: 2 },
-  heading: { fontSize: 28, lineHeight: 34, fontWeight: 800, letterSpacing: 2, textTransform: 'uppercase', textAlign: 'center' },
+  codeText: { fontSize: 15, lineHeight: 20, fontWeight: 500, fontVariant: ['tabular-nums'] },
+  heading: { ...Type.h1, textAlign: 'center' },
   center: { textAlign: 'center' },
   button: { alignSelf: 'stretch' },
 });

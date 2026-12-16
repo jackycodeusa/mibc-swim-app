@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Section } from '@/components/basics';
+import { Button, EmptyState, Section } from '@/components/basics';
 import { Box, BoxGrid, Fact } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
@@ -41,9 +41,7 @@ export function ManagerVouchers() {
         title="Instructor pay"
         hint="After each lesson the instructor and parent sign a lesson slip. Instructors turn in their signed slips here to get paid. Approve them, then download the list for payroll.">
         {vouchers && vouchers.length === 0 && (
-          <ThemedText type="small" themeColor="textSecondary">
-            No signed slips turned in yet.
-          </ThemedText>
+          <EmptyState title="No signed slips turned in yet." hint="Slips appear here once an instructor turns them in." />
         )}
         <BoxGrid min={260}>
           {(vouchers ?? []).map((v) => (

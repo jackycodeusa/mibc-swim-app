@@ -5,7 +5,7 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import { Button, Screen, Section } from '@/components/basics';
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { font, Radius, Spacing, TintText } from '@/constants/theme';
+import { Colors, font, Radius, Spacing, TintText } from '@/constants/theme';
 import { getSwimmers, updateSwimmer } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { useSession } from '@/features/auth/session';
@@ -126,7 +126,7 @@ function StudentForm({ swimmer }: { swimmer: Swimmer }) {
 
   const inputStyle = [
     styles.input,
-    { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background },
+    { color: theme.text, borderColor: theme.inputBorder, backgroundColor: theme.background },
   ];
   const field = (key: TextField, title: string, props: Partial<ComponentProps<typeof TextInput>>) => (
     <Section title={title}>
@@ -256,5 +256,5 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   check: { color: TintText },
-  error: { color: '#B4483C' },
+  error: { color: Colors.light.danger },
 });

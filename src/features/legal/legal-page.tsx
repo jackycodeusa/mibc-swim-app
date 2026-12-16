@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { Screen } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
 import { CLUB_CONTACT_EMAIL, contactMailto } from '@/constants/club';
-import { Spacing } from '@/constants/theme';
+import { BorderWidth, Radius, Spacing, StatusColors, Type } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -22,11 +22,11 @@ export function LegalPage({ title, updated, children }: { title: string; updated
           {session ? 'Back home' : 'Back to sign in'}
         </ThemedText>
       </Link>
-      <ThemedText role="heading" aria-level={1} style={styles.title}>
+      <ThemedText role="heading" aria-level={1} themeColor="tint" style={styles.title}>
         {title}
       </ThemedText>
-      <View style={[styles.draft, { borderColor: theme.tint, backgroundColor: theme.tintSoft }]}>
-        <ThemedText role="heading" aria-level={2} type="smallBold" style={{ color: theme.tint }}>
+      <View style={[styles.draft, { borderColor: theme.backgroundSelected, backgroundColor: StatusColors.pending.fill }]}>
+        <ThemedText role="heading" aria-level={2} type="smallBold" style={{ color: StatusColors.pending.text }}>
           Draft for the club to review
         </ThemedText>
         <ThemedText type="small">
@@ -120,10 +120,10 @@ export function LegalFooter() {
 }
 
 const styles = StyleSheet.create({
-  title: { fontSize: 36, lineHeight: 42, fontWeight: 700, letterSpacing: -0.6 },
-  draft: { borderWidth: 1, borderLeftWidth: 4, padding: Spacing.three, gap: Spacing.one },
+  title: { ...Type.h1 },
+  draft: { borderWidth: BorderWidth, borderRadius: Radius.card, padding: Spacing.three, gap: Spacing.one },
   section: { gap: Spacing.two, marginTop: Spacing.two },
-  sectionTitle: { fontSize: 20, lineHeight: 26, fontWeight: 700 },
+  sectionTitle: { ...Type.h2 },
   p: { fontSize: 16, lineHeight: 24 },
   item: { flexDirection: 'row', gap: Spacing.two, paddingLeft: Spacing.one },
   itemText: { flex: 1 },

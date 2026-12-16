@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 
 import { Button, Card, List, ListRow, Section, StatRow, StatTile } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
+import { FadeInSoft } from '@/components/motion';
 import { font, Radius, Spacing } from '@/constants/theme';
 import { addNote, getFamilies, getInstructors, getNotes, getRequests, getSwimmers, type NoteFilter } from '@/data/api';
 import { useData } from '@/data/use-data';
@@ -53,7 +54,7 @@ function Composer({
         placeholder={placeholder}
         placeholderTextColor={theme.textSecondary}
         maxLength={2000}
-        style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
+        style={[styles.input, { color: theme.text, borderColor: theme.inputBorder }]}
       />
       <ThemedText type="small" themeColor="textSecondary">
         {NOTE_KIND[kind].who}
@@ -79,7 +80,7 @@ export function NoteList({ notes, empty, names }: { notes: Note[]; empty: string
   return (
     <List empty={empty}>
       {notes.map((n, i) => (
-        <Animated.View key={n.id} entering={FadeInDown.delay(Math.min(i, 6) * 30).duration(200)}>
+        <Animated.View key={n.id} entering={FadeInSoft}>
           <ListRow
             first={i === 0}
             title={names ? names(n) : n.authorName}

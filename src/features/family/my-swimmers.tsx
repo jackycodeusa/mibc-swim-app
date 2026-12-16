@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { Button, Section } from '@/components/basics';
+import { Button, EmptyState, Section } from '@/components/basics';
 import { Box, BoxGrid, Fact } from '@/components/controls';
 import { Avatar } from '@/components/profile-menu';
 import { ThemedText } from '@/components/themed-text';
@@ -50,7 +50,7 @@ export function MySwimmers({ familyId }: { familyId: string }) {
                 <View style={{ flex: 1 }}>
                   <ThemedText type="smallBold">{s.name}</ThemedText>
                   <View style={styles.tags}>
-                    <Tag label={LEVEL_LABEL[level] ?? level} tone="done" />
+                    <Tag label={LEVEL_LABEL[level] ?? level} tone="info" />
                     {s.onWaitlist && <Tag label="On the waitlist" tone="waiting" />}
                   </View>
                 </View>
@@ -90,9 +90,7 @@ export function PastLessons({ familyId }: { familyId: string }) {
   return (
     <Section title="Previous lessons" hint="What each lesson covered, from your instructor’s slip.">
       {records && list.length === 0 && (
-        <ThemedText type="small" themeColor="textSecondary">
-          No lessons yet. They show here after your instructor fills out the slip.
-        </ThemedText>
+        <EmptyState title="No lessons yet." hint="They show here after your instructor fills out the slip." />
       )}
       <BoxGrid min={260}>
         {list.map((x) => (

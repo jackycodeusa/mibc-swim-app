@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
-import { Button, Card, Section, StatusPill } from '@/components/basics';
+import { Button, Card, EmptyState, Section, StatusPill } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
 import { font, Radius, Spacing } from '@/constants/theme';
 import { getRequests, getSlots, getSwimmers, moveOccurrence } from '@/data/api';
@@ -30,11 +30,7 @@ export function WeeklySeries({ instructorId }: { instructorId: string }) {
 
   if (!slots) return <ThemedText themeColor="textSecondary">Loading…</ThemedText>;
   if (weekly.length === 0) {
-    return (
-      <ThemedText themeColor="textSecondary">
-        No weekly times yet. Use “Open a time slot” and choose Every week.
-      </ThemedText>
-    );
+    return <EmptyState title="No weekly times yet." hint="Use “Open a time slot” and choose Every week." />;
   }
 
   return (
@@ -120,7 +116,7 @@ function ChangeOneDate({ slot, usual, current }: { slot: Slot; usual: Occurrence
     run(`${date}T${time}:00`, `Moved to ${shortDay(date)} at ${formatShortTime(`${date}T${time}:00`)}. The other weeks stay the same.`);
   }
 
-  const input = [styles.input, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }];
+  const input = [styles.input, { color: theme.text, borderColor: theme.inputBorder, backgroundColor: theme.background }];
   return (
     <View style={styles.change}>
       <ThemedText type="smallBold">

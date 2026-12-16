@@ -76,7 +76,7 @@ export default function RootLayout() {
       <StatusBar style="dark" />
       <Stack screenOptions={stackOptions}>
         <Stack.Protected guard={!session}>
-          <Stack.Screen name="index" options={{ title: 'MIBC Swim Lessons' }} />
+          <Stack.Screen name="index" options={{ title: 'MIBC Swim Lessons', headerShown: false }} />
           <Stack.Screen name="sign-up" options={{ title: 'Create your account' }} />
         </Stack.Protected>
         <Stack.Protected guard={role === 'family'}>

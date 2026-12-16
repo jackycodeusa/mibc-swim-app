@@ -167,7 +167,7 @@ export function FamilySetup({ family, swimmers, onDone }: { family: Family; swim
                 />
               ))}
               <ThemedText type="linkPrimary" accessibilityRole="button" onPress={() => setDrafts((cur) => [...cur, blankSwimmer()])}>
-                + Add another swimmer
+                Add another swimmer
               </ThemedText>
             </>
           ),

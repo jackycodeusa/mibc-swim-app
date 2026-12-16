@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
-import Animated, { FadeInRight } from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, Radius, Spacing } from '@/constants/theme';
+import { BorderWidth, CardShadow, Motion, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { formatShortTime, pacificNow } from './dates';
@@ -112,7 +112,7 @@ export function LessonStrip({
                 ? e.people.map((p) => shortName(p.swimmer?.name) || 'Swimmer').join(' & ')
                 : (e.swimmer?.name ?? e.label);
           return (
-            <Animated.View key={e.id} entering={FadeInRight.delay(Math.min(i, 8) * 45).duration(260)}>
+            <Animated.View key={e.id} entering={FadeIn.duration(Motion.menu)}>
               <PressScale
                 accessibilityRole={onPress ? 'button' : undefined}
                 disabled={!onPress}
@@ -122,10 +122,9 @@ export function LessonStrip({
                   {
                     width: cardW,
                     borderColor: i === focus ? theme.tint : theme.backgroundSelected,
-                    backgroundColor: hovered && onPress ? theme.page : past ? theme.backgroundElement : theme.background,
+                    backgroundColor: hovered && onPress ? theme.backgroundElement : past ? theme.page : theme.background,
                   },
                 ]}>
-                <View style={[styles.bar, { backgroundColor: kind.color }]} />
                 <ThemedText type="small" themeColor="textSecondary">
                   {i === nextBooked ? 'Next: ' : ''}
                   {dayLabel(e.start, nowKey)}
@@ -134,9 +133,13 @@ export function LessonStrip({
                 <ThemedText type="smallBold" numberOfLines={1}>
                   {name}
                 </ThemedText>
-                <ThemedText type="smallBold" themeColor="textSecondary" numberOfLines={1}>
-                  {past ? 'Done' : kind.label}
-                </ThemedText>
+                {/* Status as a small dot and quiet label, not a coloured stripe. */}
+                <View style={styles.status}>
+                  <View style={[styles.dot, { backgroundColor: past ? theme.textTertiary : kind.color }]} />
+                  <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.statusText}>
+                    {past ? 'Done' : kind.label}
+                  </ThemedText>
+                </View>
                 <ThemedText type="small" themeColor="textSecondary">
                   {e.lengthMinutes} minutes
                 </ThemedText>
@@ -157,10 +160,12 @@ const styles = StyleSheet.create({
     borderWidth: BorderWidth,
     borderRadius: Radius.card,
     padding: Spacing.three,
-    paddingTop: Spacing.three + 4,
     gap: 2,
     overflow: 'hidden',
+    boxShadow: CardShadow,
   },
-  bar: { position: 'absolute', top: 0, left: 0, right: 0, height: 4 },
-  time: { fontSize: 22, lineHeight: 28, fontWeight: 700 },
+  time: { fontSize: 20, lineHeight: 28, fontWeight: 600, fontVariant: ['tabular-nums'] },
+  status: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one + Spacing.half },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  statusText: { flexShrink: 1 },
 });

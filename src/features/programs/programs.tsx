@@ -20,6 +20,7 @@ import { fromKey } from '@/features/calendar/dates';
 import { ErrorText, Field } from '@/features/manager/field';
 import { dollars } from '@/features/payments/price';
 import { Tag } from '@/features/vouchers/tag';
+import { LoadError } from '@/features/records/load-error';
 import { useAction } from '@/hooks/use-action';
 import { useTheme } from '@/hooks/use-theme';
 import type { GroupProgram, ProgramSignup } from '@/types/booking';
@@ -66,7 +67,7 @@ function ProgramFacts({ p }: { p: GroupProgram }) {
 /** Family: sign swimmers up for the year's group programs. */
 export function FamilyPrograms({ familyId }: { familyId: string }) {
   const theme = useTheme();
-  const { data: programs } = useData(() => getPrograms());
+  const { data: programs, error: loadError } = useData(() => getPrograms());
   const { data: swimmers } = useData(() => getSwimmers({ familyId }), [familyId]);
   const { data: signups } = useData(() => getProgramSignups({ familyId }), [familyId]);
   const { busy, error, run } = useAction();
@@ -75,7 +76,9 @@ export function FamilyPrograms({ familyId }: { familyId: string }) {
   return (
     <Section title="Group programs" hint="Summer group lessons, Little Waves and offseason groups. Full programs take a waitlist.">
       <ErrorText>{error}</ErrorText>
-      {programs && open.length === 0 ? (
+      {!programs && loadError ? (
+        <LoadError what="Programs" error={loadError} />
+      ) : programs && open.length === 0 ? (
         <EmptyState title="No programs open right now." hint="Signups for next year usually open in May." />
       ) : (
         <BoxGrid min={300}>
@@ -135,7 +138,7 @@ const EMPTY: GroupProgramInput = { name: '', season: 'summer', schedule: '', sta
 /** Manager: the year's group programs, who signed up, and opening or closing signups. */
 export function ManagerPrograms() {
   const theme = useTheme();
-  const { data: programs } = useData(() => getPrograms());
+  const { data: programs, error: loadError } = useData(() => getPrograms());
   const { data: signups } = useData(() => getProgramSignups());
   const { data: swimmers } = useData(() => getSwimmers());
   const { data: families } = useData(() => getFamilies());
@@ -150,8 +153,14 @@ export function ManagerPrograms() {
       <ProgramForm />
       <ErrorText>{error}</ErrorText>
       <Section title="Programs" hint="Signups for summer and next school year usually open together in May.">
-        {programs && programs.length === 0 ? (
-          <EmptyState title="No programs yet." hint="Add the summer and school-year programs above." />
+        {!programs && loadError ? (
+          <LoadError what="Programs" error={loadError} />
+        ) : !programs ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            Loading…
+          </ThemedText>
+        ) : programs.length === 0 ? (
+          <EmptyState title="No programs yet." hint="Open “Add a program” above to add this year’s summer and school-year programs." />
         ) : (
           <BoxGrid min={300}>
             {(programs ?? []).map((p) => {

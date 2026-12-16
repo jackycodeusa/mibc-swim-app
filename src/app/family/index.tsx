@@ -6,6 +6,7 @@ import {
   Button,
   Disclosure,
   formatWhen,
+  greeting,
   PageTop,
   Screen,
   StatRow,
@@ -76,7 +77,8 @@ export default function FamilyHome() {
       {tab === 'home' && (
         <>
           <PageTop
-            title={`Hi, ${session?.displayName.split(' ')[0] ?? 'there'}`}
+            display
+            title={greeting(session?.displayName.split(' ')[0])}
             subtitle={swimmer ? `Swim lessons for ${swimmers?.map((s) => s.name.split(' ')[0]).join(' and ')}` : 'Swim lessons'}
             action={<Button title="Book a lesson" onPress={() => router.setParams({ section: 'book' })} />}
           />

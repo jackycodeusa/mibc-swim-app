@@ -69,7 +69,7 @@ export function SignForm({
         onChangeText={setName}
         accessibilityLabel={signer === 'instructor' ? 'Your name' : "Parent or guardian's name"}
         autoComplete="name"
-        style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}
+        style={[styles.input, { color: theme.text, borderColor: theme.inputBorder, backgroundColor: theme.background }]}
       />
       <Button
         title={busy ? 'Signing…' : signer === 'instructor' ? 'Sign as instructor' : 'Sign and confirm'}

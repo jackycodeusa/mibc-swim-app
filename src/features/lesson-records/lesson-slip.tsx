@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
-import { Spacing } from '@/constants/theme';
+import { BorderWidth, CardShadow, Spacing } from '@/constants/theme';
 import { dollars } from '@/features/payments/price';
 import {
   lessonPriceCents,
@@ -262,14 +262,14 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     padding: Spacing.three,
     gap: Spacing.two + Spacing.one,
-    boxShadow: '0 2px 10px rgba(31, 42, 51, 0.12)',
+    boxShadow: CardShadow,
   },
   head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
   headText: { flex: 1, minWidth: 180 },
-  title: { color: INK, fontSize: 17, fontWeight: '700' },
+  title: { color: INK, fontSize: 17, fontWeight: '600' },
   subtitle: { color: INK, fontSize: 13, fontWeight: '600' },
   ink: { color: INK, fontSize: 13 },
-  bold: { fontWeight: '700' },
+  bold: { fontWeight: '600' },
   pen: { color: PEN, fontSize: 16, fontStyle: 'italic', paddingHorizontal: 4 },
   memberRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.three, rowGap: Spacing.one },
   blank: { flexDirection: 'row', alignItems: 'flex-end', gap: 4 },
@@ -282,13 +282,13 @@ const styles = StyleSheet.create({
   box: {
     width: 18,
     height: 18,
-    borderWidth: 1.5,
+    borderWidth: BorderWidth,
     borderColor: INK,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#FFFFFF',
   },
-  check: { color: PEN, fontSize: 15, fontWeight: '800', lineHeight: 17 },
+  check: { color: PEN, fontSize: 15, fontWeight: '600', lineHeight: 17 },
   staff: { gap: Spacing.one },
   policy: { lineHeight: 18 },
   signatures: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },

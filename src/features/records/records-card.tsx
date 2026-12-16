@@ -6,10 +6,14 @@ import { Button, Card } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { BACKEND, getLiveRecordLinks, syncGoogle } from '@/data/api';
+import { retryAll } from '@/data/network-status';
 import { useData } from '@/data/use-data';
 import { useTheme } from '@/hooks/use-theme';
 
 import { downloadRecordsWorkbook } from './export';
+import { isDevHint, plainError } from './load-error';
+
+const PLAIN = 'Records couldn’t load. Try again, or contact support.';
 
 /**
  * Manager: one place for the club's records. "Download Excel" makes a fresh
@@ -36,11 +40,13 @@ export function RecordsCard() {
             ? `Up to date. ${r.calendarEvents ?? 0} calendar event${r.calendarEvents === 1 ? '' : 's'} changed${
                 r.sheetRows !== undefined ? `, ${r.sheetRows} sheet rows written` : ''
               }.`
-            : (r.message ?? 'Google sync isn’t set up yet.'),
+            : isDevHint(r.message)
+              ? plainError(new Error(r.message), 'Google sync isn’t set up yet. Contact support to turn it on.')
+              : (r.message ?? 'Google sync isn’t set up yet.'),
         );
       }
     } catch (e) {
-      setError((e as Error).message);
+      setError(plainError(e, PLAIN));
     } finally {
       setBusy(undefined);
     }
@@ -72,9 +78,16 @@ export function RecordsCard() {
         {BACKEND === 'supabase' && <LiveLinks />}
         {message && <ThemedText type="small">{message}</ThemedText>}
         {error && (
-          <ThemedText type="small" style={{ color: theme.danger }}>
-            {error}
-          </ThemedText>
+          <View role="alert" style={styles.problem}>
+            <ThemedText type="small" style={{ color: theme.danger }}>
+              {error}
+            </ThemedText>
+            {!busy && (
+              <ThemedText type="linkPrimary" accessibilityRole="button" onPress={() => setError(undefined)}>
+                Dismiss
+              </ThemedText>
+            )}
+          </View>
         )}
     </Card>
   );
@@ -86,11 +99,17 @@ export function RecordsCard() {
  * instructors and families show up as new rows by themselves.
  */
 function LiveLinks() {
-  const { data: links } = useData(() => getLiveRecordLinks());
+  const { data: links, error } = useData(() => getLiveRecordLinks());
   const [copied, setCopied] = useState(false);
   const [help, setHelp] = useState(false);
+  if (!links && error) return <LinkProblem />;
   if (!links) return null;
   if (!links.excelUrl) {
+    // A setup note for developers (which SQL file to run) goes to the console; staff get a plain sentence.
+    if (!links.message || isDevHint(links.message)) {
+      if (links.message) plainError(new Error(links.message), '');
+      return <LinkProblem />;
+    }
     return (
       <ThemedText type="small" themeColor="textSecondary">
         {links.message}
@@ -138,7 +157,23 @@ function LiveLinks() {
   );
 }
 
+/** The live link couldn't load: plain words and a way to try again. */
+function LinkProblem() {
+  const theme = useTheme();
+  return (
+    <View role="alert" style={styles.problem}>
+      <ThemedText type="small" style={{ color: theme.danger }}>
+        {PLAIN}
+      </ThemedText>
+      <ThemedText type="linkPrimary" accessibilityRole="button" onPress={retryAll}>
+        Try again
+      </ThemedText>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  problem: { gap: Spacing.one },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   grow: { flexGrow: 1, flexBasis: 160 },
 });

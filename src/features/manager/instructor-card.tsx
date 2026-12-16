@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { BoxGrid, Fact } from '@/components/controls';
 import { Avatar } from '@/components/profile-menu';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, CardShadow, Radius, Spacing } from '@/constants/theme';
+import { BorderWidth, CardShadow, Radius, Spacing, StatusColors } from '@/constants/theme';
 import { describeAvailability } from '@/features/availability/availability';
 import { LEVEL_LABEL } from '@/features/calendar/events';
 import { useTheme } from '@/hooks/use-theme';
@@ -44,16 +44,19 @@ export function InstructorCard({
             style={[
               styles.badge,
               waiting
-                ? { backgroundColor: theme.tint, color: theme.onTint }
-                : { backgroundColor: theme.backgroundElement, color: theme.text },
+                ? { backgroundColor: StatusColors.pending.fill, color: StatusColors.pending.text }
+                : { backgroundColor: StatusColors.neutral.fill, color: StatusColors.neutral.text },
             ]}>
             {waiting ? `${waiting} waiting` : 'No requests'}
           </ThemedText>
         </View>
       </View>
       {inactive && (
-        <View style={[styles.notice, { borderColor: theme.backgroundSelected, borderLeftColor: theme.tint, backgroundColor: theme.page }]}>
-          <ThemedText type="smallBold">Not taking students</ThemedText>
+        <View style={[styles.notice, { backgroundColor: StatusColors.neutral.fill }]}>
+          <View style={[styles.noticeDot, { backgroundColor: StatusColors.neutral.bar }]} />
+          <ThemedText type="smallBold" style={{ color: StatusColors.neutral.text }}>
+            Not taking students
+          </ThemedText>
         </View>
       )}
 
@@ -109,22 +112,24 @@ const styles = StyleSheet.create({
   },
   top: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three - Spacing.one },
   who: { flex: 1, gap: Spacing.one, alignItems: 'flex-start' },
-  name: { fontSize: 18, lineHeight: 24, fontWeight: 800, letterSpacing: -0.2 },
+  name: { fontSize: 18, lineHeight: 24, fontWeight: 600, letterSpacing: -0.15 },
   badge: {
     fontSize: 12,
     lineHeight: 20,
-    fontWeight: 700,
+    fontWeight: 600,
     paddingHorizontal: Spacing.two,
     borderRadius: Radius.pill,
     overflow: 'hidden',
   },
   notice: {
-    borderWidth: BorderWidth,
-    borderLeftWidth: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
     borderRadius: Radius.small,
     paddingVertical: Spacing.one + Spacing.half,
     paddingHorizontal: Spacing.two + Spacing.one,
   },
+  noticeDot: { width: 8, height: 8, borderRadius: 4 },
   profile: { gap: Spacing.half },
   requests: { borderTopWidth: BorderWidth, paddingTop: Spacing.two, gap: Spacing.two },
   none: { paddingTop: Spacing.one },

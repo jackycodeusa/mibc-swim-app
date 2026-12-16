@@ -191,7 +191,7 @@ function PasteResponses({ busy, onImport }: { busy: boolean; onImport: (rows: st
           placeholder={'Timestamp\tParent name\tEmail\tMembership number\tChild’s name\tAge\t…'}
           placeholderTextColor={theme.textSecondary}
           accessibilityLabel="Form responses"
-          style={[styles.paste, { color: theme.text, borderColor: theme.backgroundSelected }]}
+          style={[styles.paste, { color: theme.text, borderColor: theme.inputBorder }]}
         />
         <Button
           title={`Add ${count} response${count === 1 ? '' : 's'}`}
@@ -216,7 +216,7 @@ function RulesEditor({ rules }: { rules: MembershipRule[] }) {
     setSaved(false);
     setDraft(list.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   };
-  const input = [styles.cell, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }];
+  const input = [styles.cell, { color: theme.text, borderColor: theme.inputBorder, backgroundColor: theme.background }];
   return (
     <Disclosure title="Waitlist rules">
       <Card>

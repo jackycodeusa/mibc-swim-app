@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Box, BoxGrid, Fact, matchesSearch, SearchBox, SelectMenu } from '@/components/controls';
+import { EmptyState } from '@/components/basics';
 import { Avatar } from '@/components/profile-menu';
 import { ThemedText } from '@/components/themed-text';
-import { Radius, Spacing } from '@/constants/theme';
+import { BorderWidth, Radius, Spacing } from '@/constants/theme';
 import { getFamilies, getInstructors, getSwimmers } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { describeAvailability, WEEKDAYS } from '@/features/availability/availability';
@@ -92,6 +93,7 @@ function Times({ windows, day }: { windows?: AvailabilityWindow[]; day: DayFilte
  * they're free. Managers also see contact details and each child underneath.
  */
 export function FamilyDirectory({ forManager }: { forManager?: boolean }) {
+  const theme = useTheme();
   const { data: families } = useData(() => getFamilies());
   const { data: swimmers } = useData(() => getSwimmers());
   const { data: instructors } = useData(() => getInstructors());
@@ -145,7 +147,7 @@ export function FamilyDirectory({ forManager }: { forManager?: boolean }) {
                 {kidsOf(f).map((s) => {
                   const level = s.assessedLevel ?? s.parentEstimatedLevel;
                   return (
-                    <View key={s.id} style={[styles.kid, { borderColor: 'rgba(31, 42, 68, 0.12)' }]}>
+                    <View key={s.id} style={[styles.kid, { borderColor: theme.backgroundSelected }]}>
                       <View style={styles.kidTop}>
                         <ThemedText type="smallBold" style={{ flex: 1 }}>
                           {s.name}
@@ -166,7 +168,7 @@ export function FamilyDirectory({ forManager }: { forManager?: boolean }) {
         ))}
       </BoxGrid>
       {shown.length === 0 && (
-        <ThemedText themeColor="textSecondary">No families match. Try another name or day.</ThemedText>
+        <EmptyState title="No families match." hint="Try another name or day." />
       )}
     </View>
   );
@@ -221,9 +223,10 @@ export function InstructorDirectory({ forManager }: { forManager?: boolean }) {
         ))}
       </BoxGrid>
       {shown.length === 0 && (
-        <ThemedText themeColor="textSecondary">
-          {query.trim() ? `No instructors match “${query.trim()}”. Try another name or day.` : 'No instructors are free that day. Try another day.'}
-        </ThemedText>
+        <EmptyState
+          title={query.trim() ? `No instructors match “${query.trim()}”.` : 'No instructors are free that day.'}
+          hint={query.trim() ? 'Try another name or day.' : 'Try another day.'}
+        />
       )}
     </View>
   );
@@ -232,13 +235,13 @@ export function InstructorDirectory({ forManager }: { forManager?: boolean }) {
 const styles = StyleSheet.create({
   page: { gap: Spacing.three },
   bar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three },
-  barSearch: { flexGrow: 2, flexBasis: 280 },
+  barSearch: { flexGrow: 2, flexShrink: 1, flexBasis: 240, minWidth: 0 },
   barDay: { flexGrow: 1, flexBasis: 160, maxWidth: 240 },
   count: { minWidth: 90 },
   head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two + Spacing.one, marginBottom: Spacing.one },
-  name: { fontSize: 18, lineHeight: 24, fontWeight: 700 },
+  name: { fontSize: 18, lineHeight: 24, fontWeight: 600 },
   times: { borderRadius: Radius.small + 4, padding: Spacing.two + 2, gap: 2 },
   kids: { gap: Spacing.two },
-  kid: { borderWidth: 1, borderRadius: Radius.small + 4, padding: Spacing.two + 2, gap: 2 },
+  kid: { borderWidth: BorderWidth, borderRadius: Radius.small + 4, padding: Spacing.two + 2, gap: 2 },
   kidTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, marginBottom: 2 },
 });

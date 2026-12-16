@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 
 import { Avatar } from '@/components/profile-menu';
-import { PressScale } from '@/components/motion';
+import { FadeInSoft, PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { BorderWidth, CardShadow, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -134,7 +134,7 @@ export function PersonCard({
   const theme = useTheme();
   return (
     <Animated.View
-      entering={FadeIn.duration(220)}
+      entering={FadeInSoft}
       style={[styles.card, { backgroundColor: theme.background, borderColor: theme.backgroundSelected, boxShadow: CardShadow }]}>
       <View style={styles.cardTop}>
         <Avatar photo={photo} size={44} name={name} label={name} />
@@ -171,7 +171,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   dayName: { fontSize: 13, lineHeight: 18 },
-  dayCount: { fontSize: 18, fontWeight: 800, lineHeight: 22 },
+  dayCount: { fontSize: 18, fontWeight: 600, lineHeight: 22, fontVariant: ['tabular-nums'] },
   dayNoun: { fontSize: 10, lineHeight: 13, fontWeight: 600 },
   slots: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   slot: { borderWidth: BorderWidth, borderRadius: Radius.small, paddingHorizontal: Spacing.two + 2, paddingVertical: Spacing.one },

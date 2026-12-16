@@ -13,7 +13,7 @@ import {
 import { PressScale, SlidingHighlight, useFrames } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { BorderWidth, FloatingShadow, Radius, Spacing, Tint, TintText } from '@/constants/theme';
+import { BorderWidth, FloatingShadow, Radius, Spacing, Tint, TintText, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import {
@@ -36,6 +36,8 @@ import { EVENT_KINDS, type CalendarEvent, type EventKind } from './events';
 
 const BLUE = Tint;
 const LINK = TintText;
+/** Phones get 44px tap targets; a mouse on web gets a tighter row. */
+const TAP = Platform.OS === 'web' ? 36 : 44;
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 /** Calendars at least this wide show event names in the month grid; narrower ones show a count and colour bars. */
 const WIDE = 560;
@@ -120,19 +122,31 @@ export function EventCalendar({ events, loading, kinds, initialMode = 'month', .
   return (
     <View style={styles.root} onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}>
       {/* Toolbar: arrows, Today, the range, and the layout switch. */}
+      {/* On a narrow screen the month or week gets its own line above the arrows, so it never cuts off. */}
       <View style={[styles.toolbar, !wide && styles.toolbarNarrow]}>
+        {!wide && (
+          <ThemedText accessibilityRole="header" style={styles.rangeLabel}>
+            {rangeLabel(anchor, mode)}
+          </ThemedText>
+        )}
         <View style={styles.navRow}>
           <IconButton label="‹" accessibilityLabel="Previous" onPress={() => setPickedDate((cur) => step(cur ?? anchor, mode, -1))} />
           <PressScale
             accessibilityRole="button"
             onPress={() => setPickedDate(new Date())}
-            style={[styles.todayButton, { borderColor: theme.backgroundSelected }]}>
+            style={({ hovered }) => [
+              styles.todayButton,
+              { borderColor: theme.backgroundSelected },
+              hovered && { backgroundColor: theme.backgroundElement },
+            ]}>
             <ThemedText type="smallBold">Today</ThemedText>
           </PressScale>
           <IconButton label="›" accessibilityLabel="Next" onPress={() => setPickedDate((cur) => step(cur ?? anchor, mode, 1))} />
-          <ThemedText style={styles.rangeLabel} numberOfLines={1}>
-            {rangeLabel(anchor, mode)}
-          </ThemedText>
+          {wide && (
+            <ThemedText accessibilityRole="header" style={[styles.rangeLabel, styles.rangeLabelWide]}>
+              {rangeLabel(anchor, mode)}
+            </ThemedText>
+          )}
         </View>
         <ModeSwitch mode={mode} onChange={setMode} />
       </View>
@@ -150,11 +164,13 @@ export function EventCalendar({ events, loading, kinds, initialMode = 'month', .
                 aria-checked={!off}
                 accessibilityLabel={`Show ${label}`}
                 onPress={() => toggleKind(kind)}
-                containerStyle={styles.legendCell}
-                style={[styles.legendItem, { borderColor: off ? theme.backgroundSelected : color, backgroundColor: theme.background }]}>
-                <View style={[styles.legendSwatch, { backgroundColor: off ? 'transparent' : color, borderColor: color }]} />
-                <ThemedText type="small" themeColor={off ? 'textSecondary' : 'text'} style={styles.legendLabel}>
-                  {off ? `${label} (hidden)` : label}
+                style={({ hovered }) => [styles.legendItem, hovered && { backgroundColor: theme.backgroundElement }]}>
+                {/* Filled dot when shown, an empty ring when hidden. */}
+                <View style={[styles.legendDot, { backgroundColor: off ? 'transparent' : color, borderColor: color }]} />
+                <ThemedText
+                  themeColor={off ? 'textSecondary' : 'text'}
+                  style={[styles.legendLabel, off && styles.legendLabelOff]}>
+                  {label}
                 </ThemedText>
               </PressScale>
             );
@@ -203,7 +219,7 @@ export function EventCalendar({ events, loading, kinds, initialMode = 'month', .
       <Modal visible={!!preview} transparent animationType="fade" onRequestClose={() => setPreview(undefined)}>
         <Pressable style={styles.previewBackdrop} onPress={() => setPreview(undefined)}>
           {preview && (
-            <PressScale scaleTo={0.98} onPress={() => open(preview)}>
+            <PressScale onPress={() => open(preview)}>
               <EventSummary event={preview} showPeople={details.showPeople} hint="Tap for full details" />
             </PressScale>
           )}
@@ -233,7 +249,11 @@ function IconButton({
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
       hitSlop={6}
-      style={[styles.iconButton, { borderColor: theme.backgroundSelected }]}>
+      style={({ hovered }) => [
+        styles.iconButton,
+        { borderColor: theme.backgroundSelected },
+        hovered && { backgroundColor: theme.backgroundElement },
+      ]}>
       <ThemedText style={styles.iconButtonText}>{label}</ThemedText>
     </PressScale>
   );
@@ -295,6 +315,7 @@ function EventChip({
   const theme = useTheme();
   const [hovered, setHovered] = useState(false);
   const { color } = EVENT_KINDS[event.kind];
+  const time = formatShortTime(event.start);
 
   function hoverIn(e: MouseEvent) {
     setHovered(true);
@@ -310,9 +331,8 @@ function EventChip({
 
   return (
     <PressScale
-      scaleTo={0.97}
       accessibilityRole="button"
-      accessibilityLabel={`${formatShortTime(event.start)}, ${event.title}, ${EVENT_KINDS[event.kind].label}`}
+      accessibilityLabel={`${time}, ${event.title}, ${EVENT_KINDS[event.kind].label}`}
       onPress={() => onOpen(event)}
       onLongPress={() => onPreview(event)}
       onHoverIn={hoverIn}
@@ -324,13 +344,15 @@ function EventChip({
         styles.chip,
         tall && styles.chipTall,
         {
-          backgroundColor: hovered ? `${color}55` : `${color}2E`,
+          // Neutral chip with ink text; the status shows only as the thin left bar.
+          backgroundColor: hovered ? theme.backgroundElement : theme.background,
+          borderColor: theme.backgroundSelected,
           borderLeftColor: color,
         },
         Platform.OS === 'web' && ({ cursor: 'pointer' } as ViewStyle),
       ]}>
       <ThemedText numberOfLines={1} style={[styles.chipText, { color: theme.text }]}>
-        <ThemedText style={[styles.chipTime, { color }]}>{formatShortTime(event.start)} </ThemedText>
+        <ThemedText style={[styles.chipTime, { color: theme.textSecondary }]}>{time} </ThemedText>
         {event.label}
       </ThemedText>
       {tall && (
@@ -356,7 +378,6 @@ function EventSummary({
   const people = event.request && showPeople(event);
   return (
     <ThemedView style={[styles.summary, { borderColor: theme.backgroundSelected }]}>
-      <View style={[styles.summaryBar, { backgroundColor: EVENT_KINDS[event.kind].color }]} />
       <View style={styles.summaryBody}>
         <KindBadge event={event} />
         <ThemedText type="smallBold">{event.title}</ThemedText>
@@ -441,8 +462,12 @@ function MonthGrid({
     <View style={[styles.month, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
       <View style={[styles.monthRow, { borderColor: theme.backgroundSelected }]}>
         {WEEKDAYS.map((name) => (
-          <ThemedText key={name} type="smallBold" themeColor="textSecondary" style={styles.monthHead}>
-            {wide ? name : name[0]}
+          <ThemedText
+            key={name}
+            themeColor="textSecondary"
+            accessibilityLabel={name}
+            style={[styles.monthHead, wide ? Type.label : styles.monthHeadNarrow]}>
+            {wide ? name : name.slice(0, 2)}
           </ThemedText>
         ))}
       </View>
@@ -462,32 +487,38 @@ function MonthGrid({
                   styles.monthCell,
                   wide ? styles.monthCellWide : styles.monthCellNarrow,
                   { borderColor: theme.backgroundSelected },
-                  !inMonth && { backgroundColor: theme.backgroundElement },
-                  isSelected && { backgroundColor: `${LINK}14` },
+                  !inMonth && { backgroundColor: theme.page },
                 ]}>
                 {/* The whole cell picks the day; lesson chips sit on top of it (buttons can't nest on web). */}
                 <PressScale
-                  scaleTo={0.98}
                   containerStyle={StyleSheet.absoluteFill}
                   accessibilityRole="button"
                   accessibilityState={{ selected: isSelected }}
                   aria-pressed={isSelected}
                   accessibilityLabel={`${formatLongDate(day)}, ${dayEvents.length} lesson${dayEvents.length === 1 ? '' : 's'}`}
                   onPress={() => onPickDay(day)}
-                  style={StyleSheet.absoluteFill}
+                  style={({ hovered }) => [
+                    StyleSheet.absoluteFill,
+                    isSelected
+                      ? { backgroundColor: theme.tintSoft }
+                      : hovered && { backgroundColor: theme.backgroundElement },
+                  ]}
                 />
                 <View
                   pointerEvents="none"
                   style={[
                     styles.dateNumber,
                     isToday && { backgroundColor: BLUE },
-                    isSelected && !isToday && { borderWidth: BorderWidth, borderColor: LINK },
                     !wide && { alignSelf: 'center' },
                   ]}>
                   <ThemedText
-                    type="smallBold"
-                    themeColor={inMonth ? 'text' : 'textSecondary'}
-                    style={isToday && { color: '#ffffff' }}>
+                    themeColor={inMonth ? 'text' : 'textTertiary'}
+                    style={[
+                      styles.dateText,
+                      (isToday || isSelected) && styles.dateTextStrong,
+                      isSelected && !isToday && { color: theme.tint },
+                      isToday && { color: theme.onTint },
+                    ]}>
                     {day.getDate()}
                   </ThemedText>
                 </View>
@@ -497,8 +528,8 @@ function MonthGrid({
                       <EventChip key={event.id} event={event} {...chip} />
                     ))}
                     {extra > 0 && (
-                      <PressScale accessibilityRole="button" onPress={() => onOpenDay(day)}>
-                        <ThemedText type="small" style={styles.more}>
+                      <PressScale accessibilityRole="button" onPress={() => onOpenDay(day)} style={styles.moreButton}>
+                        <ThemedText style={styles.more}>
                           +{extra} more
                         </ThemedText>
                       </PressScale>
@@ -545,12 +576,16 @@ function WeekColumns({
         const isToday = sameDay(day, today);
         return (
           <View key={dateKey(day)} style={[styles.weekCol, { borderColor: theme.backgroundSelected }]}>
-            <PressScale accessibilityRole="button" onPress={() => onOpenDay(day)} style={styles.weekHead}>
-              <ThemedText type="small" themeColor="textSecondary">
+            <PressScale
+              accessibilityRole="button"
+              accessibilityLabel={formatLongDate(day)}
+              onPress={() => onOpenDay(day)}
+              style={({ hovered }) => [styles.weekHead, hovered && { backgroundColor: theme.backgroundElement }]}>
+              <ThemedText themeColor="textSecondary" style={Type.label}>
                 {WEEKDAYS[day.getDay()]}
               </ThemedText>
               <View style={[styles.dateNumber, isToday && { backgroundColor: BLUE }]}>
-                <ThemedText type="smallBold" style={isToday && { color: '#ffffff' }}>
+                <ThemedText style={[styles.dateText, styles.dateTextStrong, isToday && { color: theme.onTint }]}>
                   {day.getDate()}
                 </ThemedText>
               </View>
@@ -625,10 +660,13 @@ function EventRow({ event, onOpen }: { event: CalendarEvent; onOpen: (e: Calenda
       onPress={() => onOpen(event)}
       onHoverIn={() => setHovered(true)}
       onHoverOut={() => setHovered(false)}
-      scaleTo={0.98}
       style={[
         styles.row,
-        { backgroundColor: hovered ? theme.backgroundSelected : theme.backgroundElement, borderLeftColor: color },
+        {
+          backgroundColor: hovered ? theme.backgroundElement : theme.background,
+          borderColor: theme.backgroundSelected,
+          borderLeftColor: color,
+        },
       ]}>
       <View style={styles.rowTime}>
         <ThemedText type="smallBold">{formatShortTime(event.start)}</ThemedText>
@@ -671,7 +709,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  iconButtonText: { fontSize: 24, lineHeight: 26 },
+  iconButtonText: { fontSize: 22, lineHeight: 24 },
   todayButton: {
     borderWidth: BorderWidth,
     borderRadius: Radius.button,
@@ -679,41 +717,36 @@ const styles = StyleSheet.create({
     height: 44,
     justifyContent: 'center',
   },
-  rangeLabel: {
-    fontSize: 22,
-    lineHeight: 28,
-    fontWeight: 600,
-    letterSpacing: -0.3,
-    marginLeft: Spacing.two,
-    flexShrink: 1,
-  },
+  rangeLabel: { fontSize: 20, lineHeight: 28, fontWeight: 600, letterSpacing: -0.3 },
+  rangeLabelWide: { marginLeft: Spacing.two, flexShrink: 1 },
   segment: { flexDirection: 'row', borderRadius: Radius.input + 2, padding: 3 },
   segmentItem: {
     flex: 1,
-    paddingVertical: Spacing.one + Spacing.half,
+    minHeight: TAP - 6,
+    justifyContent: 'center',
     paddingHorizontal: Spacing.three,
     alignItems: 'center',
     borderRadius: Radius.input,
   },
   segmentCell: { flex: 1 },
-  segmentItemSelected: { borderRadius: Radius.input, boxShadow: '0px 1px 3px rgba(31, 42, 68, 0.15)' },
-  // The legend is a grid of equal boxes (two across on a phone), so no label is left alone on a line.
-  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  legendCell: { flexGrow: 1, flexBasis: 100 },
+  segmentItemSelected: { borderRadius: Radius.input, boxShadow: '0px 1px 2px rgba(16, 24, 40, 0.08)' },
+  // The legend is a quiet row of dot + label filters. Each keeps a full tap height on phones.
+  legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.one, rowGap: 0, marginVertical: -Spacing.one },
   legendItem: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
-    minHeight: 40,
-    paddingHorizontal: Spacing.two + Spacing.half,
-    borderWidth: BorderWidth,
+    minHeight: TAP,
+    paddingHorizontal: Spacing.two,
     borderRadius: Radius.small,
   },
-  legendSwatch: { width: 12, height: 12, borderRadius: 2, borderWidth: BorderWidth },
-  legendLabel: { flexShrink: 1 },
+  legendDot: { width: 10, height: 10, borderRadius: 5, borderWidth: 1.5 },
+  legendLabel: { fontSize: 13, lineHeight: 18, fontWeight: 500 },
+  legendLabelOff: { textDecorationLine: 'line-through' },
   month: { borderWidth: BorderWidth, borderRadius: Radius.card, overflow: 'hidden' },
   monthRow: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth },
   monthHead: { flex: 1, textAlign: 'center', paddingVertical: Spacing.two },
+  monthHeadNarrow: { fontSize: 12, lineHeight: 16, fontWeight: 500 },
   monthCell: {
     flex: 1,
     flexBasis: 0,
@@ -725,40 +758,43 @@ const styles = StyleSheet.create({
   monthCellWide: { minHeight: 104 },
   monthCellNarrow: { minHeight: 56, alignItems: 'center', paddingBottom: 10 },
   dateNumber: {
-    minWidth: 26,
+    width: 26,
     height: 26,
-    borderRadius: Radius.small,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: Spacing.one,
   },
+  dateText: { fontSize: 13, lineHeight: 18, fontWeight: 400, fontVariant: ['tabular-nums'] },
+  dateTextStrong: { fontWeight: 600 },
   cellChips: { gap: 3 },
-  more: { color: LINK, paddingHorizontal: Spacing.one },
+  moreButton: { alignSelf: 'flex-start', borderRadius: Radius.small },
+  more: { color: LINK, fontSize: 12, lineHeight: 16, fontWeight: 500, paddingHorizontal: Spacing.one },
   countChip: {
     minWidth: 20,
     paddingHorizontal: 3,
-    borderRadius: 3,
+    borderRadius: Radius.small,
     overflow: 'hidden',
     fontSize: 11,
     lineHeight: 16,
-    fontWeight: 800,
+    fontWeight: 600,
     textAlign: 'center',
   },
-  bars: { position: 'absolute', left: 3, right: 3, bottom: 3, flexDirection: 'row', gap: 2 },
-  bar: { flex: 1, height: 4, borderRadius: 1 },
+  bars: { position: 'absolute', left: 4, right: 4, bottom: 4, flexDirection: 'row', gap: 2 },
+  bar: { flex: 1, height: 3, borderRadius: 1.5 },
   chip: {
+    borderWidth: StyleSheet.hairlineWidth,
     borderLeftWidth: 3,
     borderRadius: Radius.small,
     paddingHorizontal: Spacing.one + Spacing.half,
     paddingVertical: 2,
   },
   chipTall: { paddingVertical: Spacing.one },
-  chipText: { fontSize: 12, lineHeight: 16, fontWeight: 600 },
-  chipTime: { fontSize: 12, lineHeight: 16, fontWeight: 700 },
-  chipSub: { fontSize: 11, lineHeight: 14 },
+  chipText: { fontSize: 12, lineHeight: 16, fontWeight: 500 },
+  chipTime: { fontSize: 12, lineHeight: 16, fontWeight: 400 },
+  chipSub: { fontSize: 12, lineHeight: 16 },
   week: { flexDirection: 'row', borderWidth: BorderWidth, borderRadius: Radius.card, overflow: 'hidden' },
   weekCol: { flex: 1, flexBasis: 0, minWidth: 0, borderRightWidth: StyleSheet.hairlineWidth, minHeight: 220 },
-  weekHead: { alignItems: 'center', paddingVertical: Spacing.two, gap: Spacing.half },
+  weekHead: { alignItems: 'center', paddingVertical: Spacing.two, gap: Spacing.one },
   weekChips: { gap: Spacing.one, padding: Spacing.one },
   weekEmpty: { textAlign: 'center' },
   agenda: { gap: Spacing.two },
@@ -769,15 +805,16 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two + Spacing.half,
     paddingHorizontal: Spacing.three,
     borderRadius: Radius.input,
-    borderLeftWidth: 4,
+    borderWidth: BorderWidth,
+    borderLeftWidth: 3,
   },
   rowTime: { width: 64 },
   rowBody: { flex: 1, gap: Spacing.one },
   rowMeta: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  chevron: { fontSize: 24, lineHeight: 26 },
+  chevron: { fontSize: 22, lineHeight: 24 },
   previewBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(31, 42, 68, 0.3)',
+    backgroundColor: 'rgba(16, 24, 40, 0.4)',
     justifyContent: 'center',
     padding: Spacing.four,
   },
@@ -787,6 +824,5 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     boxShadow: FloatingShadow,
   },
-  summaryBar: { height: 4 },
   summaryBody: { padding: Spacing.three, gap: Spacing.one },
 });

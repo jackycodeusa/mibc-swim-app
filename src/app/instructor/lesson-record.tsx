@@ -200,7 +200,7 @@ function RecordForDate({
   if (record?.signedAt && record.instructorSignedAt) {
     return (
       <>
-        <ThemedText type="smallBold" style={{ color: EVENT_KINDS.booked.color }}>
+        <ThemedText type="smallBold" style={{ color: EVENT_KINDS.booked.text }}>
           Signed by both sides and complete
         </ThemedText>
         {slip()}
@@ -245,7 +245,7 @@ function RecordForDate({
               <SignForm recordId={record.id} signer="instructor" defaultName={instructorName ?? ''} />
             ),
             memberSignHere: record.signedAt ? undefined : (
-              <ThemedText type="small" style={styles.slipHint}>
+              <ThemedText type="small" themeColor="textSecondary" style={styles.slipHint}>
                 {iSigned ? 'Waiting for the member to sign (see below).' : 'The member signs after you.'}
               </ThemedText>
             ),
@@ -312,7 +312,7 @@ function RecordForDate({
           placeholder="Floated on her own for 5 seconds!"
           placeholderTextColor={theme.textSecondary}
           accessibilityLabel="Notes for the family"
-          style={[styles.notes, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}
+          style={[styles.notes, { color: theme.text, borderColor: theme.inputBorder, backgroundColor: theme.background }]}
         />
       </Section>
 
@@ -338,5 +338,5 @@ const styles = StyleSheet.create({
   or: { gap: Spacing.two },
   qr: { alignItems: 'center', gap: Spacing.two },
   center: { textAlign: 'center' },
-  slipHint: { color: '#4A5A66', fontStyle: 'italic' },
+  slipHint: { fontStyle: 'italic' },
 });

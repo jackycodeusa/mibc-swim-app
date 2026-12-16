@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { BoxGrid, Fact, matchesSearch, SearchBox, SelectMenu } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
@@ -40,6 +40,8 @@ export function InstructorMatches({ familyId }: { familyId: string }) {
   const { data: swimmers } = useData(() => getSwimmers({ familyId }), [familyId]);
   const photos = useProfilePhotos();
   const days = weekFromToday();
+  // On narrow phones the word under each day's count gets cut to “coa…”: say it once above the strip instead.
+  const narrow = useWindowDimensions().width < 420;
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [query, setQuery] = useState('');
   const set = <K extends keyof Filters>(key: K) => (value: Filters[K]) => setFilters((f) => ({ ...f, [key]: value }));
@@ -138,7 +140,14 @@ export function InstructorMatches({ familyId }: { familyId: string }) {
         </ThemedText>
       )}
 
-      <DayPicker days={days} value={day} onChange={setDay} countFor={(d) => freeOn(d).length} noun={['coach', 'coaches']} />
+      <View style={styles.strip}>
+        {narrow && (
+          <ThemedText type="small" themeColor="textSecondary">
+            Coaches free each day
+          </ThemedText>
+        )}
+        <DayPicker days={days} value={day} onChange={setDay} countFor={(d) => freeOn(d).length} noun={narrow ? [' ', ' '] : ['coach', 'coaches']} />
+      </View>
 
       <ThemedText type="smallBold" themeColor="textSecondary" style={styles.heading}>
         {coaches.length
@@ -175,9 +184,10 @@ export function InstructorMatches({ familyId }: { familyId: string }) {
 
 const styles = StyleSheet.create({
   page: { gap: Spacing.three },
-  heading: { textTransform: 'uppercase', letterSpacing: 0.6, fontSize: 12, marginTop: Spacing.one },
+  heading: { marginTop: Spacing.one },
+  strip: { gap: Spacing.one },
   filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
   // Search gets its own full-width line on a phone; the filters sit two to a row under it.
-  searchCell: { flexGrow: 2, flexBasis: 320, gap: Spacing.one },
-  filterCell: { flexGrow: 1, flexBasis: 140, gap: Spacing.one },
+  searchCell: { flexGrow: 2, flexShrink: 1, flexBasis: 240, minWidth: 0, gap: Spacing.one },
+  filterCell: { flexGrow: 1, flexShrink: 1, flexBasis: 130, minWidth: 0, gap: Spacing.one },
 });

@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { Box, BoxGrid } from '@/components/controls';
+import { useDisplayFont } from '@/components/display-font';
 import { Chevron, FadeInSoft, FadeOutSoft, PressScale, SlidingHighlight, useFrames } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -91,11 +92,23 @@ export function Button({
   );
 }
 
-/** Page heading with an optional line under it. */
-export function PageHeader({ title, subtitle }: { title: string; subtitle?: string }) {
+/** "Good morning, Pat", by the time of day on this device. */
+export function greeting(name: string | undefined) {
+  const h = new Date().getHours();
+  const part = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  return name ? `${part}, ${name}` : part;
+}
+
+/** Page heading with an optional line under it. `display` sets it in the club serif (home greetings only). */
+export function PageHeader({ title, subtitle, display }: { title: string; subtitle?: string; display?: boolean }) {
+  const serif = useDisplayFont();
   return (
     <View style={styles.header}>
-      <ThemedText role="heading" aria-level={1} themeColor="tint" style={styles.headerTitle}>
+      <ThemedText
+        role="heading"
+        aria-level={1}
+        themeColor={display ? 'text' : 'tint'}
+        style={display ? [styles.displayTitle, serif] : styles.headerTitle}>
         {title}
       </ThemedText>
       {subtitle && <ThemedText themeColor="textSecondary">{subtitle}</ThemedText>}
@@ -110,6 +123,7 @@ export function PageHeader({ title, subtitle }: { title: string; subtitle?: stri
  * small dot beside the label.
  */
 export function StatTile({ value, label, color }: { value: string | number; label: string; color?: string }) {
+  const theme = useTheme();
   return (
     <View style={styles.stat}>
       <View style={styles.statLabelRow}>
@@ -118,7 +132,12 @@ export function StatTile({ value, label, color }: { value: string | number; labe
           {label}
         </ThemedText>
       </View>
-      <ThemedText style={styles.statValue}>{value}</ThemedText>
+      {value === '…' ? (
+        // Still loading: a quiet placeholder the size of a figure, not a row of dots.
+        <View accessibilityLabel="Loading" style={[styles.statLoading, { backgroundColor: theme.backgroundElement }]} />
+      ) : (
+        <ThemedText style={styles.statValue}>{value}</ThemedText>
+      )}
     </View>
   );
 }
@@ -153,11 +172,21 @@ export function StatRow({ children }: { children: ReactNode }) {
 }
 
 /** Page heading on the left, one main action on the right (stacks on a phone). */
-export function PageTop({ title, subtitle, action }: { title: string; subtitle?: string; action?: ReactNode }) {
+export function PageTop({
+  title,
+  subtitle,
+  action,
+  display,
+}: {
+  title: string;
+  subtitle?: string;
+  action?: ReactNode;
+  display?: boolean;
+}) {
   return (
     <View style={styles.pageTop}>
       <View style={styles.pageTopText}>
-        <PageHeader title={title} subtitle={subtitle} />
+        <PageHeader title={title} subtitle={subtitle} display={display} />
       </View>
       {action && <View style={styles.pageTopAction}>{action}</View>}
     </View>
@@ -344,6 +373,7 @@ const styles = StyleSheet.create({
   header: { gap: Spacing.one },
   /** Sentence case, semibold, in club navy. */
   headerTitle: { ...Type.h1 },
+  displayTitle: { ...Type.display },
   stat: {
     flexGrow: 1,
     flexBasis: 140,
@@ -354,6 +384,7 @@ const styles = StyleSheet.create({
   statLabel: { flexShrink: 1 },
   statDot: { width: 8, height: 8, borderRadius: 4 },
   statValue: { ...Type.stat, fontVariant: ['tabular-nums'] },
+  statLoading: { width: 56, height: 20, borderRadius: 4, marginVertical: 5 },
   empty: {
     borderWidth: BorderWidth,
     borderRadius: Radius.card,
@@ -391,7 +422,7 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
   },
   pageTopText: { flexGrow: 1, flexShrink: 1, flexBasis: 260 },
-  pageTopAction: { flexGrow: 0, minWidth: 200 },
+  pageTopAction: { flexGrow: 0, minWidth: 180 },
   tabs: {
     flexDirection: 'row',
     alignSelf: 'flex-start',

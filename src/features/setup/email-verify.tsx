@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Spacing, StatusColors } from '@/constants/theme';
 import { sendEmailCode, verifyEmailCode } from '@/data/api';
 import { CODE_MINUTES, looksLikeEmail, normalizeEmail } from '@/features/auth/email';
 import { updateSession, useSession } from '@/features/auth/session';
@@ -83,7 +83,7 @@ export function EmailVerify({
         autoComplete="email"
       />
       {verified ? (
-        <ThemedText type="smallBold" style={{ color: '#2F7D4F' }} accessibilityLiveRegion="polite">
+        <ThemedText type="smallBold" style={{ color: StatusColors.confirmed.text }} accessibilityLiveRegion="polite">
           Email verified
         </ThemedText>
       ) : waitingForCode ? (

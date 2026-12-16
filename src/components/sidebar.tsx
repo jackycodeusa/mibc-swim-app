@@ -17,17 +17,17 @@ import { PressScale } from '@/components/motion';
 import { Avatar } from '@/components/profile-menu';
 import { ThemedText } from '@/components/themed-text';
 import { contactMailto } from '@/constants/club';
-import { FloatingShadow, Radius, Spacing } from '@/constants/theme';
+import { FloatingShadow, Motion, Radius, Spacing, Type } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
 import { useProfilePhotos } from '@/features/profile/photo';
-import { QuoteRotator } from '@/features/quotes/quote-rotator';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
- * The app's main navigation: a three-line menu button at the top left. Tap it
- * and the lines spin into an X while a sidebar slides in from the left, its
- * sections dropping in one after another. Each role (family, instructor,
- * manager) passes its own groups of sections.
+ * The app's main navigation. On a computer screen 1024px or wider it is a
+ * sidebar that is always showing on the left, like most professional web
+ * apps. On phones and narrower windows it is a drawer that slides in from a
+ * menu button at the top left. Each role (family, instructor, manager)
+ * passes its own groups of sections.
  */
 
 export interface NavItem {
@@ -50,12 +50,22 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-const OPEN_MS = 420;
-const CLOSE_MS = 260;
-const EASE_OUT = Easing.bezier(0.22, 1, 0.36, 1);
-const EASE_IN = Easing.bezier(0.4, 0, 0.7, 0.2);
+const OPEN_MS = Motion.sheet;
+const CLOSE_MS = Motion.menu;
+const EASE_OUT = Easing.bezier(0.2, 0, 0, 1);
+const EASE_IN = Easing.bezier(0.3, 0, 1, 1);
+/** From this window width (web only) the sidebar stays docked on the left. */
+export const DOCK_WIDTH = 1024;
+const DOCKED_PANEL = 248;
+
+/** True when the sidebar is docked: a computer-size browser window. */
+export function useDockedNav() {
+  const { width } = useWindowDimensions();
+  return Platform.OS === 'web' && width >= DOCK_WIDTH;
+}
 
 interface SidebarState {
+  docked: boolean;
   open: boolean;
   setOpen: (open: boolean) => void;
   progress: SharedValue<number>;
@@ -120,21 +130,22 @@ export function SidebarProvider({
     return () => sub.remove();
   }, [open, setOpen]);
 
-  const value = useMemo(() => ({ open, setOpen, progress }), [open, setOpen, progress]);
+  const docked = useDockedNav();
+  const value = useMemo(() => ({ docked, open, setOpen, progress }), [docked, open, setOpen, progress]);
 
   return (
     <SidebarContext.Provider value={value}>
-      <View style={styles.fill}>
-        {children}
-        {mounted && <SidebarPanel home={home} groups={groups} defaultSection={defaultSection} />}
+      <View style={[styles.fill, docked && styles.row2]}>
+        {docked && <DockedPanel home={home} groups={groups} defaultSection={defaultSection} />}
+        <View style={styles.fill}>{children}</View>
+        {!docked && mounted && <SidebarPanel home={home} groups={groups} defaultSection={defaultSection} />}
       </View>
     </SidebarContext.Provider>
   );
 }
 
-/** Three lines that turn into an X, spinning half a turn on the way. */
+/** Three lines that turn into an X. */
 function MenuGlyph({ progress, color }: { progress: SharedValue<number>; color: string }) {
-  const spin = useAnimatedStyle(() => ({ transform: [{ rotate: `${progress.get() * 180}deg` }] }));
   const top = useAnimatedStyle(() => ({
     transform: [{ translateY: progress.get() * 6 }, { rotate: `${progress.get() * 45}deg` }],
   }));
@@ -146,7 +157,7 @@ function MenuGlyph({ progress, color }: { progress: SharedValue<number>; color: 
     transform: [{ translateY: progress.get() * -6 }, { rotate: `${progress.get() * -45}deg` }],
   }));
   return (
-    <Animated.View style={[styles.glyph, spin]}>
+    <Animated.View style={styles.glyph}>
       <Animated.View style={[styles.bar, { backgroundColor: color }, top]} />
       <Animated.View style={[styles.bar, { backgroundColor: color }, middle]} />
       <Animated.View style={[styles.bar, { backgroundColor: color }, bottom]} />
@@ -159,6 +170,8 @@ export function MenuButton() {
   const ctx = useContext(SidebarContext);
   const theme = useTheme();
   if (!ctx) return null;
+  // Docked: the sidebar is always showing, so just leave a little room before the title.
+  if (ctx.docked) return <View style={styles.dockedGap} />;
   return (
     <PressScale
       accessibilityRole="button"
@@ -173,28 +186,14 @@ export function MenuButton() {
   );
 }
 
-function SidebarPanel({ home, groups, defaultSection }: { home: string; groups: NavGroup[]; defaultSection: string }) {
-  const ctx = useContext(SidebarContext)!;
-  const { progress, setOpen } = ctx;
-  const theme = useTheme();
-  const insets = useSafeAreaInsets();
-  const { width: screenWidth } = useWindowDimensions();
-  const width = Math.min(312, Math.round(screenWidth * 0.84));
+/** Which item is showing, and what choosing one does. Shared by the drawer and the docked sidebar. */
+function useNav(home: string, groups: NavGroup[], defaultSection: string, close: () => void) {
   const pathname = usePathname();
   const sections = useMemo(
     () => groups.flatMap((g) => g.items.filter((i) => i.section).map((i) => ({ key: i.section! }))),
     [groups],
   );
   const section = useSection(defaultSection, sections);
-  const session = useSession();
-  const photos = useProfilePhotos();
-
-  const backdrop = useAnimatedStyle(() => ({ opacity: progress.get() }));
-  const panel = useAnimatedStyle(() => ({
-    transform: [{ translateX: interpolate(progress.get(), [0, 1], [-width - 24, 0]) }],
-    borderTopRightRadius: interpolate(progress.get(), [0, 1], [60, Radius.sheet]),
-    borderBottomRightRadius: interpolate(progress.get(), [0, 1], [60, Radius.sheet]),
-  }));
 
   function isActive(item: NavItem) {
     if (item.section) return pathname === home && section === item.section;
@@ -202,8 +201,8 @@ function SidebarPanel({ home, groups, defaultSection }: { home: string; groups: 
     return false;
   }
 
-  function choose(item: NavItem) {
-    setOpen(false);
+  function choose(item: NavItem, delay = 0) {
+    close();
     if (item.onPress) return item.onPress();
     if (item.section) {
       if (pathname === home) router.setParams({ section: item.section });
@@ -211,15 +210,95 @@ function SidebarPanel({ home, groups, defaultSection }: { home: string; groups: 
       return;
     }
     if (item.href && !isActive(item)) {
-      // Let the sidebar start sliding away before the next screen opens.
-      setTimeout(() => router.push(item.href!), 120);
+      // Let the drawer start sliding away before the next screen opens.
+      if (delay) setTimeout(() => router.push(item.href!), delay);
+      else router.push(item.href);
     }
   }
+  return { isActive, choose };
+}
+
+/** Who is signed in, at the top of the menu. */
+function WhoCard() {
+  const theme = useTheme();
+  const session = useSession();
+  const photos = useProfilePhotos();
+  if (!session) return null;
+  return (
+    <View style={[styles.who, { backgroundColor: theme.page, borderColor: theme.backgroundSelected }]}>
+      <Avatar photo={photos[session.accountId]} size={36} name={session.displayName} label="Your profile picture" />
+      <View style={styles.whoText}>
+        <ThemedText type="smallBold" numberOfLines={1}>
+          {session.displayName}
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {session.role === 'family' ? 'Family' : session.role === 'instructor' ? 'Instructor' : 'Manager'}
+        </ThemedText>
+      </View>
+    </View>
+  );
+}
+
+/** The groups of links, then the About links. */
+function NavGroups({
+  groups,
+  isActive,
+  choose,
+}: {
+  groups: NavGroup[];
+  isActive: (item: NavItem) => boolean;
+  choose: (item: NavItem) => void;
+}) {
+  return (
+    <>
+      {[...groups, ABOUT_GROUP].map((group) => (
+        <View key={group.title} style={styles.group}>
+          <ThemedText type="small" themeColor="textSecondary" style={styles.groupTitle}>
+            {group.title}
+          </ThemedText>
+          {group.items.map((item) => (
+            <SidebarRow key={item.key} item={item} active={isActive(item)} onPress={() => choose(item)} />
+          ))}
+        </View>
+      ))}
+    </>
+  );
+}
+
+/** The always-showing sidebar on a wide computer screen. */
+function DockedPanel({ home, groups, defaultSection }: { home: string; groups: NavGroup[]; defaultSection: string }) {
+  const theme = useTheme();
+  const { isActive, choose } = useNav(home, groups, defaultSection, () => {});
+  return (
+    <View style={[styles.docked, { backgroundColor: theme.background, borderRightColor: theme.backgroundSelected }]}>
+      <View style={[styles.dockedTop, { borderBottomColor: theme.backgroundSelected }]}>
+        <ClubLogo height={28} align="flex-start" />
+      </View>
+      <ScrollView role="navigation" aria-label="Main" contentContainerStyle={styles.dockedScroll}>
+        <WhoCard />
+        <NavGroups groups={groups} isActive={isActive} choose={choose} />
+      </ScrollView>
+    </View>
+  );
+}
+
+function SidebarPanel({ home, groups, defaultSection }: { home: string; groups: NavGroup[]; defaultSection: string }) {
+  const ctx = useContext(SidebarContext)!;
+  const { progress, setOpen } = ctx;
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const { width: screenWidth } = useWindowDimensions();
+  const width = Math.min(312, Math.round(screenWidth * 0.84));
+  const { isActive, choose } = useNav(home, groups, defaultSection, () => setOpen(false));
+
+  const backdrop = useAnimatedStyle(() => ({ opacity: progress.get() }));
+  const panel = useAnimatedStyle(() => ({
+    transform: [{ translateX: interpolate(progress.get(), [0, 1], [-width - 24, 0]) }],
+  }));
 
   const panelRef = useRef<ComponentRef<typeof Animated.View>>(null);
   useFocusTrap(panelRef, ctx.open);
 
-  let index = 0;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents={ctx.open ? 'auto' : 'none'}>
       <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, backdrop]}>
@@ -249,46 +328,12 @@ function SidebarPanel({ home, groups, defaultSection }: { home: string; groups: 
           <ClubLogo height={26} align="flex-start" />
         </View>
 
-        {session && (
-          <Stagger progress={progress} index={index++}>
-            <View style={[styles.who, { backgroundColor: theme.page }]}>
-              <Avatar photo={photos[session.accountId]} size={40} name={session.displayName} label="Your profile picture" />
-              <View style={styles.whoText}>
-                <ThemedText type="smallBold" numberOfLines={1}>
-                  {session.displayName}
-                </ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">
-                  {session.role === 'family' ? 'Family' : session.role === 'instructor' ? 'Instructor' : 'Manager'}
-                </ThemedText>
-              </View>
-            </View>
-          </Stagger>
-        )}
-
         <ScrollView
           role="navigation"
           aria-label="Main"
           contentContainerStyle={[styles.groups, { paddingBottom: insets.bottom + Spacing.four }]}>
-          {[...groups, ABOUT_GROUP].map((group) => (
-            <View key={group.title} style={styles.group}>
-              <Stagger progress={progress} index={index++}>
-                <ThemedText type="small" themeColor="textSecondary" style={styles.groupTitle}>
-                  {group.title.toUpperCase()}
-                </ThemedText>
-              </Stagger>
-              {group.items.map((item) => (
-                <Stagger key={item.key} progress={progress} index={index++}>
-                  <SidebarRow item={item} active={isActive(item)} onPress={() => choose(item)} />
-                </Stagger>
-              ))}
-            </View>
-          ))}
-          {/* A swim or science quote in the space under the menu. */}
-          <Stagger progress={progress} index={index++}>
-            <View style={[styles.quote, { borderTopColor: theme.backgroundSelected }]}>
-              {ctx.open && <QuoteRotator compact align="left" />}
-            </View>
-          </Stagger>
+          <WhoCard />
+          <NavGroups groups={groups} isActive={isActive} choose={(item) => choose(item, 120)} />
         </ScrollView>
       </Animated.View>
     </View>
@@ -347,25 +392,14 @@ function useFocusTrap(ref: { current: unknown }, open: boolean) {
   }, [ref, open]);
 }
 
-/** Each row drops in a moment after the one above it, so the menu "pours" down. */
-function Stagger({ progress, index, children }: { progress: SharedValue<number>; index: number; children: ReactNode }) {
-  const start = Math.min(0.15 + index * 0.035, 0.6);
-  const style = useAnimatedStyle(() => {
-    const p = interpolate(progress.get(), [start, start + 0.4], [0, 1], 'clamp');
-    return { opacity: p, transform: [{ translateY: (1 - p) * -14 }, { translateX: (1 - p) * -10 }] };
-  });
-  return <Animated.View style={style}>{children}</Animated.View>;
-}
-
 function SidebarRow({ item, active, onPress }: { item: NavItem; active: boolean; onPress: () => void }) {
   const theme = useTheme();
-  const color = item.danger ? theme.danger : active ? theme.tint : theme.text;
+  const color = active ? theme.tint : theme.text;
   return (
     <PressScale
       accessibilityRole={item.onPress ? 'button' : 'link'}
       accessibilityState={{ selected: active }}
       aria-current={active ? 'page' : undefined}
-      scaleTo={0.97}
       onPress={onPress}
       style={({ pressed, hovered }) => [
         styles.row,
@@ -373,7 +407,7 @@ function SidebarRow({ item, active, onPress }: { item: NavItem; active: boolean;
         active && { backgroundColor: theme.tintSoft },
       ]}>
       {active && <View style={[styles.activeBar, { backgroundColor: theme.tint }]} />}
-      <Icon name={item.icon} color={item.danger ? theme.danger : active ? theme.tint : theme.textSecondary} />
+      <Icon name={item.icon} color={active ? theme.tint : theme.textSecondary} />
       <ThemedText style={[styles.rowLabel, { color }, active && styles.rowLabelActive]} numberOfLines={1}>
         {item.label}
       </ThemedText>
@@ -385,9 +419,12 @@ function SidebarRow({ item, active, onPress }: { item: NavItem; active: boolean;
 }
 
 const styles = StyleSheet.create({
-  quote: { borderTopWidth: 1, marginTop: Spacing.two, paddingTop: Spacing.three, paddingHorizontal: Spacing.three },
   fill: { flex: 1 },
-  backdrop: { backgroundColor: 'rgba(31, 42, 68, 0.32)' },
+  row2: { flexDirection: 'row' },
+  dockedGap: { width: Spacing.four },
+  docked: { width: DOCKED_PANEL, borderRightWidth: 1, height: '100%' },
+  dockedTop: { height: 64, justifyContent: 'center', paddingHorizontal: Spacing.four - Spacing.one, borderBottomWidth: 1 },
+  backdrop: { backgroundColor: 'rgba(16, 24, 40, 0.4)' },
   panel: {
     position: 'absolute',
     top: 0,
@@ -417,27 +454,29 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two + Spacing.one,
-    marginHorizontal: Spacing.three,
-    marginTop: Spacing.one,
-    marginBottom: Spacing.two,
+    marginHorizontal: Spacing.one,
+    marginTop: Spacing.two,
+    marginBottom: Spacing.one,
     padding: Spacing.two + Spacing.one,
     borderRadius: Radius.card,
+    borderWidth: 1,
   },
+  dockedScroll: { paddingHorizontal: Spacing.two + Spacing.one, paddingBottom: Spacing.five },
   whoText: { flex: 1 },
   groups: { paddingHorizontal: Spacing.two },
   group: { marginTop: Spacing.three },
-  groupTitle: { fontSize: 12, letterSpacing: 0.8, fontWeight: 600, paddingHorizontal: Spacing.three, marginBottom: Spacing.one },
+  groupTitle: { ...Type.label, textTransform: 'uppercase', paddingHorizontal: Spacing.three, marginBottom: Spacing.one },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.three,
     paddingHorizontal: Spacing.three,
-    height: 44,
-    borderRadius: Radius.input,
+    height: 40,
+    borderRadius: Radius.small,
     overflow: 'hidden',
   },
   activeBar: { position: 'absolute', left: 0, top: 10, bottom: 10, width: 3, borderRadius: 2 },
-  rowLabel: { flex: 1, fontSize: 15 },
+  rowLabel: { flex: 1, fontSize: 14, lineHeight: 20, fontWeight: 500 },
   rowLabelActive: { fontWeight: 600 },
   count: {
     minWidth: 22,
@@ -447,7 +486,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     textAlign: 'center',
     fontSize: 12,
-    fontWeight: 700,
+    fontWeight: 600,
     overflow: 'hidden',
   },
 });

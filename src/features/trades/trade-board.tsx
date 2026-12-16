@@ -4,11 +4,11 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import { Button, EmptyState, formatWhen, Section } from '@/components/basics';
 import { Box, BoxGrid, Fact, Segmented, SelectMenu } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, font, Radius, Spacing } from '@/constants/theme';
+import { BorderWidth, CardShadow, font, Radius, Spacing } from '@/constants/theme';
 import { claimTrade, getInstructors, getRequests, getSlots, getSwimmers, getTrades, postTrade, withdrawTrade } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { EventCalendar } from '@/features/calendar/event-calendar';
-import { buildEvents, EVENT_KINDS, repeatText, shortName } from '@/features/calendar/events';
+import { buildEvents, repeatText, shortName } from '@/features/calendar/events';
 import { ErrorText } from '@/features/manager/field';
 import { Tag } from '@/features/vouchers/tag';
 import { useAction } from '@/hooks/use-action';
@@ -51,7 +51,7 @@ export function TradeBoard({ instructorId }: { instructorId: string }) {
 
   return (
     <View style={styles.wrap}>
-      <View style={[styles.summary, { borderColor: theme.backgroundSelected, borderLeftColor: EVENT_KINDS.trade.color, backgroundColor: theme.background }]}>
+      <View style={[styles.summary, { borderColor: theme.backgroundSelected, backgroundColor: theme.background, boxShadow: CardShadow }]}>
         <ThemedText type="smallBold" style={styles.summaryTitle}>
           {board.length === 0 ? 'Nothing up for grabs right now' : `${board.length} lesson${board.length === 1 ? '' : 's'} up for grabs`}
         </ThemedText>
@@ -168,7 +168,7 @@ function PostTrade({ slotId }: { slotId: string }) {
         onChangeText={setNote}
         placeholder="Note for the other instructors (optional)"
         placeholderTextColor={theme.textSecondary}
-        style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
+        style={[styles.input, { color: theme.text, borderColor: theme.inputBorder }]}
       />
       <Button
         title={busy ? 'Posting…' : 'Put it up for trade'}
@@ -219,7 +219,6 @@ const styles = StyleSheet.create({
   summary: {
     gap: Spacing.half,
     borderWidth: BorderWidth,
-    borderLeftWidth: 6,
     borderRadius: Radius.card,
     padding: Spacing.three,
   },

@@ -198,5 +198,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  arrowText: { fontSize: 26, lineHeight: 28, fontWeight: 700 },
+  arrowText: { fontSize: 26, lineHeight: 28, fontWeight: 600 },
 });
