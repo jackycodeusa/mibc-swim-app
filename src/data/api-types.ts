@@ -320,6 +320,8 @@ export interface DataBackend {
   denyRequest(requestId: string, reason: string): Promise<Request>;
   confirmRequest(requestId: string): Promise<Request>;
   startCheckout(requestId: string, returnUrl: string): Promise<CheckoutStart>;
+  /** Close the family's open card payment page for a request, so they can pay another way. */
+  cancelCheckout(requestId: string): Promise<void>;
   getSettings(): Promise<AppSettings>;
 
   getLessonRecords(filter: LessonRecordFilter): Promise<LessonRecord[]>;

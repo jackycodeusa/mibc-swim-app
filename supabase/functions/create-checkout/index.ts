@@ -16,6 +16,10 @@
  * (checkout_session_id), and tapping Pay again while it is open sends the
  * family back to the same page instead of making a second one. While it is
  * open, "Charge to member account" is blocked too.
+ *
+ * { requestId, cancel: true } closes the family's open payment page instead
+ * (Stripe "expire"), so they can pick another way to pay right away. A page
+ * that was already paid can't be closed, so that never loses a payment.
  */
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import Stripe from 'npm:stripe@23';
@@ -57,12 +61,33 @@ function withParam(url: string, key: string, value: string) {
   return `${url}${url.includes('?') ? '&' : '?'}${key}=${value}`;
 }
 
+/** Close the family's open Stripe page for this request, if any, and forget it. */
+// deno-lint-ignore no-explicit-any
+async function closeOpenPage(admin: any, q: Record<string, any>): Promise<Response> {
+  if (!q.checkout_session_id) return json({ closed: true });
+  const secret = Deno.env.get('STRIPE_SECRET_KEY');
+  if (secret) {
+    const stripe = new Stripe(secret, { httpClient: Stripe.createFetchHttpClient() });
+    const page = await stripe.checkout.sessions.retrieve(q.checkout_session_id);
+    if (page.status === 'complete') {
+      return json({ error: 'This card payment already went through. Your lesson will show as booked in a moment.' }, 409);
+    }
+    if (page.status === 'open') await stripe.checkout.sessions.expire(page.id);
+  }
+  await admin
+    .from('requests')
+    .update({ checkout_session_id: null, checkout_session_expires_at: null })
+    .eq('id', q.id)
+    .eq('checkout_session_id', q.checkout_session_id);
+  return json({ closed: true });
+}
+
 serve(async (req) => {
   try {
     const authHeader = req.headers.get('Authorization');
     if (!authHeader) return json({ error: 'Please sign in first.' }, 401);
-    const { requestId, returnUrl } = await req.json();
-    const back = safeReturnUrl(returnUrl);
+    const { requestId, returnUrl, cancel } = await req.json();
+    const back = cancel ? 'cancel' : safeReturnUrl(returnUrl);
     if (!requestId || !back) return json({ error: 'Something is missing from the payment request.' }, 400);
 
     const url = env('SUPABASE_URL');
@@ -76,6 +101,7 @@ serve(async (req) => {
 
     const { data: q } = await asUser.from('requests').select('*').eq('id', requestId).maybeSingle();
     if (!q) return json({ error: 'That request was not found.' }, 404);
+    if (cancel) return await closeOpenPage(admin, q);
     if (q.status === 'confirmed') return json({ error: 'This lesson is already paid and booked.' }, 409);
     if (q.status !== 'approved') {
       return json({ error: 'Payment opens after a manager approves the request.' }, 409);
@@ -161,14 +187,25 @@ serve(async (req) => {
     });
 
     // Save it on the request, unless another tap saved one first (then use that one).
-    const now = new Date().toISOString();
-    const { data: saved } = await admin
+    // Only plain filters here: PostgREST also applies an .or() filter to the
+    // updated rows it returns, and those already hold the new session, so an
+    // .or() on these columns made every save look like it failed.
+    if (q.checkout_session_id) {
+      // The old page expired or was closed (an open one returned above): forget it.
+      await admin
+        .from('requests')
+        .update({ checkout_session_id: null, checkout_session_expires_at: null })
+        .eq('id', q.id)
+        .eq('checkout_session_id', q.checkout_session_id);
+    }
+    const { data: saved, error: saveError } = await admin
       .from('requests')
       .update({ checkout_session_id: session.id, checkout_session_expires_at: new Date(expiresAt * 1000).toISOString() })
       .eq('id', q.id)
       .eq('status', 'approved')
-      .or(`checkout_session_id.is.null,checkout_session_expires_at.lt.${now}`)
+      .is('checkout_session_id', null)
       .select('id');
+    if (saveError) console.error('create-checkout: could not save the session', saveError.message);
     if (!saved?.length) {
       await stripe.checkout.sessions.expire(session.id).catch((e: unknown) => console.error('expire', e));
       const { data: other } = await admin.from('requests').select('checkout_session_id').eq('id', q.id).maybeSingle();
