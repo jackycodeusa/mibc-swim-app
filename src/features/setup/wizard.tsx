@@ -5,7 +5,7 @@ import { Button, Card, Screen } from '@/components/basics';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { TabPanel } from '@/components/motion';
-import { Avatar } from '@/components/profile-menu';
+import { Avatar } from '@/components/avatar';
 import { ThemedText } from '@/components/themed-text';
 import { font, Radius, Spacing } from '@/constants/theme';
 import { signOut, useSession } from '@/features/auth/session';
