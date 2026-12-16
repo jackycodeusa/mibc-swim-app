@@ -86,7 +86,7 @@ export function DeletedAccountsPanel() {
     <View style={styles.wrap}>
       <Section
         title="Deleted accounts"
-        hint="People who deleted their own account in the last 30 days. Restore brings back their sign-in, profile and swimmers. After 30 days an account is erased for good.">
+        hint="Accounts deleted in the last 30 days. Restore brings back the sign-in and profile.">
         {list.length > 3 && (
           <SearchBox value={query} onChange={setQuery} placeholder="Search by name, member number or email" />
         )}
