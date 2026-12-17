@@ -138,12 +138,7 @@ export default function ManagerHome() {
               <SearchBox value={query} onChange={setQuery} placeholder="Search instructors or swimmers" />
             )}
             {!(loading && !requests) && pending.length === 0 && (
-              <Box>
-                <ThemedText type="smallBold">Nothing to review</ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">
-                  New lesson requests show up here.
-                </ThemedText>
-              </Box>
+              <EmptyState title="Nothing to review" hint="New lesson requests show up here." />
             )}
             {!(loading && !requests) && (
               <CardGrid>
@@ -166,7 +161,7 @@ export default function ManagerHome() {
         )}
 
         {tab === 'decided' && (
-          <Section title={`Decided (${decided.length})`} hint="Requests you or another manager approved or denied.">
+          <Section>
             <SearchBox value={query} onChange={setQuery} placeholder="Search swimmers or instructors" />
             {decided.length === 0 && (
               <EmptyState title="Nothing decided yet." hint="Requests you approve or deny are listed here." />
@@ -205,13 +200,13 @@ export default function ManagerHome() {
         {tab === 'vouchers' && <ManagerVouchers />}
 
         {tab === 'records' && (
-          <Section title="All records">
+          <Section>
             <RecordsCard />
           </Section>
         )}
 
         {tab === 'staff' && (
-          <Section title={`Instructors (${instructors?.length ?? 0})`}>
+          <Section>
             <View style={styles.searchRow}>
               <View style={{ flex: 1, minWidth: 220 }}>
                 <SearchBox value={query} onChange={setQuery} placeholder="Search staff by name or level" />
@@ -233,7 +228,6 @@ export default function ManagerHome() {
                         <Tag label={i.active ? 'Active' : 'Inactive'} tone={i.active ? 'done' : 'neutral'} />
                       )}
                     </View>
-                    <Fact label="Role" value={i.title ?? (i.tier === 'junior' ? 'Junior instructor' : 'Instructor')} />
                     <Fact label="Levels" value={i.levelsTaught.map((l) => LEVEL_LABEL[l]).join(', ')} />
                     <Fact label="Ages" value={`${i.preferredAges.min} to ${i.preferredAges.max}`} />
                     <Fact label="Experience" value={`${i.yearsExperience} years`} />
