@@ -4,16 +4,20 @@ import { StyleSheet, View } from 'react-native';
 
 import { Button, Card, PageHeader, Screen, StatusPill } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Spacing, Type } from '@/constants/theme';
 import { chargeToMemberAccount, getFamily, getInstructors, getRequests, getSettings, getSlots, getSwimmers } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { useSession } from '@/features/auth/session';
 import { LegalFooter } from '@/features/legal/legal-page';
+import { LoadError } from '@/features/records/load-error';
 import { formatLongDate, formatTimeRange } from '@/features/calendar/dates';
 import { openCheckout, type CheckoutOutcome } from '@/features/payments/open-checkout';
 import { dollars, LESSON_TYPE_LABEL, lessonPrice } from '@/features/payments/price';
 import { lessonCount } from '@/features/scheduling/series';
 import { useTheme } from '@/hooks/use-theme';
+
+/** Back to the last screen, or the home screen when opened from a link with nothing to go back to. */
+const goBack = () => (router.canGoBack() ? router.back() : router.replace('/family'));
 
 /**
  * Book an approved lesson. The usual way is "Charge to my member account":
@@ -25,7 +29,7 @@ export default function Checkout() {
   const theme = useTheme();
   const { requestId } = useLocalSearchParams<{ requestId: string }>();
   const familyId = useSession()?.accountId ?? '';
-  const { data: requests } = useData(() => getRequests({ familyId }), [familyId]);
+  const { data: requests, error: loadError } = useData(() => getRequests({ familyId }), [familyId]);
   const { data: slots } = useData(() => getSlots());
   const { data: swimmers } = useData(() => getSwimmers({ familyId }), [familyId]);
   const { data: instructors } = useData(() => getInstructors());
@@ -55,7 +59,14 @@ export default function Checkout() {
   if (!request) {
     return (
       <Screen>
-        <ThemedText>{requests ? 'This request was not found.' : 'Loading…'}</ThemedText>
+        {!requests && loadError ? (
+          <LoadError what="This request" error={loadError} />
+        ) : (
+          <ThemedText type="small" themeColor="textSecondary">
+            {requests ? 'This request was not found.' : 'Loading…'}
+          </ThemedText>
+        )}
+        {requests && <Button title="Back" variant="secondary" onPress={goBack} />}
       </Screen>
     );
   }
@@ -104,7 +115,7 @@ export default function Checkout() {
   return (
     <Screen>
       <PageHeader
-        title={booked ? 'You’re booked!' : 'Book this lesson'}
+        title={booked ? 'You’re booked' : 'Book this lesson'}
         subtitle={
           booked
             ? 'The lesson is on your calendar. See you at the pool.'
@@ -154,7 +165,7 @@ export default function Checkout() {
               {paidHow}
             </ThemedText>
           )}
-          <Button title="Back to my lessons" onPress={() => router.back()} />
+          <Button title="Back to my lessons" onPress={goBack} />
         </>
       ) : request.status !== 'approved' ? (
         <ThemedText type="small">Payment opens after a manager approves this request.</ThemedText>
@@ -243,5 +254,5 @@ const styles = StyleSheet.create({
   label: { width: 90 },
   total: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: Spacing.one },
   totalRight: { alignItems: 'flex-end' },
-  amount: { fontSize: 22, lineHeight: 28, fontWeight: 700 },
+  amount: { ...Type.stat, fontVariant: ['tabular-nums'] },
 });

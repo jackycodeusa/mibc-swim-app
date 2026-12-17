@@ -4,28 +4,24 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTim
 
 import { ClubLogo } from '@/components/club-logo';
 import { Spacing } from '@/constants/theme';
-import { QuoteRotator } from '@/features/quotes/quote-rotator';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
- * Shown while the app checks for a saved sign-in: the club logo with a gentle
- * wave under it, and a rotating swim or science quote.
+ * Shown while the app checks for a saved sign-in: the club logo with a thin,
+ * calm progress line under it.
  */
 export function LoadingScreen() {
   const theme = useTheme();
   const wave = useSharedValue(0);
   useEffect(() => {
-    wave.set(withRepeat(withTiming(1, { duration: 1400, easing: Easing.inOut(Easing.sin) }), -1, true));
+    wave.set(withRepeat(withTiming(1, { duration: 1100, easing: Easing.inOut(Easing.quad) }), -1, true));
   }, [wave]);
-  const waveStyle = useAnimatedStyle(() => ({ transform: [{ translateX: (wave.get() - 0.5) * 40 }, { scaleX: 0.8 + wave.get() * 0.4 }] }));
+  const waveStyle = useAnimatedStyle(() => ({ transform: [{ translateX: (wave.get() - 0.5) * 80 }] }));
   return (
     <View style={[StyleSheet.absoluteFill, styles.fill, { backgroundColor: theme.page }]} accessibilityLabel="Loading">
       <ClubLogo height={48} label="Swim lessons" />
       <View style={styles.track}>
         <Animated.View style={[styles.wave, { backgroundColor: theme.tint }, waveStyle]} />
-      </View>
-      <View style={styles.quote}>
-        <QuoteRotator />
       </View>
     </View>
   );
@@ -33,7 +29,6 @@ export function LoadingScreen() {
 
 const styles = StyleSheet.create({
   fill: { alignItems: 'center', justifyContent: 'center', padding: Spacing.four, gap: Spacing.four },
-  track: { width: 120, height: 6, alignItems: 'center', overflow: 'hidden' },
-  wave: { width: 60, height: 6, borderRadius: 0 },
-  quote: { maxWidth: 460, width: '100%' },
+  track: { width: 120, height: 2, alignItems: 'center', overflow: 'hidden', borderRadius: 1, backgroundColor: 'rgba(40, 43, 115, 0.12)' },
+  wave: { width: 40, height: 2, borderRadius: 1 },
 });

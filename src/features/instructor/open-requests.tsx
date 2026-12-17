@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Card, formatWhen, Section } from '@/components/basics';
+import { Button, Card, EmptyState, formatWhen, Section } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { getInstructor, getRequests, getSlots, getSwimmers, pickUpRequest } from '@/data/api';
@@ -28,13 +28,13 @@ export function OpenRequests({ instructorId }: { instructorId: string }) {
     .filter((x): x is { r: Request; swimmer: Swimmer } => !!x.swimmer && !!me && isEligible(me, x.swimmer));
 
   return (
-    <Section
-      title={`Open to any instructor (${eligible.length})`}
-      hint="Families asked for any eligible instructor. Pick one up into one of your open times; a manager approves it.">
-      {eligible.length === 0 ? (
+    <Section title="Open to any instructor" hint="Pick one up into one of your open times. A manager approves it.">
+      {!requests || !swimmers || !me ? (
         <ThemedText type="small" themeColor="textSecondary">
-          Nothing waiting that matches the levels you teach.
+          Loading…
         </ThemedText>
+      ) : eligible.length === 0 ? (
+        <EmptyState title="Nothing waiting that matches the levels you teach." />
       ) : (
         eligible.map(({ r, swimmer }) => <PickUpCard key={r.id} request={r} swimmer={swimmer} slots={slots ?? []} />)
       )}

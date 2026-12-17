@@ -2,9 +2,9 @@ import { useState, type ReactNode } from 'react';
 import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { Button, Card, Screen } from '@/components/basics';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 
-import { TabPanel } from '@/components/motion';
+import { FadeInSoft, TabPanel } from '@/components/motion';
 import { Avatar } from '@/components/profile-menu';
 import { ThemedText } from '@/components/themed-text';
 import { font, Radius, Spacing } from '@/constants/theme';
@@ -82,7 +82,7 @@ export function Wizard({
     return (
       <Screen narrow>
         {parts.map((x, i) => (
-          <Animated.View key={x.title} entering={FadeInDown.delay(i * 60).duration(240)} style={styles.step}>
+          <Animated.View key={x.title} entering={FadeInSoft} style={styles.step}>
             <View style={styles.stepHead}>
               <ThemedText style={styles.stepTitle}>{x.title}</ThemedText>
               {x.hint && <ThemedText themeColor="textSecondary">{x.hint}</ThemedText>}
@@ -172,7 +172,7 @@ export function TextBox({ label, hint, ...props }: TextInputProps & { label: str
         style={[
           styles.input,
           props.multiline && styles.multiline,
-          { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background },
+          { color: theme.text, borderColor: theme.inputBorder, backgroundColor: theme.background },
           props.style,
         ]}
       />

@@ -29,7 +29,7 @@ export default function CheckoutDone() {
         title={paid ? 'Payment received' : cancelled ? 'Payment cancelled' : 'Payment'}
         subtitle={
           paid
-            ? 'Thank you! Your lesson is being booked. You can close this window and go back to the app.'
+            ? 'Thank you. Your lesson is being booked. You can close this window and go back to the app.'
             : cancelled
               ? 'No money was taken. Go back to the app to try again.'
               : 'You can close this window and go back to the app. Your lessons show there once a payment goes through.'

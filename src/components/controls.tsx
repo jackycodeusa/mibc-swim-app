@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View, type LayoutChangeEvent } from 'react-native';
-import Animated, { FadeIn, FadeInDown, FadeInUp } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInUp } from 'react-native-reanimated';
 
 import { Icon } from '@/components/icons';
 import { PressScale, SlidingHighlight, useFrames } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, CardShadow, FloatingShadow, font, Radius, Spacing } from '@/constants/theme';
+import { BorderWidth, CardShadow, FloatingShadow, font, Motion, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
@@ -117,7 +117,7 @@ export function Segmented<T extends string>({
 }
 
 /**
- * An on/off switch with square corners and a square knob, in club navy.
+ * An on/off switch with a round knob, in club navy.
  * Same look everywhere (the platform switch is teal on the web).
  */
 export function Toggle({
@@ -150,7 +150,7 @@ export function Toggle({
 export function ToggleTrack({ on }: { on: boolean }) {
   const theme = useTheme();
   return (
-    <View style={[styles.toggle, { backgroundColor: on ? theme.tint : theme.backgroundSelected, borderColor: on ? theme.tint : theme.backgroundSelected }]}>
+    <View style={[styles.toggle, { backgroundColor: on ? theme.tint : theme.inputBorder, borderColor: on ? theme.tint : theme.inputBorder }]}>
       <View style={[styles.knob, on && styles.knobOn]} />
     </View>
   );
@@ -232,7 +232,7 @@ export function SearchBox({
 }) {
   const theme = useTheme();
   return (
-    <View style={[styles.search, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
+    <View style={[styles.search, { borderColor: theme.inputBorder, backgroundColor: theme.background }]}>
       <Icon name="search" size={18} color={theme.textSecondary} />
       <TextInput
         value={value}
@@ -309,7 +309,7 @@ export function SelectMenu<T extends string>({
         scaleTo={0.98}
         style={({ hovered }) => [
           styles.field,
-          { borderColor: hovered ? theme.tint : theme.backgroundSelected, backgroundColor: theme.background },
+          { borderColor: hovered ? theme.tint : theme.inputBorder, backgroundColor: theme.background },
           disabled && { opacity: 0.5 },
         ]}>
         <ThemedText numberOfLines={1} style={styles.fieldText} themeColor={picked.length ? 'text' : 'textSecondary'}>
@@ -346,7 +346,7 @@ export function SelectMenu<T extends string>({
               {shown.map((o, i) => {
                 const on = multi ? values.includes(o.value) : o.value === value;
                 return (
-                  <Animated.View key={o.value} entering={FadeInDown.delay(Math.min(i, 8) * 20).duration(160)}>
+                  <Animated.View key={o.value} entering={FadeIn.duration(Motion.press)}>
                     <PressScale
                       accessibilityRole={multi ? 'checkbox' : 'radio'}
                       accessibilityState={{ checked: on }}
@@ -410,7 +410,7 @@ export function BoxGrid({ children, min = 250, minHeight }: { children: ReactNod
       {items.map((child, i) => (
         <Animated.View
           key={(child as { key?: string }).key ?? i}
-          entering={FadeInDown.delay(Math.min(i, 8) * 40).duration(240)}
+          entering={FadeIn.duration(Motion.menu)}
           style={[styles.gridCell, cell ? { width: cell } : { width: '100%' }, minHeight ? { minHeight } : undefined]}>
           {child}
         </Animated.View>
@@ -448,7 +448,7 @@ export function Fact({ label, value }: { label: string; value?: string | number 
       <ThemedText type="small" themeColor="textSecondary" style={styles.factLabel} numberOfLines={1}>
         {label}
       </ThemedText>
-      <ThemedText type="smallBold" style={{ flex: 1, fontWeight: 600 }}>
+      <ThemedText type="small" style={{ flex: 1, fontWeight: 500 }}>
         {value}
       </ThemedText>
     </View>
@@ -458,7 +458,7 @@ export function Fact({ label, value }: { label: string; value?: string | number 
 const styles = StyleSheet.create({
   segmented: { flexDirection: 'row', padding: 3, borderRadius: Radius.button, maxWidth: '100%' },
   segmentCell: { flex: 1 },
-  segmentOn: { borderRadius: Radius.button - 2, boxShadow: '0px 1px 4px rgba(31, 42, 68, 0.14)' },
+  segmentOn: { borderRadius: Radius.button - 2, boxShadow: '0px 1px 2px rgba(16, 24, 40, 0.1), 0px 0px 0px 1px rgba(16, 24, 40, 0.04)' },
   segment: {
     paddingVertical: Spacing.two,
     paddingHorizontal: Spacing.three,
@@ -478,9 +478,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   toggleHit: { minWidth: 48, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  toggle: { width: 48, height: 28, borderRadius: Radius.small, borderWidth: BorderWidth, padding: 2, justifyContent: 'center' },
-  knob: { width: 20, height: 20, borderRadius: 4, backgroundColor: '#ffffff' },
-  knobOn: { transform: [{ translateX: 20 }] },
+  toggle: { width: 44, height: 26, borderRadius: 13, borderWidth: 1, padding: 2, justifyContent: 'center' },
+  knob: { width: 20, height: 20, borderRadius: 10, backgroundColor: '#ffffff', boxShadow: '0px 1px 2px rgba(16, 24, 40, 0.2)' },
+  knobOn: { transform: [{ translateX: 18 }] },
   tick: { borderWidth: 1.5, borderRadius: 4, alignItems: 'center', justifyContent: 'center' },
   checkGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   checkCell: { flexGrow: 1, flexBasis: 160 },

@@ -11,6 +11,9 @@ import { ErrorText, Field } from '@/features/manager/field';
 import { NAME_MAX, SWIMMER_AGES, YEARS_MAX } from '@/features/setup/checks';
 import type { Gender, InstructorTier, SwimLevel } from '@/types/booking';
 
+/** Back to the last screen, or the home screen when opened from a link with nothing to go back to. */
+const goBack = () => (router.canGoBack() ? router.back() : router.replace('/manager'));
+
 const GENDERS: { value: Gender; label: string }[] = [
   { value: 'female', label: 'Female' },
   { value: 'male', label: 'Male' },
@@ -108,7 +111,7 @@ export default function AddInstructor() {
             }
           />
         )}
-        <Button title="Done" onPress={() => router.back()} />
+        <Button title="Done" onPress={goBack} />
       </Screen>
     );
   }
@@ -116,7 +119,7 @@ export default function AddInstructor() {
   return (
     <Screen>
       <Section title="Instructor">
-        <Field label="Name" value={name} onChangeText={setName} placeholder="Coach First Last" maxLength={NAME_MAX} autoCapitalize="words" />
+        <Field label="Name" value={name} onChangeText={setName} placeholder="First and last name" maxLength={NAME_MAX} autoCapitalize="words" />
         <Field
           label="Email (optional, to send them their sign-in)"
           value={email}
@@ -142,12 +145,12 @@ export default function AddInstructor() {
         />
       </Section>
 
-      <Section title="Ages they teach" hint={`Swimmers are matched by age. The club teaches ages ${SWIMMER_AGES.min} to ${SWIMMER_AGES.max}.`}>
+      <Section title="Ages they teach" hint={`The club teaches ages ${SWIMMER_AGES.min} to ${SWIMMER_AGES.max}.`}>
         <Field label="Youngest" value={minAge} onChangeText={setMinAge} keyboardType="number-pad" maxLength={2} />
         <Field label="Oldest" value={maxAge} onChangeText={setMaxAge} keyboardType="number-pad" maxLength={2} />
       </Section>
 
-      <Section title="Role and prices" hint="Sets which slip they fill out and the half-hour price per person (private / semi-private).">
+      <Section title="Role and prices" hint="Sets which slip they fill out and their half-hour price.">
         {TIERS.map((t) => (
           <Button key={t.value} title={t.label} variant={t.value === tier ? 'primary' : 'secondary'} onPress={() => setTier(t.value)} />
         ))}

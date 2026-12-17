@@ -45,9 +45,6 @@ export function GoogleCalendarBar() {
           <Icon name="calendar" size={18} color={theme.link} />
           <ThemedText type="smallBold">Google Calendar</ThemedText>
         </View>
-        <ThemedText type="small" themeColor="textSecondary">
-          Every booked lesson is copied to the club’s Google Calendar, with the instructor, swimmer and family.
-        </ThemedText>
         {message && <ThemedText type="small">{message}</ThemedText>}
       </View>
       <View style={styles.buttons}>

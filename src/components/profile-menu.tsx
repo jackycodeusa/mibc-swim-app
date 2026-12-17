@@ -6,13 +6,12 @@ import Animated, { FadeInUp } from 'react-native-reanimated';
 
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { FloatingShadow, Radius, Spacing, Tint, TintText } from '@/constants/theme';
+import { BorderWidth, Colors, FloatingShadow, font, Motion, Radius, Spacing } from '@/constants/theme';
 import { deleteAccount, signOut, useSession } from '@/features/auth/session';
 import { pickAndSaveProfilePhoto, removeProfilePhoto, useProfilePhotos } from '@/features/profile/photo';
 import { useTheme } from '@/hooks/use-theme';
 
-const BLUE = Tint;
-const LINK = TintText;
+const C = Colors.light;
 const ROLE_LABEL = { family: 'Family', instructor: 'Instructor', manager: 'Manager' } as const;
 
 /** "Coach Rowan Tide" -> "RT", "Pat" -> "P". */
@@ -28,11 +27,11 @@ export function initialsOf(name?: string) {
 }
 
 /**
- * A square profile picture, or a square navy tile with the person's initials
- * when there isn't one. Never a circle.
+ * A round profile picture, or a soft navy circle with the person's initials in
+ * navy when there isn't one.
  */
 export function Avatar({ photo, size = 32, label, name }: { photo?: string; size?: number; label?: string; name?: string }) {
-  const box = { width: size, height: size, borderRadius: Math.max(4, Math.round(size / 8)) };
+  const box = { width: size, height: size, borderRadius: size / 2 };
   if (!photo) {
     const letters = initialsOf(name);
     return (
@@ -129,7 +128,7 @@ export function ProfileMenu() {
           <Animated.View
             role="dialog"
             aria-label="Account menu"
-            entering={FadeInUp.duration(180)}
+            entering={FadeInUp.duration(Motion.menu)}
             style={[styles.menu, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
             <View style={[styles.menuHeader, styles.headerRow]}>
               <Avatar photo={photo} size={48} name={session.displayName} label="Your profile picture" />
@@ -157,16 +156,16 @@ export function ProfileMenu() {
                   autoCapitalize="characters"
                   autoCorrect={false}
                   accessibilityLabel="Type DELETE to confirm"
-                  style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected }]}
+                  style={[styles.input, { color: theme.text, borderColor: theme.inputBorder }]}
                 />
                 {error && (
-                  <ThemedText role="alert" type="small" style={{ color: '#B4483C' }}>
+                  <ThemedText role="alert" type="small" style={{ color: theme.danger }}>
                     {error}
                   </ThemedText>
                 )}
                 <View style={styles.confirmRow}>
                   <PressScale accessibilityRole="button" onPress={() => setConfirmDelete(false)} style={styles.confirmButton}>
-                    <ThemedText style={{ color: LINK }}>Keep account</ThemedText>
+                    <ThemedText style={{ color: theme.link, ...font(500) }}>Keep account</ThemedText>
                   </PressScale>
                   <PressScale
                     accessibilityRole="button"
@@ -196,8 +195,10 @@ export function ProfileMenu() {
               {session.role === 'family' && (
                 <MenuItem label="Edit swimmer’s details" onPress={() => go(() => router.push('/family/student'))} />
               )}
+              <MenuItem label="Sign out" onPress={() => go(signOut)} />
+              {/* Kept apart from Sign out, behind a divider and in quieter type, so it isn't tapped by mistake. */}
+              <View style={[styles.divider, { backgroundColor: theme.backgroundSelected }]} />
               <MenuItem label="Delete account" onPress={() => setConfirmDelete(true)} danger />
-              <MenuItem label="Sign out" onPress={() => go(signOut)} danger />
               </>
             )}
           </Animated.View>
@@ -216,9 +217,12 @@ function MenuItem({ label, onPress, danger }: { label: string; onPress: () => vo
       style={({ pressed }) => [
         styles.menuItem,
         { borderTopColor: theme.backgroundSelected },
+        danger && styles.dangerItem,
         pressed && { backgroundColor: theme.backgroundElement },
       ]}>
-      <ThemedText style={{ color: danger ? '#B4483C' : LINK }}>{label}</ThemedText>
+      <ThemedText type={danger ? 'small' : 'default'} style={{ color: danger ? theme.danger : theme.link, ...font(danger ? 400 : 500) }}>
+        {label}
+      </ThemedText>
     </PressScale>
   );
 }
@@ -226,16 +230,16 @@ function MenuItem({ label, onPress, danger }: { label: string; onPress: () => vo
 const styles = StyleSheet.create({
   iconButton: { marginRight: Spacing.two },
   icon: {
-    backgroundColor: BLUE,
+    backgroundColor: C.tintSoft,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  initials: { color: '#ffffff', fontWeight: 800, letterSpacing: 0.3 },
-  // A plain head-and-shoulders made of squares, for someone with no name yet.
+  initials: { color: C.tint, ...font(600), letterSpacing: 0.2 },
+  // A plain head-and-shoulders, for someone with no name yet.
   person: { alignItems: 'center', gap: 2 },
-  head: { borderRadius: 2, backgroundColor: '#ffffff' },
-  body: { borderTopLeftRadius: 3, borderTopRightRadius: 3, backgroundColor: '#ffffff' },
+  head: { borderRadius: 999, backgroundColor: C.tint },
+  body: { borderTopLeftRadius: 999, borderTopRightRadius: 999, backgroundColor: C.tint },
   backdrop: { flex: 1, backgroundColor: 'rgba(31, 42, 68, 0.25)', alignItems: 'flex-end' },
   menu: {
     marginTop: 96,
@@ -243,18 +247,21 @@ const styles = StyleSheet.create({
     width: 260,
     borderRadius: Radius.card,
     boxShadow: FloatingShadow,
-    borderWidth: 1,
+    borderWidth: BorderWidth,
     overflow: 'hidden',
   },
   menuHeader: { padding: Spacing.three, gap: Spacing.half },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  photo: { borderWidth: 1.5, borderColor: '#ffffff', overflow: 'hidden' },
-  error: { color: '#B4483C', paddingHorizontal: Spacing.three, paddingBottom: Spacing.two },
-  confirm: { padding: Spacing.three, gap: Spacing.two, borderTopWidth: 1 },
-  input: { borderWidth: 1.5, borderRadius: Radius.small, padding: Spacing.two, fontSize: 16 },
+  photo: { borderWidth: BorderWidth, borderColor: C.backgroundSelected, overflow: 'hidden' },
+  error: { color: C.danger, paddingHorizontal: Spacing.three, paddingBottom: Spacing.two },
+  confirm: { padding: Spacing.three, gap: Spacing.two, borderTopWidth: BorderWidth },
+  input: { borderWidth: BorderWidth, borderRadius: Radius.small, padding: Spacing.two, fontSize: 16 },
   confirmRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: Spacing.two },
   confirmButton: { minHeight: 44, paddingHorizontal: Spacing.three, borderRadius: Radius.small, justifyContent: 'center' },
-  dangerButton: { backgroundColor: '#B4483C' },
-  dangerText: { color: '#ffffff', fontWeight: 700 },
-  menuItem: { paddingVertical: Spacing.two + Spacing.one, paddingHorizontal: Spacing.three, borderTopWidth: 1 },
+  dangerButton: { backgroundColor: C.danger },
+  dangerText: { color: C.onTint, ...font(600) },
+  menuItem: { minHeight: 44, justifyContent: 'center', paddingVertical: Spacing.two + Spacing.one, paddingHorizontal: Spacing.three, borderTopWidth: BorderWidth },
+  // The divider above Delete account does the separating, so it has no border of its own.
+  dangerItem: { borderTopWidth: 0 },
+  divider: { height: BorderWidth, marginTop: Spacing.two },
 });

@@ -19,7 +19,7 @@ export function ThemedText({ style, type = 'default', themeColor, ...rest }: The
     styles[type],
     style,
   ] as StyleProp<TextStyle>) ?? {};
-  const face = type === 'code' ? null : font(flat.fontWeight);
+  const face = type === 'code' || flat.fontFamily ? null : font(flat.fontWeight);
   // A tappable text link ("+ Add another time", "Send code") gets a 44 pt tall
   // tap area, sized to its text rather than the whole row.
   const tapArea: TextStyle | null =
@@ -38,29 +38,29 @@ const styles = StyleSheet.create({
   small: {
     fontSize: 14,
     lineHeight: 20,
-    fontWeight: 500,
+    fontWeight: 400,
   },
   smallBold: {
     fontSize: 14,
     lineHeight: 20,
-    fontWeight: 700,
+    fontWeight: 600,
   },
   default: {
-    fontSize: 17,
-    lineHeight: 25,
-    fontWeight: 500,
+    fontSize: 16,
+    lineHeight: 24,
+    fontWeight: 400,
   },
   title: {
-    fontSize: 48,
+    fontSize: 40,
     fontWeight: 600,
-    lineHeight: 52,
-    letterSpacing: -0.8,
+    lineHeight: 46,
+    letterSpacing: -0.6,
   },
   subtitle: {
-    fontSize: 32,
-    lineHeight: 38,
-    fontWeight: 700,
-    letterSpacing: -0.5,
+    fontSize: 26,
+    lineHeight: 32,
+    fontWeight: 600,
+    letterSpacing: -0.4,
   },
   link: {
     lineHeight: 30,

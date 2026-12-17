@@ -87,9 +87,9 @@ export function InstructorSetup({ instructor, onDone }: { instructor: Instructor
           },
           content: (
             <>
-              <TextBox label="Name families see" value={name} onChangeText={setName} placeholder="Coach First Last" autoCapitalize="words" maxLength={NAME_MAX} />
+              <TextBox label="Name families see" value={name} onChangeText={setName} placeholder="First and last name" autoCapitalize="words" maxLength={NAME_MAX} />
               <EmailVerify label="Email (managers use it to reach you)" email={email} onChangeEmail={setEmail} />
-              <PhotoPicker hint="A friendly face helps swimmers feel at ease." />
+              <PhotoPicker hint="Optional" />
               <TextBox
                 label="Short bio"
                 value={bio}
@@ -121,7 +121,7 @@ export function InstructorSetup({ instructor, onDone }: { instructor: Instructor
         },
         {
           title: 'When you can teach',
-          hint: 'Turn on each day you can usually teach, and set the hours. Managers use this to offer you weekly lessons. You still open the exact slots yourself.',
+          hint: 'Managers use this to offer you weekly lessons. You still open the exact slots yourself.',
           check: () =>
             availability.length === 0 ? 'Turn on at least one day you can teach.' : checkAvailability(availability),
           content: <AvailabilityEditor value={availability} onChange={setAvailability} />,

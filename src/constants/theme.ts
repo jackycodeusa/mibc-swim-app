@@ -1,11 +1,11 @@
 /**
  * Colors, fonts and shapes for the whole app, on iPhone and web.
  *
- * Styled after mibeachclub.com: white cards on a pale page, and the
- * Mercer Island Beach Club navy (#282B73, from the club's logo and headings)
- * for buttons, headings and highlights, with the club's darker navy (#1A1C4D)
- * for hovered and pressed fills. Square-ish corners and solid buttons. Change a value here
- * and every screen follows.
+ * Quiet and professional: white cards with hairline borders on a cool off-white
+ * page, ink text, and the Mercer Island Beach Club navy (#282B73, from the
+ * club's logo) as the only accent. Sentence-case headings no heavier than 600,
+ * soft status badges, and short, calm motion. Change a value here and every
+ * screen follows.
  */
 
 import '@/global.css';
@@ -13,31 +13,50 @@ import '@/global.css';
 import { Platform, type TextStyle } from 'react-native';
 
 const milk = {
-  /** Near-black body text. */
-  text: '#14161C',
+  /** Ink body text. */
+  text: '#16182B',
   /** Quiet text. At least 4.5:1 on every fill below (page, element, tintSoft). */
-  textSecondary: '#474C58',
+  textSecondary: '#4F5466',
+  /** Faintest text allowed (hints, timestamps): still 4.5:1 on the page. */
+  textTertiary: '#666B7A',
   /** Cards, sheets, inputs. */
   background: '#FFFFFF',
-  /** Behind the cards on every screen: a milky pale blue. */
-  page: '#F4F5F9',
+  /** Behind the cards on every screen: a cool, quiet off-white. */
+  page: '#F7F8FA',
   /** Quiet fills: segment controls, out-of-month days, hovered rows. */
-  backgroundElement: '#ECEDF4',
-  /** Borders and dividers: navy-tinted so cards read as solid boxes. */
-  backgroundSelected: '#C8CADF',
+  backgroundElement: '#F0F1F5',
+  /** Hairline borders and dividers around cards. */
+  backgroundSelected: '#E2E4EA',
+  /** Borders of things you type into or tick: 3:1 against white, as WCAG asks of controls. */
+  inputBorder: '#8A8F9C',
   /** Club navy (mibeachclub.com), for button fills, headings and highlights. */
   tint: '#282B73',
   /** Hovered or pressed button fill. */
-  tintHover: '#1A1C4D',
-  /** Blue for links and secondary buttons. */
+  tintHover: '#1E2058',
+  /** Links and secondary buttons. */
   link: '#282B73',
-  tintSoft: '#E6E7F2',
+  tintSoft: '#EDEEF5',
   onTint: '#FFFFFF',
   /** Top bar. */
   header: '#FFFFFF',
-  onHeader: '#1D1D1F',
-  danger: '#B4483C',
+  onHeader: '#16182B',
+  danger: '#B42318',
 } as const;
+
+/**
+ * Lesson status colours as quiet badges: dark text on a pale fill, every pair
+ * at least 4.5:1. `bar` is the stronger colour for a thin edge or a dot.
+ */
+export const StatusColors = {
+  open: { text: '#282B73', fill: '#EDEEF5', bar: '#4A4FA8' },
+  pending: { text: '#8A5A00', fill: '#FBF3E0', bar: '#C98A12' },
+  approved: { text: '#4E4585', fill: '#EFEDF6', bar: '#7A6FC0' },
+  confirmed: { text: '#2F6B4F', fill: '#E7F2EC', bar: '#3F8F67' },
+  cancelled: { text: '#5B5F6B', fill: '#F0F1F3', bar: '#9AA0AC' },
+  denied: { text: '#9E3A2F', fill: '#FBECE9', bar: '#C4594B' },
+  neutral: { text: '#4F5466', fill: '#F0F1F5', bar: '#9AA0AC' },
+} as const;
+export type StatusKey = keyof typeof StatusColors;
 
 /**
  * One soft, warm palette everywhere, so iPhone and web look the same whatever
@@ -98,25 +117,47 @@ export const Spacing = {
   six: 64,
 } as const;
 
-/** Corner rounding: small and square-ish. Nothing in the app is a circle or a full pill. */
+/** Corner rounding: modest and consistent. */
 export const Radius = {
   small: 6,
   input: 8,
   button: 8,
-  card: 12,
-  sheet: 14,
-  /** Badges, counts and tags: a small radius, never fully round. */
+  card: 10,
+  sheet: 12,
+  /** Badges, counts and tags. */
   pill: 6,
 } as const;
 
-/** Card and box border width: a solid, heavier outline. */
-export const BorderWidth = 1.5;
+/** Card and box border width: a hairline. */
+export const BorderWidth = 1;
 
-/** Only floating things (menus, popups) get a shadow. */
-export const FloatingShadow = '0px 10px 40px rgba(31, 42, 68, 0.18)';
+/** Menus, popups and sheets that float above the page. */
+export const FloatingShadow = '0px 12px 32px rgba(16, 24, 40, 0.12), 0px 2px 6px rgba(16, 24, 40, 0.06)';
 
-/** Cards and boxes sit slightly off the page, so the screen feels solid. */
-export const CardShadow = '0px 1px 3px rgba(0, 0, 0, 0.06), 0px 10px 30px rgba(0, 0, 0, 0.08)';
+/** Cards: a hairline border does the work; this only lifts them a touch off the page. */
+export const CardShadow = '0px 1px 2px rgba(16, 24, 40, 0.05)';
+
+/** Animation timings (ms). Quick and calm: no springs, nothing that reads as lag. */
+export const Motion = {
+  /** Hover and press feedback. */
+  press: 110,
+  /** Menus, popovers and folding sections. */
+  menu: 160,
+  /** Drawers and sheets. */
+  sheet: 200,
+} as const;
+
+/**
+ * The type scale. Headings are sentence case, weight 600 at most, in club navy
+ * or ink. `display` is the serif used only for the home greeting and sign-in.
+ */
+export const Type = {
+  display: { fontSize: 34, lineHeight: 40, letterSpacing: -0.3 },
+  h1: { fontSize: 26, lineHeight: 32, fontWeight: 600, letterSpacing: -0.4 },
+  h2: { fontSize: 18, lineHeight: 26, fontWeight: 600, letterSpacing: -0.15 },
+  stat: { fontSize: 24, lineHeight: 30, fontWeight: 600, letterSpacing: -0.3 },
+  label: { fontSize: 12, lineHeight: 16, fontWeight: 600, letterSpacing: 0.6, textTransform: 'uppercase' },
+} as const;
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;

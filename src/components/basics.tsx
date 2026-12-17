@@ -1,13 +1,14 @@
 import { useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import Animated from 'react-native-reanimated';
 
 import { Box, BoxGrid } from '@/components/controls';
+import { useDisplayFont } from '@/components/display-font';
 import { Chevron, FadeInSoft, FadeOutSoft, PressScale, SlidingHighlight, useFrames } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { BorderWidth, CardShadow, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { BorderWidth, CardShadow, MaxContentWidth, Radius, Spacing, StatusColors, Type, type StatusKey } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 /** Scrollable page with consistent padding. `wide` gives calendars more room on a computer; `narrow` suits a sign-in form. */
@@ -23,19 +24,27 @@ export function Screen({ children, wide, narrow }: { children: ReactNode; wide?:
   );
 }
 
-export function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+/**
+ * A block of a page with an optional heading. Leave `title` out when the top
+ * bar already names the page, so the same words don't show twice.
+ */
+export function Section({ title, hint, children }: { title?: string; hint?: string; children: ReactNode }) {
   return (
     <View style={styles.section}>
-      <View style={styles.sectionHead}>
-        <ThemedText role="heading" aria-level={2} themeColor="tint" style={styles.sectionTitle}>
-          {title}
-        </ThemedText>
-        {hint && hint.length <= 90 && (
-          <ThemedText type="small" themeColor="textSecondary">
-            {hint}
-          </ThemedText>
-        )}
-      </View>
+      {(title || hint) && (
+        <View style={styles.sectionHead}>
+          {title && (
+            <ThemedText role="heading" aria-level={2} style={styles.sectionTitle}>
+              {title}
+            </ThemedText>
+          )}
+          {hint && (
+            <ThemedText type="small" themeColor="textSecondary">
+              {hint}
+            </ThemedText>
+          )}
+        </View>
+      )}
       {children}
     </View>
   );
@@ -77,25 +86,39 @@ export function Button({
         secondary
           ? {
               backgroundColor: hovered || pressed ? theme.tintSoft : 'transparent',
-              borderColor: theme.link,
+              borderColor: theme.inputBorder,
             }
           : {
               backgroundColor: variant === 'danger' ? fill : hovered || pressed ? theme.tintHover : theme.tint,
               borderColor: fill,
               opacity: variant === 'danger' && (hovered || pressed) ? 0.9 : 1,
             },
-        disabled && { opacity: 0.5 },
+        disabled && { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected, opacity: 1 },
       ]}>
-      <ThemedText style={[styles.buttonText, { color: secondary ? theme.link : theme.onTint }]}>{title}</ThemedText>
+      <ThemedText style={[styles.buttonText, { color: disabled ? theme.textTertiary : secondary ? theme.link : theme.onTint }]}>
+        {title}
+      </ThemedText>
     </PressScale>
   );
 }
 
-/** Page heading with an optional line under it. */
-export function PageHeader({ title, subtitle }: { title: string; subtitle?: string }) {
+/** "Good morning, Pat", by the time of day on this device. */
+export function greeting(name: string | undefined) {
+  const h = new Date().getHours();
+  const part = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  return name ? `${part}, ${name}` : part;
+}
+
+/** Page heading with an optional line under it. `display` sets it in the club serif (home greetings only). */
+export function PageHeader({ title, subtitle, display }: { title: string; subtitle?: string; display?: boolean }) {
+  const serif = useDisplayFont();
   return (
     <View style={styles.header}>
-      <ThemedText role="heading" aria-level={1} themeColor="tint" style={styles.headerTitle}>
+      <ThemedText
+        role="heading"
+        aria-level={1}
+        themeColor="text"
+        style={display ? [styles.displayTitle, serif] : styles.headerTitle}>
         {title}
       </ThemedText>
       {subtitle && <ThemedText themeColor="textSecondary">{subtitle}</ThemedText>}
@@ -104,18 +127,28 @@ export function PageHeader({ title, subtitle }: { title: string; subtitle?: stri
 }
 
 /**
- * One figure in a StatRow, e.g. "2  Waiting for review". A square colour bar
- * on the left matches the calendar colour. Figures wrap rather than cut off,
- * so money and dates are always shown in full.
+ * One figure in a StatRow: a small label above the value, e.g. "Waiting for
+ * review / 2". Figures wrap rather than cut off, so money and dates are
+ * always shown in full. `color` is kept for older callers and shows as a
+ * small dot beside the label.
  */
 export function StatTile({ value, label, color }: { value: string | number; label: string; color?: string }) {
   const theme = useTheme();
+  // On a phone each figure is one row, label left and value right, so three figures never wrap into two plus an orphan.
+  const phone = useWindowDimensions().width < 600;
   return (
-    <View style={[styles.stat, { borderLeftColor: color ?? theme.link }]}>
-      <ThemedText style={styles.statValue}>{value}</ThemedText>
-      <ThemedText type="small" themeColor="textSecondary">
-        {label}
-      </ThemedText>
+    <View style={phone ? styles.statPhone : styles.stat}>
+      <View style={styles.statLabelRow}>
+        <ThemedText type="small" themeColor="textSecondary" style={styles.statLabel}>
+          {label}
+        </ThemedText>
+      </View>
+      {value === '…' ? (
+        // Still loading: a quiet placeholder the size of a figure, not a row of dots.
+        <View accessibilityLabel="Loading" style={[styles.statLoading, { backgroundColor: theme.backgroundElement }]} />
+      ) : (
+        <ThemedText style={[styles.statValue, phone && styles.statValuePhone]}>{value}</ThemedText>
+      )}
     </View>
   );
 }
@@ -128,11 +161,11 @@ export function EmptyState({ title, hint }: { title: string; hint?: string }) {
   const theme = useTheme();
   return (
     <View style={[styles.empty, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
-      <ThemedText type="smallBold" style={styles.emptyTitle}>
+      <ThemedText style={styles.emptyTitle}>
         {title}
       </ThemedText>
       {hint && (
-        <ThemedText type="small" themeColor="textSecondary">
+        <ThemedText type="small" themeColor="textSecondary" style={styles.emptyHint}>
           {hint}
         </ThemedText>
       )}
@@ -143,16 +176,36 @@ export function EmptyState({ title, hint }: { title: string; hint?: string }) {
 /** A single bordered strip of StatTiles, so the numbers read as one summary instead of separate boxes. */
 export function StatRow({ children }: { children: ReactNode }) {
   const theme = useTheme();
-  return <ThemedView style={[styles.statRow, { borderColor: theme.backgroundSelected, boxShadow: CardShadow }]}>{children}</ThemedView>;
+  const phone = useWindowDimensions().width < 600;
+  return (
+    <ThemedView style={[styles.statRow, phone && styles.statRowPhone, { borderColor: theme.backgroundSelected, boxShadow: CardShadow }]}>
+      {children}
+    </ThemedView>
+  );
 }
 
 /** Page heading on the left, one main action on the right (stacks on a phone). */
-export function PageTop({ title, subtitle, action }: { title: string; subtitle?: string; action?: ReactNode }) {
+export function PageTop({
+  title,
+  subtitle,
+  action,
+  display,
+}: {
+  /** Leave out when the top bar already names the page; then only the action shows. */
+  title?: string;
+  subtitle?: string;
+  action?: ReactNode;
+  display?: boolean;
+}) {
+  const phone = useWindowDimensions().width < 600;
   return (
     <View style={styles.pageTop}>
-      <View style={styles.pageTopText}>
-        <PageHeader title={title} subtitle={subtitle} />
-      </View>
+      {/* With no title on a phone, the empty text column would wrap onto its own line and leave a gap above the action. */}
+      {(title || !phone) && (
+        <View style={styles.pageTopText}>
+          {title && <PageHeader title={title} subtitle={subtitle} display={display} />}
+        </View>
+      )}
       {action && <View style={styles.pageTopAction}>{action}</View>}
     </View>
   );
@@ -289,6 +342,14 @@ export function Disclosure({ title, children }: { title: string; children: React
   );
 }
 
+/**
+ * Stacks Disclosures without the page gap between them. Each closed row is
+ * already 44px tall to tap, so the extra gap left a loose ladder of links.
+ */
+export function DisclosureGroup({ children }: { children: ReactNode }) {
+  return <View>{children}</View>;
+}
+
 const STATUS_LABEL: Record<string, string> = {
   open: 'Open',
   pending: 'Waiting for review',
@@ -299,29 +360,12 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 export function StatusPill({ status }: { status: string }) {
+  const c = StatusColors[(status in StatusColors ? status : 'neutral') as StatusKey];
   return (
-    <ThemedText type="smallBold" style={[styles.pill, { backgroundColor: pillColor(status) }]}>
+    <ThemedText type="smallBold" style={[styles.pill, { backgroundColor: c.fill, color: c.text }]}>
       {STATUS_LABEL[status] ?? status}
     </ThemedText>
   );
-}
-
-function pillColor(status: string) {
-  switch (status) {
-    case 'open':
-      return 'rgba(124, 130, 240, 0.25)';
-    case 'pending':
-      return 'rgba(240, 170, 40, 0.25)';
-    case 'approved':
-      return 'rgba(155, 125, 255, 0.25)';
-    case 'confirmed':
-      return 'rgba(46, 184, 104, 0.25)';
-    case 'denied':
-    case 'cancelled':
-      return 'rgba(255, 107, 125, 0.22)';
-    default:
-      return 'rgba(255, 255, 255, 0.1)';
-  }
 }
 
 /** "Tue, Jan 12 at 4:00 PM" */
@@ -353,45 +397,48 @@ const styles = StyleSheet.create({
   contentWide: { maxWidth: 1100 },
   contentNarrow: { maxWidth: 440, paddingTop: Spacing.five },
   header: { gap: Spacing.one },
-  /** Like the headings on mibeachclub.com: bold, uppercase, spaced out, in club navy. */
-  headerTitle: {
-    fontSize: 32,
-    lineHeight: 38,
-    fontWeight: 800,
-    letterSpacing: 2,
-    textTransform: 'uppercase',
-  },
+  /** Sentence case, semibold, in club navy. */
+  headerTitle: { ...Type.h1 },
+  displayTitle: { ...Type.display },
   stat: {
     flexGrow: 1,
-    flexBasis: 130,
-    gap: Spacing.half,
-    borderLeftWidth: 4,
-    paddingLeft: Spacing.two + Spacing.one,
+    flexBasis: 140,
+    gap: Spacing.one,
+    minWidth: 0,
   },
-  statValue: {
-    fontSize: 28,
-    lineHeight: 34,
-    fontWeight: 800,
-    letterSpacing: -0.6,
+  statPhone: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.three,
+    minHeight: 30,
   },
+  statLabelRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexShrink: 1 },
+  statLabel: { flexShrink: 1 },
+  statValue: { ...Type.stat, fontVariant: ['tabular-nums'] },
+  statValuePhone: { fontSize: 20, lineHeight: 26, textAlign: 'right' },
+  statLoading: { width: 56, height: 20, borderRadius: 4, marginVertical: 5 },
   empty: {
     borderWidth: BorderWidth,
-    borderStyle: 'dashed',
     borderRadius: Radius.card,
-    paddingVertical: Spacing.four,
+    paddingVertical: Spacing.four + Spacing.two,
     paddingHorizontal: Spacing.four,
     gap: Spacing.one,
+    alignItems: 'center',
   },
-  emptyTitle: { fontSize: 16, lineHeight: 22 },
+  emptyTitle: { fontSize: 15, lineHeight: 22, fontWeight: 500, textAlign: 'center' },
+  emptyHint: { textAlign: 'center', maxWidth: 420 },
   statRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: Spacing.three,
+    rowGap: Spacing.three,
+    columnGap: Spacing.four,
     borderWidth: BorderWidth,
     borderRadius: Radius.card,
     paddingVertical: Spacing.three + Spacing.one,
     paddingHorizontal: Spacing.four,
   },
+  statRowPhone: { flexDirection: 'column', flexWrap: 'nowrap', rowGap: Spacing.two, paddingVertical: Spacing.three, paddingHorizontal: Spacing.three },
   pageTop: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -400,7 +447,7 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
   },
   pageTopText: { flexGrow: 1, flexShrink: 1, flexBasis: 260 },
-  pageTopAction: { flexGrow: 0, minWidth: 200 },
+  pageTopAction: { flexGrow: 0, minWidth: 180 },
   tabs: {
     flexDirection: 'row',
     alignSelf: 'flex-start',
@@ -426,14 +473,14 @@ const styles = StyleSheet.create({
   },
   tabSelected: {
     borderRadius: Radius.pill,
-    boxShadow: '0px 1px 4px rgba(31, 42, 68, 0.14)',
+    boxShadow: '0px 1px 2px rgba(16, 24, 40, 0.1)',
   },
   tabText: { fontSize: 15, lineHeight: 20, fontWeight: 500 },
-  tabTextSelected: { fontWeight: 700 },
+  tabTextSelected: { fontWeight: 600 },
   tabCount: {
     fontSize: 12,
     lineHeight: 18,
-    fontWeight: 700,
+    fontWeight: 600,
     minWidth: 20,
     textAlign: 'center',
     paddingHorizontal: 6,
@@ -441,7 +488,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   boxTop: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
-  boxTitle: { flex: 1, fontSize: 17, lineHeight: 22, letterSpacing: -0.2 },
+  boxTitle: { flex: 1, fontSize: 16, lineHeight: 22, letterSpacing: -0.1 },
   row: {
     paddingVertical: Spacing.three,
     paddingHorizontal: Spacing.four,
@@ -456,12 +503,7 @@ const styles = StyleSheet.create({
   rowText: { flexGrow: 1, flexShrink: 1, flexBasis: 220, gap: Spacing.half },
   section: { gap: Spacing.three },
   sectionHead: { gap: Spacing.half },
-  sectionTitle: {
-    fontSize: 26,
-    lineHeight: 32,
-    fontWeight: 800,
-    letterSpacing: -0.6,
-  },
+  sectionTitle: { ...Type.h2 },
   card: {
     borderWidth: BorderWidth,
     padding: Spacing.four,
@@ -469,7 +511,7 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   button: {
-    minHeight: 48,
+    minHeight: 44,
     paddingVertical: Spacing.three - Spacing.one,
     paddingHorizontal: Spacing.four,
     borderRadius: Radius.button,
@@ -477,13 +519,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  buttonText: { fontWeight: 700, fontSize: 16, lineHeight: 20, letterSpacing: -0.2 },
+  buttonText: { fontWeight: 600, fontSize: 15, lineHeight: 20, letterSpacing: -0.1 },
   pill: {
     alignSelf: 'flex-start',
     paddingHorizontal: Spacing.two + Spacing.one,
     paddingVertical: Spacing.half,
     borderRadius: Radius.small,
     overflow: 'hidden',
-    color: '#1F2A44',
+    fontSize: 13,
+    lineHeight: 20,
   },
 });

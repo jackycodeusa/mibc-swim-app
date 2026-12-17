@@ -257,13 +257,18 @@ function isOutdatedDatabase(error: { message: string; code?: string }) {
   );
 }
 
-const UPDATE_DATABASE =
-  'The shared test database needs an update for this feature. In Supabase, open SQL Editor and run supabase/team-features.sql (it keeps all the data).';
+/** What people see. The fix for whoever runs the database goes to the console only. */
+const UPDATE_DATABASE = "This part of the app isn't available right now. Please try again later, or contact the club.";
+const UPDATE_DATABASE_HINT =
+  'The database is older than this app version. In Supabase, open SQL Editor and run supabase/team-features.sql and supabase/launch.sql (they keep all the data).';
 
 /** Database errors carry a plain-English message from schema.sql. */
 function check<T>(result: { data: T | null; error: { message: string; code?: string } | null }): T {
   if (result.error) {
-    if (isOutdatedDatabase(result.error)) throw new Error(UPDATE_DATABASE);
+    if (isOutdatedDatabase(result.error)) {
+      console.warn(`${UPDATE_DATABASE_HINT} (${result.error.message})`);
+      throw new Error(UPDATE_DATABASE);
+    }
     throw new Error(result.error.message);
   }
   return result.data as T;
