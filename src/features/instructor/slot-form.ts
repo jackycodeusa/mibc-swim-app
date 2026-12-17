@@ -1,6 +1,6 @@
 import type { NewSlot } from '@/data/api';
 import { pacificNow } from '@/features/calendar/dates';
-import { firstClash, weekdayOf } from '@/features/scheduling/series';
+import { addDaysTo, firstClash, MAX_SERIES_WEEKS, weekdayOf } from '@/features/scheduling/series';
 import type { BookingType, LessonLength, LessonType, Slot } from '@/types/booking';
 
 /** What the instructor types into the slot editor. */
@@ -55,12 +55,15 @@ export function twelveHour(time: string) {
   return `${hour}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
 }
 
-/** Every start time the pool allows, 15 minutes apart, as dropdown choices. */
-export function startTimeOptions() {
+/**
+ * Every start time the pool allows, 15 minutes apart, as dropdown choices.
+ * With a lesson length, only times that let the lesson end by closing.
+ */
+export function startTimeOptions(lengthMinutes = 15) {
   const [openH, openM] = POOL_OPEN.split(':').map(Number);
   const [closeH, closeM] = POOL_CLOSE.split(':').map(Number);
   const out: { value: string; label: string }[] = [];
-  for (let t = openH * 60 + openM; t < closeH * 60 + closeM; t += 15) {
+  for (let t = openH * 60 + openM; t + lengthMinutes <= closeH * 60 + closeM; t += 15) {
     const value = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
     out.push({ value, label: twelveHour(value) });
   }
@@ -68,9 +71,46 @@ export function startTimeOptions() {
 }
 const TIME_RE = /^([01]?\d|2[0-3]):([0-5]\d)$/;
 
+/** Is "2027-02-28" a real calendar date? ("2027-02-30" isn't.) */
+export function isRealDate(iso: string) {
+  const m = DATE_RE.exec(iso.trim());
+  if (!m) return false;
+  const [, y, mo, d] = m.map(Number);
+  const check = new Date(y, mo - 1, d);
+  return check.getFullYear() === y && check.getMonth() === mo - 1 && check.getDate() === d;
+}
+
+/** Does a lesson starting at "HH:mm" and lasting `lengthMinutes` fit in pool hours? */
+export function fitsPoolHours(time: string, lengthMinutes: number) {
+  const t = TIME_RE.exec(time.trim());
+  if (!t) return false;
+  const start = Number(t[1]) * 60 + Number(t[2]);
+  const [openH, openM] = POOL_OPEN.split(':').map(Number);
+  const [closeH, closeM] = POOL_CLOSE.split(':').map(Number);
+  return start >= openH * 60 + openM && start + lengthMinutes <= closeH * 60 + closeM;
+}
+
 /** Earliest and latest lesson start times the pool allows (24-hour). */
 export const POOL_OPEN = '06:00';
 export const POOL_CLOSE = '21:00';
+
+/**
+ * Can one week of a weekly series be moved (or skipped, when `newStart` is
+ * null)? `start` is when that week's lesson is now (moved or usual). A week
+ * that has already started keeps its time: it may have a lesson slip.
+ * Returns a problem to show, or undefined. Used by the screen and the backend.
+ */
+export function checkMove(start: string, newStart: string | null, lengthMinutes: number, now: Date = new Date()) {
+  const nowText = pacificNow(now);
+  if (start <= nowText) return 'This week’s lesson has already started, so it can’t be changed.';
+  if (newStart === null) return undefined;
+  if (!isRealDate(newStart.slice(0, 10))) return 'That date does not exist.';
+  if (!fitsPoolHours(newStart.slice(11, 16), lengthMinutes)) {
+    return `Lessons must fit between ${twelveHour(POOL_OPEN)} and ${twelveHour(POOL_CLOSE)}.`;
+  }
+  if (newStart <= nowText) return 'Pick a time in the future.';
+  return undefined;
+}
 
 /**
  * Check the form and turn it into a NewSlot for createSlot().
@@ -122,8 +162,11 @@ export function parseSlotForm(
   if (weekly) {
     const m = DATE_RE.exec(endDate);
     if (!m) errors.endDate = 'Type the last lesson date as month/day/year, like 03/10/2027.';
+    else if (!isRealDate(endDate)) errors.endDate = 'That date does not exist.';
     else if (dateMatch && endDate < values.date.trim()) errors.endDate = 'The last lesson is before the first one.';
-    else if (dateMatch && endDate > addYear(values.date.trim())) errors.endDate = 'Keep a series to one year or less.';
+    else if (validDate && endDate > addDaysTo(`${values.date.trim()}T00:00:00`, 7 * (MAX_SERIES_WEEKS - 1)).slice(0, 10)) {
+      errors.endDate = `A weekly series can be at most ${MAX_SERIES_WEEKS} weeks long.`;
+    }
   }
 
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -151,10 +194,6 @@ export function parseSlotForm(
       note: values.note.trim() || undefined,
     },
   };
-}
-
-function addYear(date: string) {
-  return `${Number(date.slice(0, 4)) + 1}${date.slice(4)}`;
 }
 
 /**

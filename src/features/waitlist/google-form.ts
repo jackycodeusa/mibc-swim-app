@@ -60,16 +60,26 @@ export function splitTable(text: string): string[][] {
   return rows.map((r) => r.map((x) => x.trim())).filter((r) => r.some(Boolean));
 }
 
-/** The form's timestamp ("11/2/2026 10:04:00", in the sheet's time zone) or an ISO date. */
-function toDate(value: string): string {
-  const us = value.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+/**
+ * The form's timestamp ("11/2/2026 10:04:00", in the sheet's time zone) or an
+ * ISO date. Undefined when it's missing or not a real date (13/45/2026, a
+ * day-first 31/12/2026, 0/0/0000): the line is ordered by it, so a made-up
+ * date must never move anyone up or down.
+ */
+function toDate(value: string): string | undefined {
+  const us = value.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
   if (us) {
     const [, mo, d, y, h = '0', mi = '0', sec = '0'] = us;
-    return new Date(+y, +mo - 1, +d, +h, +mi, +sec).toISOString();
+    const at = new Date(+y, +mo - 1, +d, +h, +mi, +sec);
+    const real =
+      at.getFullYear() === +y && at.getMonth() === +mo - 1 && at.getDate() === +d && +h < 24 && +mi < 60 && +sec < 60;
+    return real && sensibleYear(+y) ? at.toISOString() : undefined;
   }
+  if (!/^\d{4}-\d{2}-\d{2}/.test(value)) return undefined;
   const t = Date.parse(value);
-  return Number.isNaN(t) ? new Date().toISOString() : new Date(t).toISOString();
+  return Number.isNaN(t) || !sensibleYear(new Date(t).getFullYear()) ? undefined : new Date(t).toISOString();
 }
+const sensibleYear = (y: number) => y >= 2000 && y <= new Date().getFullYear() + 1;
 
 function toWants(value = ''): WaitlistImportRow['wants'] {
   const v = value.toLowerCase();
@@ -80,7 +90,15 @@ function toWants(value = ''): WaitlistImportRow['wants'] {
 
 /** Turn the response sheet's rows (header first) into waitlist entries. Rows without a swimmer or parent are skipped. */
 export function parseFormResponses(rows: string[][]): WaitlistImportRow[] {
-  if (rows.length < 2) return [];
+  return readFormResponses(rows).rows;
+}
+
+/**
+ * The responses in a pasted or downloaded sheet, plus how many were left out
+ * because their timestamp is missing or isn't a real date.
+ */
+export function readFormResponses(rows: string[][]): { rows: WaitlistImportRow[]; badDates: number } {
+  if (rows.length < 2) return { rows: [], badDates: 0 };
   const header = rows[0];
   const at: Partial<Record<(typeof COLUMNS)[number][0], number>> = {};
   header.forEach((h, i) => {
@@ -88,14 +106,20 @@ export function parseFormResponses(rows: string[][]): WaitlistImportRow[] {
     if (hit) at[hit[0]] = i;
   });
   const get = (r: string[], key: (typeof COLUMNS)[number][0]) => (at[key] === undefined ? '' : (r[at[key]!] ?? '').trim());
-  return rows.slice(1).flatMap((r): WaitlistImportRow[] => {
+  let badDates = 0;
+  const parsed = rows.slice(1).flatMap((r): WaitlistImportRow[] => {
     const swimmerName = get(r, 'swimmerName') || [get(r, 'swimmerFirst'), get(r, 'swimmerLast')].filter(Boolean).join(' ');
     const parentName = get(r, 'parentName');
     if (!swimmerName || !parentName) return [];
     const age = parseInt(get(r, 'swimmerAge'), 10);
+    const submittedAt = toDate(get(r, 'submittedAt'));
+    if (!submittedAt) {
+      badDates += 1;
+      return [];
+    }
     return [
       {
-        submittedAt: toDate(get(r, 'submittedAt')),
+        submittedAt,
         source: 'google-form',
         parentName,
         email: get(r, 'email').toLowerCase() || undefined,
@@ -110,4 +134,5 @@ export function parseFormResponses(rows: string[][]): WaitlistImportRow[] {
       },
     ];
   });
+  return { rows: parsed, badDates };
 }

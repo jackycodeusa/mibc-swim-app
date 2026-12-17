@@ -2,6 +2,7 @@ import { getFamily, getInstructors, getRequests, getSlots, getSwimmers } from '@
 import { useData } from '@/data/use-data';
 import type { Family, Role } from '@/types/booking';
 
+import { pacificNow } from './dates';
 import { buildEvents, type CalendarEvent } from './events';
 
 /**
@@ -38,7 +39,9 @@ export function useCalendarEvents(role: Role, accountId: string) {
       families,
       myFamilyId: role === 'family' ? accountId : undefined,
     });
-    if (role === 'family') events = events.filter((e) => e.kind === 'open' || e.mine);
+    // Families see open times still ahead (a time that has passed can't be booked) and their own lessons.
+    const now = pacificNow();
+    if (role === 'family') events = events.filter((e) => (e.kind === 'open' && e.start > now) || e.mine);
     return events;
   }, [role, accountId]);
 

@@ -22,7 +22,7 @@ import { useAction } from '@/hooks/use-action';
 import { useTheme } from '@/hooks/use-theme';
 import type { MembershipRule, WaitlistEntry } from '@/types/booking';
 
-import { parseFormResponses, splitTable } from './google-form';
+import { parseFormResponses, readFormResponses, splitTable } from './google-form';
 import { NON_MEMBER, rankWaitlist, type RankedEntry } from './rules';
 
 const WANTS: Record<WaitlistEntry['wants'], string> = {
@@ -48,16 +48,24 @@ export function WaitlistPanel() {
   const cantJoin = ranked.filter((r) => !r.canJoin);
 
   async function bringIn(rows: string[][], from: string) {
-    const parsed = parseFormResponses(rows);
+    const { rows: parsed, badDates } = readFormResponses(rows);
+    // Responses whose timestamp is missing or not a real date are left out: the line is ordered by it.
+    const skipped = badDates
+      ? ` ${badDates} ${badDates === 1 ? 'response was' : 'responses were'} left out because the timestamp is missing or isn’t a real date (it decides the order). Fix ${badDates === 1 ? 'it' : 'them'} in the sheet and add again.`
+      : '';
     if (!parsed.length) {
-      setMessage(`No responses found in ${from}. Check the first row has the form’s questions.`);
+      setMessage(badDates ? skipped.trim() : `No responses found in ${from}. Check the first row has the form’s questions.`);
       return true;
     }
     let added = 0;
     const ok = await run('import', async () => {
       added = await importWaitlist(parsed);
     });
-    if (ok) setMessage(added ? `Added ${added} new ${added === 1 ? 'entry' : 'entries'}.` : 'No new responses. Everything is already here.');
+    if (ok) {
+      setMessage(
+        (added ? `Added ${added} new ${added === 1 ? 'entry' : 'entries'}.` : 'No new responses. Everything is already here.') + skipped,
+      );
+    }
     return ok;
   }
 
@@ -209,6 +217,8 @@ function PasteResponses({ busy, onImport }: { busy: boolean; onImport: (rows: st
 function RulesEditor({ rules }: { rules: MembershipRule[] }) {
   const theme = useTheme();
   const [draft, setDraft] = useState<MembershipRule[]>();
+  // What's typed in each Order box, so it can be emptied while typing (an empty box saves as 1).
+  const [orderText, setOrderText] = useState<Record<number, string>>({});
   const { busy, error, run } = useAction();
   const [saved, setSaved] = useState(false);
   const list = draft ?? rules;
@@ -238,8 +248,13 @@ function RulesEditor({ rules }: { rules: MembershipRule[] }) {
           <View key={i} style={styles.ruleRow}>
             <TextInput value={r.type} onChangeText={(type) => edit(i, { type })} accessibilityLabel="Membership type" style={[input, { flex: 1 }]} />
             <TextInput
-              value={String(r.priority)}
-              onChangeText={(v) => edit(i, { priority: Number(v.replace(/\D/g, '')) || 1 })}
+              value={orderText[i] ?? String(r.priority)}
+              onChangeText={(v) => {
+                const digits = v.replace(/\D/g, '').slice(0, 2);
+                setOrderText({ ...orderText, [i]: digits });
+                edit(i, { priority: Number(digits) || 1 });
+              }}
+              onBlur={() => setOrderText({ ...orderText, [i]: String(list[i]?.priority ?? 1) })}
               keyboardType="number-pad"
               accessibilityLabel={`${r.type} priority`}
               style={[input, styles.priority]}
@@ -257,6 +272,7 @@ function RulesEditor({ rules }: { rules: MembershipRule[] }) {
               onPress={async () => {
                 if (await run('save', () => saveMembershipRules(list.filter((r) => r.type.trim())))) {
                   setDraft(undefined);
+                  setOrderText({});
                   setSaved(true);
                 }
               }}

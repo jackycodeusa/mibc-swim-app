@@ -84,7 +84,10 @@ export default function ManagerHome() {
     ]
       .filter(Boolean)
       .join('\n');
-  const [query, setQuery] = useState('');
+  // Each page keeps its own search, so a search typed on one page never hides things on another.
+  const [queries, setQueries] = useState<Partial<Record<ManagerSection, string>>>({});
+  const query = queries[tab] ?? '';
+  const setQuery = (q: string) => setQueries((all) => ({ ...all, [tab]: q }));
 
   const pending = requests?.filter((r) => r.status === 'pending') ?? [];
   const decided = requests?.filter((r) => r.status !== 'pending') ?? [];
@@ -101,7 +104,8 @@ export default function ManagerHome() {
     // Brand-new instructors still doing first-time setup only show once they have requests.
     // Only cards with something to decide; the Instructors page lists everyone.
     .filter((g) => g.items.length)
-    .filter((g) => matchesSearch(query, g.instructor?.name ?? 'Any instructor', ...g.items.map((r) => name(swimmers, r.swimmerId))))
+    // The search box only shows with more than 3 requests; with fewer, nothing is filtered.
+    .filter((g) => pending.length <= 3 || matchesSearch(query, g.instructor?.name ?? 'Any instructor', ...g.items.map((r) => name(swimmers, r.swimmerId))))
     .sort((a, b) => b.items.length - a.items.length);
 
   async function reset() {
@@ -158,6 +162,11 @@ export default function ManagerHome() {
                 </ThemedText>
               </Box>
             )}
+            {pending.length > 0 && groups.length === 0 && (
+              <ThemedText type="small" themeColor="textSecondary">
+                Nothing matches “{query}”.
+              </ThemedText>
+            )}
             {!(loading && !requests) && (
               <CardGrid>
                 {groups.map(({ instructor, items }) => (
@@ -186,6 +195,12 @@ export default function ManagerHome() {
                 Nothing decided yet.
               </ThemedText>
             )}
+            {decided.length > 0 &&
+              !decided.some((r) => matchesSearch(query, name(swimmers, r.swimmerId), name(instructors, r.instructorId))) && (
+                <ThemedText type="small" themeColor="textSecondary">
+                  Nothing matches “{query}”.
+                </ThemedText>
+              )}
             <BoxGrid min={250}>
               {decided
                 .filter((r) => matchesSearch(query, name(swimmers, r.swimmerId), name(instructors, r.instructorId)))

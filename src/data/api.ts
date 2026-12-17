@@ -254,6 +254,11 @@ export function denyRequest(requestId: string, reason: string): Promise<Request>
   return once('denyRequest', [requestId, reason], () => backend.denyRequest(requestId, reason));
 }
 
+/** Family withdraws its own request that isn't paid for yet, so the time opens up again. */
+export function cancelMyRequest(requestId: string): Promise<Request> {
+  return once('cancelMyRequest', [requestId], () => backend.cancelMyRequest(requestId));
+}
+
 /**
  * Sample checkout: the family finishes forms and (test) payment, and the
  * lesson is booked. Only works after a manager approved the request.

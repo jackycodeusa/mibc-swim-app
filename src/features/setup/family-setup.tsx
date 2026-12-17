@@ -14,7 +14,7 @@ import { Chips } from '@/features/lesson-records/chips';
 import { useTheme } from '@/hooks/use-theme';
 import type { AvailabilityWindow, Family, SwimLevel, Swimmer } from '@/types/booking';
 
-import { checkPhone, checkSwimmerAge, NAME_MAX, SWIMMER_AGES } from './checks';
+import { checkPhone, checkSwimmerAge, NAME_MAX, PRONOUNS_MAX, SWIMMER_AGES } from './checks';
 import { EmailVerify, useEmailVerified } from './email-verify';
 import { Labelled, PhotoPicker, ReviewLine, TextBox, wholeNumber, Wizard } from './wizard';
 
@@ -263,7 +263,7 @@ function SwimmerCard({
           />
         </Labelled>
         {otherPronouns && (
-          <TextBox label="Other pronouns" value={draft.pronouns} onChangeText={(pronouns) => onChange({ pronouns })} placeholder="xe/xem" autoCapitalize="none" />
+          <TextBox label="Other pronouns" value={draft.pronouns} onChangeText={(pronouns) => onChange({ pronouns })} placeholder="xe/xem" autoCapitalize="none" maxLength={PRONOUNS_MAX} />
         )}
         <Labelled label="Swim level (your best guess)">
           <Chips

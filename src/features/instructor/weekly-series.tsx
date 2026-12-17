@@ -11,7 +11,7 @@ import { repeatText } from '@/features/calendar/events';
 import { Chips } from '@/features/lesson-records/chips';
 import { addDaysTo, occurrences, shortDay, type Occurrence } from '@/features/scheduling/series';
 import { SelectMenu } from '@/components/controls';
-import { isoFromUsDate, startTimeOptions, typeUsDate, usFromIsoDate } from '@/features/instructor/slot-form';
+import { checkMove, isoFromUsDate, isRealDate, startTimeOptions, typeUsDate, usFromIsoDate } from '@/features/instructor/slot-form';
 import { useTheme } from '@/hooks/use-theme';
 import type { Slot } from '@/types/booking';
 
@@ -113,8 +113,17 @@ function ChangeOneDate({ slot, usual, current }: { slot: Slot; usual: Occurrence
       setError('Type the date as month/day/year, like 01/20/2027, and pick a time.');
       return;
     }
+    if (!isRealDate(date)) {
+      setError('That date does not exist.');
+      return;
+    }
     if (date < addDaysTo(usual.date, -6) || date > addDaysTo(usual.date, 6)) {
       setError('Keep the new date within the same week or so. To change more, open a new time.');
+      return;
+    }
+    const problem = checkMove(now, `${date}T${time}:00`, slot.lengthMinutes);
+    if (problem) {
+      setError(problem);
       return;
     }
     run(`${date}T${time}:00`, `Moved to ${shortDay(date)} at ${formatShortTime(`${date}T${time}:00`)}. The other weeks stay the same.`);
@@ -138,7 +147,7 @@ function ChangeOneDate({ slot, usual, current }: { slot: Slot; usual: Occurrence
           accessibilityLabel="New date, month/day/year"
         />
         <View style={{ flex: 1, minWidth: 160 }}>
-          <SelectMenu title="New start time" options={startTimeOptions()} value={time} onChange={setTime} />
+          <SelectMenu title="New start time" options={startTimeOptions(slot.lengthMinutes)} value={time} onChange={setTime} />
         </View>
       </View>
       <View style={styles.row}>

@@ -12,8 +12,10 @@ import { checkAvailability, sortWindows } from '@/features/availability/availabi
 import { CODE_MINUTES, CODE_TRIES, looksLikeEmail, normalizeEmail } from '@/features/auth/email';
 import { describeChargeLesson, billingMonthOf } from '@/features/payments/member-billing';
 import { lessonStarted, pacificNow } from '@/features/calendar/dates';
-import { checkPhone, checkSwimmerAge, NAME_MAX, YEARS_MAX } from '@/features/setup/checks';
+import { checkMove } from '@/features/instructor/slot-form';
+import { checkPhone, checkSwimmerAge, NAME_MAX, PRONOUNS_MAX, YEARS_MAX } from '@/features/setup/checks';
 import { checkProgram, programAgeProblem } from '@/features/programs/checks';
+import { checkPointEntry } from '@/features/points/checks';
 import { cleanRules, DEFAULT_RULES } from '@/features/waitlist/rules';
 import {
   lessonPriceCents,
@@ -287,7 +289,8 @@ export function createMemoryBackend(notify: () => void): DataBackend {
 
   return {
     async signIn(memberId, password) {
-      const login = logins.find((l) => l.memberId === memberId.trim());
+      // Member IDs aren't case-sensitive (Supabase lower-cases them into the sign-in email).
+      const login = logins.find((l) => l.memberId.toUpperCase() === memberId.trim().toUpperCase());
       if (!login || login.password !== password) return reply(undefined);
       const { memberId: id, role, accountId, displayName, needsSetup, email, emailVerified } = login;
       me = { memberId: id, role, accountId, displayName, needsSetup, email, emailVerified };
@@ -438,7 +441,11 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       }
       if (who.role === 'family') {
         for (const r of db.requests) {
-          if (r.familyId === who.accountId && (r.status === 'pending' || r.status === 'approved')) r.status = 'cancelled';
+          if (r.familyId === who.accountId && (r.status === 'pending' || r.status === 'approved')) {
+            r.status = 'cancelled';
+            r.updatedAt = now();
+            refreshSlot(r.slotId); // the time opens up again
+          }
         }
         for (const s of db.swimmers) {
           if (s.familyId !== who.accountId) continue;
@@ -449,6 +456,19 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       } else if (who.role === 'instructor') {
         const i = db.instructors.find((x) => x.id === who.accountId);
         if (i) Object.assign(i, { active: false, bio: '', photoUrl: undefined });
+        // Same as delete_my_account in supabase/launch.sql: open times close (with any request
+        // in a half-booked semi-private time), and nothing stays on the trading board.
+        for (const slot of db.slots) {
+          if (slot.instructorId !== who.accountId || slot.status !== 'open') continue;
+          for (const r of liveOn(slot.id)) Object.assign(r, { status: 'cancelled', updatedAt: now() });
+          slot.status = 'cancelled';
+        }
+        for (const t of db.trades) {
+          if (t.fromInstructorId === who.accountId && (t.status === 'open' || t.status === 'claimed')) t.status = 'withdrawn';
+        }
+        if (db.slots.some((x) => x.instructorId === who.accountId && (x.status === 'pending' || x.status === 'confirmed'))) {
+          pushNotification('managers', 'Instructor account deleted', `${i?.name ?? 'An instructor'} deleted their account. Their booked lessons need a new instructor (Instructor trades or All lessons).`, 'trade');
+        }
       } else {
         delete managers[who.accountId];
       }
@@ -548,6 +568,8 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         throw new Error('You can only edit your own swimmers.');
       }
       if (details.name !== undefined && !details.name.trim()) throw new Error('Enter the swimmer’s name.');
+      if (details.name !== undefined && details.name.trim().length > NAME_MAX) throw new Error(`Keep the name under ${NAME_MAX} characters.`);
+      if (details.pronouns && details.pronouns.trim().length > PRONOUNS_MAX) throw new Error(`Keep pronouns under ${PRONOUNS_MAX} characters.`);
       if (details.age !== undefined) {
         const ageProblem = checkSwimmerAge(details.age, details.name?.trim() || swimmer.name);
         if (ageProblem) throw new Error(ageProblem);
@@ -564,7 +586,8 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         db.slots
           .filter((s) => !filter.instructorId || s.instructorId === filter.instructorId)
           .filter((s) => !filter.status || s.status === filter.status)
-          .sort((a, b) => a.start.localeCompare(b.start)),
+          .sort((a, b) => a.start.localeCompare(b.start))
+          .map((s) => ({ ...s, placesTaken: liveOn(s.id).length })),
       );
     },
 
@@ -573,6 +596,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       if (who.role === 'instructor' && input.instructorId !== who.accountId) {
         throw new Error('Instructors can only open slots for themselves.');
       }
+      if (input.start <= pacificNow()) throw new Error('Pick a time in the future.');
       if (input.bookingType === 'recurring') {
         const r = input.recurrence;
         if (!r?.endDate) throw new Error('A weekly series needs a start and an end date.');
@@ -602,6 +626,9 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         }
       }
       slot.status = 'cancelled';
+      for (const t of db.trades) {
+        if (t.slotId === slotId && (t.status === 'open' || t.status === 'claimed')) t.status = 'withdrawn';
+      }
       notify();
       return reply(slot);
     },
@@ -633,6 +660,8 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         if (slot.status !== 'open' || liveOn(slot.id).length >= capacity(slot)) {
           throw new Error('That slot is no longer open.');
         }
+        const nowText = pacificNow();
+        if (!occurrences(slot).some((o) => o.start > nowText)) throw new Error('That time has already passed.');
         checkSwimmerFree(input.swimmerId, slot);
         instructorId = slot.instructorId;
       } else {
@@ -682,6 +711,17 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         throw new Error(`Only pending or approved requests can be denied (this one is ${r.status}).`);
       }
       return setStatus(r, 'denied', reason.trim());
+    },
+
+    async cancelMyRequest(requestId) {
+      const who = requireRole('family');
+      const r = db.requests.find((x) => x.id === requestId && x.familyId === who.accountId);
+      if (!r) throw new Error(`Request ${requestId} not found`);
+      if (r.status === 'cancelled') return reply(r);
+      if (r.status !== 'pending' && r.status !== 'approved') {
+        throw new Error('Only a request that isn’t paid for yet can be withdrawn. For a booked lesson, contact the club.');
+      }
+      return setStatus(r, 'cancelled');
     },
 
     async confirmRequest(requestId) {
@@ -835,6 +875,8 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       const usual = occurrences({ ...slot, recurrence: { ...slot.recurrence, exceptions: {} } }).find((o) => o.date === date);
       if (!usual) throw new Error('That date isn’t part of this series.');
       const exceptions = { ...slot.recurrence.exceptions };
+      const moveProblem = checkMove(exceptions[date] ?? usual.start, newStart === usual.start ? null : newStart, slot.lengthMinutes);
+      if (moveProblem) throw new Error(moveProblem);
       if (newStart === null || newStart === usual.start) {
         if (newStart === null) exceptions[date] = null;
         else delete exceptions[date];
@@ -1238,12 +1280,14 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       if (t.status !== 'open') throw new Error('Someone already took this one.');
       if (t.fromInstructorId === who.accountId) throw new Error('This is your own lesson.');
       const slot = db.slots.find((s) => s.id === t.slotId)!;
+      if (slot.status === 'cancelled') throw new Error('That lesson was cancelled.');
       if (t.kind === 'swap') {
         const mine = db.slots.find((s) => s.id === swapSlotId);
         if (!mine || mine.instructorId !== who.accountId || mine.status === 'cancelled') throw new Error('Pick one of your own times to swap.');
         checkFreeFor(t.fromInstructorId, mine, [slot.id]);
       }
-      checkFreeFor(who.accountId, slot, swapSlotId ? [swapSlotId] : []);
+      // Only a swap frees up one of my own times; a giveaway must fit around everything I teach.
+      checkFreeFor(who.accountId, slot, t.kind === 'swap' && swapSlotId ? [swapSlotId] : []);
       // Same level rule as picking up an "any instructor" request: the new
       // instructor must teach every swimmer booked into the lesson (and for a
       // swap, the poster must teach the swimmers in the time they get back).
@@ -1272,6 +1316,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       if (t.status !== 'claimed') throw new Error('Only trades someone took can be approved or denied.');
       const slot = db.slots.find((s) => s.id === t.slotId)!;
       const taker = t.takenByInstructorId!;
+      if (approve && slot.status === 'cancelled') throw new Error('That lesson was cancelled, so it can’t be traded. Deny this one.');
       if (approve) {
         const swap = t.swapSlotId ? db.slots.find((s) => s.id === t.swapSlotId) : undefined;
         checkFreeFor(taker, slot, swap ? [swap.id] : []);
@@ -1525,9 +1570,8 @@ export function createMemoryBackend(notify: () => void): DataBackend {
     async addPointEntry(input) {
       requireRole('manager');
       if (!db.instructors.some((i) => i.id === input.instructorId)) throw new Error('Pick an instructor.');
-      if (!Number.isFinite(input.points) || input.points === 0) throw new Error('Enter a number of points (use a minus sign to take points away).');
-      if (!input.reason.trim()) throw new Error('Say what the points are for.');
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(input.earnedOn)) throw new Error('Pick the date the points were earned.');
+      const pointsProblem = checkPointEntry(input);
+      if (pointsProblem) throw new Error(pointsProblem);
       const entry: PointEntry = { id: newId('pt'), ...input, reason: input.reason.trim(), createdAt: now() };
       db.points.push(entry);
       notify();

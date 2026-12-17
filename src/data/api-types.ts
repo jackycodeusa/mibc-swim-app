@@ -318,6 +318,7 @@ export interface DataBackend {
   createRequest(input: NewRequest): Promise<Request>;
   approveRequest(requestId: string): Promise<Request>;
   denyRequest(requestId: string, reason: string): Promise<Request>;
+  cancelMyRequest(requestId: string): Promise<Request>;
   confirmRequest(requestId: string): Promise<Request>;
   startCheckout(requestId: string, returnUrl: string): Promise<CheckoutStart>;
   getSettings(): Promise<AppSettings>;

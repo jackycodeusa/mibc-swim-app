@@ -15,6 +15,7 @@ import { useAction } from '@/hooks/use-action';
 import { useTheme } from '@/hooks/use-theme';
 import type { PointEntry } from '@/types/booking';
 
+import { checkPointEntry, parsePoints, POINTS_REASON_MAX } from './checks';
 import { balances, inPeriod, pointPeriod, shiftPeriod, type PointPeriod } from './period';
 
 const today = () => pacificNow().slice(0, 10);
@@ -143,8 +144,8 @@ function AddPoints() {
   const [reason, setReason] = useState('');
   const [date, setDate] = useState(today);
   const [done, setDone] = useState<string>();
-  const { busy, error, run } = useAction();
-  const n = Number(points);
+  const { busy, error, run, setError } = useAction();
+  const n = parsePoints(points);
   return (
     <Disclosure title="Add points">
       <Card>
@@ -157,7 +158,7 @@ function AddPoints() {
           searchPlaceholder="Search instructors"
         />
         <Field label="Points (a minus sign takes points away)" value={points} keyboardType="numbers-and-punctuation" onChangeText={setPoints} />
-        <Field label="What for" value={reason} placeholder="Taught summer session 1" onChangeText={setReason} />
+        <Field label="What for" value={reason} placeholder="Taught summer session 1" maxLength={POINTS_REASON_MAX} onChangeText={setReason} />
         <Field label="Date earned" value={date} placeholder="2027-01-15" onChangeText={setDate} />
         <Fact label="Counts toward" value={/^\d{4}-\d{2}-\d{2}$/.test(date) ? pointPeriod(date).label : undefined} />
         <Button
@@ -165,7 +166,9 @@ function AddPoints() {
           disabled={!!busy || !who || !points.trim() || !reason.trim()}
           onPress={async () => {
             setDone(undefined);
-            if (await run('add', () => addPointEntry({ instructorId: who!, points: n, reason, earnedOn: date }))) {
+            const problem = checkPointEntry({ points: n, reason, earnedOn: date.trim() });
+            if (problem) return setError(problem);
+            if (await run('add', () => addPointEntry({ instructorId: who!, points: n, reason, earnedOn: date.trim() }))) {
               setDone(`Added ${pts(n)} for ${instructors?.find((i) => i.id === who)?.name}.`);
               setPoints('');
               setReason('');

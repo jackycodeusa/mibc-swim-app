@@ -1,4 +1,4 @@
-import { Link, type Href } from 'expo-router';
+import { Link, router, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -13,13 +13,19 @@ import { useTheme } from '@/hooks/use-theme';
 export function LegalPage({ title, updated, children }: { title: string; updated: string; children: ReactNode }) {
   const theme = useTheme();
   const session = useSession();
-  // Opened from a link or a reload there is no back button, so always offer the way out.
+  // Opened from a link or a reload there is no back button, so always offer the way out:
+  // back to the page they came from (sign-up, checkout…), or home when there's none.
   const home = !session ? '/' : session.needsSetup ? '/setup' : `/${session.role}`;
+  const canBack = router.canGoBack();
   return (
     <Screen narrow>
-      <Link href={home as Href} replace>
+      <Link href={home as Href} replace onPress={(e) => {
+        if (!canBack) return;
+        e.preventDefault();
+        router.back();
+      }}>
         <ThemedText type="small" style={{ color: theme.link }}>
-          {session ? 'Back home' : 'Back to sign in'}
+          {canBack ? 'Back' : session ? 'Back home' : 'Back to sign in'}
         </ThemedText>
       </Link>
       <ThemedText role="heading" aria-level={1} style={styles.title}>

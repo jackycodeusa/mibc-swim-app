@@ -236,6 +236,9 @@ create table if not exists public.club_members (
   added_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+-- Membership type (club-programs.sql uses it for waitlist rules). Here too, so running this
+-- file again keeps the same save_club_members() and never drops anyone's type.
+alter table public.club_members add column if not exists membership_type text;
 
 -- Failed sign-up tries, so nobody can guess last names forever.
 create table if not exists public.sign_up_attempts (
@@ -248,7 +251,7 @@ create or replace function public.club_member_json(m public.club_members) return
 language sql stable security definer set search_path = public as $$
   select jsonb_strip_nulls(jsonb_build_object(
     'memberId', m.member_id, 'lastName', m.last_name, 'firstName', m.first_name, 'email', m.email,
-    'status', m.status, 'addedAt', m.added_at,
+    'status', m.status, 'membershipType', m.membership_type, 'addedAt', m.added_at,
     'registered', exists (select 1 from public.profiles p where upper(p.member_id) = m.member_id)
                   or exists (select 1 from public.families f where upper(f.member_id) = m.member_id)))
 $$;
@@ -270,11 +273,13 @@ begin
   perform public.require_role('manager');
   for r in select value from jsonb_array_elements(coalesce(p_rows, '[]'::jsonb)) loop
     if trim(coalesce(r ->> 'memberId', '')) = '' or trim(coalesce(r ->> 'lastName', '')) = '' then continue; end if;
-    insert into public.club_members (member_id, last_name, first_name, email, status)
+    insert into public.club_members (member_id, last_name, first_name, email, status, membership_type)
     values (upper(trim(r ->> 'memberId')), trim(r ->> 'lastName'), nullif(trim(coalesce(r ->> 'firstName', '')), ''),
-      nullif(lower(trim(coalesce(r ->> 'email', ''))), ''), coalesce(nullif(r ->> 'status', ''), 'active'))
+      nullif(lower(trim(coalesce(r ->> 'email', ''))), ''), coalesce(nullif(r ->> 'status', ''), 'active'),
+      nullif(trim(coalesce(r ->> 'membershipType', '')), ''))
     on conflict (member_id) do update set last_name = excluded.last_name, first_name = excluded.first_name,
-      email = excluded.email, status = excluded.status, updated_at = now();
+      email = excluded.email, status = excluded.status,
+      membership_type = coalesce(excluded.membership_type, public.club_members.membership_type), updated_at = now();
     ids := ids || upper(trim(r ->> 'memberId'));
     n := n + 1;
   end loop;
@@ -302,12 +307,18 @@ create or replace function public.register_family(p_member_id text, p_last_name 
 language plpgsql security definer set search_path = public, extensions as $$
 declare m public.club_members; v_id text := upper(trim(coalesce(p_member_id, ''))); fam public.families; uid uuid;
 begin
+  if length(v_id) = 0 or length(v_id) > 40 or length(coalesce(p_last_name, '')) > 100 then
+    return jsonb_build_object('error',
+      'We couldn''t find that membership number with that last name. Check your club statement, or ask the front desk.');
+  end if;
+  delete from public.sign_up_attempts where at < now() - interval '1 day'; -- old tries don't count, so don't keep them
   if (select count(*) from public.sign_up_attempts where member_id = v_id and at > now() - interval '15 minutes') >= 5 then
     raise exception 'Too many tries. Wait 15 minutes, or ask the front desk.' using errcode = '22023';
   end if;
   select * into m from public.club_members where member_id = v_id;
   if not found or lower(trim(m.last_name)) <> lower(trim(coalesce(p_last_name, ''))) then
-    insert into public.sign_up_attempts (member_id) values (v_id);
+    -- Only real membership numbers can be guessed at, so only those are counted.
+    if found then insert into public.sign_up_attempts (member_id) values (v_id); end if;
     return jsonb_build_object('error',
       'We couldn''t find that membership number with that last name. Check your club statement, or ask the front desk.');
   end if;
@@ -423,6 +434,9 @@ begin
   if t.status <> 'open' then raise exception 'Someone already took this one.' using errcode = '22023'; end if;
   if t.from_instructor_id = me then raise exception 'This is your own lesson.' using errcode = '22023'; end if;
   select * into s from public.slots where id = t.slot_id;
+  if not found or s.status = 'cancelled' then
+    raise exception 'That lesson was cancelled.' using errcode = '22023';
+  end if;
   if t.kind = 'swap' then
     select * into mine from public.slots where id = p_swap_slot_id;
     if not found or mine.instructor_id <> me or mine.status = 'cancelled' then
@@ -433,7 +447,8 @@ begin
       raise exception 'The other instructor already teaches then (%).', public.day_text(clash) using errcode = '23P01';
     end if;
   end if;
-  clash := public.trade_clash(me, s.id, array[coalesce(p_swap_slot_id, '')]);
+  -- Only a swap frees up one of my own times; a giveaway must fit around everything I teach.
+  clash := public.trade_clash(me, s.id, case when t.kind = 'swap' then array[p_swap_slot_id] else '{}'::text[] end);
   if clash is not null then
     raise exception 'You already teach then (%).', public.day_text(clash) using errcode = '23P01';
   end if;
@@ -491,7 +506,11 @@ begin
   end if;
   select * into s from public.slots where id = t.slot_id;
   taker := t.taken_by_instructor_id;
+  if p_approve and s.status = 'cancelled' then
+    raise exception 'That lesson was cancelled, so it can''t be traded. Deny this one.' using errcode = '22023';
+  end if;
   if p_approve then
+    perform 1 from public.instructors where id = taker for update;
     clash := public.trade_clash(taker, s.id, array[coalesce(t.swap_slot_id, '')]);
     if clash is null and t.swap_slot_id is not null then
       clash := public.trade_clash(t.from_instructor_id, t.swap_slot_id, array[s.id]);
@@ -786,6 +805,7 @@ grant execute on function
   public.cancel_slot(text),
   public.create_request(text, text, text, text, text, text, int, text, text),
   public.approve_request(text), public.deny_request(text, text), public.confirm_request(text),
+  public.cancel_my_request(text),
   public.update_swimmer(text, jsonb),
   public.save_lesson_record(text, timestamp, text, text, text[], text),
   public.sign_lesson_record(text, text, text),
@@ -822,6 +842,23 @@ do $$ begin
   if to_regprocedure('public.reset_sample_data()') is not null then
     grant execute on function public.reset_sample_data() to authenticated;
   end if;
+end $$;
+-- Functions from the files that run after this one (club-programs.sql, launch.sql). Running
+-- this file again on its own must not take them away from the app.
+do $$
+declare f text;
+begin
+  foreach f in array array[
+    'public.get_membership_rules()', 'public.save_membership_rules(jsonb)', 'public.get_waitlist()',
+    'public.import_waitlist(jsonb)', 'public.set_waitlist_status(text, text)', 'public.get_programs()',
+    'public.save_program(jsonb)', 'public.get_program_signups(text, text)', 'public.sign_up_for_program(text, text)',
+    'public.cancel_program_signup(text)', 'public.get_point_entries(text)',
+    'public.add_point_entry(text, numeric, text, date)', 'public.delete_my_account(text)'
+  ] loop
+    if to_regprocedure(f) is not null then
+      execute format('grant execute on function %s to authenticated', f);
+    end if;
+  end loop;
 end $$;
 
 -- ---- 8. Realtime --------------------------------------------------------------------
