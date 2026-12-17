@@ -10,6 +10,7 @@ import { useData } from '@/data/use-data';
 import { EventCalendar } from '@/features/calendar/event-calendar';
 import { buildEvents, repeatText, shortName } from '@/features/calendar/events';
 import { ErrorText } from '@/features/manager/field';
+import { LoadError } from '@/features/records/load-error';
 import { Tag } from '@/features/vouchers/tag';
 import { useAction } from '@/hooks/use-action';
 import { useTheme } from '@/hooks/use-theme';
@@ -26,12 +27,22 @@ import { cantTeachReason, slotLevels, swimmerNames, TRADE_KIND, TRADE_STATUS } f
  */
 export function TradeBoard({ instructorId }: { instructorId: string }) {
   const theme = useTheme();
-  const { data: trades } = useData(() => getTrades());
-  const { data: slots } = useData(() => getSlots());
+  const { data: trades, error: tradesError } = useData(() => getTrades());
+  const { data: slots, error: slotsError } = useData(() => getSlots());
   const { data: requests } = useData(() => getRequests());
   const { data: swimmers } = useData(() => getSwimmers());
-  const { data: instructors } = useData(() => getInstructors());
-  if (!trades || !slots || !instructors) return <ThemedText themeColor="textSecondary">Loading…</ThemedText>;
+  const { data: instructors, error: instructorsError } = useData(() => getInstructors());
+  if (!trades || !slots || !instructors) {
+    // A quiet line while loading; if a load fails, say so with a Try again button instead of waiting forever.
+    const failed = tradesError ?? slotsError ?? instructorsError;
+    return failed ? (
+      <LoadError what="Trades" error={failed} />
+    ) : (
+      <ThemedText type="small" themeColor="textSecondary">
+        Loading…
+      </ThemedText>
+    );
+  }
 
   const ctx = { slots, requests: requests ?? [], swimmers: swimmers ?? [], instructors };
   const liveTrades = trades.filter((t) => t.status === 'open' || t.status === 'claimed');
@@ -57,8 +68,8 @@ export function TradeBoard({ instructorId }: { instructorId: string }) {
         </ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
           {board.length === 0
-            ? 'When another instructor can’t teach a lesson it shows up here. Open one of your own lessons to put it up. A manager approves every trade.'
-            : 'Lessons up for grabs are dark blue on the calendar. Open one to see the details and take it. Open one of your own lessons to put it up. A manager approves every trade.'}
+            ? 'Open one of your lessons on the calendar to put it up. A manager approves every trade.'
+            : 'Open one on the calendar to take it. A manager approves every trade.'}
         </ThemedText>
       </View>
       <EventCalendar
@@ -78,9 +89,9 @@ export function TradeBoard({ instructorId }: { instructorId: string }) {
         }}
       />
 
-      <Section title="My trades" hint="Lessons you posted or took, and where they stand.">
+      <Section title="My trades">
         {mine.length === 0 ? (
-          <EmptyState title="No trades yet." hint="Open one of your lessons on the calendar above and choose “Put it up for trade”." />
+          <EmptyState title="No trades yet." />
         ) : (
           <BoxGrid min={260}>
             {mine.map((t) => (

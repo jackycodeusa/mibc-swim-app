@@ -7,7 +7,6 @@ import {
   Disclosure,
   EmptyState,
   formatWhen,
-  greeting,
   PageTop,
   Screen,
   StatRow,
@@ -18,7 +17,7 @@ import { Box, BoxGrid, Fact } from '@/components/controls';
 import { TabPanel } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { useSection } from '@/components/sidebar';
-import { cancelSlot, getInstructor, getRequests, getSlots, getSwimmers } from '@/data/api';
+import { cancelSlot, getRequests, getSlots, getSwimmers } from '@/data/api';
 import { SAMPLE_INSTRUCTOR_ID } from '@/data/session';
 import { useData } from '@/data/use-data';
 import { InstructorPoints } from '@/features/points/points';
@@ -48,7 +47,6 @@ import { TradeBoard } from '@/features/trades/trade-board';
 export default function InstructorHome() {
   const session = useSession();
   const instructorId = session?.role === 'instructor' ? session.accountId : SAMPLE_INSTRUCTOR_ID;
-  const { data: me } = useData(() => getInstructor(instructorId), [instructorId]);
   const { events, loading, loaded } = useCalendarEvents('instructor', instructorId);
   const { data: myRequests } = useData(() => getRequests({ instructorId }), [instructorId]);
   const { data: mySlots } = useData(() => getSlots({ instructorId }), [instructorId]);
@@ -66,9 +64,6 @@ export default function InstructorHome() {
       {tab === 'schedule' && (
         <>
           <PageTop
-            display
-            title={greeting(me?.name.replace(/^Coach\s+/i, '').split(' ')[0])}
-            subtitle="Your lesson times and who is booked into them."
             action={<Button title="Open a time slot" onPress={() => router.push('/instructor/slot-editor')} />}
           />
           <StatRow>

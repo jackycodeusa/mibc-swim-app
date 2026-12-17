@@ -53,7 +53,6 @@ export function InstructorCard({
       </View>
       {inactive && (
         <View style={[styles.notice, { backgroundColor: StatusColors.neutral.fill }]}>
-          <View style={[styles.noticeDot, { backgroundColor: StatusColors.neutral.bar }]} />
           <ThemedText type="smallBold" style={{ color: StatusColors.neutral.text }}>
             Not taking students
           </ThemedText>
@@ -129,7 +128,6 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.one + Spacing.half,
     paddingHorizontal: Spacing.two + Spacing.one,
   },
-  noticeDot: { width: 8, height: 8, borderRadius: 4 },
   profile: { gap: Spacing.half },
   requests: { borderTopWidth: BorderWidth, paddingTop: Spacing.two, gap: Spacing.two },
   none: { paddingTop: Spacing.one },

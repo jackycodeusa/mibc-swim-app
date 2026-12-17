@@ -63,11 +63,13 @@ export function WaitlistPanel() {
 
   return (
     <View style={styles.wrap}>
-      <StatRow>
-        <StatTile value={inLine.length} label="In line" />
-        <StatTile value={inLine.filter((r) => r.entry.status === 'offered').length} label="Offered a time" />
-        <StatTile value={cantJoin.length} label="Can’t join" />
-      </StatRow>
+      {inLine.length + cantJoin.length > 0 && (
+        <StatRow>
+          <StatTile value={inLine.length} label="In line" />
+          <StatTile value={inLine.filter((r) => r.entry.status === 'offered').length} label="Offered a time" />
+          <StatTile value={cantJoin.length} label="Can’t join" />
+        </StatRow>
+      )}
 
       {BACKEND === 'sample' ? (
         <ThemedText type="small" themeColor="textSecondary">
@@ -94,7 +96,7 @@ export function WaitlistPanel() {
 
       <Section title="In line" hint="Ordered by the club’s rules, then by when they filled in the form.">
         {entries && inLine.length === 0 ? (
-          <EmptyState title="Nobody is waiting." hint="New form responses show here." />
+          <EmptyState title="Nobody is waiting." />
         ) : (
           <BoxGrid min={300} minHeight={230}>
             {inLine.map((r) => (
@@ -105,7 +107,7 @@ export function WaitlistPanel() {
       </Section>
 
       {cantJoin.length > 0 && (
-        <Disclosure title={`Can’t join under the rules (${cantJoin.length})`}>
+        <Disclosure title="Can’t join under the rules">
           <BoxGrid min={300}>
             {cantJoin.map((r) => (
               <EntryBox key={r.entry.id} item={r} busy={!!busy} run={run} />

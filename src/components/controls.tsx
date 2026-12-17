@@ -448,7 +448,7 @@ export function Fact({ label, value }: { label: string; value?: string | number 
       <ThemedText type="small" themeColor="textSecondary" style={styles.factLabel} numberOfLines={1}>
         {label}
       </ThemedText>
-      <ThemedText type="smallBold" style={{ flex: 1, fontWeight: 600 }}>
+      <ThemedText type="small" style={{ flex: 1, fontWeight: 500 }}>
         {value}
       </ThemedText>
     </View>

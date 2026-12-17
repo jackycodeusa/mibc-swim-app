@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Button, Card, Disclosure, EmptyState, Section } from '@/components/basics';
+import { Button, Card, EmptyState, Section } from '@/components/basics';
 import { Box, BoxGrid, Fact, Segmented } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
 import { BorderWidth, Spacing } from '@/constants/theme';
@@ -74,7 +74,7 @@ export function FamilyPrograms({ familyId }: { familyId: string }) {
   const open = (programs ?? []).filter((p) => p.status === 'open' || signups?.some((s) => s.programId === p.id && s.status !== 'cancelled'));
 
   return (
-    <Section title="Group programs" hint="Summer group lessons, Little Waves and offseason groups. Full programs take a waitlist.">
+    <Section hint="Full programs take a waitlist.">
       <ErrorText>{error}</ErrorText>
       {!programs && loadError ? (
         <LoadError what="Programs" error={loadError} />
@@ -144,15 +144,22 @@ export function ManagerPrograms() {
   const { data: families } = useData(() => getFamilies());
   const { busy, error, run } = useAction();
   const [roster, setRoster] = useState<string>();
+  const [adding, setAdding] = useState(false);
 
   const swimmerName = (id: string) => swimmers?.find((s) => s.id === id)?.name ?? 'Swimmer';
   const parent = (id: string) => families?.find((f) => f.id === id)?.guardianName ?? '';
 
   return (
     <View style={styles.wrap}>
-      <ProgramForm />
+      {adding ? (
+        <ProgramForm onClose={() => setAdding(false)} />
+      ) : (
+        <View style={styles.action}>
+          <Button title="Add a program" onPress={() => setAdding(true)} />
+        </View>
+      )}
       <ErrorText>{error}</ErrorText>
-      <Section title="Programs" hint="Signups for summer and next school year usually open together in May.">
+      <Section>
         {!programs && loadError ? (
           <LoadError what="Programs" error={loadError} />
         ) : !programs ? (
@@ -160,7 +167,7 @@ export function ManagerPrograms() {
             Loading…
           </ThemedText>
         ) : programs.length === 0 ? (
-          <EmptyState title="No programs yet." hint="Open “Add a program” above to add this year’s summer and school-year programs." />
+          <EmptyState title="No programs yet." />
         ) : (
           <BoxGrid min={300}>
             {(programs ?? []).map((p) => {
@@ -217,7 +224,7 @@ export function ManagerPrograms() {
   );
 }
 
-function ProgramForm() {
+function ProgramForm({ onClose }: { onClose: () => void }) {
   const [p, setP] = useState<GroupProgramInput>(EMPTY);
   const [nums, setNums] = useState({ minAge: '', maxAge: '', capacity: '12', price: '' });
   const [done, setDone] = useState<string>();
@@ -231,7 +238,7 @@ function ProgramForm() {
     priceCents: num(nums.price) === undefined ? undefined : Math.round(Number(nums.price) * 100),
   };
   return (
-    <Disclosure title="Add a program">
+    <Section title="Add a program">
       <Card>
         <Field label="Name" value={p.name} placeholder="Summer group lessons, session 1" onChangeText={(name) => setP({ ...p, name })} />
         <ThemedText type="small">Season</ThemedText>
@@ -262,29 +269,34 @@ function ProgramForm() {
           </View>
         </View>
         <Field label="Description (optional)" value={p.description ?? ''} onChangeText={(description) => setP({ ...p, description })} />
-        <Button
-          title={busy ? 'Saving…' : 'Add program'}
-          disabled={!!busy}
-          onPress={async () => {
-            setDone(undefined);
-            const problem = checkProgram(input);
-            if (problem) return setError(problem);
-            if (await run('add', () => saveProgram(input))) {
-              setDone(`Added ${input.name.trim()}. Families can sign up now.`);
-              setP(EMPTY);
-              setNums({ minAge: '', maxAge: '', capacity: '12', price: '' });
-            }
-          }}
-        />
+        <View style={styles.formButtons}>
+          <Button
+            title={busy ? 'Saving…' : 'Add program'}
+            disabled={!!busy}
+            onPress={async () => {
+              setDone(undefined);
+              const problem = checkProgram(input);
+              if (problem) return setError(problem);
+              if (await run('add', () => saveProgram(input))) {
+                setDone(`Added ${input.name.trim()}. Families can sign up now.`);
+                setP(EMPTY);
+                setNums({ minAge: '', maxAge: '', capacity: '12', price: '' });
+              }
+            }}
+          />
+          <Button title={done ? 'Done' : 'Cancel'} variant="secondary" disabled={!!busy} onPress={onClose} />
+        </View>
         {done && <ThemedText type="small">{done}</ThemedText>}
         <ErrorText>{error}</ErrorText>
       </Card>
-    </Disclosure>
+    </Section>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.three },
+  action: { alignSelf: 'flex-start' },
+  formButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   top: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
   name: { flex: 1, fontSize: 17, lineHeight: 22 },
   swimmers: { borderTopWidth: BorderWidth, paddingTop: Spacing.two, marginTop: Spacing.two, gap: Spacing.two },

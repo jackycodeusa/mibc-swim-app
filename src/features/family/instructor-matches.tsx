@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { Button } from '@/components/basics';
 import { BoxGrid, Fact, matchesSearch, SearchBox, SelectMenu } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
@@ -40,8 +41,6 @@ export function InstructorMatches({ familyId }: { familyId: string }) {
   const { data: swimmers } = useData(() => getSwimmers({ familyId }), [familyId]);
   const photos = useProfilePhotos();
   const days = weekFromToday();
-  // On narrow phones the word under each day's count gets cut to “coa…”: say it once above the strip instead.
-  const narrow = useWindowDimensions().width < 420;
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [query, setQuery] = useState('');
   const set = <K extends keyof Filters>(key: K) => (value: Filters[K]) => setFilters((f) => ({ ...f, [key]: value }));
@@ -66,16 +65,19 @@ export function InstructorMatches({ familyId }: { familyId: string }) {
   const dayName = WEEKDAYS.find((w) => w.value === day)!.long;
   const fitCount = (i: Instructor) => slotsOn(day, i.availability).filter((t) => slotFits(day, t, mine)).length;
   const coaches = freeOn(day).sort((a, b) => fitCount(b) - fitCount(a));
+  // Nobody has posted any weekly times at all (filters aside): one line instead of a row of zeros.
+  const nonePosted = !instructors.some((i) => i.active && !setupUnfinished(i) && days.some((d) => slotsOn(d, i.availability).length > 0));
 
   return (
     <View style={styles.page}>
-      <ThemedText themeColor="textSecondary">
-        Pick a day to see which coaches are free and when.
-        {mine.length ? ' Times that also work for you are highlighted.' : ''}{' '}
-        <ThemedText type="linkPrimary" accessibilityRole="button" onPress={() => router.push('/setup')}>
-          {mine.length ? 'Change your times' : 'Add your times'}
-        </ThemedText>
-      </ThemedText>
+      <View style={styles.timesRow}>
+        <Button variant="secondary" title={mine.length ? 'Change your times' : 'Add your times'} onPress={() => router.push('/setup')} />
+        {!!mine.length && (
+          <ThemedText type="small" themeColor="textSecondary" style={styles.timesHint}>
+            Highlighted times also work for you.
+          </ThemedText>
+        )}
+      </View>
 
       <View style={styles.filterRow}>
         <View style={styles.searchCell}>
@@ -140,44 +142,47 @@ export function InstructorMatches({ familyId }: { familyId: string }) {
         </ThemedText>
       )}
 
-      <View style={styles.strip}>
-        {narrow && (
-          <ThemedText type="small" themeColor="textSecondary">
-            Coaches free each day
+      {nonePosted ? (
+        <ThemedText themeColor="textSecondary">No instructors have posted weekly times yet.</ThemedText>
+      ) : (
+        <>
+          <DayPicker
+            days={days}
+            value={day}
+            onChange={setDay}
+            countFor={(d) => freeOn(d).length}
+            label="Instructors free each day"
+            noun={['instructor', 'instructors']}
+          />
+
+          <ThemedText type="smallBold" themeColor="textSecondary" style={styles.heading}>
+            {coaches.length
+              ? `${coaches.length} instructor${coaches.length === 1 ? '' : 's'} free on ${dayName}`
+              : query.trim() && active.length === 0
+                ? `No instructors match “${query.trim()}”`
+                : query.trim()
+                  ? `No instructors matching “${query.trim()}” are free on ${dayName}`
+                  : filterCount
+                    ? `No instructors match your filters on ${dayName}`
+                    : `No instructors free on ${dayName}`}
           </ThemedText>
-        )}
-        <DayPicker days={days} value={day} onChange={setDay} countFor={(d) => freeOn(d).length} noun={narrow ? [' ', ' '] : ['coach', 'coaches']} />
-      </View>
 
-      <ThemedText type="smallBold" themeColor="textSecondary" style={styles.heading}>
-        {coaches.length
-          ? `${coaches.length} coach${coaches.length === 1 ? '' : 'es'} free on ${dayName}`
-          : query.trim() && active.length === 0
-            ? `No instructors match “${query.trim()}”`
-            : query.trim()
-              ? `No instructors matching “${query.trim()}” are free on ${dayName}`
-              : filterCount
-            ? `No coaches match your filters on ${dayName}`
-            : `No coaches free on ${dayName}`}
-      </ThemedText>
-
-      <BoxGrid min={260}>
-        {coaches.map((ins) => (
-          <View key={`${day}-${ins.id}`} style={{ flex: 1 }}>
-            <PersonCard
-              name={coachName(ins.name)}
-              photo={photos[ins.id] ?? ins.photoUrl}
-              about={GENDER_LABEL[ins.gender]}>
-              <View style={{ gap: Spacing.one }}>
-                <Fact label="Levels" value={ins.levelsTaught.map((l) => LEVEL_LABEL[l]).join(', ')} />
-                <Fact label="Ages" value={`${ins.preferredAges.min} to ${ins.preferredAges.max}`} />
-                <Fact label="Experience" value={`${ins.yearsExperience} year${ins.yearsExperience === 1 ? '' : 's'}`} />
+          <BoxGrid min={260}>
+            {coaches.map((ins) => (
+              <View key={`${day}-${ins.id}`} style={{ flex: 1 }}>
+                <PersonCard name={coachName(ins.name)} photo={photos[ins.id] ?? ins.photoUrl} about={GENDER_LABEL[ins.gender]}>
+                  <View style={{ gap: Spacing.one }}>
+                    <Fact label="Levels" value={ins.levelsTaught.map((l) => LEVEL_LABEL[l]).join(', ')} />
+                    <Fact label="Ages" value={`${ins.preferredAges.min} to ${ins.preferredAges.max}`} />
+                    <Fact label="Experience" value={`${ins.yearsExperience} year${ins.yearsExperience === 1 ? '' : 's'}`} />
+                  </View>
+                  <TimeSlots times={slotsOn(day, ins.availability)} fits={mine.length ? (t) => slotFits(day, t, mine) : undefined} />
+                </PersonCard>
               </View>
-              <TimeSlots times={slotsOn(day, ins.availability)} fits={mine.length ? (t) => slotFits(day, t, mine) : undefined} />
-            </PersonCard>
-          </View>
-        ))}
-      </BoxGrid>
+            ))}
+          </BoxGrid>
+        </>
+      )}
     </View>
   );
 }
@@ -185,7 +190,8 @@ export function InstructorMatches({ familyId }: { familyId: string }) {
 const styles = StyleSheet.create({
   page: { gap: Spacing.three },
   heading: { marginTop: Spacing.one },
-  strip: { gap: Spacing.one },
+  timesRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three },
+  timesHint: { flexShrink: 1 },
   filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
   // Search gets its own full-width line on a phone; the filters sit two to a row under it.
   searchCell: { flexGrow: 2, flexShrink: 1, flexBasis: 240, minWidth: 0, gap: Spacing.one },

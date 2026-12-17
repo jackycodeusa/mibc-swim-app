@@ -100,7 +100,13 @@ export function FamilyDirectory({ forManager }: { forManager?: boolean }) {
   const photos = useProfilePhotos();
   const [query, setQuery] = useState('');
   const [day, setDay] = useState<DayFilter>('any');
-  if (!families) return <ThemedText themeColor="textSecondary">Loading…</ThemedText>;
+  if (!families) {
+    return (
+      <ThemedText type="small" themeColor="textSecondary">
+        Loading…
+      </ThemedText>
+    );
+  }
 
   const kidsOf = (f: Family) => (swimmers ?? []).filter((s) => s.familyId === f.id);
   const shown = families
@@ -119,7 +125,7 @@ export function FamilyDirectory({ forManager }: { forManager?: boolean }) {
         setQuery={setQuery}
         day={day}
         setDay={setDay}
-        placeholder="Search families, member IDs or swimmers"
+        placeholder="Search families or swimmers"
         count={shown.length}
         noun={['family', 'families']}
       />
@@ -152,7 +158,7 @@ export function FamilyDirectory({ forManager }: { forManager?: boolean }) {
                         <ThemedText type="smallBold" style={{ flex: 1 }}>
                           {s.name}
                         </ThemedText>
-                        <Tag label={LEVEL_LABEL[level] ?? level} tone="done" />
+                        <Tag label={LEVEL_LABEL[level] ?? level} tone="neutral" />
                       </View>
                       <Fact label="Age" value={s.age} />
                       {/* Allergies, medical needs: instructors get it only for families they work with. */}
@@ -180,7 +186,13 @@ export function InstructorDirectory({ forManager }: { forManager?: boolean }) {
   const photos = useProfilePhotos();
   const [query, setQuery] = useState('');
   const [day, setDay] = useState<DayFilter>('any');
-  if (!instructors) return <ThemedText themeColor="textSecondary">Loading…</ThemedText>;
+  if (!instructors) {
+    return (
+      <ThemedText type="small" themeColor="textSecondary">
+        Loading…
+      </ThemedText>
+    );
+  }
 
   const shown = instructors
     .filter((i) => forManager || (i.active && !setupUnfinished(i)))
@@ -211,7 +223,7 @@ export function InstructorDirectory({ forManager }: { forManager?: boolean }) {
                   {i.title ?? GENDER_LABEL[i.gender] ?? 'Instructor'}
                 </ThemedText>
               </View>
-              {forManager && !i.active && <Tag label="Inactive" tone="problem" />}
+              {forManager && !i.active && <Tag label="Inactive" tone="neutral" />}
               {forManager && setupUnfinished(i) && <Tag label="Setup not finished" tone="waiting" />}
             </View>
             <Fact label="Levels" value={i.levelsTaught.map((l) => LEVEL_LABEL[l]).join(', ')} />

@@ -41,7 +41,7 @@ export function LoadError({ what, error }: { what: string; error: unknown }) {
       style={[styles.box, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
       <ThemedText type="smallBold">{`${what} couldn’t load.`}</ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
-        {detail ? `${detail} ` : ''}Try again, or contact support if it keeps happening.
+        {detail || 'Check your connection.'}
       </ThemedText>
       <View style={styles.button}>
         <Button title="Try again" variant="secondary" onPress={retryAll} />

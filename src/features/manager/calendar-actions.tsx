@@ -47,7 +47,7 @@ export function ManagerCalendarActions({ event }: { event: CalendarEvent }) {
       <TextInput
         value={reason}
         onChangeText={setReason}
-        placeholder="The coach is full that week"
+        placeholder="The instructor is full that week"
         placeholderTextColor={theme.textSecondary}
         multiline
         style={[styles.input, { color: theme.text, borderColor: theme.inputBorder, backgroundColor: theme.background }]}

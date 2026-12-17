@@ -2,13 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
+import { StatusPill } from '@/components/basics';
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { BorderWidth, CardShadow, Motion, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { formatShortTime, pacificNow } from './dates';
-import { EVENT_KINDS, shortName, type CalendarEvent } from './events';
+import { shortName, type CalendarEvent, type EventKind } from './events';
 
 const CARD_W = 168;
 const GAP = Spacing.two;
@@ -22,6 +23,13 @@ const dayNumber = (key: string) => Date.UTC(Number(key.slice(0, 4)), Number(key.
 /** A Pacific wall-clock time ("2027-01-12T16:00") moved by whole days. */
 const shiftDays = (key: string, days: number) => new Date(Date.parse(`${key}Z`) + days * 86_400_000).toISOString().slice(0, 16);
 
+/** The StatusPill key for a lesson; past lessons read "Done" in neutral grey. */
+const PILL: Partial<Record<EventKind, string>> = { booked: 'confirmed', approved: 'approved', pending: 'pending' };
+const pillStatus = (kind: EventKind, past: boolean) => (past ? 'Done' : (PILL[kind] ?? kind));
+
+/** Up to this many lessons show as full-width rows instead of a sideways strip. */
+const ROWS_UP_TO = 2;
+
 function dayLabel(start: string, nowKey: string) {
   const d = new Date(start);
   const diff = Math.round(dayNumber(start) - dayNumber(nowKey));
@@ -34,7 +42,8 @@ function dayLabel(start: string, nowKey: string) {
 /**
  * A sideways-scrolling strip of recent and upcoming lessons, like a little
  * wheel. Opens scrolled to the next lesson; swipe left to see what's coming,
- * right to see what just happened. `who` decides the name on each card.
+ * right to see what just happened. One or two lessons show as full-width
+ * rows instead. `who` decides the name on each one.
  */
 export function LessonStrip({
   events,
@@ -68,7 +77,7 @@ export function LessonStrip({
     const all = [...past, ...upcoming];
     // "Next" is the next booked lesson, not one still waiting for review or payment.
     const nextBooked = all.findIndex((e, i) => i >= past.length && e.kind === 'booked');
-    // The strip opens on (and outlines) the next booked lesson, or else the first one coming up.
+    // The strip opens on the next booked lesson, or else the first one coming up.
     return { items: all, nextBooked, focus: nextBooked >= 0 ? nextBooked : past.length };
   }, [events, nowKey]);
 
@@ -79,10 +88,63 @@ export function LessonStrip({
   }, [focus]);
 
   if (items.length === 0) return null;
+
+  const nameOf = (e: CalendarEvent) =>
+    who === 'instructor'
+      ? (e.instructor?.name ?? 'Instructor')
+      : e.people.length > 1
+        ? e.people.map((p) => shortName(p.swimmer?.name) || 'Swimmer').join(' & ')
+        : (e.swimmer?.name ?? e.label);
+  const when = (e: CalendarEvent, i: number) => `${i === nextBooked ? 'Next: ' : ''}${dayLabel(e.start, nowKey)}`;
+
+  // One or two lessons: full-width rows (day, time, name, status, length) rather than a small card adrift in the column.
+  if (items.length <= ROWS_UP_TO) {
+    const inline = boxW >= 520;
+    return (
+      <View style={styles.wrap} onLayout={(e) => setBoxW(e.nativeEvent.layout.width)}>
+        <ThemedText type="smallBold">{title}</ThemedText>
+        {items.map((e, i) => {
+          const past = e.start < nowKey;
+          return (
+            <Animated.View key={e.id} entering={FadeIn.duration(Motion.menu)}>
+              <PressScale
+                accessibilityRole={onPress ? 'button' : undefined}
+                disabled={!onPress}
+                onPress={() => onPress?.(e)}
+                style={({ hovered }) => [
+                  styles.rowCard,
+                  {
+                    borderColor: theme.backgroundSelected,
+                    backgroundColor: hovered && onPress ? theme.backgroundElement : past ? theme.page : theme.background,
+                  },
+                ]}>
+                <View style={styles.rowWhen}>
+                  <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+                    {when(e, i)}
+                  </ThemedText>
+                  <ThemedText style={styles.rowTime}>{formatShortTime(e.start)}</ThemedText>
+                </View>
+                <View style={[styles.rowBody, inline && styles.rowBodyInline]}>
+                  <ThemedText type="smallBold" numberOfLines={1} style={inline && styles.rowName}>
+                    {nameOf(e)}
+                  </ThemedText>
+                  <View style={styles.rowMeta}>
+                    <StatusPill status={pillStatus(e.kind, past)} />
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {e.lengthMinutes} min
+                    </ThemedText>
+                  </View>
+                </View>
+              </PressScale>
+            </Animated.View>
+          );
+        })}
+      </View>
+    );
+  }
+
   // Only say "scroll sideways" when there is something off to the side.
   const overflows = boxW > 0 && contentW > boxW + 1;
-  // One lesson on a phone fills the width instead of sitting in a small card.
-  const cardW = items.length === 1 && boxW > 0 && boxW < 600 ? boxW : CARD_W;
 
   return (
     <View style={styles.wrap} onLayout={(e) => setBoxW(e.nativeEvent.layout.width)}>
@@ -104,13 +166,6 @@ export function LessonStrip({
         contentContainerStyle={styles.row}>
         {items.map((e, i) => {
           const past = e.start < nowKey;
-          const kind = EVENT_KINDS[e.kind];
-          const name =
-            who === 'instructor'
-              ? (e.instructor?.name ?? 'Instructor')
-              : e.people.length > 1
-                ? e.people.map((p) => shortName(p.swimmer?.name) || 'Swimmer').join(' & ')
-                : (e.swimmer?.name ?? e.label);
           return (
             <Animated.View key={e.id} entering={FadeIn.duration(Motion.menu)}>
               <PressScale
@@ -120,25 +175,20 @@ export function LessonStrip({
                 style={({ hovered }) => [
                   styles.card,
                   {
-                    width: cardW,
-                    borderColor: i === focus ? theme.tint : theme.backgroundSelected,
+                    width: CARD_W,
+                    borderColor: theme.backgroundSelected,
                     backgroundColor: hovered && onPress ? theme.backgroundElement : past ? theme.page : theme.background,
                   },
                 ]}>
-                <ThemedText type="small" themeColor="textSecondary">
-                  {i === nextBooked ? 'Next: ' : ''}
-                  {dayLabel(e.start, nowKey)}
+                <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+                  {when(e, i)}
                 </ThemedText>
                 <ThemedText style={styles.time}>{formatShortTime(e.start)}</ThemedText>
                 <ThemedText type="smallBold" numberOfLines={1}>
-                  {name}
+                  {nameOf(e)}
                 </ThemedText>
-                {/* Status as a small dot and quiet label, not a coloured stripe. */}
-                <View style={styles.status}>
-                  <View style={[styles.dot, { backgroundColor: past ? theme.textTertiary : kind.color }]} />
-                  <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.statusText}>
-                    {past ? 'Done' : kind.label}
-                  </ThemedText>
+                <View style={styles.cardMeta}>
+                  <StatusPill status={pillStatus(e.kind, past)} />
                 </View>
                 <ThemedText type="small" themeColor="textSecondary">
                   {e.lengthMinutes} minutes
@@ -165,7 +215,21 @@ const styles = StyleSheet.create({
     boxShadow: CardShadow,
   },
   time: { fontSize: 20, lineHeight: 28, fontWeight: 600, fontVariant: ['tabular-nums'] },
-  status: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one + Spacing.half },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  statusText: { flexShrink: 1 },
+  cardMeta: { flexDirection: 'row', marginVertical: Spacing.one },
+  rowCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    borderWidth: BorderWidth,
+    borderRadius: Radius.card,
+    paddingVertical: Spacing.two + Spacing.one,
+    paddingHorizontal: Spacing.three,
+    boxShadow: CardShadow,
+  },
+  rowWhen: { width: 132, flexShrink: 0 },
+  rowTime: { fontSize: 16, lineHeight: 22, fontWeight: 600, fontVariant: ['tabular-nums'] },
+  rowBody: { flex: 1, minWidth: 0, gap: Spacing.one },
+  rowBodyInline: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  rowName: { flex: 1, minWidth: 0 },
+  rowMeta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: Spacing.three, rowGap: Spacing.one },
 });

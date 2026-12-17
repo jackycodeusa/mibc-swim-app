@@ -52,7 +52,7 @@ export default function SignUp() {
     <Screen narrow>
       <PageHeader
         title="Create your account"
-        subtitle="Use the membership number on your club statement. Lessons you book can go on the same member account."
+        subtitle="Use the membership number on your club statement."
       />
       <Card>
         <View style={styles.form}>

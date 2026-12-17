@@ -6,14 +6,13 @@ import { Button, Card } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { BACKEND, getLiveRecordLinks, syncGoogle } from '@/data/api';
-import { retryAll } from '@/data/network-status';
 import { useData } from '@/data/use-data';
 import { useTheme } from '@/hooks/use-theme';
 
 import { downloadRecordsWorkbook } from './export';
 import { isDevHint, plainError } from './load-error';
 
-const PLAIN = 'Records couldn’t load. Try again, or contact support.';
+const PLAIN = 'That didn’t work. Try again.';
 
 /**
  * Manager: one place for the club's records. "Download Excel" makes a fresh
@@ -55,9 +54,7 @@ export function RecordsCard() {
   return (
     <Card>
         <ThemedText type="small" themeColor="textSecondary">
-          {BACKEND === 'supabase'
-            ? 'Lessons, signed lesson records, families, swimmers and instructors. The club’s Google Calendar and Sheet update by themselves after every change.'
-            : 'Lessons, signed lesson records, families, swimmers and instructors, in one Excel file.'}
+          Excel export of lessons, slips, families and instructors.
         </ThemedText>
         <View style={styles.row}>
           <View style={styles.grow}>
@@ -99,16 +96,16 @@ export function RecordsCard() {
  * instructors and families show up as new rows by themselves.
  */
 function LiveLinks() {
-  const { data: links, error } = useData(() => getLiveRecordLinks());
+  const { data: links } = useData(() => getLiveRecordLinks());
   const [copied, setCopied] = useState(false);
   const [help, setHelp] = useState(false);
-  if (!links && error) return <LinkProblem />;
+  // The live link is extra: if it can't load, the Download button above still works, so say nothing.
   if (!links) return null;
   if (!links.excelUrl) {
     // A setup note for developers (which SQL file to run) goes to the console; staff get a plain sentence.
     if (!links.message || isDevHint(links.message)) {
       if (links.message) plainError(new Error(links.message), '');
-      return <LinkProblem />;
+      return null;
     }
     return (
       <ThemedText type="small" themeColor="textSecondary">
@@ -130,8 +127,7 @@ function LiveLinks() {
     <View style={{ gap: Spacing.two }}>
       <ThemedText type="smallBold">Live Excel sheet</ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
-        A link that always has the newest roster (instructor, level, swimmer, family and member ID), lessons and member billing.
-        Share it only with staff.
+        Always has the newest roster, lessons and billing. Share it only with staff.
       </ThemedText>
       <View style={styles.row}>
         <View style={styles.grow}>
@@ -157,23 +153,8 @@ function LiveLinks() {
   );
 }
 
-/** The live link couldn't load: plain words and a way to try again. */
-function LinkProblem() {
-  const theme = useTheme();
-  return (
-    <View role="alert" style={styles.problem}>
-      <ThemedText type="small" style={{ color: theme.danger }}>
-        {PLAIN}
-      </ThemedText>
-      <ThemedText type="linkPrimary" accessibilityRole="button" onPress={retryAll}>
-        Try again
-      </ThemedText>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   problem: { gap: Spacing.one },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  grow: { flexGrow: 1, flexBasis: 160 },
+  grow: { flexGrow: 0 },
 });

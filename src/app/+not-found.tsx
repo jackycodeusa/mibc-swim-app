@@ -18,11 +18,11 @@ export default function NotFound() {
         <ThemedText themeColor="textSecondary" style={styles.codeText}>
           Error 404
         </ThemedText>
-        <ThemedText role="heading" aria-level={1} themeColor="tint" style={styles.heading}>
+        <ThemedText role="heading" aria-level={1} themeColor="text" style={styles.heading}>
           This page isn’t here.
         </ThemedText>
         <ThemedText themeColor="textSecondary" style={styles.center}>
-          The link may be old or mistyped. Everything you need is a tap away.
+          The link may be old or mistyped.
         </ThemedText>
         <View style={styles.button}>
           <Button title={session ? 'Go to my home' : 'Sign in'} onPress={() => router.replace(home)} />

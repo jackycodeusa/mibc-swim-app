@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Button, List, ListRow, Section } from '@/components/basics';
+import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { getLessonRecords, getRequests, getSlots, getSwimmers, getVouchers } from '@/data/api';
 import { useData } from '@/data/use-data';
@@ -18,6 +19,15 @@ function shortDate(iso: string) {
 
 function openSlip(requestId: string, lessonAt: string) {
   router.push({ pathname: '/instructor/lesson-record', params: { requestId, lessonAt } });
+}
+
+/** A quiet one-line placeholder while a list loads. */
+function Loading() {
+  return (
+    <ThemedText type="small" themeColor="textSecondary">
+      Loading…
+    </ThemedText>
+  );
 }
 
 function useNames() {
@@ -50,23 +60,19 @@ export function NewSlips({ instructorId }: { instructorId: string }) {
 
   return (
     <View style={{ gap: Spacing.four }}>
-      <Section
-        title="Create a new slip"
-        hint="Paid lessons that have happened and don’t have a slip yet. Pick one to fill it out and get it signed.">
-        <List
-          empty={
-            !todo
-              ? 'Loading…'
-              : records?.length
-                ? 'You’re all caught up. Every lesson so far has a slip.'
-                : 'No lessons have happened yet. Slips open once a lesson starts.'
-          }
-          emptyHint={todo ? 'After your next paid lesson it shows up here, ready to fill out.' : undefined}>
-          {todo?.due.slice(0, 30).map((t, i) => row(t, i, 'Fill out slip'))}
-        </List>
+      <Section>
+        {!todo ? (
+          <Loading />
+        ) : (
+          <List
+            empty={records?.length ? 'No lessons need a slip.' : 'No lessons have happened yet.'}
+            emptyHint="Slips open here once a paid lesson starts.">
+            {todo.due.slice(0, 30).map((t, i) => row(t, i, 'Fill out slip'))}
+          </List>
+        )}
       </Section>
       {!!todo?.upcoming.length && (
-        <Section title="Coming up" hint="Paid lessons in the next while. The slip opens here once the lesson starts.">
+        <Section title="Coming up">
           <List>{todo.upcoming.slice(0, 10).map((t, i) => row(t, i))}</List>
         </Section>
       )}
@@ -83,13 +89,14 @@ function SlipRow({ x, first, name, voucherApproved }: { x: LessonRecord; first: 
       detail={`${formatShortTime(x.lessonAt)}, ${x.lengthMinutes} min${x.attendance === 'no-show' ? ', didn’t come' : ''}${
         x.signedName ? `, signed by ${x.signedName}` : ''
       }`}
-      right={
-        <View style={{ gap: Spacing.one, alignItems: 'flex-end' }}>
-          <Tag label={status.label} tone={status.tone} />
-          <Button title="Open" variant="secondary" onPress={() => openSlip(x.requestId, x.lessonAt)} />
-        </View>
-      }
-    />
+      right={<Tag label={status.label} tone={status.tone} />}>
+      <Button
+        title="Open"
+        variant="secondary"
+        accessibilityLabel={`Open slip for ${name}, ${shortDate(x.lessonAt)}`}
+        onPress={() => openSlip(x.requestId, x.lessonAt)}
+      />
+    </ListRow>
   );
 }
 
@@ -99,10 +106,14 @@ export function SavedSlips({ instructorId }: { instructorId: string }) {
   const name = useNames();
   const saved = records ? savedSlips(records) : undefined;
   return (
-    <Section title="Saved slips" hint="Filled in but not signed by both sides yet. Open one to sign it or show the parent the code.">
-      <List empty={saved ? 'No saved slips. Every slip you filled out is signed.' : 'Loading…'}>
-        {saved?.map((x, i) => <SlipRow key={x.id} x={x} first={i === 0} name={name(x.swimmerId)} />)}
-      </List>
+    <Section hint="Not signed by both sides yet. Open one to sign it or show the parent the code.">
+      {!saved ? (
+        <Loading />
+      ) : (
+        <List empty="No saved slips." emptyHint="Every slip you filled out is signed.">
+          {saved.map((x, i) => <SlipRow key={x.id} x={x} first={i === 0} name={name(x.swimmerId)} />)}
+        </List>
+      )}
     </Section>
   );
 }
@@ -115,18 +126,22 @@ export function SubmittedSlips({ instructorId }: { instructorId: string }) {
   const done = records ? submittedSlips(records) : undefined;
   const approved = new Set(vouchers?.filter((v) => v.status === 'approved').map((v) => v.id));
   return (
-    <Section title="Submitted slips" hint="Signed by both sides. Turn in the ready ones under Turn in for pay.">
-      <List empty={done ? 'No signed slips yet.' : 'Loading…'} emptyHint={done ? 'Slips land here once the family signs them.' : undefined}>
-        {done?.map((x, i) => (
-          <SlipRow
-            key={x.id}
-            x={x}
-            first={i === 0}
-            name={name(x.swimmerId)}
-            voucherApproved={!!x.voucherId && approved.has(x.voucherId)}
-          />
-        ))}
-      </List>
+    <Section hint="Turn in the ready ones under Turn in for pay.">
+      {!done ? (
+        <Loading />
+      ) : (
+        <List empty="No signed slips yet." emptyHint="Slips land here once the family signs them.">
+          {done.map((x, i) => (
+            <SlipRow
+              key={x.id}
+              x={x}
+              first={i === 0}
+              name={name(x.swimmerId)}
+              voucherApproved={!!x.voucherId && approved.has(x.voucherId)}
+            />
+          ))}
+        </List>
+      )}
     </Section>
   );
 }

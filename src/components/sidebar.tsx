@@ -14,12 +14,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ClubLogo } from '@/components/club-logo';
 import { Icon, type IconName } from '@/components/icons';
 import { PressScale } from '@/components/motion';
-import { Avatar } from '@/components/profile-menu';
 import { ThemedText } from '@/components/themed-text';
 import { contactMailto } from '@/constants/club';
 import { FloatingShadow, Motion, Radius, Spacing, Type } from '@/constants/theme';
-import { useSession } from '@/features/auth/session';
-import { useProfilePhotos } from '@/features/profile/photo';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
@@ -218,28 +215,7 @@ function useNav(home: string, groups: NavGroup[], defaultSection: string, close:
   return { isActive, choose };
 }
 
-/** Who is signed in, at the top of the menu. */
-function WhoCard() {
-  const theme = useTheme();
-  const session = useSession();
-  const photos = useProfilePhotos();
-  if (!session) return null;
-  return (
-    <View style={[styles.who, { backgroundColor: theme.page, borderColor: theme.backgroundSelected }]}>
-      <Avatar photo={photos[session.accountId]} size={36} name={session.displayName} label="Your profile picture" />
-      <View style={styles.whoText}>
-        <ThemedText type="smallBold" numberOfLines={1}>
-          {session.displayName}
-        </ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
-          {session.role === 'family' ? 'Family' : session.role === 'instructor' ? 'Instructor' : 'Manager'}
-        </ThemedText>
-      </View>
-    </View>
-  );
-}
-
-/** The groups of links, then the About links. */
+/** The groups of links, then a small line of policy and contact links. */
 function NavGroups({
   groups,
   isActive,
@@ -251,7 +227,7 @@ function NavGroups({
 }) {
   return (
     <>
-      {[...groups, ABOUT_GROUP].map((group) => (
+      {groups.map((group) => (
         <View key={group.title} style={styles.group}>
           <ThemedText type="small" themeColor="textSecondary" style={styles.groupTitle}>
             {group.title}
@@ -261,7 +237,29 @@ function NavGroups({
           ))}
         </View>
       ))}
+      <FooterLinks />
     </>
+  );
+}
+
+/** Privacy, Terms and Contact, small and quiet at the bottom of the menu. */
+function FooterLinks() {
+  const theme = useTheme();
+  const links = [
+    { label: 'Privacy', onPress: () => router.push('/privacy' as Href) },
+    { label: 'Terms', onPress: () => router.push('/terms' as Href) },
+    { label: 'Contact', onPress: () => Linking.openURL(contactMailto('MIBC Swim question')) },
+  ];
+  return (
+    <View style={[styles.footer, { borderTopColor: theme.backgroundSelected }]}>
+      {links.map((l) => (
+        <PressScale key={l.label} accessibilityRole="link" onPress={l.onPress} style={styles.footerLink}>
+          <ThemedText type="small" themeColor="textSecondary">
+            {l.label}
+          </ThemedText>
+        </PressScale>
+      ))}
+    </View>
   );
 }
 
@@ -275,7 +273,6 @@ function DockedPanel({ home, groups, defaultSection }: { home: string; groups: N
         <ClubLogo height={28} align="flex-start" />
       </View>
       <ScrollView role="navigation" aria-label="Main" contentContainerStyle={styles.dockedScroll}>
-        <WhoCard />
         <NavGroups groups={groups} isActive={isActive} choose={choose} />
       </ScrollView>
     </View>
@@ -332,23 +329,12 @@ function SidebarPanel({ home, groups, defaultSection }: { home: string; groups: 
           role="navigation"
           aria-label="Main"
           contentContainerStyle={[styles.groups, { paddingBottom: insets.bottom + Spacing.four }]}>
-          <WhoCard />
           <NavGroups groups={groups} isActive={isActive} choose={(item) => choose(item, 120)} />
         </ScrollView>
       </Animated.View>
     </View>
   );
 }
-
-/** Policy pages and the club contact, at the bottom of every role's menu. */
-const ABOUT_GROUP: NavGroup = {
-  title: 'About',
-  items: [
-    { key: 'privacy', href: '/privacy' as Href, label: 'Privacy Policy', icon: 'note' },
-    { key: 'terms', href: '/terms' as Href, label: 'Terms of Use', icon: 'note' },
-    { key: 'contact', label: 'Contact the club', icon: 'inbox', onPress: () => Linking.openURL(contactMailto('MIBC Swim question')) },
-  ],
-};
 
 /**
  * Web keyboard support for the open sidebar: focus moves into it, Tab and
@@ -422,6 +408,8 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   row2: { flexDirection: 'row' },
   dockedGap: { width: Spacing.four },
+  footer: { flexDirection: 'row', flexWrap: 'wrap', borderTopWidth: 1, marginTop: Spacing.four, paddingTop: Spacing.two, paddingHorizontal: Spacing.one },
+  footerLink: { paddingHorizontal: Spacing.two, minHeight: 36, justifyContent: 'center' },
   docked: { width: DOCKED_PANEL, borderRightWidth: 1, height: '100%' },
   dockedTop: { height: 64, justifyContent: 'center', paddingHorizontal: Spacing.four - Spacing.one, borderBottomWidth: 1 },
   backdrop: { backgroundColor: 'rgba(16, 24, 40, 0.4)' },

@@ -31,17 +31,16 @@ export function MemberAccount({ familyId }: { familyId: string }) {
           {family?.memberId ?? '—'}
         </ThemedText>
       </View>
-      <StatRow>
-        <StatTile value={charges ? dollars(totalCents(pending)) : '—'} label="Not billed yet" />
-        <StatTile value={charges ? pending.length : '—'} label={pending.length === 1 ? 'Lesson to bill' : 'Lessons to bill'} />
-      </StatRow>
-      <ThemedText type="small" themeColor="textSecondary">
-        Lessons you book with “Charge to member account” are added to your club member account and show up on your monthly club
-        statement, with your other club charges.
-      </ThemedText>
-      {charges && months.length === 0 && (
-        <EmptyState title="No lesson charges yet." hint="Lessons charged to your member account will show up here." />
+      {pending.length > 0 && (
+        <StatRow>
+          <StatTile value={dollars(totalCents(pending))} label="Not billed yet" />
+          <StatTile value={pending.length} label={pending.length === 1 ? 'Lesson to bill' : 'Lessons to bill'} />
+        </StatRow>
       )}
+      <ThemedText type="small" themeColor="textSecondary">
+        Charges appear on your monthly club statement.
+      </ThemedText>
+      {charges && months.length === 0 && <EmptyState title="No lesson charges yet." />}
       {months.map((m) => {
         const rows = list.filter((c) => c.billingMonth === m);
         return (

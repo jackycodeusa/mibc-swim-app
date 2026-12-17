@@ -184,7 +184,8 @@ export function PageTop({
   action,
   display,
 }: {
-  title: string;
+  /** Leave out when the top bar already names the page; then only the action shows. */
+  title?: string;
   subtitle?: string;
   action?: ReactNode;
   display?: boolean;
@@ -192,7 +193,7 @@ export function PageTop({
   return (
     <View style={styles.pageTop}>
       <View style={styles.pageTopText}>
-        <PageHeader title={title} subtitle={subtitle} display={display} />
+        {title && <PageHeader title={title} subtitle={subtitle} display={display} />}
       </View>
       {action && <View style={styles.pageTopAction}>{action}</View>}
     </View>

@@ -106,7 +106,7 @@ export function FamilyFeedback({ familyId }: { familyId: string }) {
   const name = (id?: string) => instructors?.find((i) => i.id === id)?.name ?? '';
   return (
     <View style={styles.wrap}>
-      <Section title="Say thanks, or tell us how it went" hint="Praise goes straight to the instructor. Managers read all feedback.">
+      <Section title="Praise or feedback">
         <Card>
           <ThemedText type="small" themeColor="textSecondary">
             Instructor
@@ -166,15 +166,17 @@ export function InstructorNotes({ instructorId }: { instructorId: string }) {
 
   return (
     <View style={styles.wrap}>
-      <StatRow>
-        <StatTile value={forMe.filter((n) => n.kind === 'praise').length} label="Praise from families" />
-        <StatTile value={forMe.filter((n) => n.kind === 'feedback').length} label="Feedback" />
-      </StatRow>
+      {forMe.length > 0 && (
+        <StatRow>
+          <StatTile value={forMe.filter((n) => n.kind === 'praise').length} label="Praise from families" />
+          <StatTile value={forMe.filter((n) => n.kind === 'feedback').length} label="Feedback" />
+        </StatRow>
+      )}
       <Section title="From families">
         <NoteList notes={forMe} empty="No praise or feedback yet." names={(n) => n.authorName} />
       </Section>
 
-      <Section title="Staff notes on swimmers" hint="Things the next instructor should know. Families never see these.">
+      <Section title="Staff notes on swimmers" hint="Things the next instructor should know.">
         {mySwimmers.length === 0 ? (
           <ThemedText type="small" themeColor="textSecondary">
             Notes open up once a swimmer books with you.
@@ -188,7 +190,7 @@ export function InstructorNotes({ instructorId }: { instructorId: string }) {
         )}
       </Section>
 
-      <Section title="Private note about a family" hint="Only managers read these, for example about late pickups or no-shows.">
+      <Section title="Private note about a family" hint="For example, late pickups or no-shows.">
         {myFamilies.length === 0 ? (
           <ThemedText type="small" themeColor="textSecondary">
             Opens once a family books with you.
@@ -224,33 +226,47 @@ export function AllFeedback() {
   const count = (k: NoteKind) => all.filter((n) => n.kind === k).length;
   return (
     <View style={styles.wrap}>
-      <StatRow>
-        <StatTile value={count('praise')} label="Praise" />
-        <StatTile value={count('feedback')} label="Feedback" />
-        <StatTile value={count('family-note')} label="Notes about families" />
-        <StatTile value={count('swimmer-note')} label="Swimmer notes" />
-      </StatRow>
-      <Chips
-        options={[
-          { value: 'all', label: 'Everything' },
-          { value: 'praise', label: 'Praise' },
-          { value: 'feedback', label: 'Feedback' },
-          { value: 'family-note', label: 'Managers only' },
-          { value: 'swimmer-note', label: 'Swimmer notes' },
-        ]}
-        value={kind}
-        onChange={setKind}
-      />
-      {(kind === 'all' || kind === 'praise' || kind === 'feedback') && (
-        <SelectMenu
-          title="Instructor"
-          searchPlaceholder="Search instructors"
-          options={[{ value: 'all', label: 'All instructors' }, ...(instructors ?? []).map((i) => ({ value: i.id, label: i.name }))]}
-          value={instructorId}
-          onChange={setInstructorId}
-        />
+      {all.length > 0 && (
+        <StatRow>
+          <StatTile value={count('praise')} label="Praise" />
+          <StatTile value={count('feedback')} label="Feedback" />
+          <StatTile value={count('family-note')} label="Notes about families" />
+          <StatTile value={count('swimmer-note')} label="Swimmer notes" />
+        </StatRow>
       )}
-      <NoteList notes={shown} empty={notes ? 'Nothing here yet.' : 'Loading…'} names={about} />
+      <View style={styles.filters}>
+        <View style={styles.filter}>
+          <Chips
+            options={[
+              { value: 'all', label: 'Everything' },
+              { value: 'praise', label: 'Praise' },
+              { value: 'feedback', label: 'Feedback' },
+              { value: 'family-note', label: 'Managers only' },
+              { value: 'swimmer-note', label: 'Swimmer notes' },
+            ]}
+            value={kind}
+            onChange={setKind}
+          />
+        </View>
+        {(kind === 'all' || kind === 'praise' || kind === 'feedback') && (
+          <View style={styles.filter}>
+            <SelectMenu
+              title="Instructor"
+              searchPlaceholder="Search instructors"
+              options={[{ value: 'all', label: 'All instructors' }, ...(instructors ?? []).map((i) => ({ value: i.id, label: i.name }))]}
+              value={instructorId}
+              onChange={setInstructorId}
+            />
+          </View>
+        )}
+      </View>
+      {notes ? (
+        <NoteList notes={shown} empty="Nothing here yet." names={about} />
+      ) : (
+        <ThemedText type="small" themeColor="textSecondary">
+          Loading…
+        </ThemedText>
+      )}
     </View>
   );
 }
@@ -258,5 +274,7 @@ export function AllFeedback() {
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.four },
   composer: { gap: Spacing.two },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: Spacing.two },
+  filter: { flexGrow: 1, flexBasis: 220, maxWidth: 280 },
   input: { minHeight: 84, borderWidth: 1, borderRadius: Radius.input, padding: Spacing.three, fontSize: 15, textAlignVertical: 'top', ...font(400) },
 });

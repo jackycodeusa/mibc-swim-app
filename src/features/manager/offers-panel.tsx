@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Button, formatWhen, Section } from '@/components/basics';
+import { Button, EmptyState, formatWhen, Section } from '@/components/basics';
 import { Box, BoxGrid, Fact } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
@@ -21,6 +21,7 @@ import { formatShortTime } from '@/features/calendar/dates';
 import { repeatText } from '@/features/calendar/events';
 import { Chips } from '@/features/lesson-records/chips';
 import { adjacentRuns, suggestMatches } from '@/features/scheduling/matching';
+import { LoadError } from '@/features/records/load-error';
 import { firstClash } from '@/features/scheduling/series';
 import { Tag } from '@/features/vouchers/tag';
 import { useTheme } from '@/hooks/use-theme';
@@ -35,15 +36,23 @@ const LIVE = ['pending', 'approved', 'confirmed'];
  * Nothing reaches a family until the manager sends it.
  */
 export function OffersPanel() {
-  const { data: slots } = useData(() => getSlots());
-  const { data: swimmers } = useData(() => getSwimmers());
-  const { data: instructors } = useData(() => getInstructors());
+  const { data: slots, error: e1 } = useData(() => getSlots());
+  const { data: swimmers, error: e2 } = useData(() => getSwimmers());
+  const { data: instructors, error: e3 } = useData(() => getInstructors());
   const { data: families } = useData(() => getFamilies());
-  const { data: requests } = useData(() => getRequests());
-  const { data: offers } = useData(() => getOffers());
+  const { data: requests, error: e4 } = useData(() => getRequests());
+  const { data: offers, error: e5 } = useData(() => getOffers());
 
   if (!slots || !swimmers || !instructors || !requests || !offers) {
-    return <ThemedText themeColor="textSecondary">Loading…</ThemedText>;
+    // A quiet line while loading; if a load fails, say so with a Try again button instead of waiting forever.
+    const failed = e1 ?? e2 ?? e3 ?? e4 ?? e5;
+    return failed ? (
+      <LoadError what="Offers" error={failed} />
+    ) : (
+      <ThemedText type="small" themeColor="textSecondary">
+        Loading…
+      </ThemedText>
+    );
   }
   const openOffers = offers.filter((o) => o.status === 'open');
   // Times already in an open offer aren't suggested again.
@@ -84,9 +93,7 @@ function WaitlistMatches({
       title="Suggested weekly matches"
       hint="Waitlist swimmers matched to open weekly times.">
       {waitlist.length === 0 ? (
-        <ThemedText type="small" themeColor="textSecondary">
-          No waitlist swimmers need a weekly time right now.
-        </ThemedText>
+        <EmptyState title="No waitlist swimmers need a weekly time." />
       ) : (
         <BoxGrid min={320}>
         {waitlist.map((swimmer) => {
@@ -132,9 +139,7 @@ function BackToBack({ slots, swimmers, instructors }: { slots: Slot[]; swimmers:
       title="Back-to-back openings"
       hint="Open times end to end, for families who already have this instructor.">
       {runs.length === 0 ? (
-        <ThemedText type="small" themeColor="textSecondary">
-          No back-to-back open times right now.
-        </ThemedText>
+        <EmptyState title="No back-to-back open times." />
       ) : (
         <BoxGrid min={340}>
         {runs.map((run) => (
@@ -271,6 +276,7 @@ function SentOffers({ offers, slots, swimmers, instructors }: { offers: Offer[];
   };
   return (
     <Section title="Sent offers">
+      {offers.length === 0 && <EmptyState title="No offers sent yet." />}
       <BoxGrid min={320}>
       {offers.map((o) => {
         const ins = instructors.find((i) => i.id === o.instructorId);

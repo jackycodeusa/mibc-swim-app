@@ -12,6 +12,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { FamilySetup } from '@/features/setup/family-setup';
 import { InstructorSetup } from '@/features/setup/instructor-setup';
 import { ManagerSetup } from '@/features/setup/manager-setup';
+import { LoadError } from '@/features/records/load-error';
 
 /**
  * First-time setup. A brand-new account lands here after signing in and can't
@@ -27,7 +28,7 @@ export default function Setup() {
   const role = session?.role;
   const id = session?.accountId ?? '';
   // Load once: the form keeps its own copy while it's being filled in.
-  const { data } = useData(async () => {
+  const { data, error } = useData(async () => {
     if (role === 'family') {
       const [family, swimmers] = await Promise.all([getFamily(id), getSwimmers({ familyId: id })]);
       return { family, swimmers };
@@ -40,7 +41,13 @@ export default function Setup() {
   if (!session || !data) {
     return (
       <Screen narrow>
-        <ThemedText>Loading…</ThemedText>
+        {session && error ? (
+          <LoadError what="Your profile" error={error} />
+        ) : (
+          <ThemedText type="small" themeColor="textSecondary">
+            Loading…
+          </ThemedText>
+        )}
       </Screen>
     );
   }

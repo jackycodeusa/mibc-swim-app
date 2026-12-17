@@ -29,6 +29,9 @@ import { dollars, lessonPrice } from '@/features/payments/price';
 import { occurrences, shortDay } from '@/features/scheduling/series';
 import type { BookingType, LessonLength, LessonType } from '@/types/booking';
 
+/** Back to the last screen, or the home screen when opened from a link with nothing to go back to. */
+const goBack = () => (router.canGoBack() ? router.back() : router.replace('/instructor'));
+
 /**
  * Instructor opens a lesson time that families can request: one time, or the
  * same time every week between a start and an end date (weekly availability).
@@ -72,7 +75,7 @@ export default function SlotEditor() {
         return;
       }
       await createSlot(result.slot);
-      router.back();
+      goBack();
     } catch (e) {
       setSaveError((e as Error).message);
     } finally {
@@ -91,7 +94,7 @@ export default function SlotEditor() {
     <Screen>
       <Animated.View entering={FadeInSoft}>
         <ThemedText themeColor="textSecondary">
-          Open a lesson time. Families who can book with you will see it right away.
+          Families who can book with you see it right away.
         </ThemedText>
       </Animated.View>
 
@@ -231,7 +234,7 @@ export default function SlotEditor() {
         onPress={save}
         disabled={saving}
       />
-      <Button title="Cancel" variant="secondary" onPress={() => router.back()} />
+      <Button title="Cancel" variant="secondary" onPress={goBack} />
     </Screen>
   );
 }

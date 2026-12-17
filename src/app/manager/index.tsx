@@ -7,8 +7,6 @@ import {
   Button,
   EmptyState,
   formatWhen,
-  greeting,
-  PageTop,
   Screen,
   Section,
   StatusPill,
@@ -29,7 +27,6 @@ import {
   resetSampleData,
 } from '@/data/api';
 import { useData } from '@/data/use-data';
-import { useSession } from '@/features/auth/session';
 import { EventCalendar } from '@/features/calendar/event-calendar';
 import { LEVEL_LABEL } from '@/features/calendar/events';
 import { GoogleCalendarBar } from '@/features/google/calendar-bar';
@@ -65,7 +62,6 @@ export default function ManagerHome() {
   const { data: swimmers } = useData(() => getSwimmers());
   const { data: slots } = useData(() => getSlots());
   const { events, loading: eventsLoading } = useCalendarEvents('manager', '');
-  const session = useSession();
   const tab = useSection<ManagerSection>('requests', MANAGER_SECTIONS);
   const [resetting, setResetting] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -123,18 +119,6 @@ export default function ManagerHome() {
 
   return (
     <Screen wide>
-      {tab === 'requests' && (
-        <PageTop
-          display
-            title={greeting(session?.displayName.split(' ')[0])}
-          subtitle={
-            pending.length
-              ? `${pending.length} request${pending.length === 1 ? '' : 's'} waiting for review`
-              : 'All caught up'
-          }
-        />
-      )}
-
       <TabPanel index={MANAGER_SECTIONS.findIndex((s) => s.key === tab)}>
         {tab === 'offers' && <OffersPanel />}
         {tab === 'waitlist' && <WaitlistPanel />}

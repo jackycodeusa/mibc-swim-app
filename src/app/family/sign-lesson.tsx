@@ -8,6 +8,10 @@ import { useSession } from '@/features/auth/session';
 import { formatLongDate, lessonStarted } from '@/features/calendar/dates';
 import { LessonSlip, slipMembers, slipNotes, slipSignatures } from '@/features/lesson-records/lesson-slip';
 import { SignForm } from '@/features/lesson-records/sign-form';
+import { LoadError } from '@/features/records/load-error';
+
+/** Back to the last screen, or the home screen when opened from a link with nothing to go back to. */
+const goBack = () => (router.canGoBack() ? router.back() : router.replace('/family'));
 
 /**
  * The e-signature page for the parent: the same slip as on paper, filled in
@@ -17,7 +21,7 @@ import { SignForm } from '@/features/lesson-records/sign-form';
 export default function SignLesson() {
   const { recordId } = useLocalSearchParams<{ recordId: string }>();
   const familyId = useSession()?.accountId ?? '';
-  const { data: records } = useData(() => getLessonRecords({ familyId }), [familyId]);
+  const { data: records, error } = useData(() => getLessonRecords({ familyId }), [familyId]);
   const { data: swimmers } = useData(() => getSwimmers({ familyId }), [familyId]);
   const { data: instructors } = useData(() => getInstructors());
   const { data: family } = useData(() => getFamily(familyId), [familyId]);
@@ -26,7 +30,14 @@ export default function SignLesson() {
   if (!record) {
     return (
       <Screen>
-        <ThemedText>{records ? 'This lesson record was not found.' : 'Loading…'}</ThemedText>
+        {!records && error ? (
+          <LoadError what="This slip" error={error} />
+        ) : (
+          <ThemedText type="small" themeColor="textSecondary">
+            {records ? 'This lesson slip was not found.' : 'Loading…'}
+          </ThemedText>
+        )}
+        {records && <Button title="Back" variant="secondary" onPress={goBack} />}
       </Screen>
     );
   }
@@ -45,10 +56,10 @@ export default function SignLesson() {
         title={record.signedAt ? 'Lesson slip' : 'Sign the lesson slip'}
         subtitle={
           record.signedAt
-            ? 'Signed and saved. Thank you!'
+            ? 'Signed and saved.'
             : happened
-              ? `${instructor?.name ?? 'Your instructor'} filled this in for ${swimmer?.name.split(' ')[0] ?? 'your swimmer'}’s lesson on ${formatLongDate(record.lessonAt)}. Check it, then sign below to confirm the lesson happened.`
-              : `This slip is for a lesson on ${formatLongDate(record.lessonAt)}, which hasn’t happened yet. You can sign it after the lesson.`
+              ? 'Check the slip, then sign below to confirm the lesson happened.'
+              : `The lesson on ${formatLongDate(record.lessonAt)} hasn’t happened yet. You can sign after it.`
         }
       />
       <LessonSlip
@@ -73,7 +84,7 @@ export default function SignLesson() {
         }
       />
       {record.signedAt || !happened ? (
-        <Button title="Back" onPress={() => router.back()} />
+        <Button title="Back" onPress={goBack} />
       ) : (
         <Section title="Member signature">
           <SignForm

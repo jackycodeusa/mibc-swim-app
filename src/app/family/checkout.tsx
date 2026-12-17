@@ -9,11 +9,15 @@ import { chargeToMemberAccount, getFamily, getInstructors, getRequests, getSetti
 import { useData } from '@/data/use-data';
 import { useSession } from '@/features/auth/session';
 import { LegalFooter } from '@/features/legal/legal-page';
+import { LoadError } from '@/features/records/load-error';
 import { formatLongDate, formatTimeRange } from '@/features/calendar/dates';
 import { openCheckout, type CheckoutOutcome } from '@/features/payments/open-checkout';
 import { dollars, LESSON_TYPE_LABEL, lessonPrice } from '@/features/payments/price';
 import { lessonCount } from '@/features/scheduling/series';
 import { useTheme } from '@/hooks/use-theme';
+
+/** Back to the last screen, or the home screen when opened from a link with nothing to go back to. */
+const goBack = () => (router.canGoBack() ? router.back() : router.replace('/family'));
 
 /**
  * Book an approved lesson. The usual way is "Charge to my member account":
@@ -25,7 +29,7 @@ export default function Checkout() {
   const theme = useTheme();
   const { requestId } = useLocalSearchParams<{ requestId: string }>();
   const familyId = useSession()?.accountId ?? '';
-  const { data: requests } = useData(() => getRequests({ familyId }), [familyId]);
+  const { data: requests, error: loadError } = useData(() => getRequests({ familyId }), [familyId]);
   const { data: slots } = useData(() => getSlots());
   const { data: swimmers } = useData(() => getSwimmers({ familyId }), [familyId]);
   const { data: instructors } = useData(() => getInstructors());
@@ -55,7 +59,14 @@ export default function Checkout() {
   if (!request) {
     return (
       <Screen>
-        <ThemedText>{requests ? 'This request was not found.' : 'Loading…'}</ThemedText>
+        {!requests && loadError ? (
+          <LoadError what="This request" error={loadError} />
+        ) : (
+          <ThemedText type="small" themeColor="textSecondary">
+            {requests ? 'This request was not found.' : 'Loading…'}
+          </ThemedText>
+        )}
+        {requests && <Button title="Back" variant="secondary" onPress={goBack} />}
       </Screen>
     );
   }
@@ -154,7 +165,7 @@ export default function Checkout() {
               {paidHow}
             </ThemedText>
           )}
-          <Button title="Back to my lessons" onPress={() => router.back()} />
+          <Button title="Back to my lessons" onPress={goBack} />
         </>
       ) : request.status !== 'approved' ? (
         <ThemedText type="small">Payment opens after a manager approves this request.</ThemedText>

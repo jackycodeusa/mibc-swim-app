@@ -44,16 +44,16 @@ export function ClubMembersPanel() {
   const list = members ?? [];
   const shown = list.filter((m) => matchesSearch(search, m.memberId, m.lastName, m.firstName, m.email, m.membershipType));
   const parsed = parseMemberList(pasted);
-  // Until the list arrives, counts show a dash rather than a misleading 0.
-  const count = (n: number) => (members ? n : '—');
 
   return (
     <View style={styles.wrap}>
-      <StatRow>
-        <StatTile value={count(list.length)} label="Members on the list" />
-        <StatTile value={count(list.filter((m) => m.status === 'active').length)} label="Active" />
-        <StatTile value={count(list.filter((m) => m.registered).length)} label="Signed up in the app" />
-      </StatRow>
+      {list.length > 0 && (
+        <StatRow>
+          <StatTile value={list.length} label="Members on the list" />
+          <StatTile value={list.filter((m) => m.status === 'active').length} label="Active" />
+          <StatTile value={list.filter((m) => m.registered).length} label="Signed up in the app" />
+        </StatRow>
+      )}
       <ThemedText type="small" themeColor="textSecondary">
         Only active numbers on this list can sign up. One account per number.
       </ThemedText>
@@ -137,7 +137,7 @@ export function ClubMembersPanel() {
         ) : shown.length === 0 ? (
           <EmptyState
             title={list.length ? 'No members match.' : 'No members on the list yet.'}
-            hint={list.length ? 'Try a membership number or last name.' : 'Paste the club’s member list above to get started.'}
+            hint={list.length ? 'Try a membership number or last name.' : 'Paste the club’s member list above.'}
           />
         ) : (
           <BoxGrid min={280} minHeight={170}>
@@ -156,7 +156,7 @@ export function ClubMembersPanel() {
                         #{m.memberId}
                       </ThemedText>
                     </View>
-                    <Tag label={active ? 'Active' : 'Inactive'} tone={active ? 'done' : 'problem'} />
+                    <Tag label={active ? 'Active' : 'Inactive'} tone={active ? 'done' : 'neutral'} />
                   </View>
                   <Fact label="Type" value={m.membershipType} />
                   <Fact label="Email" value={m.email} />

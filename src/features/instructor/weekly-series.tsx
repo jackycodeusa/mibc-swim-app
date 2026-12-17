@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
-import { Button, Card, EmptyState, Section, StatusPill } from '@/components/basics';
+import { Button, Card, EmptyState, StatusPill } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
 import { font, Radius, Spacing } from '@/constants/theme';
 import { getRequests, getSlots, getSwimmers, moveOccurrence } from '@/data/api';
@@ -28,7 +28,13 @@ export function WeeklySeries({ instructorId }: { instructorId: string }) {
   const { data: swimmers } = useData(() => getSwimmers());
   const weekly = (slots ?? []).filter((s) => s.bookingType === 'recurring' && s.status !== 'cancelled');
 
-  if (!slots) return <ThemedText themeColor="textSecondary">Loading…</ThemedText>;
+  if (!slots) {
+    return (
+      <ThemedText type="small" themeColor="textSecondary">
+        Loading…
+      </ThemedText>
+    );
+  }
   if (weekly.length === 0) {
     return <EmptyState title="No weekly times yet." hint="Use “Open a time slot” and choose Every week." />;
   }
@@ -65,7 +71,10 @@ function SeriesCard({ slot, who }: { slot: Slot; who: string[] }) {
         </View>
         <StatusPill status={slot.status} />
       </View>
-      <Section title="Dates" hint="Tap a date to move or skip only that week.">
+      <View style={styles.dates}>
+        <ThemedText type="small" themeColor="textSecondary">
+          Pick a date to move or skip just that week.
+        </ThemedText>
         <Chips
           options={dates.map((d) => ({
             value: d.date,
@@ -74,7 +83,7 @@ function SeriesCard({ slot, who }: { slot: Slot; who: string[] }) {
           value={picked ?? ''}
           onChange={(v) => setPicked(v === picked ? undefined : v)}
         />
-      </Section>
+      </View>
       {chosen && <ChangeOneDate key={chosen.date} slot={slot} usual={chosen} current={changes[chosen.date]} />}
     </Card>
   );
@@ -158,6 +167,7 @@ function ChangeOneDate({ slot, usual, current }: { slot: Slot; usual: Occurrence
 
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-start' },
+  dates: { gap: Spacing.two, marginTop: Spacing.two },
   change: { gap: Spacing.two, marginTop: Spacing.two },
   row: { flexDirection: 'row', gap: Spacing.two, flexWrap: 'wrap' },
   input: {

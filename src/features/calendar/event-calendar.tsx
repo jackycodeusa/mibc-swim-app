@@ -39,7 +39,7 @@ const LINK = TintText;
 /** Phones get 44px tap targets; a mouse on web gets a tighter row. */
 const TAP = Platform.OS === 'web' ? 36 : 44;
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-/** Calendars at least this wide show event names in the month grid; narrower ones show a count and colour bars. */
+/** Calendars at least this wide show event names in the month grid; narrower ones show colour bars. */
 const WIDE = 560;
 const CHIPS_PER_CELL = 3;
 const TOOLTIP_WIDTH = 280;
@@ -85,6 +85,7 @@ export function EventCalendar({ events, loading, kinds, initialMode = 'month', .
   const byDay = groupByDay(visible);
   const legendKinds =
     kinds ?? (Object.keys(EVENT_KINDS) as EventKind[]).filter((k) => events.some((e) => e.kind === k));
+  const legendColumns = balancedColumns(legendKinds.map(legendLabel), width, wide);
 
   // Until someone moves the calendar, start on the first upcoming lesson.
   const todayKey = dateKey(new Date());
@@ -136,7 +137,7 @@ export function EventCalendar({ events, loading, kinds, initialMode = 'month', .
             onPress={() => setPickedDate(new Date())}
             style={({ hovered }) => [
               styles.todayButton,
-              { borderColor: theme.backgroundSelected },
+              { borderColor: theme.inputBorder, backgroundColor: theme.background },
               hovered && { backgroundColor: theme.backgroundElement },
             ]}>
             <ThemedText type="smallBold">Today</ThemedText>
@@ -152,10 +153,11 @@ export function EventCalendar({ events, loading, kinds, initialMode = 'month', .
       </View>
 
       {legendKinds.length > 1 && (
-        <View style={styles.legend}>
+        <View style={[styles.legend, !wide && styles.legendNarrow]}>
           {legendKinds.map((kind) => {
             const off = hidden.has(kind);
-            const { color, label } = EVENT_KINDS[kind];
+            const { color } = EVENT_KINDS[kind];
+            const label = legendLabel(kind);
             return (
               <PressScale
                 key={kind}
@@ -164,7 +166,12 @@ export function EventCalendar({ events, loading, kinds, initialMode = 'month', .
                 aria-checked={!off}
                 accessibilityLabel={`Show ${label}`}
                 onPress={() => toggleKind(kind)}
-                style={({ hovered }) => [styles.legendItem, hovered && { backgroundColor: theme.backgroundElement }]}>
+                containerStyle={legendColumns ? { width: `${100 / legendColumns}%` } : undefined}
+                style={({ hovered }) => [
+                  styles.legendItem,
+                  !wide && styles.legendItemNarrow,
+                  hovered && { backgroundColor: theme.backgroundElement },
+                ]}>
                 {/* Filled dot when shown, an empty ring when hidden. */}
                 <View style={[styles.legendDot, { backgroundColor: off ? 'transparent' : color, borderColor: color }]} />
                 <ThemedText
@@ -231,6 +238,32 @@ export function EventCalendar({ events, loading, kinds, initialMode = 'month', .
   );
 }
 
+// ---- legend -------------------------------------------------------------------
+
+/** The legend says "Pending" for short; elsewhere the status keeps its full name. */
+function legendLabel(kind: EventKind) {
+  return kind === 'pending' ? 'Pending' : EVENT_KINDS[kind].label;
+}
+
+/**
+ * On a narrow calendar, how many legend items to put on each line so a wrap
+ * never leaves one item alone on the last line (4 items wrap 2 + 2, 5 wrap
+ * 3 + 2). Undefined when they all fit on one line, or on a wide calendar.
+ */
+function balancedColumns(labels: string[], width: number, wide: boolean): number | undefined {
+  if (wide || width <= 0 || labels.length < 2) return undefined;
+  // Dot, gaps and padding (about 28px) plus roughly 7.5px a character at 13px.
+  const sizes = labels.map((l) => 28 + l.length * 7.5);
+  const total = sizes.reduce((sum, w) => sum + w, 0);
+  if (total <= width) return undefined;
+  const widest = Math.max(...sizes);
+  for (let lines = Math.ceil(total / width); lines < labels.length; lines++) {
+    const columns = Math.ceil(labels.length / lines);
+    if (widest <= width / columns) return columns;
+  }
+  return 1;
+}
+
 // ---- toolbar pieces ----------------------------------------------------------
 
 function IconButton({
@@ -251,10 +284,10 @@ function IconButton({
       hitSlop={6}
       style={({ hovered }) => [
         styles.iconButton,
-        { borderColor: theme.backgroundSelected },
+        { borderColor: theme.inputBorder, backgroundColor: theme.background },
         hovered && { backgroundColor: theme.backgroundElement },
       ]}>
-      <ThemedText style={styles.iconButtonText}>{label}</ThemedText>
+      <ThemedText style={[styles.iconButtonText, { color: theme.text }]}>{label}</ThemedText>
     </PressScale>
   );
 }
@@ -537,17 +570,12 @@ function MonthGrid({
                   </View>
                 ) : (
                   dayEvents.length > 0 && (
-                    <>
-                      <ThemedText style={[styles.countChip, { backgroundColor: theme.tintSoft, color: theme.tint }]} pointerEvents="none">
-                        {dayEvents.length}
-                      </ThemedText>
-                      {/* One square-ended colour bar per lesson (up to four) along the bottom of the cell. */}
-                      <View style={styles.bars} pointerEvents="none">
-                        {dayEvents.slice(0, 4).map((event) => (
-                          <View key={event.id} style={[styles.bar, { backgroundColor: EVENT_KINDS[event.kind].color }]} />
-                        ))}
-                      </View>
-                    </>
+                    // One colour bar per lesson (up to four) along the bottom of the cell; the day's list sits below the grid.
+                    <View style={styles.bars} pointerEvents="none">
+                      {dayEvents.slice(0, 4).map((event) => (
+                        <View key={event.id} style={[styles.bar, { backgroundColor: EVENT_KINDS[event.kind].color }]} />
+                      ))}
+                    </View>
                   )
                 )}
               </View>
@@ -709,7 +737,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  iconButtonText: { fontSize: 22, lineHeight: 24 },
+  iconButtonText: { fontSize: 22, lineHeight: 24, fontWeight: 400 },
   todayButton: {
     borderWidth: BorderWidth,
     borderRadius: Radius.button,
@@ -732,6 +760,7 @@ const styles = StyleSheet.create({
   segmentItemSelected: { borderRadius: Radius.input, boxShadow: '0px 1px 2px rgba(16, 24, 40, 0.08)' },
   // The legend is a quiet row of dot + label filters. Each keeps a full tap height on phones.
   legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.one, rowGap: 0, marginVertical: -Spacing.one },
+  legendNarrow: { columnGap: 0, marginHorizontal: -Spacing.one - Spacing.half },
   legendItem: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -740,6 +769,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.two,
     borderRadius: Radius.small,
   },
+  legendItemNarrow: { gap: Spacing.one + Spacing.half, paddingHorizontal: Spacing.one + Spacing.half },
   legendDot: { width: 10, height: 10, borderRadius: 5, borderWidth: 1.5 },
   legendLabel: { fontSize: 13, lineHeight: 18, fontWeight: 500 },
   legendLabelOff: { textDecorationLine: 'line-through' },
@@ -769,16 +799,6 @@ const styles = StyleSheet.create({
   cellChips: { gap: 3 },
   moreButton: { alignSelf: 'flex-start', borderRadius: Radius.small },
   more: { color: LINK, fontSize: 12, lineHeight: 16, fontWeight: 500, paddingHorizontal: Spacing.one },
-  countChip: {
-    minWidth: 20,
-    paddingHorizontal: 3,
-    borderRadius: Radius.small,
-    overflow: 'hidden',
-    fontSize: 11,
-    lineHeight: 16,
-    fontWeight: 600,
-    textAlign: 'center',
-  },
   bars: { position: 'absolute', left: 4, right: 4, bottom: 4, flexDirection: 'row', gap: 2 },
   bar: { flex: 1, height: 3, borderRadius: 1.5 },
   chip: {
