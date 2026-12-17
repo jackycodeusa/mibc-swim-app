@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
@@ -26,6 +26,7 @@ import {
   type SwimLevel,
   type Swimmer,
 } from '@/types/booking';
+import { goBack } from '@/features/navigation/go';
 
 const LEVELS = (['beginner', 'intermediate', 'advanced', 'swim-team'] as const).map((value) => ({
   value,
@@ -85,6 +86,7 @@ export default function LessonRecordScreen() {
     return (
       <Screen>
         <ThemedText>{requests && slots && !request ? 'This lesson was not found.' : 'Loading…'}</ThemedText>
+        {requests && slots && !request && <Button title="Back to my schedule" onPress={() => goBack('/instructor')} />}
       </Screen>
     );
   }
@@ -204,7 +206,7 @@ function RecordForDate({
           Signed by both sides and complete
         </ThemedText>
         {slip()}
-        <Button title="Done" onPress={() => router.back()} />
+        <Button title="Done" onPress={() => goBack('/instructor?section=saved-slips')} />
       </>
     );
   }
@@ -216,7 +218,7 @@ function RecordForDate({
         <ThemedText type="small" themeColor="textSecondary">
           You can fill out the slip once it starts, on {formatLongDate(date)} at {formatShortTime(date)}.
         </ThemedText>
-        <Button title="Back" variant="secondary" onPress={() => router.back()} />
+        <Button title="Back" variant="secondary" onPress={() => goBack('/instructor?section=saved-slips')} />
       </Card>
     );
   }
@@ -228,7 +230,7 @@ function RecordForDate({
         <ThemedText type="small" themeColor="textSecondary">
           It’s waiting in their app under “Lessons to sign”. It shows as signed here once they sign.
         </ThemedText>
-        <Button title="Done" onPress={() => router.back()} />
+        <Button title="Done" onPress={() => goBack('/instructor?section=saved-slips')} />
       </Card>
     );
   }

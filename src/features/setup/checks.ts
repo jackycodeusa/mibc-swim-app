@@ -15,6 +15,9 @@ export const familySetupUnfinished = (f: Family) => f.swimmerIds.length === 0 ||
 /** Longest name (person or swimmer) the app takes. */
 export const NAME_MAX = 80;
 
+/** Longest "other" pronouns a swimmer can have. */
+export const PRONOUNS_MAX = 30;
+
 /** Most years of teaching an instructor can enter. */
 export const YEARS_MAX = 70;
 

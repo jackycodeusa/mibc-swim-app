@@ -27,6 +27,7 @@ import { useCalendarEvents } from '@/features/calendar/use-calendar-events';
 import { openInGoogleCalendar } from '@/features/google/calendar-link';
 import { InstructorDirectory } from '@/features/directory/directory';
 import { AskAnyInstructor } from '@/features/family/ask-any-instructor';
+import { WithdrawRequest } from '@/features/family/withdraw-request';
 import { InstructorMatches } from '@/features/family/instructor-matches';
 import { MySwimmers, PastLessons } from '@/features/family/my-swimmers';
 import { FAMILY_SECTIONS, type FamilySection } from '@/features/navigation/role-nav';
@@ -39,6 +40,7 @@ import { MemberAccount } from '@/features/billing/member-account';
 import { LessonStrip } from '@/features/calendar/lesson-strip';
 import { FamilyFeedback } from '@/features/notes/notes';
 import type { Swimmer } from '@/types/booking';
+import { openSection } from '@/features/navigation/go';
 
 /**
  * Family home. The sidebar picks the section: an overview, the calendar to
@@ -57,6 +59,9 @@ export default function FamilyHome() {
   const { events, loading, loaded } = useCalendarEvents('family', familyId);
   const tab = useSection<FamilySection>('home', FAMILY_SECTIONS);
   const [swimmerId, setSwimmerId] = useState<string>();
+  // Shown above the calendar when only part of a two-swimmer request went through
+  // (the details panel has already moved on to "Waiting for review" by then).
+  const [partial, setPartial] = useState<string>();
 
   const swimmer = swimmers?.find((s) => s.id === swimmerId) ?? swimmers?.[0];
   const sibling = swimmers?.find((s) => s.id !== swimmer?.id);
@@ -78,7 +83,7 @@ export default function FamilyHome() {
           <PageTop
             title={`Hi, ${session?.displayName.split(' ')[0] ?? 'there'}`}
             subtitle={swimmer ? `Swim lessons for ${swimmers?.map((s) => s.name.split(' ')[0]).join(' and ')}` : 'Swim lessons'}
-            action={<Button title="Book a lesson" onPress={() => router.setParams({ section: 'book' })} />}
+            action={<Button title="Book a lesson" onPress={() => openSection('/family', 'book', '/family')} />}
           />
           <StatRow>
             <StatTile
@@ -106,7 +111,7 @@ export default function FamilyHome() {
             title="Your recent and upcoming lessons"
             // An approved lesson goes straight to checkout; the others open My requests.
             onPress={(e) =>
-              e.kind === 'approved' && e.request ? goToCheckout(e.request.id) : router.setParams({ section: 'requests' })
+              e.kind === 'approved' && e.request ? goToCheckout(e.request.id) : openSection('/family', 'requests', '/family')
             }
           />
         </>
@@ -145,6 +150,11 @@ export default function FamilyHome() {
                 value={swimmer?.id}
                 onChange={setSwimmerId}
               />
+            )}
+            {partial && (
+              <ThemedText type="small" accessibilityRole="alert" style={{ color: '#B4483C' }}>
+                {partial}
+              </ThemedText>
             )}
             <EventCalendar
               events={events}
@@ -187,6 +197,7 @@ export default function FamilyHome() {
                     <Fact label="Reason" value={r.denialReason} />
                     <View style={{ flex: 1 }} />
                     {r.status === 'approved' && <Button title="Book it" onPress={() => goToCheckout(r.id)} />}
+                    {(r.status === 'pending' || r.status === 'approved') && <WithdrawRequest requestId={r.id} />}
                   </Box>
                 );
               })}
@@ -198,19 +209,31 @@ export default function FamilyHome() {
   );
 
   async function request(event: CalendarEvent, who: Swimmer[]) {
+    setPartial(undefined);
+    const sent: Swimmer[] = [];
     for (const s of who) {
-      await createRequest({
-        familyId,
-        swimmerId: s.id,
-        slotId: event.slot.id,
-        path: s.assignedInstructorId
-          ? 'assigned-back-to-back'
-          : event.slot.bookingType === 'recurring'
-            ? 'waitlist-recurring'
-            : 'waitlist-drop-in',
-        bookingType: event.slot.bookingType,
-        lengthMinutes: event.slot.lengthMinutes,
-      });
+      try {
+        await createRequest({
+          familyId,
+          swimmerId: s.id,
+          slotId: event.slot.id,
+          path: s.assignedInstructorId
+            ? 'assigned-back-to-back'
+            : event.slot.bookingType === 'recurring'
+              ? 'waitlist-recurring'
+              : 'waitlist-drop-in',
+          bookingType: event.slot.bookingType,
+          lengthMinutes: event.slot.lengthMinutes,
+        });
+        sent.push(s);
+      } catch (e) {
+        // Nothing went through: show the error in the details panel, which is still open.
+        if (!sent.length) throw e;
+        setPartial(
+          `${sent.map((x) => shortName(x.name)).join(' and ')} asked for this time, but ${shortName(s.name)} couldn’t be added: ${(e as Error).message}`,
+        );
+        return;
+      }
     }
   }
 }
@@ -282,19 +305,27 @@ function FamilyActions({
     );
   }
   if (event.kind === 'pending') {
-    return <ThemedText type="small">You asked for this time. A manager will review it soon.</ThemedText>;
+    return (
+      <>
+        <ThemedText type="small">You asked for this time. A manager will review it soon.</ThemedText>
+        {event.request && <WithdrawRequest requestId={event.request.id} onDone={close} />}
+      </>
+    );
   }
   if (event.kind === 'approved' && event.request) {
     const id = event.request.id;
     return (
-      <Button
-        title="Approved! Book it"
-        onPress={() => {
-          close();
-          // Let the details panel finish closing before the next screen opens.
-          setTimeout(() => goToCheckout(id), 300);
-        }}
-      />
+      <>
+        <Button
+          title="Approved! Book it"
+          onPress={() => {
+            close();
+            // Let the details panel finish closing before the next screen opens.
+            setTimeout(() => goToCheckout(id), 300);
+          }}
+        />
+        <WithdrawRequest requestId={id} onDone={close} />
+      </>
     );
   }
   if (event.kind === 'booked' && event.mine) {

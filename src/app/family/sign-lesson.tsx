@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 
 import { Button, PageHeader, Screen, Section } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
@@ -8,6 +8,7 @@ import { useSession } from '@/features/auth/session';
 import { formatLongDate, lessonStarted } from '@/features/calendar/dates';
 import { LessonSlip, slipMembers, slipNotes, slipSignatures } from '@/features/lesson-records/lesson-slip';
 import { SignForm } from '@/features/lesson-records/sign-form';
+import { goBack } from '@/features/navigation/go';
 
 /**
  * The e-signature page for the parent: the same slip as on paper, filled in
@@ -26,7 +27,8 @@ export default function SignLesson() {
   if (!record) {
     return (
       <Screen>
-        <ThemedText>{records ? 'This lesson record was not found.' : 'Loading…'}</ThemedText>
+        <ThemedText>{records ? 'This lesson record was not found. It may have been removed, or it belongs to another account.' : 'Loading…'}</ThemedText>
+        {records && <Button title="Back to my lessons" onPress={() => goBack('/family?section=to-sign')} />}
       </Screen>
     );
   }
@@ -73,7 +75,7 @@ export default function SignLesson() {
         }
       />
       {record.signedAt || !happened ? (
-        <Button title="Back" onPress={() => router.back()} />
+        <Button title="Back" onPress={() => goBack('/family?section=to-sign')} />
       ) : (
         <Section title="Member signature">
           <SignForm

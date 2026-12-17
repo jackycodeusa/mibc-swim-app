@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 
 import { HeaderActions } from '@/components/header-actions';
+import { homeWhenNoHistory } from '@/components/home-link';
 import { MenuButton, SidebarProvider } from '@/components/sidebar';
 import { useStackOptions } from '@/components/stack-options';
 import { INSTRUCTOR_SECTIONS, sectionTitle, useInstructorNav, type InstructorSection } from '@/features/navigation/role-nav';
@@ -20,8 +21,8 @@ export default function InstructorLayout() {
             headerRight: () => <HeaderActions />,
           })}
         />
-        <Stack.Screen name="slot-editor" options={{ title: 'New one-time slot', presentation: 'modal' }} />
-        <Stack.Screen name="lesson-record" options={{ title: 'Lesson slip' }} />
+        <Stack.Screen name="slot-editor" options={(p) => ({ title: 'Open a time slot', presentation: 'modal', ...homeWhenNoHistory('/instructor')(p) })} />
+        <Stack.Screen name="lesson-record" options={(p) => ({ title: 'Lesson slip', ...homeWhenNoHistory('/instructor?section=saved-slips')(p) })} />
       </Stack>
     </SidebarProvider>
   );

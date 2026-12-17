@@ -10,7 +10,7 @@ import { useStackOptions } from '@/components/stack-options';
 import { Colors, font } from '@/constants/theme';
 import { LoadingScreen } from '@/components/loading-screen';
 import { startRestore, useRestoring, useSession } from '@/features/auth/session';
-import { initialAddress, landingFor } from '@/features/navigation/landing';
+import { initialAddress, landingFor, takeOpenedAddress } from '@/features/navigation/landing';
 
 function navTheme(scheme: 'light' | 'dark'): Theme {
   const base = DefaultTheme;
@@ -59,6 +59,7 @@ export default function RootLayout() {
     opened.current = true;
     setTimeout(() => {
       if (!session) return setLanding(null);
+      takeOpenedAddress(); // Used here; a later sign-in on this tab opens the home page.
       const to = landingFor(address.current, session);
       router.replace(to as Href);
       setLanding(trim(to));

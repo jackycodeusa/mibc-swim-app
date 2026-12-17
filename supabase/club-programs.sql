@@ -203,6 +203,16 @@ create table if not exists public.program_signups (
   status text not null check (status in ('enrolled', 'waitlisted', 'cancelled')),
   created_at timestamptz not null default now()
 );
+
+-- Re-running schema.sql drops families and swimmers, and with them these links. Put them back.
+do $$ begin
+  alter table public.program_signups add constraint program_signups_family_id_fkey
+    foreign key (family_id) references public.families (id) on delete cascade;
+exception when duplicate_object then null; end $$;
+do $$ begin
+  alter table public.program_signups add constraint program_signups_swimmer_id_fkey
+    foreign key (swimmer_id) references public.swimmers (id) on delete cascade;
+exception when duplicate_object then null; end $$;
 -- One live signup per swimmer per program.
 create unique index if not exists program_signups_once on public.program_signups (program_id, swimmer_id)
   where status <> 'cancelled';
@@ -234,6 +244,31 @@ declare v public.group_programs; v_id text := nullif(p_program ->> 'id', '');
 begin
   perform public.require_role('manager');
   if trim(coalesce(p_program ->> 'name', '')) = '' then raise exception 'Give the program a name.' using errcode = '22023'; end if;
+  -- Same checks as checkProgram() in src/features/programs/checks.ts, so a bad value gets a
+  -- plain message instead of a database error.
+  if trim(coalesce(p_program ->> 'schedule', '')) = '' then
+    raise exception 'Say when it meets, for example "Mon and Wed, 4:00 to 4:45 PM".' using errcode = '22023';
+  end if;
+  begin
+    if coalesce(p_program ->> 'startsOn', '') !~ '^\d{4}-\d{2}-\d{2}$' or coalesce(p_program ->> 'endsOn', '') !~ '^\d{4}-\d{2}-\d{2}$' then
+      raise exception using errcode = '22007';
+    end if;
+    perform (p_program ->> 'startsOn')::date, (p_program ->> 'endsOn')::date; -- 2027-02-31 fails here
+  exception when others then
+    raise exception 'Enter the first and last dates as YYYY-MM-DD (real dates).' using errcode = '22023';
+  end;
+  if coalesce(p_program ->> 'capacity', '') !~ '^\d{1,3}$' or (p_program ->> 'capacity')::int not between 1 and 500 then
+    raise exception 'Enter how many swimmers fit (1 to 500).' using errcode = '22023';
+  end if;
+  if coalesce(p_program ->> 'minAge', '0') !~ '^\d{1,2}$' or coalesce(p_program ->> 'maxAge', '0') !~ '^\d{1,2}$' then
+    raise exception 'Enter ages as whole numbers from 0 to 99.' using errcode = '22023';
+  end if;
+  if (p_program ->> 'maxAge')::int < (p_program ->> 'minAge')::int then
+    raise exception 'The oldest age is below the youngest age.' using errcode = '22023';
+  end if;
+  if coalesce(p_program ->> 'priceCents', '0') !~ '^\d{1,7}$' or (p_program ->> 'priceCents')::int > 1000000 then
+    raise exception 'Enter a price from $0 to $10,000.' using errcode = '22023';
+  end if;
   if (p_program ->> 'endsOn')::date < (p_program ->> 'startsOn')::date then
     raise exception 'The last date is before the first date.' using errcode = '22023';
   end if;
@@ -324,6 +359,12 @@ create table if not exists public.instructor_points (
   created_by text,
   created_at timestamptz not null default now()
 );
+
+-- Re-running schema.sql drops instructors, and with them this link. Put it back.
+do $$ begin
+  alter table public.instructor_points add constraint instructor_points_instructor_id_fkey
+    foreign key (instructor_id) references public.instructors (id) on delete cascade;
+exception when duplicate_object then null; end $$;
 create index if not exists instructor_points_idx on public.instructor_points (instructor_id, earned_on);
 
 create or replace function public.point_json(p public.instructor_points) returns jsonb
@@ -347,10 +388,17 @@ language plpgsql security definer set search_path = public as $$
 declare v public.instructor_points;
 begin
   perform public.require_role('manager');
-  if coalesce(p_points, 0) = 0 then
-    raise exception 'Enter a number of points (use a minus sign to take points away).' using errcode = '22023';
+  -- Same checks as checkPointEntry() in src/features/points/checks.ts.
+  if coalesce(p_points, 0) = 0 or abs(p_points) > 1000 then
+    raise exception 'Enter points from -1000 to 1000 (use a minus sign to take points away).' using errcode = '22023';
   end if;
+  if p_points <> round(p_points, 1) then raise exception 'Use at most one decimal place, like 2.5.' using errcode = '22023'; end if;
   if trim(coalesce(p_reason, '')) = '' then raise exception 'Say what the points are for.' using errcode = '22023'; end if;
+  if length(trim(p_reason)) > 200 then raise exception 'Keep the reason under 200 characters.' using errcode = '22023'; end if;
+  if p_earned_on is null then raise exception 'Enter the date the points were earned.' using errcode = '22023'; end if;
+  if not exists (select 1 from public.instructors where id = p_instructor_id) then
+    raise exception 'Pick an instructor.' using errcode = '22023';
+  end if;
   insert into public.instructor_points (instructor_id, points, reason, earned_on, created_by)
   values (p_instructor_id, p_points, trim(p_reason), p_earned_on, public.my_account_id())
   returning * into v;

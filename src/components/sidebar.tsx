@@ -22,6 +22,7 @@ import { useSession } from '@/features/auth/session';
 import { useProfilePhotos } from '@/features/profile/photo';
 import { QuoteRotator } from '@/features/quotes/quote-rotator';
 import { useTheme } from '@/hooks/use-theme';
+import { openSection } from '@/features/navigation/go';
 
 /**
  * The app's main navigation: a three-line menu button at the top left. Tap it
@@ -206,8 +207,7 @@ function SidebarPanel({ home, groups, defaultSection }: { home: string; groups: 
     setOpen(false);
     if (item.onPress) return item.onPress();
     if (item.section) {
-      if (pathname === home) router.setParams({ section: item.section });
-      else router.dismissTo({ pathname: home as never, params: { section: item.section } });
+      openSection(home, item.section, pathname);
       return;
     }
     if (item.href && !isActive(item)) {
