@@ -85,8 +85,8 @@ function SlipRow({ x, first, name, voucherApproved }: { x: LessonRecord; first: 
   return (
     <ListRow
       first={first}
-      title={`${name}, ${shortDate(x.lessonAt)}`}
-      detail={`${formatShortTime(x.lessonAt)}, ${x.lengthMinutes} min${x.attendance === 'no-show' ? ', didn’t come' : ''}${
+      title={name}
+      detail={`${shortDate(x.lessonAt)}, ${formatShortTime(x.lessonAt)}, ${x.lengthMinutes} min${x.attendance === 'no-show' ? ', didn’t come' : ''}${
         x.signedName ? `, signed by ${x.signedName}` : ''
       }`}
       right={<Tag label={status.label} tone={status.tone} />}>
@@ -106,7 +106,7 @@ export function SavedSlips({ instructorId }: { instructorId: string }) {
   const name = useNames();
   const saved = records ? savedSlips(records) : undefined;
   return (
-    <Section hint="Not signed by both sides yet. Open one to sign it or show the parent the code.">
+    <Section hint="Waiting on a signature. Open one to sign it or show the parent the code.">
       {!saved ? (
         <Loading />
       ) : (

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import Animated from 'react-native-reanimated';
 
@@ -134,8 +134,10 @@ export function PageHeader({ title, subtitle, display }: { title: string; subtit
  */
 export function StatTile({ value, label, color }: { value: string | number; label: string; color?: string }) {
   const theme = useTheme();
+  // On a phone each figure is one row, label left and value right, so three figures never wrap into two plus an orphan.
+  const phone = useWindowDimensions().width < 600;
   return (
-    <View style={styles.stat}>
+    <View style={phone ? styles.statPhone : styles.stat}>
       <View style={styles.statLabelRow}>
         <ThemedText type="small" themeColor="textSecondary" style={styles.statLabel}>
           {label}
@@ -145,7 +147,7 @@ export function StatTile({ value, label, color }: { value: string | number; labe
         // Still loading: a quiet placeholder the size of a figure, not a row of dots.
         <View accessibilityLabel="Loading" style={[styles.statLoading, { backgroundColor: theme.backgroundElement }]} />
       ) : (
-        <ThemedText style={styles.statValue}>{value}</ThemedText>
+        <ThemedText style={[styles.statValue, phone && styles.statValuePhone]}>{value}</ThemedText>
       )}
     </View>
   );
@@ -174,7 +176,12 @@ export function EmptyState({ title, hint }: { title: string; hint?: string }) {
 /** A single bordered strip of StatTiles, so the numbers read as one summary instead of separate boxes. */
 export function StatRow({ children }: { children: ReactNode }) {
   const theme = useTheme();
-  return <ThemedView style={[styles.statRow, { borderColor: theme.backgroundSelected, boxShadow: CardShadow }]}>{children}</ThemedView>;
+  const phone = useWindowDimensions().width < 600;
+  return (
+    <ThemedView style={[styles.statRow, phone && styles.statRowPhone, { borderColor: theme.backgroundSelected, boxShadow: CardShadow }]}>
+      {children}
+    </ThemedView>
+  );
 }
 
 /** Page heading on the left, one main action on the right (stacks on a phone). */
@@ -190,11 +197,15 @@ export function PageTop({
   action?: ReactNode;
   display?: boolean;
 }) {
+  const phone = useWindowDimensions().width < 600;
   return (
     <View style={styles.pageTop}>
-      <View style={styles.pageTopText}>
-        {title && <PageHeader title={title} subtitle={subtitle} display={display} />}
-      </View>
+      {/* With no title on a phone, the empty text column would wrap onto its own line and leave a gap above the action. */}
+      {(title || !phone) && (
+        <View style={styles.pageTopText}>
+          {title && <PageHeader title={title} subtitle={subtitle} display={display} />}
+        </View>
+      )}
       {action && <View style={styles.pageTopAction}>{action}</View>}
     </View>
   );
@@ -331,6 +342,14 @@ export function Disclosure({ title, children }: { title: string; children: React
   );
 }
 
+/**
+ * Stacks Disclosures without the page gap between them. Each closed row is
+ * already 44px tall to tap, so the extra gap left a loose ladder of links.
+ */
+export function DisclosureGroup({ children }: { children: ReactNode }) {
+  return <View>{children}</View>;
+}
+
 const STATUS_LABEL: Record<string, string> = {
   open: 'Open',
   pending: 'Waiting for review',
@@ -387,9 +406,17 @@ const styles = StyleSheet.create({
     gap: Spacing.one,
     minWidth: 0,
   },
-  statLabelRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  statPhone: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.three,
+    minHeight: 30,
+  },
+  statLabelRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexShrink: 1 },
   statLabel: { flexShrink: 1 },
   statValue: { ...Type.stat, fontVariant: ['tabular-nums'] },
+  statValuePhone: { fontSize: 20, lineHeight: 26, textAlign: 'right' },
   statLoading: { width: 56, height: 20, borderRadius: 4, marginVertical: 5 },
   empty: {
     borderWidth: BorderWidth,
@@ -411,6 +438,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.three + Spacing.one,
     paddingHorizontal: Spacing.four,
   },
+  statRowPhone: { flexDirection: 'column', flexWrap: 'nowrap', rowGap: Spacing.two, paddingVertical: Spacing.three, paddingHorizontal: Spacing.three },
   pageTop: {
     flexDirection: 'row',
     flexWrap: 'wrap',

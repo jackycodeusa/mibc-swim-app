@@ -11,6 +11,7 @@ import { useData } from '@/data/use-data';
 import { ErrorText } from '@/features/manager/field';
 import { billingMonthOf, monthName, totalCents } from '@/features/payments/member-billing';
 import { dollars } from '@/features/payments/price';
+import { LoadError } from '@/features/records/load-error';
 import { saveFile } from '@/features/records/save-file';
 import { buildXlsx } from '@/features/records/xlsx';
 import { Tag } from '@/features/vouchers/tag';
@@ -57,7 +58,7 @@ function MonthArrow({ dir, onPress, disabled }: { dir: -1 | 1; onPress: () => vo
  * adds other charges to the monthly member statement), then mark it billed.
  */
 export function ManagerBilling() {
-  const { data: charges } = useData(() => getMemberCharges());
+  const { data: charges, error: loadError } = useData(() => getMemberCharges());
   const { data: families } = useData(() => getFamilies());
   const thisMonth = billingMonthOf(new Date().toISOString());
   const [month, setMonthState] = useState(thisMonth);
@@ -124,8 +125,16 @@ export function ManagerBilling() {
           <StatTile value={byMember.size} label={byMember.size === 1 ? 'Member account' : 'Member accounts'} />
         </StatRow>
       )}
-      {!charges ? null : rows.length === 0 ? (
-        <EmptyState title={`Nothing to bill for ${monthName(month)}`} />
+      {!charges ? (
+        loadError ? (
+          <LoadError what="Charges" error={loadError} />
+        ) : (
+          <ThemedText type="small" themeColor="textSecondary">
+            Loading…
+          </ThemedText>
+        )
+      ) : rows.length === 0 ? (
+        <EmptyState title={`Nothing to bill for ${monthName(month)}.`} />
       ) : (
         <Card>
           <View style={styles.row}>

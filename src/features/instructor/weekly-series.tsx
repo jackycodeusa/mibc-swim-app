@@ -51,6 +51,13 @@ export function WeeklySeries({ instructorId }: { instructorId: string }) {
   );
 }
 
+/** "Every Wednesday at 4 PM until Mar 10 (9 lessons)" */
+function seriesTitle(slot: Slot) {
+  const repeat = repeatText(slot);
+  const time = formatShortTime(slot.start);
+  return /^Every \w+/.test(repeat) ? repeat.replace(/^(Every \w+)/, `$1 at ${time}`) : `${repeat}, ${time}`;
+}
+
 function SeriesCard({ slot, who }: { slot: Slot; who: string[] }) {
   const [picked, setPicked] = useState<string>();
   const dates = occurrences({ ...slot, recurrence: slot.recurrence && { ...slot.recurrence, exceptions: {} } });
@@ -62,7 +69,7 @@ function SeriesCard({ slot, who }: { slot: Slot; who: string[] }) {
       <View style={styles.head}>
         <View style={{ flex: 1 }}>
           <ThemedText type="smallBold">
-            {repeatText(slot)}, {formatShortTime(slot.start)}
+            {seriesTitle(slot)}
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
             {slot.lengthMinutes} min, {slot.lessonType === 'semi-private' ? 'semi-private' : 'private'},{' '}
@@ -73,9 +80,10 @@ function SeriesCard({ slot, who }: { slot: Slot; who: string[] }) {
       </View>
       <View style={styles.dates}>
         <ThemedText type="small" themeColor="textSecondary">
-          Pick a date to move or skip just that week.
+          Move or skip a single week.
         </ThemedText>
         <Chips
+          placeholder="Pick a date"
           options={dates.map((d) => ({
             value: d.date,
             label: `${shortDay(d.start)}${d.date in changes ? (changes[d.date] === null ? ' (skipped)' : ' (moved)') : ''}`,

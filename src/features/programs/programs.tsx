@@ -74,7 +74,7 @@ export function FamilyPrograms({ familyId }: { familyId: string }) {
   const open = (programs ?? []).filter((p) => p.status === 'open' || signups?.some((s) => s.programId === p.id && s.status !== 'cancelled'));
 
   return (
-    <Section hint="Full programs take a waitlist.">
+    <Section hint={open.length ? 'Full programs take a waitlist.' : undefined}>
       <ErrorText>{error}</ErrorText>
       {!programs && loadError ? (
         <LoadError what="Programs" error={loadError} />

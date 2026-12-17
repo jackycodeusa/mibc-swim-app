@@ -10,7 +10,7 @@ import { useData } from '@/data/use-data';
 import { useTheme } from '@/hooks/use-theme';
 
 import { downloadRecordsWorkbook } from './export';
-import { isDevHint, plainError } from './load-error';
+import { isDevHint, isUnavailable, plainError } from './load-error';
 
 const PLAIN = 'That didn’t work. Try again.';
 
@@ -103,7 +103,7 @@ function LiveLinks() {
   if (!links) return null;
   if (!links.excelUrl) {
     // A setup note for developers (which SQL file to run) goes to the console; staff get a plain sentence.
-    if (!links.message || isDevHint(links.message)) {
+    if (!links.message || isDevHint(links.message) || isUnavailable(links.message)) {
       if (links.message) plainError(new Error(links.message), '');
       return null;
     }

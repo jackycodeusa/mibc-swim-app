@@ -138,7 +138,7 @@ export default function ManagerHome() {
               <SearchBox value={query} onChange={setQuery} placeholder="Search instructors or swimmers" />
             )}
             {!(loading && !requests) && pending.length === 0 && (
-              <EmptyState title="Nothing to review" hint="New lesson requests show up here." />
+              <EmptyState title="Nothing to review." hint="New lesson requests show up here." />
             )}
             {!(loading && !requests) && (
               <CardGrid>
@@ -166,7 +166,7 @@ export default function ManagerHome() {
             {decided.length === 0 && (
               <EmptyState title="Nothing decided yet." hint="Requests you approve or deny are listed here." />
             )}
-            <BoxGrid min={250}>
+            <BoxGrid min={320}>
               {decided
                 .filter((r) => matchesSearch(query, name(swimmers, r.swimmerId), name(instructors, r.instructorId)))
                 .map((r) => (
@@ -213,7 +213,7 @@ export default function ManagerHome() {
               </View>
               <Button title="Add an instructor" variant="secondary" onPress={() => router.push('/manager/add-instructor')} />
             </View>
-            <BoxGrid min={240}>
+            <BoxGrid min={320}>
               {instructors
                 ?.filter((i) => matchesSearch(query, i.name, i.title, ...i.levelsTaught.map((l) => LEVEL_LABEL[l])))
                 .map((i) => (
@@ -230,7 +230,7 @@ export default function ManagerHome() {
                     </View>
                     <Fact label="Levels" value={i.levelsTaught.map((l) => LEVEL_LABEL[l]).join(', ')} />
                     <Fact label="Ages" value={`${i.preferredAges.min} to ${i.preferredAges.max}`} />
-                    <Fact label="Experience" value={`${i.yearsExperience} years`} />
+                    <Fact label="Experience" value={`${i.yearsExperience} year${i.yearsExperience === 1 ? '' : 's'}`} />
                   </Box>
                 ))}
             </BoxGrid>

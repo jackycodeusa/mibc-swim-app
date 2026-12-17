@@ -81,40 +81,23 @@ export function ContactLink({ subject }: { subject?: string }) {
   );
 }
 
-/** "Privacy | Terms | Contact", small, for the bottom of the sign-in, sign-up and checkout screens. */
+/** "Privacy  Health data  Terms  Contact", small and quiet, for the bottom of the sign-in, sign-up and checkout screens (matches the sidebar footer). */
 export function LegalFooter() {
-  const theme = useTheme();
-  const link = { color: theme.link };
-  const dot = (
-    <ThemedText type="small" themeColor="textSecondary" aria-hidden>
-      {'  |  '}
-    </ThemedText>
-  );
+  const links: { href: string; label: string }[] = [
+    { href: '/privacy', label: 'Privacy' },
+    { href: '/health-data', label: 'Health data' },
+    { href: '/terms', label: 'Terms' },
+    { href: contactMailto('MIBC Swim question'), label: 'Contact' },
+  ];
   return (
     <View role="navigation" aria-label="Policies and contact" style={styles.footer}>
-      <Link href={'/privacy' as Href}>
-        <ThemedText type="small" style={link}>
-          Privacy
-        </ThemedText>
-      </Link>
-      {dot}
-      <Link href={'/health-data' as Href}>
-        <ThemedText type="small" style={link}>
-          Health Data
-        </ThemedText>
-      </Link>
-      {dot}
-      <Link href={'/terms' as Href}>
-        <ThemedText type="small" style={link}>
-          Terms
-        </ThemedText>
-      </Link>
-      {dot}
-      <Link href={contactMailto('MIBC Swim question') as Href}>
-        <ThemedText type="small" style={link}>
-          Contact
-        </ThemedText>
-      </Link>
+      {links.map((l) => (
+        <Link key={l.label} href={l.href as Href} style={styles.footerLink}>
+          <ThemedText type="small" themeColor="textSecondary">
+            {l.label}
+          </ThemedText>
+        </Link>
+      ))}
     </View>
   );
 }
@@ -127,5 +110,7 @@ const styles = StyleSheet.create({
   p: { fontSize: 16, lineHeight: 24 },
   item: { flexDirection: 'row', gap: Spacing.two, paddingLeft: Spacing.one },
   itemText: { flex: 1 },
-  footer: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', paddingVertical: Spacing.three },
+  footer: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', columnGap: Spacing.four, paddingVertical: Spacing.three },
+  // Tall enough to tap on a phone.
+  footerLink: { paddingVertical: Spacing.two + Spacing.one },
 });

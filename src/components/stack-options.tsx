@@ -1,19 +1,37 @@
-import { getHeaderTitle, Header } from 'expo-router/react-navigation';
+import { router } from 'expo-router';
+import { getHeaderTitle, Header, HeaderBackButton } from 'expo-router/react-navigation';
 import { Platform, View } from 'react-native';
 
 import { Colors, font } from '@/constants/theme';
+import { useSession } from '@/features/auth/session';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
+type HeaderOptions = { headerLeft?: unknown; headerBackVisible?: boolean };
 type HeaderProps = { options: object; route: { name: string }; back?: { title: string | undefined; href: string | undefined } };
+
+/** Opened straight from a link or a reload, a screen has no history and so no back arrow: go home instead. */
+function HomeBack() {
+  const session = useSession();
+  const tintColor = Colors[useColorScheme() === 'dark' ? 'dark' : 'light'].link;
+  const home = !session ? '/' : session.needsSetup ? '/setup' : (`/${session.role}` as const);
+  return <HeaderBackButton tintColor={tintColor} displayMode="minimal" accessibilityLabel="Back" onPress={() => router.replace(home)} />;
+}
 
 /**
  * Web: the usual header, inside a banner landmark, so screen readers (and the
  * axe `region` check) find it as the page's header. Phones keep the native one.
  */
 function webHeader({ options, route, back }: HeaderProps) {
+  const o = options as HeaderOptions;
+  const fallback = !back && !o.headerLeft && o.headerBackVisible !== false && route.name !== 'index';
   return (
     <View role="banner" style={{ borderBottomWidth: 1, borderBottomColor: Colors.light.backgroundSelected }}>
-      <Header {...options} back={back} title={getHeaderTitle(options, route.name)} />
+      <Header
+        {...options}
+        {...(fallback ? { headerLeft: () => <HomeBack /> } : {})}
+        back={back}
+        title={getHeaderTitle(options, route.name)}
+      />
     </View>
   );
 }

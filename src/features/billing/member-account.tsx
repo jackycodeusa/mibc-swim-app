@@ -7,6 +7,7 @@ import { getFamily, getMemberCharges } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { monthName, totalCents } from '@/features/payments/member-billing';
 import { dollars } from '@/features/payments/price';
+import { LoadError } from '@/features/records/load-error';
 import { Tag } from '@/features/vouchers/tag';
 
 /**
@@ -15,7 +16,7 @@ import { Tag } from '@/features/vouchers/tag';
  */
 export function MemberAccount({ familyId }: { familyId: string }) {
   const { data: family } = useData(() => getFamily(familyId), [familyId]);
-  const { data: charges } = useData(() => getMemberCharges({ familyId }), [familyId]);
+  const { data: charges, error: loadError } = useData(() => getMemberCharges({ familyId }), [familyId]);
   const list = charges ?? [];
   const pending = list.filter((c) => c.status === 'pending');
   const months = [...new Set(list.map((c) => c.billingMonth))].sort().reverse();
@@ -25,7 +26,7 @@ export function MemberAccount({ familyId }: { familyId: string }) {
       {/* An ID is a label, not a number to compare: it sits on its own line so it never breaks inside a stat tile. */}
       <View style={styles.idLine}>
         <ThemedText type="small" themeColor="textSecondary">
-          Member account
+          Member number
         </ThemedText>
         <ThemedText type="smallBold" numberOfLines={1} selectable style={styles.id}>
           {family?.memberId ?? '—'}
@@ -40,6 +41,7 @@ export function MemberAccount({ familyId }: { familyId: string }) {
       <ThemedText type="small" themeColor="textSecondary">
         Charges appear on your monthly club statement.
       </ThemedText>
+      {!charges && loadError && <LoadError what="Your charges" error={loadError} />}
       {charges && months.length === 0 && <EmptyState title="No lesson charges yet." />}
       {months.map((m) => {
         const rows = list.filter((c) => c.billingMonth === m);

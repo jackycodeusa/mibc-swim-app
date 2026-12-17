@@ -89,7 +89,7 @@ export function InstructorMatches({ familyId }: { familyId: string }) {
           <SelectMenu
             title="Gender"
             options={[
-              { value: 'any', label: 'Any gender' },
+              { value: 'any', label: 'Any' },
               { value: 'female', label: 'Female' },
               { value: 'male', label: 'Male' },
               { value: 'nonbinary', label: 'Nonbinary' },

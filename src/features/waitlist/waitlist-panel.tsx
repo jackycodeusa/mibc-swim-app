@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
-import { Button, Card, Disclosure, EmptyState, Section, StatRow, StatTile } from '@/components/basics';
+import { Button, Card, Disclosure, DisclosureGroup, EmptyState, Section, StatRow, StatTile } from '@/components/basics';
 import { Box, BoxGrid, Fact, Toggle } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
 import { font, Radius, Spacing } from '@/constants/theme';
@@ -17,6 +17,7 @@ import {
 } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { ErrorText } from '@/features/manager/field';
+import { LoadError } from '@/features/records/load-error';
 import { Tag } from '@/features/vouchers/tag';
 import { useAction } from '@/hooks/use-action';
 import { useTheme } from '@/hooks/use-theme';
@@ -37,7 +38,7 @@ const WANTS: Record<WaitlistEntry['wants'], string> = {
  * club's rules (by membership type) put them in order.
  */
 export function WaitlistPanel() {
-  const { data: entries } = useData(() => getWaitlist());
+  const { data: entries, error: loadError } = useData(() => getWaitlist());
   const { data: members } = useData(() => getClubMembers());
   const { data: rules } = useData(() => getMembershipRules());
   const { busy, error, run } = useAction();
@@ -91,11 +92,21 @@ export function WaitlistPanel() {
       {message && <ThemedText type="small">{message}</ThemedText>}
       <ErrorText>{error}</ErrorText>
 
-      <PasteResponses busy={!!busy} onImport={(rows) => bringIn(rows, 'what you pasted')} />
-      <RulesEditor rules={rules ?? []} />
+      <DisclosureGroup>
+        <PasteResponses busy={!!busy} onImport={(rows) => bringIn(rows, 'what you pasted')} />
+        <RulesEditor rules={rules ?? []} />
+      </DisclosureGroup>
 
-      <Section title="In line" hint="Ordered by the club’s rules, then by when they filled in the form.">
-        {entries && inLine.length === 0 ? (
+      <Section title="In line" hint={inLine.length ? 'Ordered by the club’s rules, then by when they filled in the form.' : undefined}>
+        {!entries ? (
+          loadError ? (
+            <LoadError what="The waitlist" error={loadError} />
+          ) : (
+            <ThemedText type="small" themeColor="textSecondary">
+              Loading…
+            </ThemedText>
+          )
+        ) : inLine.length === 0 ? (
           <EmptyState title="Nobody is waiting." />
         ) : (
           <BoxGrid min={300} minHeight={230}>

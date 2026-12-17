@@ -125,7 +125,7 @@ export function LessonStrip({
                   <ThemedText style={styles.rowTime}>{formatShortTime(e.start)}</ThemedText>
                 </View>
                 <View style={[styles.rowBody, inline && styles.rowBodyInline]}>
-                  <ThemedText type="smallBold" numberOfLines={1} style={inline && styles.rowName}>
+                  <ThemedText type="smallBold" numberOfLines={2} style={inline && styles.rowName}>
                     {nameOf(e)}
                   </ThemedText>
                   <View style={styles.rowMeta}>

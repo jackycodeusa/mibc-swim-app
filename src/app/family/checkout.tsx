@@ -115,7 +115,7 @@ export default function Checkout() {
   return (
     <Screen>
       <PageHeader
-        title={booked ? 'You’re booked!' : 'Book this lesson'}
+        title={booked ? 'You’re booked' : 'Book this lesson'}
         subtitle={
           booked
             ? 'The lesson is on your calendar. See you at the pool.'

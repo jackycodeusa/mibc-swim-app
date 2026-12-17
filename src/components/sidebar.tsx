@@ -105,6 +105,17 @@ export function SidebarProvider({
     [progress],
   );
 
+  // Widening the window docks the sidebar: drop the drawer, so it doesn't spring back open on narrowing.
+  const docked = useDockedNav();
+  const [wasDocked, setWasDocked] = useState(docked);
+  if (docked !== wasDocked) {
+    setWasDocked(docked);
+    if (docked) setOpenState(false);
+  }
+  useEffect(() => {
+    if (docked) progress.set(0);
+  }, [docked, progress]);
+
   // Take the sidebar off the screen once it has slid away.
   useEffect(() => {
     if (open) return;
@@ -127,7 +138,6 @@ export function SidebarProvider({
     return () => sub.remove();
   }, [open, setOpen]);
 
-  const docked = useDockedNav();
   const value = useMemo(() => ({ docked, open, setOpen, progress }), [docked, open, setOpen, progress]);
 
   return (

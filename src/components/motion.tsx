@@ -62,13 +62,22 @@ export function PressScale({
   const { scaleTo: _ignored, ...pressable } = rest as typeof rest & { scaleTo?: number };
   const role = pressable.role ?? pressable.accessibilityRole;
   const spaceToggles = Platform.OS === 'web' && !!role && SPACE_ROLES.includes(role);
-  const onKeyDown = spaceToggles
-    ? (e: { key: string; target: unknown; currentTarget: unknown; preventDefault: () => void }) => {
-        if (e.key !== ' ' || e.target !== e.currentTarget) return;
-        e.preventDefault(); // don't scroll the page
-        if (!disabled) pressable.onPress?.(e as never);
-      }
-    : undefined;
+  // React Native Web leaves Enter on role=link to the browser, but without an href it renders a
+  // plain div that the browser never "clicks", so Enter would do nothing.
+  const enterFollows = Platform.OS === 'web' && role === 'link' && !(pressable as { href?: string }).href;
+  const onKeyDown =
+    spaceToggles || enterFollows
+      ? (e: { key: string; target: unknown; currentTarget: unknown; preventDefault: () => void }) => {
+          if (e.target !== e.currentTarget) return;
+          if (spaceToggles && e.key === ' ') {
+            e.preventDefault(); // don't scroll the page
+            if (!disabled) pressable.onPress?.(e as never);
+          } else if (enterFollows && e.key === 'Enter') {
+            e.preventDefault();
+            if (!disabled) pressable.onPress?.(e as never);
+          }
+        }
+      : undefined;
   return (
     <View style={containerStyle}>
       <Pressable

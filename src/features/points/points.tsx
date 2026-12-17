@@ -70,11 +70,13 @@ export function InstructorPoints({ instructorId }: { instructorId: string }) {
   const list = (entries ?? []).filter((e) => inPeriod(e, period));
   const total = balances(list, period).get(instructorId) ?? 0;
   return (
-    <Section hint="Season: June 1 – May 31">
+    <Section>
       <PeriodPicker period={period} onChange={setPeriod} />
-      <StatRow>
-        <StatTile value={Number.isInteger(total) ? total : total.toFixed(1)} label="Points this year" />
-      </StatRow>
+      {entries && (
+        <StatRow>
+          <StatTile value={Number.isInteger(total) ? total : total.toFixed(1)} label="Points this year" />
+        </StatRow>
+      )}
       {!entries ? (
         error ? <LoadError what="Your points" error={error} /> : null
       ) : list.length ? (
@@ -92,7 +94,7 @@ export function InstructorPoints({ instructorId }: { instructorId: string }) {
 
 /** Manager: every instructor's balance for the year, and adding points. */
 export function ManagerPoints() {
-  const { data: entries } = useData(() => getPointEntries());
+  const { data: entries, error: entriesError } = useData(() => getPointEntries());
   const { data: instructors } = useData(() => getInstructors());
   const [period, setPeriod] = useState(() => pointPeriod(today()));
   const [open, setOpen] = useState<string>();
@@ -106,7 +108,9 @@ export function ManagerPoints() {
       <PeriodPicker period={period} onChange={setPeriod} />
       <AddPoints />
       <Section title="Balances">
-        {instructors && staff.length === 0 ? (
+        {!entries && entriesError ? (
+          <LoadError what="Points" error={entriesError} />
+        ) : instructors && staff.length === 0 ? (
           <EmptyState title="No instructors yet." />
         ) : (
           <BoxGrid min={280}>
@@ -117,12 +121,14 @@ export function ManagerPoints() {
                   <View style={styles.boxTop}>
                     <Avatar size={40} name={i.name} photo={i.photoUrl} />
                     <View style={{ flex: 1 }}>
-                      <ThemedText type="smallBold" numberOfLines={1}>
+                      <ThemedText type="smallBold" numberOfLines={2}>
                         {i.name}
                       </ThemedText>
-                      <ThemedText type="small" themeColor="textSecondary">
-                        {mine.length} entr{mine.length === 1 ? 'y' : 'ies'}
-                      </ThemedText>
+                      {mine.length > 0 && (
+                        <ThemedText type="small" themeColor="textSecondary">
+                          {mine.length} entr{mine.length === 1 ? 'y' : 'ies'}
+                        </ThemedText>
+                      )}
                     </View>
                     <ThemedText type="smallBold" style={styles.total}>
                       {pts(totals.get(i.id) ?? 0)}

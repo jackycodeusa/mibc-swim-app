@@ -104,25 +104,27 @@ export default function InstructorHome() {
             {requests.length === 0 && (
               <EmptyState title="No requests yet." hint="When a family asks for one of your lessons it shows up here." />
             )}
-            <BoxGrid min={250}>
-              {requests.map((r) => {
-                const slot = slotOf(r.slotId);
-                return (
-                  <Box key={r.id}>
-                    <View style={{ flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-start' }}>
-                      <ThemedText type="smallBold" style={{ flex: 1 }}>
-                        {swimmers?.find((s) => s.id === r.swimmerId)?.name ?? 'Swimmer'}
-                      </ThemedText>
-                      <StatusPill status={r.status} />
-                    </View>
-                    <Fact label="When" value={slot ? formatWhen(slot.start) : 'No set time'} />
-                    <Fact label="Lesson" value={`${r.lengthMinutes} min ${r.lessonType === 'semi-private' ? 'semi-private' : 'private'}`} />
-                    <Fact label="Repeats" value={r.bookingType === 'recurring' ? 'Every week' : 'One time'} />
-                    <Fact label="From" value={r.offerId ? 'A manager’s offer' : r.pickedUpAt ? 'You picked this up' : ''} />
-                    <Fact label="Notes" value={swimmers?.find((s) => s.id === r.swimmerId)?.notes} />
-                  </Box>
-                );
-              })}
+            <BoxGrid min={320}>
+              {[...requests]
+                .sort((a, b) => (slotOf(a.slotId)?.start ?? '~').localeCompare(slotOf(b.slotId)?.start ?? '~'))
+                .map((r) => {
+                  const slot = slotOf(r.slotId);
+                  return (
+                    <Box key={r.id}>
+                      <View style={{ flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-start' }}>
+                        <ThemedText type="smallBold" style={{ flex: 1 }}>
+                          {swimmers?.find((s) => s.id === r.swimmerId)?.name ?? 'Swimmer'}
+                        </ThemedText>
+                        <StatusPill status={r.status} />
+                      </View>
+                      <Fact label="When" value={slot ? formatWhen(slot.start) : 'No set time'} />
+                      <Fact label="Lesson" value={`${r.lengthMinutes} min, ${r.lessonType === 'semi-private' ? 'semi-private' : 'private'}`} />
+                      <Fact label="Repeats" value={r.bookingType === 'recurring' ? 'Every week' : 'One time'} />
+                      <Fact label="From" value={r.offerId ? 'A manager’s offer' : r.pickedUpAt ? 'You picked this up' : ''} />
+                      <Fact label="Notes" value={swimmers?.find((s) => s.id === r.swimmerId)?.notes} />
+                    </Box>
+                  );
+                })}
             </BoxGrid>
             <View style={{ marginTop: Spacing.four }}>
               <OpenRequests instructorId={instructorId} />
