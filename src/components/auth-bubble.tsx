@@ -5,8 +5,6 @@ import Animated, {
   interpolate,
   useAnimatedStyle,
   useSharedValue,
-  withSequence,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 
@@ -30,7 +28,7 @@ export function AuthBubble() {
   const show = useSharedValue(0);
   useEffect(() => {
     if (live) {
-      show.set(withSpring(1, { damping: 14, stiffness: 220 }));
+      show.set(withTiming(1, { duration: 200 }));
       return;
     }
     show.set(withTiming(0, { duration: 220 }));
@@ -40,13 +38,13 @@ export function AuthBubble() {
   const dimStyle = useAnimatedStyle(() => ({ opacity: Math.min(1, show.get()) }));
   const bubbleStyle = useAnimatedStyle(() => ({
     opacity: Math.min(1, show.get()),
-    transform: [{ scale: interpolate(show.get(), [0, 1], [0.7, 1]) }],
+    transform: [{ scale: interpolate(show.get(), [0, 1], [0.96, 1]) }],
   }));
   if (!bubble) return null;
   const text = bubble.done
     ? bubble.kind === 'in'
-      ? `Welcome${bubble.name ? `, ${bubble.name}` : ''}!`
-      : 'Signed out. See you soon!'
+      ? `Signed in${bubble.name ? ` as ${bubble.name}` : ''}`
+      : 'Signed out'
     : bubble.kind === 'in'
       ? 'Signing in…'
       : 'Signing out…';
@@ -68,11 +66,11 @@ export function AuthBubble() {
   );
 }
 
-/** A check in a circle that pops in with a little bounce. */
+/** A check in a circle that fades in. */
 function Check({ color }: { color: string }) {
   const scale = useSharedValue(0);
   useEffect(() => {
-    scale.set(withSequence(withTiming(1.25, { duration: 160 }), withSpring(1, { damping: 8, stiffness: 260 })));
+    scale.set(withTiming(1, { duration: 200 }));
   }, [scale]);
   const style = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
   return (

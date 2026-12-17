@@ -24,19 +24,27 @@ export function Screen({ children, wide, narrow }: { children: ReactNode; wide?:
   );
 }
 
-export function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+/**
+ * A block of a page with an optional heading. Leave `title` out when the top
+ * bar already names the page, so the same words don't show twice.
+ */
+export function Section({ title, hint, children }: { title?: string; hint?: string; children: ReactNode }) {
   return (
     <View style={styles.section}>
-      <View style={styles.sectionHead}>
-        <ThemedText role="heading" aria-level={2} themeColor="tint" style={styles.sectionTitle}>
-          {title}
-        </ThemedText>
-        {hint && hint.length <= 90 && (
-          <ThemedText type="small" themeColor="textSecondary">
-            {hint}
-          </ThemedText>
-        )}
-      </View>
+      {(title || hint) && (
+        <View style={styles.sectionHead}>
+          {title && (
+            <ThemedText role="heading" aria-level={2} style={styles.sectionTitle}>
+              {title}
+            </ThemedText>
+          )}
+          {hint && (
+            <ThemedText type="small" themeColor="textSecondary">
+              {hint}
+            </ThemedText>
+          )}
+        </View>
+      )}
       {children}
     </View>
   );
@@ -85,9 +93,11 @@ export function Button({
               borderColor: fill,
               opacity: variant === 'danger' && (hovered || pressed) ? 0.9 : 1,
             },
-        disabled && { opacity: 0.5 },
+        disabled && { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected, opacity: 1 },
       ]}>
-      <ThemedText style={[styles.buttonText, { color: secondary ? theme.link : theme.onTint }]}>{title}</ThemedText>
+      <ThemedText style={[styles.buttonText, { color: disabled ? theme.textTertiary : secondary ? theme.link : theme.onTint }]}>
+        {title}
+      </ThemedText>
     </PressScale>
   );
 }
@@ -107,7 +117,7 @@ export function PageHeader({ title, subtitle, display }: { title: string; subtit
       <ThemedText
         role="heading"
         aria-level={1}
-        themeColor={display ? 'text' : 'tint'}
+        themeColor="text"
         style={display ? [styles.displayTitle, serif] : styles.headerTitle}>
         {title}
       </ThemedText>
@@ -127,7 +137,6 @@ export function StatTile({ value, label, color }: { value: string | number; labe
   return (
     <View style={styles.stat}>
       <View style={styles.statLabelRow}>
-        {color && <View style={[styles.statDot, { backgroundColor: color }]} />}
         <ThemedText type="small" themeColor="textSecondary" style={styles.statLabel}>
           {label}
         </ThemedText>
@@ -150,10 +159,7 @@ export function EmptyState({ title, hint }: { title: string; hint?: string }) {
   const theme = useTheme();
   return (
     <View style={[styles.empty, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
-      <View style={[styles.emptyMark, { backgroundColor: theme.tintSoft }]}>
-        <View style={[styles.emptyMarkInner, { borderColor: theme.tint }]} />
-      </View>
-      <ThemedText type="smallBold" style={styles.emptyTitle}>
+      <ThemedText style={styles.emptyTitle}>
         {title}
       </ThemedText>
       {hint && (
@@ -382,27 +388,17 @@ const styles = StyleSheet.create({
   },
   statLabelRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   statLabel: { flexShrink: 1 },
-  statDot: { width: 8, height: 8, borderRadius: 4 },
   statValue: { ...Type.stat, fontVariant: ['tabular-nums'] },
   statLoading: { width: 56, height: 20, borderRadius: 4, marginVertical: 5 },
   empty: {
     borderWidth: BorderWidth,
     borderRadius: Radius.card,
-    paddingVertical: Spacing.five,
+    paddingVertical: Spacing.four + Spacing.two,
     paddingHorizontal: Spacing.four,
     gap: Spacing.one,
     alignItems: 'center',
   },
-  emptyMark: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: Spacing.two,
-  },
-  emptyMarkInner: { width: 16, height: 12, borderWidth: 1.5, borderRadius: 3 },
-  emptyTitle: { fontSize: 16, lineHeight: 22, textAlign: 'center' },
+  emptyTitle: { fontSize: 15, lineHeight: 22, fontWeight: 500, textAlign: 'center' },
   emptyHint: { textAlign: 'center', maxWidth: 420 },
   statRow: {
     flexDirection: 'row',

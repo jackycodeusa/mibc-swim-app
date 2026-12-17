@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View, type LayoutChangeEvent } from 'react-native';
-import Animated, { FadeIn, FadeInDown, FadeInUp } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInUp } from 'react-native-reanimated';
 
 import { Icon } from '@/components/icons';
 import { PressScale, SlidingHighlight, useFrames } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, CardShadow, FloatingShadow, font, Radius, Spacing } from '@/constants/theme';
+import { BorderWidth, CardShadow, FloatingShadow, font, Motion, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
@@ -346,7 +346,7 @@ export function SelectMenu<T extends string>({
               {shown.map((o, i) => {
                 const on = multi ? values.includes(o.value) : o.value === value;
                 return (
-                  <Animated.View key={o.value} entering={FadeInDown.delay(Math.min(i, 8) * 20).duration(160)}>
+                  <Animated.View key={o.value} entering={FadeIn.duration(Motion.press)}>
                     <PressScale
                       accessibilityRole={multi ? 'checkbox' : 'radio'}
                       accessibilityState={{ checked: on }}
@@ -410,7 +410,7 @@ export function BoxGrid({ children, min = 250, minHeight }: { children: ReactNod
       {items.map((child, i) => (
         <Animated.View
           key={(child as { key?: string }).key ?? i}
-          entering={FadeInDown.delay(Math.min(i, 8) * 40).duration(240)}
+          entering={FadeIn.duration(Motion.menu)}
           style={[styles.gridCell, cell ? { width: cell } : { width: '100%' }, minHeight ? { minHeight } : undefined]}>
           {child}
         </Animated.View>
