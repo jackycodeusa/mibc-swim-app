@@ -5,6 +5,10 @@ Tick items off in a pull request when they're done.
 
 ## Must do
 
+### Bug-fix pass (December 17)
+
+- [ ] **Run the database setup again, in the same order:** `supabase/schema.sql`, `team-features.sql`, `sample-data.sql`, `club-programs.sql`, then `launch.sql`. This adds the database half of the fixes: no booking or opening times in the past, two taps at the same moment can't double-book a swimmer or an instructor, families can withdraw a request that isn't paid for yet, semi-private lessons show the right number of free places, a deleted account no longer leaves times stuck as "pending", and running `team-features.sql` on its own no longer switches off Delete account, programs, waitlist and points.
+
 ### Launch update (December 15)
 
 - [ ] **Run the database setup, in this order:** `supabase/schema.sql`, `team-features.sql`, `sample-data.sql`, `club-programs.sql`, then `launch.sql`. (`launch.sql` adds in-app **Delete account**, which the App Store requires, with a 30-day window where a manager can restore it from **Deleted accounts**, hides other families' profile pictures from families, and locks internal helper functions.) For the shared test project, the same five files are joined into one paste-ready file in the project's shared folder: `launch/run-in-supabase.sql`.

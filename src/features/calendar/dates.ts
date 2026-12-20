@@ -147,6 +147,11 @@ export function pacificNow(now = new Date()): string {
 }
 
 /** True once a lesson (a wall-clock start like slot.start) has started. */
+/** Today's date at the club, "2027-01-12" (Pacific), whatever the device's time zone. */
+export function pacificToday(now = new Date()): string {
+  return pacificNow(now).slice(0, 10);
+}
+
 export function lessonStarted(start: string, now = new Date()): boolean {
   return start.slice(0, 19) <= pacificNow(now);
 }

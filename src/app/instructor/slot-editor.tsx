@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, TextInput } from 'react-native';
 import Animated, { FadeInDown, LinearTransition, ZoomIn } from 'react-native-reanimated';
@@ -27,6 +26,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { dollars, lessonPrice } from '@/features/payments/price';
 import { occurrences, shortDay } from '@/features/scheduling/series';
 import type { BookingType, LessonLength, LessonType } from '@/types/booking';
+import { goBack } from '@/features/navigation/go';
 
 /**
  * Instructor opens a lesson time that families can request: one time, or the
@@ -71,7 +71,7 @@ export default function SlotEditor() {
         return;
       }
       await createSlot(result.slot);
-      router.back();
+      goBack('/instructor');
     } catch (e) {
       setSaveError((e as Error).message);
     } finally {
@@ -85,7 +85,7 @@ export default function SlotEditor() {
   ];
   const preview = parseSlotForm(values, instructorId);
 
-  const timeOptions = startTimeOptions();
+  const timeOptions = startTimeOptions(values.lengthMinutes);
   return (
     <Screen>
       <Animated.View entering={FadeInDown.duration(260)}>
@@ -230,7 +230,7 @@ export default function SlotEditor() {
         onPress={save}
         disabled={saving}
       />
-      <Button title="Cancel" variant="secondary" onPress={() => router.back()} />
+      <Button title="Cancel" variant="secondary" onPress={() => goBack('/instructor')} />
     </Screen>
   );
 }

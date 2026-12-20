@@ -157,3 +157,13 @@ Full guide and setup: [waitlist-and-programs.md](waitlist-and-programs.md).
 
 - **Everyone:** run `supabase/club-programs.sql` after `team-features.sql`. Nothing is wiped.
 - **New data functions:** `getMembershipRules()`, `saveMembershipRules()`, `getWaitlist()`, `importWaitlist()`, `setWaitlistStatus()`, `fetchGoogleFormWaitlist()`, `getPrograms()`, `saveProgram()`, `getProgramSignups()`, `signUpForProgram()`, `cancelProgramSignup()`, `getPointEntries()`, `addPointEntry()`. New types `MembershipRule`, `WaitlistEntry`, `GroupProgram`, `ProgramSignup`, `PointEntry`, and `ClubMember.membershipType`.
+
+## Bug-fix pass (Dec 17)
+
+A stress test of every page and role, with fixes. Re-run the five SQL files in order (see [before-launch.md](before-launch.md)).
+
+- **Never stuck on a page:** every Back, Cancel and Done button works when a page was opened from a link, a new tab or a reload (`goBack()` in `src/features/navigation/go.ts`), those pages get a *Home* link in the header, not-found pages have a way back, and on the web each sidebar section is its own browser history entry, so the browser's Back button returns to the previous section. A link opened while signed out opens after signing in. Dropdown lists and the notifications panel no longer close when tapped inside.
+- **Booking rules:** no opening, requesting or moving lessons in the past; impossible dates (Feb 30) and series over 52 weeks are caught in the form; moved weeks must fit pool hours. Families can **Withdraw request** (new `cancelMyRequest()`). Semi-private lessons count other families' swimmers (`Slot.placesTaken`).
+- **Manager tools:** each page keeps its own search; the waitlist import leaves out rows with a missing or impossible timestamp instead of putting them first; program and points forms reject bad dates, ages, prices and amounts.
+- **Database:** races that could double-book a swimmer or an instructor, cancelled lessons left on the trading board, deleted accounts leaving times stuck, and re-running `team-features.sql` are fixed. Live refresh between phones works again (it was cut off at sign-in), and lists read past 1,000 rows.
+

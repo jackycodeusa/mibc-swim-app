@@ -77,6 +77,10 @@ begin
   select * into p from public.profiles where user_id = auth.uid() for update;
   account := coalesce(p.family_id, p.instructor_id, 'mgr-' || p.member_id);
 
+  -- Lock the managers first, so two managers deleting at the same moment can't leave none.
+  if p.role = 'manager' then
+    perform 1 from public.profiles where role = 'manager' for update;
+  end if;
   if p.role = 'manager' and (select count(*) from public.profiles where role = 'manager') <= 1 then
     raise exception 'You''re the only manager. Add another manager before deleting this account.' using errcode = '22023';
   end if;
@@ -108,7 +112,11 @@ begin
     snap := snap || jsonb_build_object(
       'instructor', (select to_jsonb(i) from public.instructors i where i.id = p.instructor_id),
       'slots', coalesce((select jsonb_agg(s.id) from public.slots s
-        where s.instructor_id = p.instructor_id and s.status = 'open'), '[]'::jsonb));
+        where s.instructor_id = p.instructor_id and s.status = 'open'), '[]'::jsonb),
+      'requests', coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'status', r.status)) from public.requests r
+        join public.slots s on s.id = r.slot_id
+        where s.instructor_id = p.instructor_id and s.status = 'open'
+          and r.status in ('pending', 'approved', 'confirmed')), '[]'::jsonb));
   else
     snap := snap || jsonb_build_object(
       'managerProfile', (select to_jsonb(m) from public.manager_profiles m where m.account_id = account));
@@ -123,8 +131,10 @@ begin
     -- Cancel anything that hasn't happened yet.
     update public.requests set status = 'cancelled', updated_at = now()
       where family_id = p.family_id and status in ('pending', 'approved');
-    perform public.refresh_slot_status(r.slot_id)
-      from (select distinct slot_id from public.requests where family_id = p.family_id and slot_id is not null) r;
+    -- Those times open up again for other families.
+    perform public.refresh_slot_status(x.slot_id)
+      from (select distinct slot_id from public.requests
+            where family_id = p.family_id and slot_id is not null and status = 'cancelled') x;
     if to_regclass('public.program_signups') is not null then
       execute 'update public.program_signups set status = ''cancelled'' where family_id = $1 and status <> ''cancelled'''
         using p.family_id;
@@ -144,8 +154,23 @@ begin
   elsif p.role = 'instructor' then
     update public.instructors set active = false, bio = '', photo_url = null, age = null
       where id = p.instructor_id;
+    -- Their open times close, including a semi-private time with one swimmer in it, whose
+    -- family's request is cancelled too (no one can teach it now).
+    update public.requests set status = 'cancelled', updated_at = now()
+      where status in ('pending', 'approved', 'confirmed')
+        and slot_id in (select id from public.slots where instructor_id = p.instructor_id and status = 'open');
     update public.slots set status = 'cancelled'
       where instructor_id = p.instructor_id and status = 'open';
+    -- Nothing of theirs stays on the trading board.
+    update public.shift_trades set status = 'withdrawn'
+      where from_instructor_id = p.instructor_id and status in ('open', 'claimed');
+    -- Lessons already booked with them need a new instructor: tell the managers.
+    if exists (select 1 from public.slots where instructor_id = p.instructor_id and status in ('pending', 'confirmed')) then
+      perform public.push_notification('managers', 'Instructor account deleted',
+        (select name from public.instructors where id = p.instructor_id)
+          || ' deleted their account. Their booked lessons need a new instructor (Instructor trades or All lessons).',
+        'trade');
+    end if;
   else
     delete from public.manager_profiles where account_id = account;
   end if;
@@ -281,30 +306,6 @@ begin
         from jsonb_populate_record(null::public.swimmers, x) r
         where w.id = r.id and w.family_id = d.account_id;
     end loop;
-    -- Requests that were waiting: back if still free and not in the past.
-    for x in select value from jsonb_array_elements(coalesce(s -> 'requests', '[]'::jsonb)) loop
-      select * into req from public.requests where id = x ->> 'id' and status = 'cancelled' for update;
-      if not found then lost_requests := lost_requests + 1; continue; end if;
-      if req.slot_id is not null then
-        select * into sl from public.slots where id = req.slot_id for update;
-        if not found or sl.status = 'cancelled'
-           or (sl.booking_type = 'one-time' and sl.start_at::date < today)
-           or (sl.booking_type = 'recurring' and (sl.recurrence ->> 'endDate')::date < today) then
-          lost_requests := lost_requests + 1; continue;
-        end if;
-        select count(*) into live from public.requests
-          where slot_id = sl.id and status in ('pending', 'approved', 'confirmed');
-        if live >= public.slot_capacity(sl.lesson_type)
-           or exists (select 1 from public.requests where slot_id = sl.id and swimmer_id = req.swimmer_id
-                      and status in ('pending', 'approved', 'confirmed'))
-           or public.swimmer_clash(req.swimmer_id, sl.start_at, sl.length_minutes, sl.booking_type, sl.recurrence, sl.id) is not null then
-          lost_requests := lost_requests + 1; continue;
-        end if;
-      end if;
-      update public.requests set status = x ->> 'status', updated_at = now() where id = req.id;
-      perform public.refresh_slot_status(req.slot_id);
-      back_requests := back_requests + 1;
-    end loop;
     if to_regclass('public.program_signups') is not null then
       for x in select value from jsonb_array_elements(coalesce(s -> 'programSignups', '[]'::jsonb)) loop
         execute 'select * from public.group_programs where id = (select program_id from public.program_signups
@@ -351,6 +352,32 @@ begin
         (s -> 'managerProfile') || jsonb_build_object('account_id', account))).*
       on conflict (account_id) do nothing;
   end if;
+
+  -- Requests the delete cancelled (a family's own, or another family's in an instructor's
+  -- half-booked open time): back if still free and not in the past.
+  for x in select value from jsonb_array_elements(coalesce(s -> 'requests', '[]'::jsonb)) loop
+    select * into req from public.requests where id = x ->> 'id' and status = 'cancelled' for update;
+    if not found then lost_requests := lost_requests + 1; continue; end if;
+    if req.slot_id is not null then
+      select * into sl from public.slots where id = req.slot_id for update;
+      if not found or sl.status = 'cancelled'
+         or (sl.booking_type = 'one-time' and sl.start_at::date < today)
+         or (sl.booking_type = 'recurring' and (sl.recurrence ->> 'endDate')::date < today) then
+        lost_requests := lost_requests + 1; continue;
+      end if;
+      select count(*) into live from public.requests
+        where slot_id = sl.id and status in ('pending', 'approved', 'confirmed');
+      if live >= public.slot_capacity(sl.lesson_type)
+         or exists (select 1 from public.requests where slot_id = sl.id and swimmer_id = req.swimmer_id
+                    and status in ('pending', 'approved', 'confirmed'))
+         or public.swimmer_clash(req.swimmer_id, sl.start_at, sl.length_minutes, sl.booking_type, sl.recurrence, sl.id) is not null then
+        lost_requests := lost_requests + 1; continue;
+      end if;
+    end if;
+    update public.requests set status = x ->> 'status', updated_at = now() where id = req.id;
+    perform public.refresh_slot_status(req.slot_id);
+    back_requests := back_requests + 1;
+  end loop;
 
   if s ? 'photo' and s -> 'photo' <> 'null'::jsonb then
     insert into public.account_photos

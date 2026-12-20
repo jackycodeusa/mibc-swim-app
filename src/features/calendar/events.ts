@@ -102,7 +102,8 @@ export function buildEvents({ slots, requests = [], instructors = [], swimmers =
       family: families.find((f) => f.id === r.familyId),
       theirs: !!myFamilyId && r.familyId !== myFamilyId,
     }));
-    const spotsLeft = Math.max(0, capacity(slot) - live.length);
+    // A family sees only its own requests; placesTaken counts everyone's.
+    const spotsLeft = Math.max(0, capacity(slot) - Math.max(live.length, slot.placesTaken ?? 0));
     const kind = kindOf(slot, request, myFamilyId);
     const mine = !!myFamilyId && request?.familyId === myFamilyId;
     const coach = shortName(instructor?.name) || 'Coach';

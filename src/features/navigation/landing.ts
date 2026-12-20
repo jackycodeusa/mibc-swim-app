@@ -27,3 +27,15 @@ export function landingFor(address: string | undefined, account: SignedInAccount
   if (path === home || path.startsWith(`${home}/`)) return address;
   return home;
 }
+
+/**
+ * The page a signed-out person opened (e.g. a lesson slip link from an email).
+ * The sign-in screen sends them there once they sign in, if their role may
+ * see it. Used once: a later sign-in on the same tab opens the home page.
+ */
+let openedAddress = initialAddress();
+export function takeOpenedAddress(): string | undefined {
+  const address = openedAddress;
+  openedAddress = undefined;
+  return address;
+}

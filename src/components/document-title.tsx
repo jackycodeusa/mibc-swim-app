@@ -12,10 +12,10 @@ const SCREENS: Record<string, string> = {
   '/health-data': 'Consumer Health Data Privacy Policy',
   '/terms': 'Terms of Use',
   '/checkout-done': 'Payment',
-  '/family/student': 'Student’s details',
+  '/family/student': 'Swimmer’s details',
   '/family/checkout': 'Book a lesson',
   '/family/sign-lesson': 'Lesson record',
-  '/instructor/slot-editor': 'New one-time slot',
+  '/instructor/slot-editor': 'Open a time slot',
   '/instructor/lesson-record': 'Lesson slip',
   '/manager/add-instructor': 'Add an instructor',
 };
