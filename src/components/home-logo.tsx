@@ -1,4 +1,4 @@
-import { router, usePathname, type Href } from 'expo-router';
+import { usePathname } from 'expo-router';
 import type { ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -7,10 +7,11 @@ import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { Colors, font, Radius, Spacing } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
+import { openSection } from '@/features/navigation/go';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 
-/** The first page of each role: the section their sidebar opens on. */
+/** The first page of each role: the defaultSection in src/app/<role>/_layout.tsx. */
 const HOME = {
   family: { path: '/family', section: 'home', label: 'Overview' },
   instructor: { path: '/instructor', section: 'schedule', label: 'My schedule' },
@@ -20,8 +21,9 @@ const HOME = {
 /** Go to the signed-in person's first page (Overview for families). */
 export function goHome(role: keyof typeof HOME, pathname: string) {
   const home = HOME[role];
-  if (pathname === home.path) router.setParams({ section: home.section });
-  else router.navigate({ pathname: home.path, params: { section: home.section } } as Href);
+  // Same as the sidebar: goes back to the home screen already open underneath
+  // (closing any page or pop-up on top) instead of stacking a second one.
+  openSection(home.path, home.section, pathname);
 }
 
 /**
