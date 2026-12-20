@@ -1002,6 +1002,9 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       return { kind: 'confirmed', request };
     },
 
+    // Sample checkout never leaves a card page open.
+    cancelCheckout: async () => reply(undefined, 0),
+
     getSettings: async () => reply({ paymentsMode: 'sample' as const, memberBilling: true }, 0),
 
     async getLessonRecords(filter) {

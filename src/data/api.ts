@@ -446,6 +446,13 @@ export function registerFamily(input: FamilySignUp): Promise<SignedInAccount> {
  * Family books an approved lesson by charging it to their club member account.
  * It goes on the club's monthly member statement, like other club charges.
  */
+export function cancelCheckout(requestId: string): Promise<void> {
+  return once('cancelCheckout', [requestId], async () => {
+    await backend.cancelCheckout(requestId);
+    notify();
+  });
+}
+
 export function chargeToMemberAccount(requestId: string): Promise<Request> {
   return once('chargeToMemberAccount', [requestId], () => backend.chargeToMemberAccount(requestId));
 }

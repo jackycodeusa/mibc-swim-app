@@ -468,7 +468,22 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
       return account;
     },
 
-    chargeToMemberAccount: (id) => rpc<Request>('charge_to_member_account', { p_request_id: id }),
+    async chargeToMemberAccount(id) {
+      try {
+        return await rpc<Request>('charge_to_member_account', { p_request_id: id });
+      } catch (e) {
+        // The family opened the card page, then chose the member account
+        // instead: close the card page (it can't be closed once paid), then book.
+        if (!/card payment for this lesson is still open/i.test((e as Error).message)) throw e;
+        await this.cancelCheckout(id);
+        return rpc<Request>('charge_to_member_account', { p_request_id: id });
+      }
+    },
+
+    async cancelCheckout(requestId) {
+      const { error } = await supabase.functions.invoke('create-checkout', { body: { requestId, cancel: true } });
+      if (error) throw await functionError(error);
+    },
 
     async getMemberCharges(filter) {
       const rows = await allPages((from, to) => {

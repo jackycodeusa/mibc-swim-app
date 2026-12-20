@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { Button, Card, PageHeader, Screen, StatusPill } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
-import { chargeToMemberAccount, getFamily, getInstructors, getRequests, getSettings, getSlots, getSwimmers } from '@/data/api';
+import { cancelCheckout, chargeToMemberAccount, getFamily, getInstructors, getRequests, getSettings, getSlots, getSwimmers } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { useSession } from '@/features/auth/session';
 import { LegalFooter } from '@/features/legal/legal-page';
@@ -32,7 +32,7 @@ export default function Checkout() {
   const { data: instructors } = useData(() => getInstructors());
   const { data: settings } = useData(() => getSettings());
   const { data: family } = useData(() => getFamily(familyId), [familyId]);
-  const [busy, setBusy] = useState<'member' | 'card'>();
+  const [busy, setBusy] = useState<'member' | 'card' | 'cancel'>();
   const [outcome, setOutcome] = useState<CheckoutOutcome>();
   const [error, setError] = useState<string>();
 
@@ -66,7 +66,25 @@ export default function Checkout() {
     setError(undefined);
     setBusy('card');
     try {
-      setOutcome(await openCheckout(request!.id, mode));
+      const result = await openCheckout(request!.id, mode);
+      // Phone: the family closed Stripe's sheet without paying. Close the page
+      // on Stripe too, so the member account option works straight away.
+      if (result === 'cancelled') await cancelCheckout(request!.id).catch(() => undefined);
+      setOutcome(result);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(undefined);
+    }
+  }
+
+  /** Close the open card page so the family can choose another way to pay. */
+  async function cancelCard() {
+    setError(undefined);
+    setBusy('cancel');
+    try {
+      await cancelCheckout(request!.id);
+      setOutcome('cancelled');
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -173,7 +191,22 @@ export default function Checkout() {
               ? 'Finish paying in the Stripe window. This page updates by itself when the payment goes through.'
               : 'Payment received. Your lesson will show as booked in a few seconds.'}
           </ThemedText>
-          {outcome === 'opened' && <Button title="Open the payment window again" variant="secondary" onPress={pay} />}
+          {outcome === 'opened' && (
+            <>
+              <Button title="Open the payment window again" variant="secondary" disabled={!!busy} onPress={pay} />
+              <Button
+                title={busy === 'cancel' ? 'Cancelling…' : 'Cancel card payment and choose another way'}
+                variant="secondary"
+                disabled={!!busy}
+                onPress={cancelCard}
+              />
+            </>
+          )}
+          {error && (
+            <ThemedText role="alert" aria-live="assertive" type="small" style={{ color: theme.danger }}>
+              {error}
+            </ThemedText>
+          )}
         </Card>
       ) : (
         <>
