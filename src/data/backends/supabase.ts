@@ -565,6 +565,12 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     async cancelProgramSignup(signupId) {
       await write('cancel_program_signup', { p_id: signupId });
     },
+    async approveProgramSignup(signupId) {
+      await write('approve_program_signup', { p_id: signupId });
+    },
+    async declineProgramSignup(signupId, reason) {
+      await write('decline_program_signup', { p_id: signupId, p_reason: reason?.trim() || null });
+    },
     getPointEntries: (filter) => read<PointEntry[]>('get_point_entries', { p_instructor_id: filter.instructorId ?? null }),
     addPointEntry: (input) =>
       write<PointEntry>('add_point_entry', {

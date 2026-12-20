@@ -289,6 +289,30 @@ export function createMemoryBackend(notify: () => void): DataBackend {
     );
   }
 
+  /** Spots taken or held for approval in a group program. */
+  function spotsHeld(programId: string) {
+    return db.programSignups.filter((x) => x.programId === programId && (x.status === 'enrolled' || x.status === 'pending')).length;
+  }
+
+  /** A group program's waitlist, first in line first. */
+  function waitlistOf(programId: string) {
+    return db.programSignups.filter((x) => x.programId === programId && x.status === 'waitlisted').sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+
+  /** While a group program has a free spot, the first waitlisted swimmer moves up to wait for a manager's approval (same as the database). */
+  function moveWaitlistUp(programId: string) {
+    const program = db.programs.find((p) => p.id === programId);
+    if (!program) return;
+    while (spotsHeld(programId) < program.capacity) {
+      const next = waitlistOf(programId)[0];
+      if (!next) return;
+      next.status = 'pending';
+      const swimmer = db.swimmers.find((x) => x.id === next.swimmerId)?.name ?? 'Your swimmer';
+      pushNotification(next.familyId, `A spot opened in ${program.name}`, `${swimmer} is off the waitlist and waiting for a manager to approve the spot.`, 'request');
+      pushNotification('managers', 'Group program signup to approve', `A spot opened in ${program.name}. ${swimmer} was next on the waitlist. Approve it under Group programs.`, 'request');
+    }
+  }
+
   function pushNotification(accountId: string, title: string, body: string, kind: AppNotification['kind']) {
     db.notifications.push({ id: newId('ntf'), accountId, title, body, kind, createdAt: now() });
   }
@@ -522,11 +546,14 @@ export function createMemoryBackend(notify: () => void): DataBackend {
           r.updatedAt = now();
           refreshSlot(r.slotId);
         }
+        const freed = new Set<string>();
         for (const p of db.programSignups) {
-          if (p.familyId !== id || p.status === 'cancelled') continue;
+          if (p.familyId !== id || p.status === 'cancelled' || p.status === 'declined') continue;
           snapshot.signups.push({ id: p.id, status: p.status });
           p.status = 'cancelled';
+          freed.add(p.programId);
         }
+        for (const programId of freed) moveWaitlistUp(programId);
         for (const x of db.lessonRecords) {
           if (x.familyId !== id || !x.signedName) continue;
           snapshot.slips.push({ id: x.id, signedName: x.signedName });
@@ -668,8 +695,8 @@ export function createMemoryBackend(notify: () => void): DataBackend {
             result.signupsLost += 1;
             continue;
           }
-          const enrolled = live.filter((x) => x.status === 'enrolled').length;
-          signup.status = saved.status === 'enrolled' && enrolled < program.capacity ? 'enrolled' : 'waitlisted';
+          // Back in the same place if a spot is still free (a waiting signup waits for approval again); otherwise the waitlist.
+          signup.status = spotsHeld(program.id) >= program.capacity ? 'waitlisted' : saved.status === 'enrolled' ? 'enrolled' : 'pending';
           result.signupsBack += 1;
         }
         for (const saved of s.slips) {
@@ -1742,7 +1769,11 @@ export function createMemoryBackend(notify: () => void): DataBackend {
 
     async getPrograms() {
       requireRole('family', 'instructor', 'manager');
-      return reply([...db.programs].sort((a, b) => a.startsOn.localeCompare(b.startsOn)));
+      return reply(
+        [...db.programs]
+          .sort((a, b) => a.startsOn.localeCompare(b.startsOn))
+          .map((p) => ({ ...p, spotsTaken: spotsHeld(p.id), waitlistCount: waitlistOf(p.id).length })),
+      );
     },
 
     async saveProgram(input) {
@@ -1751,9 +1782,12 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       if (problem) throw new Error(problem);
       const existing = input.id ? db.programs.find((p) => p.id === input.id) : undefined;
       if (input.id && !existing) throw new Error('That program is gone.');
-      const program: GroupProgram = { ...input, name: input.name.trim(), id: existing?.id ?? newId('prg'), createdAt: existing?.createdAt ?? now() };
+      const { spotsTaken: _taken, waitlistCount: _waiting, ...fields } = input as typeof input & Partial<GroupProgram>;
+      const program: GroupProgram = { ...fields, name: input.name.trim(), id: existing?.id ?? newId('prg'), createdAt: existing?.createdAt ?? now() };
       if (existing) Object.assign(existing, program);
       else db.programs.push(program);
+      // More spots: the waitlist moves up for approval.
+      moveWaitlistUp(program.id);
       notify();
       return reply(program);
     },
@@ -1764,7 +1798,8 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       return reply(
         db.programSignups
           .filter((x) => (!familyId || x.familyId === familyId) && (!filter.programId || x.programId === filter.programId))
-          .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+          .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+          .map((x) => (x.status === 'waitlisted' ? { ...x, waitlistPosition: waitlistOf(x.programId).indexOf(x) + 1 } : x)),
       );
     },
 
@@ -1777,19 +1812,27 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       if (!swimmer) throw new Error('Pick one of your swimmers.');
       const ageProblem = programAgeProblem(program, swimmer.age);
       if (ageProblem) throw new Error(ageProblem);
-      const live = db.programSignups.filter((x) => x.programId === programId && x.status !== 'cancelled');
-      const already = live.find((x) => x.swimmerId === swimmerId);
+      const already = db.programSignups.find((x) => x.programId === programId && x.swimmerId === swimmerId && x.status !== 'cancelled');
+      if (already?.status === 'declined') throw new Error(`A manager didn’t approve ${swimmer.name} for this program. Ask the club if anything changed.`);
       if (already) return reply(already);
-      const enrolled = live.filter((x) => x.status === 'enrolled').length;
       const signup: ProgramSignup = {
         id: newId('psu'),
         programId,
         familyId: who.accountId,
         swimmerId,
-        status: enrolled < program.capacity ? 'enrolled' : 'waitlisted',
+        // A free spot is held for the manager to approve; once every spot is taken or held, the waitlist.
+        status: spotsHeld(programId) < program.capacity ? 'pending' : 'waitlisted',
         createdAt: now(),
       };
       db.programSignups.push(signup);
+      pushNotification(
+        'managers',
+        signup.status === 'pending' ? 'Group program signup to approve' : 'Group program waitlist',
+        signup.status === 'pending'
+          ? `${swimmer.name} asked for a spot in ${program.name}. Approve it under Group programs.`
+          : `${swimmer.name} joined the waitlist for ${program.name} (it’s full).`,
+        'request',
+      );
       notify();
       return reply(signup);
     },
@@ -1797,13 +1840,44 @@ export function createMemoryBackend(notify: () => void): DataBackend {
     async cancelProgramSignup(signupId) {
       const who = requireRole('family', 'manager');
       const s = db.programSignups.find((x) => x.id === signupId && (who.role === 'manager' || x.familyId === who.accountId));
-      if (!s) throw new Error('That signup is gone.');
-      const wasEnrolled = s.status === 'enrolled';
+      if (!s || s.status === 'cancelled') throw new Error('That signup is gone.');
+      if (s.status === 'declined') throw new Error('A manager already said no to this signup.');
       s.status = 'cancelled';
-      if (wasEnrolled) {
-        const next = db.programSignups.find((x) => x.programId === s.programId && x.status === 'waitlisted');
-        if (next) next.status = 'enrolled';
+      moveWaitlistUp(s.programId);
+      notify();
+      return reply(undefined);
+    },
+
+    async approveProgramSignup(signupId) {
+      requireRole('manager');
+      const s = db.programSignups.find((x) => x.id === signupId);
+      const program = s && db.programs.find((p) => p.id === s.programId);
+      if (!s || !program || s.status === 'cancelled') throw new Error('That signup is gone.');
+      if (s.status === 'enrolled') return reply(undefined);
+      if (s.status === 'declined') throw new Error('This signup was already declined.');
+      const enrolled = db.programSignups.filter((x) => x.programId === program.id && x.status === 'enrolled').length;
+      // A waiting signup already holds its spot; a waitlisted one needs a free one.
+      if (enrolled >= program.capacity || (s.status === 'waitlisted' && spotsHeld(program.id) >= program.capacity)) {
+        throw new Error(`${program.name} is full. Add spots to the program, or approve when someone cancels.`);
       }
+      s.status = 'enrolled';
+      const swimmer = db.swimmers.find((x) => x.id === s.swimmerId)?.name ?? 'Your swimmer';
+      pushNotification(s.familyId, `Approved: ${swimmer} in ${program.name}`, `${swimmer} has a spot. ${program.schedule}, starting ${program.startsOn}.`, 'request');
+      notify();
+      return reply(undefined);
+    },
+
+    async declineProgramSignup(signupId, reason) {
+      requireRole('manager');
+      const s = db.programSignups.find((x) => x.id === signupId);
+      const program = s && db.programs.find((p) => p.id === s.programId);
+      if (!s || !program || s.status === 'cancelled') throw new Error('That signup is gone.');
+      if (s.status === 'declined') return reply(undefined);
+      if (s.status === 'enrolled') throw new Error('This swimmer is already signed up. Use Remove to take them out.');
+      s.status = 'declined';
+      const swimmer = db.swimmers.find((x) => x.id === s.swimmerId)?.name ?? 'Your swimmer';
+      pushNotification(s.familyId, `Not approved: ${swimmer} in ${program.name}`, reason?.trim() ? `Reason: ${reason.trim()}` : 'A manager didn’t approve this signup. Ask the club if you have questions.', 'request');
+      moveWaitlistUp(program.id);
       notify();
       return reply(undefined);
     },
