@@ -45,6 +45,17 @@ These came out of a security review. Do them once, in this order.
 - [ ] **Old sample member list (shared test database only).** If the *Members* tab still shows numbers starting `TEST-` (from an older version), the sample families' new `MIBC-` numbers aren't on the list. In the SQL Editor run `delete from public.club_members where member_id like 'TEST-%';`, then run `supabase/team-features.sql` again (it adds the sample list only when the list is empty). Don't do this once the real member list is in.
 - [ ] **Sign-up identity (decide before launch).** Anyone who knows a member's number and last name can sign up as that member, and charges to the member account go to that member's bill. Tries are limited to 5 per 15 minutes per membership number, not per person. Before real families sign up, decide whether to also check the email they verify against the club's email for that member (a future `club_members.email` column, checked by `register_family` or `complete_setup` before the account is linked). Don't add a global limit on tries without thinking it through: it would let one person block sign-up for everyone.
 
+### Bills, attacks and backups (from the December 20 review)
+
+- [ ] **Spend cap on.** In Supabase, open **Organization → Billing** and keep the **Spend cap** on, so a traffic spike or a runaway function can't run up a bill. Set usage alerts in Stripe and Resend too.
+- [ ] **Web host behind Cloudflare (free plan).** Put the web domain behind Cloudflare, with "Under Attack" mode ready, so a flood of traffic is stopped before it reaches the host's per-GB billing. See [web-hosting.md](web-hosting.md).
+- [ ] **Allowed web origins.** Set `ALLOWED_ORIGINS` (see above) so the Edge Functions answer only the club's own site, not `*`.
+- [ ] **Backups.** Real data needs the Supabase Pro plan's daily backups (Point-in-Time Recovery if the club can). Before any big change, download a backup from **Database → Backups**.
+- [ ] **Never run `schema.sql` on the real database.** It erases the app's tables. It now refuses to run when payments are live, card payments exist, or there are more than 50 families; only `set mibc.allow_wipe = 'yes';` overrides that, on purpose.
+- [ ] **Error monitoring.** Check **Edge Functions → Logs** and **Logs → Postgres** in Supabase after launch day; failed payments also notify managers in the app.
+
+Already checked, nothing to do: every table has Row Level Security; every Edge Function checks who is calling (sign-in, manager role, Stripe signature or a long secret); no function calls itself; email codes are limited to one a minute; the app loads no Google Fonts, analytics or tracking (so no consent banner is needed); it sends no text messages; the only images are the club's own.
+
 ## For the demo
 
 - [ ] As a manager, tap **Reset sample data** so the test accounts start fresh. This makes 09, 10 and 11 new again, so first-time setup can be shown.

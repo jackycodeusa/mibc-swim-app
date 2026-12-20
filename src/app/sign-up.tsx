@@ -34,7 +34,7 @@ export default function SignUp() {
     if (!memberId.trim() || !lastName.trim()) return setError('Enter your membership number and last name.');
     if (password.length < 8) return setError('Pick a password with at least 8 characters.');
     if (password !== again) return setError('The two passwords don’t match.');
-    if (!agreed) return setError('Tick the box to agree to the Terms and Privacy Policy.');
+    if (!agreed) return setError('Tick the box to confirm you’re a parent or guardian and agree to the Terms and Privacy Policy.');
     setBusy(true);
     showSigningIn();
     try {
@@ -87,7 +87,7 @@ export default function SignUp() {
             <PressScale
               role="checkbox"
               aria-checked={agreed}
-              accessibilityLabel="I agree to the Terms and Privacy Policy"
+              accessibilityLabel="I’m a parent or guardian, 18 or older, and I agree to the Terms and Privacy Policy"
               onPress={() => setAgreed(!agreed)}
               style={styles.consentBox}>
               <TickBox on={agreed} />
@@ -100,7 +100,7 @@ export default function SignUp() {
                 const target = (e as unknown as { target?: { closest?: (selector: string) => unknown } }).target;
                 if (!target?.closest?.('a')) setAgreed((on) => !on);
               }}>
-              I agree to the{' '}
+              I’m a parent or guardian, 18 or older, and I agree to the{' '}
               <Link href={'/terms' as Href} style={{ color: theme.link, textDecorationLine: 'underline' }}>
                 Terms
               </Link>{' '}
