@@ -8,6 +8,7 @@ import {
   formatWhen,
   PageTop,
   Screen,
+  Section,
   StatRow,
   StatTile,
   StatusPill,
@@ -19,6 +20,7 @@ import { ThemedText } from '@/components/themed-text';
 import { createRequest, getInstructors, getRequests, getSlots, getSwimmers } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { FamilyPrograms } from '@/features/programs/programs';
+import { QuoteCard } from '@/features/quotes/quote-rotator';
 import { useSession } from '@/features/auth/session';
 import { formatShortTime, pacificNow } from '@/features/calendar/dates';
 import { EventCalendar } from '@/features/calendar/event-calendar';
@@ -105,6 +107,7 @@ export default function FamilyHome() {
             <StatTile value={myRequests ? waiting : '…'} label="Waiting for review" color={EVENT_KINDS.pending.color} />
             <StatTile value={loaded ? openCount : '…'} label="Open times" color={EVENT_KINDS.open.color} />
           </StatRow>
+          <QuoteCard />
           <LessonStrip
             events={events.filter((e) => e.mine)}
             who="instructor"
@@ -122,6 +125,17 @@ export default function FamilyHome() {
           <>
             <LessonsToSign familyId={familyId} />
             <OffersForYou familyId={familyId} />
+            <Section title="Calendar" hint="Your lessons and the open times. Open one to see it or ask for it.">
+              <EventCalendar
+                events={events}
+                loading={loading}
+                kinds={['open', 'pending', 'approved', 'booked']}
+                showPeople={(e) => !!e.mine}
+                actions={(e, close) => (
+                  <FamilyActions event={e} swimmer={swimmer} sibling={sibling} onRequest={request} close={close} />
+                )}
+              />
+            </Section>
           </>
         ) : tab === 'account' ? (
           <MemberAccount familyId={familyId} />

@@ -17,6 +17,7 @@ import { PressScale } from '@/components/motion';
 import { Avatar } from '@/components/profile-menu';
 import { ThemedText } from '@/components/themed-text';
 import { contactMailto } from '@/constants/club';
+import { deviceStore } from '@/data/device-store';
 import { FloatingShadow, Radius, Spacing } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
 import { useProfilePhotos } from '@/features/profile/photo';
@@ -25,10 +26,12 @@ import { useTheme } from '@/hooks/use-theme';
 import { openSection } from '@/features/navigation/go';
 
 /**
- * The app's main navigation: a three-line menu button at the top left. Tap it
- * and the lines spin into an X while a sidebar slides in from the left, its
- * sections dropping in one after another. Each role (family, instructor,
- * manager) passes its own groups of sections.
+ * The app's main navigation. On a wide screen (a computer or a big tablet) a
+ * slim sidebar stays on the left all the time; its menu button folds it down
+ * to a narrow strip of icons and back. On a phone it's a three-line menu
+ * button at the top left: tap it and the lines spin into an X while a sidebar
+ * slides in from the left, its sections dropping in one after another. Each
+ * role (family, instructor, manager) passes its own groups of sections.
  */
 
 export interface NavItem {
@@ -56,10 +59,22 @@ const CLOSE_MS = 260;
 const EASE_OUT = Easing.bezier(0.22, 1, 0.36, 1);
 const EASE_IN = Easing.bezier(0.4, 0, 0.7, 0.2);
 
+/** From this window width up, the sidebar stays on screen next to the page. */
+const DOCK_AT = 1024;
+const DOCK_WIDTH = 240;
+const RAIL_WIDTH = 60;
+const FOLD_MS = 240;
+const FOLD_KEY = 'mibc.sidebar.folded';
+
 interface SidebarState {
   open: boolean;
   setOpen: (open: boolean) => void;
   progress: SharedValue<number>;
+  /** The sidebar is always on screen (wide windows). */
+  docked: boolean;
+  /** Docked and folded down to icons. */
+  folded: boolean;
+  setFolded: (folded: boolean) => void;
 }
 
 const SidebarContext = createContext<SidebarState | null>(null);
@@ -89,6 +104,23 @@ export function SidebarProvider({
   const [open, setOpenState] = useState(false);
   const [mounted, setMounted] = useState(false);
   const progress = useSharedValue(0);
+  const { width } = useWindowDimensions();
+  const docked = width >= DOCK_AT;
+  // Remember a folded sidebar on this device. (Role screens only show after
+  // sign-in, so the server never draws this and there's nothing to match.)
+  const [folded, setFoldedState] = useState(() => {
+    try {
+      return deviceStore.getItem(FOLD_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const setFolded = useCallback((next: boolean) => {
+    setFoldedState(next);
+    try {
+      deviceStore.setItem(FOLD_KEY, next ? '1' : '0');
+    } catch {}
+  }, []);
 
   const setOpen = useCallback(
     (next: boolean) => {
@@ -98,6 +130,13 @@ export function SidebarProvider({
     },
     [progress],
   );
+
+  // Growing the window past the breakpoint docks the sidebar, so close the sliding one.
+  useEffect(() => {
+    if (!docked || !open) return;
+    const t = setTimeout(() => setOpen(false), 0);
+    return () => clearTimeout(t);
+  }, [docked, open, setOpen]);
 
   // Take the sidebar off the screen once it has slid away.
   useEffect(() => {
@@ -121,15 +160,195 @@ export function SidebarProvider({
     return () => sub.remove();
   }, [open, setOpen]);
 
-  const value = useMemo(() => ({ open, setOpen, progress }), [open, setOpen, progress]);
+  const value = useMemo(
+    () => ({ open, setOpen, progress, docked, folded, setFolded }),
+    [open, setOpen, progress, docked, folded, setFolded],
+  );
 
   return (
     <SidebarContext.Provider value={value}>
-      <View style={styles.fill}>
-        {children}
-        {mounted && <SidebarPanel home={home} groups={groups} defaultSection={defaultSection} />}
-      </View>
+      {docked ? (
+        <View style={[styles.fill, styles.dockRow]}>
+          <DockedSidebar home={home} groups={groups} defaultSection={defaultSection} />
+          <View style={styles.fill}>{children}</View>
+        </View>
+      ) : (
+        <View style={styles.fill}>
+          {children}
+          {mounted && <SidebarPanel home={home} groups={groups} defaultSection={defaultSection} />}
+        </View>
+      )}
     </SidebarContext.Provider>
+  );
+}
+
+/** Which row is the current page, and what tapping a row does. Shared by both sidebars. */
+function useNavRows(home: string, groups: NavGroup[], defaultSection: string, beforeMove: () => void) {
+  const pathname = usePathname();
+  const sections = useMemo(
+    () => groups.flatMap((g) => g.items.filter((i) => i.section).map((i) => ({ key: i.section! }))),
+    [groups],
+  );
+  const section = useSection(defaultSection, sections);
+
+  function isActive(item: NavItem) {
+    if (item.section) return pathname === home && section === item.section;
+    if (item.href && typeof item.href === 'string') return pathname === item.href;
+    return false;
+  }
+
+  function choose(item: NavItem, delay = 120) {
+    beforeMove();
+    if (item.onPress) return item.onPress();
+    if (item.section) {
+      openSection(home, item.section, pathname);
+      return;
+    }
+    if (item.href && !isActive(item)) {
+      // Let a sliding sidebar start moving away before the next screen opens.
+      if (delay) setTimeout(() => router.push(item.href!), delay);
+      else router.push(item.href);
+    }
+  }
+
+  const homeItem = groups.flatMap((g) => g.items).find((i) => i.section === defaultSection);
+  const homeLabel = homeItem?.label ?? 'home';
+  function goHome(delay?: number) {
+    if (homeItem) return choose(homeItem, delay);
+    beforeMove();
+    router.dismissTo({ pathname: home as never, params: { section: defaultSection } });
+  }
+
+  return { isActive, choose, goHome, homeLabel };
+}
+
+/**
+ * The sidebar that stays next to the page on a wide screen: slim, quiet rows
+ * with no shadow or dimmed backdrop. Its menu button folds it to icons only.
+ */
+function DockedSidebar({ home, groups, defaultSection }: { home: string; groups: NavGroup[]; defaultSection: string }) {
+  const ctx = useContext(SidebarContext)!;
+  const { folded, setFolded } = ctx;
+  const theme = useTheme();
+  const { isActive, choose, goHome, homeLabel } = useNavRows(home, groups, defaultSection, () => {});
+  const fold = useSharedValue(folded ? 1 : 0);
+  useEffect(() => {
+    fold.set(withTiming(folded ? 1 : 0, { duration: FOLD_MS, easing: EASE_OUT }));
+  }, [folded, fold]);
+  const box = useAnimatedStyle(() => ({ width: interpolate(fold.get(), [0, 1], [DOCK_WIDTH, RAIL_WIDTH]) }));
+  const words = useAnimatedStyle(() => ({ opacity: interpolate(fold.get(), [0, 0.5], [1, 0], 'clamp') }));
+  const spin = useSharedValue(0);
+
+  return (
+    <Animated.View style={[styles.dock, { backgroundColor: theme.background, borderRightColor: theme.backgroundSelected }, box]}>
+      <View style={[styles.dockTop, { borderBottomColor: theme.tint }]}>
+        <PressScale
+          accessibilityRole="button"
+          accessibilityLabel={folded ? 'Show menu labels' : 'Fold menu to icons'}
+          accessibilityState={{ expanded: !folded }}
+          aria-expanded={!folded}
+          hitSlop={4}
+          onPress={() => setFolded(!folded)}
+          style={({ hovered }) => [styles.dockToggle, hovered && { backgroundColor: theme.backgroundElement }]}>
+          <MenuGlyph progress={spin} color={theme.text} />
+        </PressScale>
+        {!folded && (
+          <Animated.View style={[styles.dockLogoWrap, words]}>
+            {/* The club logo goes back to the first page (Overview for families). */}
+            <PressScale
+              accessibilityRole="button"
+              accessibilityLabel={`Go to ${homeLabel}`}
+              scaleTo={0.97}
+              onPress={() => goHome(0)}
+              style={({ hovered }) => [styles.logoButton, hovered && { backgroundColor: theme.backgroundElement }]}>
+              <ClubLogo height={22} align="flex-start" />
+            </PressScale>
+          </Animated.View>
+        )}
+      </View>
+
+      <ScrollView role="navigation" aria-label="Main" contentContainerStyle={styles.dockGroups} showsVerticalScrollIndicator={false}>
+        {groups.map((group, g) => (
+          <View key={group.title} style={g ? styles.dockGroup : styles.dockGroupFirst}>
+            {folded ? (
+              g > 0 && <View style={[styles.dockRule, { backgroundColor: theme.backgroundElement }]} />
+            ) : (
+              <Animated.View style={words}>
+                <ThemedText type="small" themeColor="textSecondary" style={styles.dockGroupTitle} numberOfLines={1}>
+                  {group.title.toUpperCase()}
+                </ThemedText>
+              </Animated.View>
+            )}
+            {group.items.map((item) => (
+              <DockRow key={item.key} item={item} active={isActive(item)} folded={folded} onPress={() => choose(item, 0)} />
+            ))}
+          </View>
+        ))}
+      </ScrollView>
+
+      {!folded && (
+        <Animated.View style={[styles.dockFooter, { borderTopColor: theme.backgroundElement }, words]}>
+          {ABOUT_GROUP.items.map((item, i) => (
+            <View key={item.key} style={styles.dockFooterItem}>
+              {i > 0 && (
+                <ThemedText type="small" themeColor="textSecondary" style={styles.dockFooterText} aria-hidden>
+                  ·
+                </ThemedText>
+              )}
+              <PressScale
+                accessibilityRole="link"
+                scaleTo={0.97}
+                onPress={() => choose(item, 0)}
+                style={({ hovered }) => [styles.dockFooterLink, hovered && { backgroundColor: theme.backgroundElement }]}>
+                <ThemedText type="small" themeColor="textSecondary" style={styles.dockFooterText}>
+                  {item.key === 'privacy' ? 'Privacy' : item.key === 'terms' ? 'Terms' : 'Contact'}
+                </ThemedText>
+              </PressScale>
+            </View>
+          ))}
+        </Animated.View>
+      )}
+    </Animated.View>
+  );
+}
+
+function DockRow({ item, active, folded, onPress }: { item: NavItem; active: boolean; folded: boolean; onPress: () => void }) {
+  const theme = useTheme();
+  const color = item.danger ? theme.danger : active ? theme.tint : theme.text;
+  return (
+    <PressScale
+      accessibilityRole={item.onPress ? 'button' : 'link'}
+      accessibilityLabel={folded ? `${item.label}${item.count ? `, ${item.count}` : ''}` : undefined}
+      accessibilityState={{ selected: active }}
+      aria-current={active ? 'page' : undefined}
+      scaleTo={0.97}
+      onPress={onPress}
+      style={({ pressed, hovered }) => [
+        styles.dockRow_,
+        folded && styles.dockRowFolded,
+        (hovered || pressed) && { backgroundColor: theme.backgroundElement },
+        active && { backgroundColor: theme.tintSoft },
+      ]}>
+      {active && <View style={[styles.dockActiveBar, { backgroundColor: theme.tint }]} />}
+      <View>
+        <Icon name={item.icon} size={18} color={item.danger ? theme.danger : active ? theme.tint : theme.textSecondary} />
+        {folded && !!item.count && (
+          <ThemedText style={[styles.dockBadge, { backgroundColor: theme.tint, color: theme.onTint }]}>
+            {item.count > 9 ? '9+' : item.count}
+          </ThemedText>
+        )}
+      </View>
+      {!folded && (
+        <>
+          <ThemedText style={[styles.dockLabel, { color }, active && styles.rowLabelActive]} numberOfLines={1}>
+            {item.label}
+          </ThemedText>
+          {!!item.count && (
+            <ThemedText style={[styles.dockCount, { backgroundColor: theme.tintSoft, color: theme.tint }]}>{item.count}</ThemedText>
+          )}
+        </>
+      )}
+    </PressScale>
   );
 }
 
@@ -155,11 +374,11 @@ function MenuGlyph({ progress, color }: { progress: SharedValue<number>; color: 
   );
 }
 
-/** The menu button for the top left of each role's home screen. */
+/** The menu button for the top left of each role's home screen. A docked sidebar has its own. */
 export function MenuButton() {
   const ctx = useContext(SidebarContext);
   const theme = useTheme();
-  if (!ctx) return null;
+  if (!ctx || ctx.docked) return null;
   return (
     <PressScale
       accessibilityRole="button"
@@ -181,12 +400,7 @@ function SidebarPanel({ home, groups, defaultSection }: { home: string; groups: 
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
   const width = Math.min(312, Math.round(screenWidth * 0.84));
-  const pathname = usePathname();
-  const sections = useMemo(
-    () => groups.flatMap((g) => g.items.filter((i) => i.section).map((i) => ({ key: i.section! }))),
-    [groups],
-  );
-  const section = useSection(defaultSection, sections);
+  const { isActive, choose, goHome, homeLabel } = useNavRows(home, groups, defaultSection, () => setOpen(false));
   const session = useSession();
   const photos = useProfilePhotos();
 
@@ -196,33 +410,6 @@ function SidebarPanel({ home, groups, defaultSection }: { home: string; groups: 
     borderTopRightRadius: interpolate(progress.get(), [0, 1], [60, Radius.sheet]),
     borderBottomRightRadius: interpolate(progress.get(), [0, 1], [60, Radius.sheet]),
   }));
-
-  function isActive(item: NavItem) {
-    if (item.section) return pathname === home && section === item.section;
-    if (item.href && typeof item.href === 'string') return pathname === item.href;
-    return false;
-  }
-
-  function choose(item: NavItem) {
-    setOpen(false);
-    if (item.onPress) return item.onPress();
-    if (item.section) {
-      openSection(home, item.section, pathname);
-      return;
-    }
-    if (item.href && !isActive(item)) {
-      // Let the sidebar start sliding away before the next screen opens.
-      setTimeout(() => router.push(item.href!), 120);
-    }
-  }
-
-  const homeItem = groups.flatMap((g) => g.items).find((i) => i.section === defaultSection);
-  const homeLabel = homeItem?.label ?? 'home';
-  function goHome() {
-    if (homeItem) return choose(homeItem);
-    setOpen(false);
-    router.dismissTo({ pathname: home as never, params: { section: defaultSection } });
-  }
 
   const panelRef = useRef<ComponentRef<typeof Animated.View>>(null);
   useFocusTrap(panelRef, ctx.open);
@@ -259,7 +446,7 @@ function SidebarPanel({ home, groups, defaultSection }: { home: string; groups: 
             accessibilityRole="button"
             accessibilityLabel={`Go to ${homeLabel}`}
             scaleTo={0.97}
-            onPress={goHome}
+            onPress={() => goHome()}
             style={({ hovered }) => [styles.logoButton, hovered && { backgroundColor: theme.backgroundElement }]}>
             <ClubLogo height={26} align="flex-start" />
           </PressScale>
@@ -401,6 +588,58 @@ function SidebarRow({ item, active, onPress }: { item: NavItem; active: boolean;
 }
 
 const styles = StyleSheet.create({
+  dockRow: { flexDirection: 'row' },
+  dock: { borderRightWidth: 1, overflow: 'hidden' },
+  // Same height and navy underline as the page header beside it, so they read as one bar.
+  dockTop: { height: 67, borderBottomWidth: 3, flexDirection: 'row', alignItems: 'center', gap: Spacing.one, paddingHorizontal: 10 },
+  dockToggle: { width: 40, height: 40, borderRadius: Radius.small, alignItems: 'center', justifyContent: 'center' },
+  dockLogoWrap: { flex: 1, minWidth: 0 },
+  dockGroups: { paddingHorizontal: 10, paddingBottom: Spacing.three },
+  dockGroupFirst: { marginTop: Spacing.two + Spacing.one },
+  dockGroup: { marginTop: Spacing.three },
+  dockGroupTitle: { fontSize: 11, letterSpacing: 0.8, fontWeight: 600, paddingHorizontal: 10, marginBottom: 2 },
+  dockRule: { height: 1, marginHorizontal: 6, marginBottom: Spacing.two, marginTop: -Spacing.one },
+  dockRow_: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 10,
+    height: 34,
+    borderRadius: Radius.small,
+    marginVertical: 1,
+  },
+  dockRowFolded: { justifyContent: 'center', paddingHorizontal: 0 },
+  dockActiveBar: { position: 'absolute', left: 0, top: 8, bottom: 8, width: 3, borderRadius: 2 },
+  dockLabel: { flex: 1, fontSize: 14, lineHeight: 20 },
+  dockCount: {
+    minWidth: 20,
+    height: 20,
+    lineHeight: 20,
+    borderRadius: Radius.pill,
+    paddingHorizontal: 5,
+    textAlign: 'center',
+    fontSize: 11,
+    fontWeight: 700,
+    overflow: 'hidden',
+  },
+  dockBadge: {
+    position: 'absolute',
+    top: -7,
+    right: -10,
+    minWidth: 16,
+    height: 16,
+    lineHeight: 16,
+    borderRadius: 4,
+    paddingHorizontal: 3,
+    textAlign: 'center',
+    fontSize: 10,
+    fontWeight: 700,
+    overflow: 'hidden',
+  },
+  dockFooter: { borderTopWidth: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', paddingHorizontal: 10, paddingVertical: Spacing.two },
+  dockFooterItem: { flexDirection: 'row', alignItems: 'center' },
+  dockFooterLink: { paddingHorizontal: 4, paddingVertical: 2, borderRadius: 4 },
+  dockFooterText: { fontSize: 12 },
   quote: { borderTopWidth: 1, marginTop: Spacing.two, paddingTop: Spacing.three, paddingHorizontal: Spacing.three },
   fill: { flex: 1 },
   backdrop: { backgroundColor: 'rgba(31, 42, 68, 0.32)' },

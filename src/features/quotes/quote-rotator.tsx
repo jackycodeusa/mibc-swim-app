@@ -3,7 +3,8 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 
 import { QUOTES } from './quotes';
 
@@ -58,4 +59,39 @@ const styles = StyleSheet.create({
   box: { minHeight: 96, justifyContent: 'center', paddingHorizontal: Spacing.three },
   compact: { minHeight: 80, paddingHorizontal: 0 },
   text: { fontStyle: 'italic' },
+});
+
+/**
+ * The rotating quote in a quiet card, for the top of an Overview page: a navy
+ * edge on the left and a large opening quote mark, nothing louder.
+ */
+export function QuoteCard() {
+  const theme = useTheme();
+  return (
+    <View
+      style={[cardStyles.card, { backgroundColor: theme.background, borderColor: theme.backgroundSelected, borderLeftColor: theme.tint }]}>
+      <ThemedText aria-hidden style={[cardStyles.mark, { color: theme.tintSoft }]}>
+        “
+      </ThemedText>
+      <View style={cardStyles.body}>
+        <QuoteRotator compact align="left" />
+      </View>
+    </View>
+  );
+}
+
+const cardStyles = StyleSheet.create({
+  card: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    borderWidth: 1,
+    borderLeftWidth: 4,
+    borderRadius: Radius.card,
+    paddingVertical: Spacing.two,
+    paddingHorizontal: Spacing.three + Spacing.one,
+    overflow: 'hidden',
+  },
+  mark: { fontSize: 64, lineHeight: 64, fontWeight: 800, marginTop: Spacing.three },
+  body: { flex: 1 },
 });
