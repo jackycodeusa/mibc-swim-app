@@ -4,11 +4,12 @@ import { StyleSheet, View } from 'react-native';
 
 import { Button, Card, PageHeader, Screen, StatusPill } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
-import { chargeToMemberAccount, getFamily, getInstructors, getRequests, getSettings, getSlots, getSwimmers } from '@/data/api';
+import { Spacing, Type } from '@/constants/theme';
+import { cancelCheckout, chargeToMemberAccount, getFamily, getInstructors, getRequests, getSettings, getSlots, getSwimmers } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { useSession } from '@/features/auth/session';
 import { LegalFooter } from '@/features/legal/legal-page';
+import { LoadError } from '@/features/records/load-error';
 import { formatLongDate, formatTimeRange } from '@/features/calendar/dates';
 import { openCheckout, type CheckoutOutcome } from '@/features/payments/open-checkout';
 import { dollars, LESSON_TYPE_LABEL, lessonPrice } from '@/features/payments/price';
@@ -26,13 +27,13 @@ export default function Checkout() {
   const theme = useTheme();
   const { requestId } = useLocalSearchParams<{ requestId: string }>();
   const familyId = useSession()?.accountId ?? '';
-  const { data: requests } = useData(() => getRequests({ familyId }), [familyId]);
+  const { data: requests, error: loadError } = useData(() => getRequests({ familyId }), [familyId]);
   const { data: slots } = useData(() => getSlots());
   const { data: swimmers } = useData(() => getSwimmers({ familyId }), [familyId]);
   const { data: instructors } = useData(() => getInstructors());
   const { data: settings } = useData(() => getSettings());
   const { data: family } = useData(() => getFamily(familyId), [familyId]);
-  const [busy, setBusy] = useState<'member' | 'card'>();
+  const [busy, setBusy] = useState<'member' | 'card' | 'cancel'>();
   const [outcome, setOutcome] = useState<CheckoutOutcome>();
   const [error, setError] = useState<string>();
 
@@ -56,8 +57,14 @@ export default function Checkout() {
   if (!request) {
     return (
       <Screen>
-        <ThemedText>{requests ? 'This request was not found.' : 'Loading…'}</ThemedText>
-        {requests && <Button title="Back to my requests" onPress={() => goBack('/family?section=requests')} />}
+        {!requests && loadError ? (
+          <LoadError what="This request" error={loadError} />
+        ) : (
+          <ThemedText type="small" themeColor="textSecondary">
+            {requests ? 'This request was not found.' : 'Loading…'}
+          </ThemedText>
+        )}
+        {requests && <Button title="Back" variant="secondary" onPress={() => goBack('/family?section=requests')} />}
       </Screen>
     );
   }
@@ -66,7 +73,25 @@ export default function Checkout() {
     setError(undefined);
     setBusy('card');
     try {
-      setOutcome(await openCheckout(request!.id, mode));
+      const result = await openCheckout(request!.id, mode);
+      // Phone: the family closed Stripe's sheet without paying. Close the page
+      // on Stripe too, so the member account option works straight away.
+      if (result === 'cancelled') await cancelCheckout(request!.id).catch(() => undefined);
+      setOutcome(result);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(undefined);
+    }
+  }
+
+  /** Close the open card page so the family can choose another way to pay. */
+  async function cancelCard() {
+    setError(undefined);
+    setBusy('cancel');
+    try {
+      await cancelCheckout(request!.id);
+      setOutcome('cancelled');
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -106,7 +131,7 @@ export default function Checkout() {
   return (
     <Screen>
       <PageHeader
-        title={booked ? 'You’re booked!' : 'Book this lesson'}
+        title={booked ? 'You’re booked' : 'Book this lesson'}
         subtitle={
           booked
             ? 'The lesson is on your calendar. See you at the pool.'
@@ -173,7 +198,22 @@ export default function Checkout() {
               ? 'Finish paying in the Stripe window. This page updates by itself when the payment goes through.'
               : 'Payment received. Your lesson will show as booked in a few seconds.'}
           </ThemedText>
-          {outcome === 'opened' && <Button title="Open the payment window again" variant="secondary" onPress={pay} />}
+          {outcome === 'opened' && (
+            <>
+              <Button title="Open the payment window again" variant="secondary" disabled={!!busy} onPress={pay} />
+              <Button
+                title={busy === 'cancel' ? 'Cancelling…' : 'Cancel card payment and choose another way'}
+                variant="secondary"
+                disabled={!!busy}
+                onPress={cancelCard}
+              />
+            </>
+          )}
+          {error && (
+            <ThemedText role="alert" aria-live="assertive" type="small" style={{ color: theme.danger }}>
+              {error}
+            </ThemedText>
+          )}
         </Card>
       ) : (
         <>
@@ -245,5 +285,5 @@ const styles = StyleSheet.create({
   label: { width: 90 },
   total: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: Spacing.one },
   totalRight: { alignItems: 'flex-end' },
-  amount: { fontSize: 22, lineHeight: 28, fontWeight: 700 },
+  amount: { ...Type.stat, fontVariant: ['tabular-nums'] },
 });

@@ -495,12 +495,16 @@ export interface GroupProgram {
   endsOn: ISODate;
   minAge?: number;
   maxAge?: number;
-  /** Swimmers past this go on the program's waitlist. */
+  /** Spots. Swimmers asking once they're all taken (or held for approval) go on the program's waitlist. */
   capacity: number;
   priceCents?: number;
   /** Families can sign up only while open. */
   status: 'open' | 'closed';
   createdAt: ISODateTime;
+  /** Read only: spots signed up or held for a manager's approval, so families can see when it's full. */
+  spotsTaken?: number;
+  /** Read only: swimmers on the program's waitlist. */
+  waitlistCount?: number;
 }
 
 export interface ProgramSignup {
@@ -508,8 +512,15 @@ export interface ProgramSignup {
   programId: string;
   familyId: string;
   swimmerId: string;
-  /** enrolled while there's room, waitlisted once the program is full. */
-  status: 'enrolled' | 'waitlisted' | 'cancelled';
+  /**
+   * pending: asked while there was room; holds a spot until a manager approves (enrolled) or declines.
+   * waitlisted: asked once every spot was taken or held. When a spot opens, the first one moves to
+   * pending for a manager to approve; a manager can also approve one straight in when there's room.
+   * declined: a manager said no. cancelled: the family or a manager took it back.
+   */
+  status: 'pending' | 'enrolled' | 'waitlisted' | 'declined' | 'cancelled';
+  /** Read only: 1 for the first swimmer on the waitlist, and so on. Only while waitlisted. */
+  waitlistPosition?: number;
   createdAt: ISODateTime;
 }
 

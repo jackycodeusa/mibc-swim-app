@@ -10,6 +10,9 @@ import { useData } from '@/data/use-data';
 import { useTheme } from '@/hooks/use-theme';
 
 import { downloadRecordsWorkbook } from './export';
+import { isDevHint, isUnavailable, plainError } from './load-error';
+
+const PLAIN = 'That didn’t work. Try again.';
 
 /**
  * Manager: one place for the club's records. "Download Excel" makes a fresh
@@ -36,11 +39,13 @@ export function RecordsCard() {
             ? `Up to date. ${r.calendarEvents ?? 0} calendar event${r.calendarEvents === 1 ? '' : 's'} changed${
                 r.sheetRows !== undefined ? `, ${r.sheetRows} sheet rows written` : ''
               }.`
-            : (r.message ?? 'Google sync isn’t set up yet.'),
+            : isDevHint(r.message)
+              ? plainError(new Error(r.message), 'Google sync isn’t set up yet. Contact support to turn it on.')
+              : (r.message ?? 'Google sync isn’t set up yet.'),
         );
       }
     } catch (e) {
-      setError((e as Error).message);
+      setError(plainError(e, PLAIN));
     } finally {
       setBusy(undefined);
     }
@@ -49,9 +54,7 @@ export function RecordsCard() {
   return (
     <Card>
         <ThemedText type="small" themeColor="textSecondary">
-          {BACKEND === 'supabase'
-            ? 'Lessons, signed lesson records, families, swimmers and instructors. The club’s Google Calendar and Sheet update by themselves after every change.'
-            : 'Lessons, signed lesson records, families, swimmers and instructors, in one Excel file.'}
+          Excel export of lessons, slips, families and instructors.
         </ThemedText>
         <View style={styles.row}>
           <View style={styles.grow}>
@@ -72,9 +75,16 @@ export function RecordsCard() {
         {BACKEND === 'supabase' && <LiveLinks />}
         {message && <ThemedText type="small">{message}</ThemedText>}
         {error && (
-          <ThemedText type="small" style={{ color: theme.danger }}>
-            {error}
-          </ThemedText>
+          <View role="alert" style={styles.problem}>
+            <ThemedText type="small" style={{ color: theme.danger }}>
+              {error}
+            </ThemedText>
+            {!busy && (
+              <ThemedText type="linkPrimary" accessibilityRole="button" onPress={() => setError(undefined)}>
+                Dismiss
+              </ThemedText>
+            )}
+          </View>
         )}
     </Card>
   );
@@ -89,8 +99,14 @@ function LiveLinks() {
   const { data: links } = useData(() => getLiveRecordLinks());
   const [copied, setCopied] = useState(false);
   const [help, setHelp] = useState(false);
+  // The live link is extra: if it can't load, the Download button above still works, so say nothing.
   if (!links) return null;
   if (!links.excelUrl) {
+    // A setup note for developers (which SQL file to run) goes to the console; staff get a plain sentence.
+    if (!links.message || isDevHint(links.message) || isUnavailable(links.message)) {
+      if (links.message) plainError(new Error(links.message), '');
+      return null;
+    }
     return (
       <ThemedText type="small" themeColor="textSecondary">
         {links.message}
@@ -111,8 +127,7 @@ function LiveLinks() {
     <View style={{ gap: Spacing.two }}>
       <ThemedText type="smallBold">Live Excel sheet</ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
-        A link that always has the newest roster (instructor, level, swimmer, family and member ID), lessons and member billing.
-        Share it only with staff.
+        Always has the newest roster, lessons and billing. Share it only with staff.
       </ThemedText>
       <View style={styles.row}>
         <View style={styles.grow}>
@@ -139,6 +154,7 @@ function LiveLinks() {
 }
 
 const styles = StyleSheet.create({
+  problem: { gap: Spacing.one },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  grow: { flexGrow: 1, flexBasis: 160 },
+  grow: { flexGrow: 0 },
 });

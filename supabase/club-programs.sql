@@ -40,6 +40,11 @@ begin
   perform public.require_role('manager');
   for r in select value from jsonb_array_elements(coalesce(p_rows, '[]'::jsonb)) loop
     if trim(coalesce(r ->> 'memberId', '')) = '' or trim(coalesce(r ->> 'lastName', '')) = '' then continue; end if;
+    -- Same rule as sign-up (register_family): plain letters, digits and dashes.
+    if upper(trim(r ->> 'memberId')) !~ '^[A-Z0-9-]{1,40}$' then
+      raise exception 'Membership number "%" can only use letters, digits and dashes (at most 40).', left(trim(r ->> 'memberId'), 44)
+        using errcode = '22023';
+    end if;
     insert into public.club_members (member_id, last_name, first_name, email, status, membership_type)
     values (upper(trim(r ->> 'memberId')), trim(r ->> 'lastName'), nullif(trim(coalesce(r ->> 'firstName', '')), ''),
       nullif(lower(trim(coalesce(r ->> 'email', ''))), ''), coalesce(nullif(r ->> 'status', ''), 'active'),
@@ -200,9 +205,17 @@ create table if not exists public.program_signups (
   program_id text not null references public.group_programs (id) on delete cascade,
   family_id text not null references public.families (id) on delete cascade,
   swimmer_id text not null references public.swimmers (id) on delete cascade,
-  status text not null check (status in ('enrolled', 'waitlisted', 'cancelled')),
+  status text not null check (status in ('pending', 'enrolled', 'waitlisted', 'declined', 'cancelled')),
   created_at timestamptz not null default now()
 );
+
+-- Signups wait for a manager's approval (pending) and can be declined. Databases made
+-- before that only allow enrolled, waitlisted and cancelled: widen the check.
+do $$ begin
+  alter table public.program_signups drop constraint if exists program_signups_status_check;
+  alter table public.program_signups add constraint program_signups_status_check
+    check (status in ('pending', 'enrolled', 'waitlisted', 'declined', 'cancelled'));
+end $$;
 
 -- Re-running schema.sql drops families and swimmers, and with them these links. Put them back.
 do $$ begin
@@ -222,13 +235,18 @@ language sql stable security definer set search_path = public as $$
   select jsonb_strip_nulls(jsonb_build_object(
     'id', p.id, 'name', p.name, 'season', p.season, 'description', p.description, 'schedule', p.schedule,
     'startsOn', p.starts_on, 'endsOn', p.ends_on, 'minAge', p.min_age, 'maxAge', p.max_age,
-    'capacity', p.capacity, 'priceCents', p.price_cents, 'status', p.status, 'createdAt', p.created_at))
+    'capacity', p.capacity, 'priceCents', p.price_cents, 'status', p.status, 'createdAt', p.created_at,
+    -- So families can see when it's full: spots signed up or held for approval, and the waitlist.
+    'spotsTaken', (select count(*) from public.program_signups s where s.program_id = p.id and s.status in ('enrolled', 'pending')),
+    'waitlistCount', (select count(*) from public.program_signups s where s.program_id = p.id and s.status = 'waitlisted')))
 $$;
 
 create or replace function public.signup_json(s public.program_signups) returns jsonb
 language sql stable security definer set search_path = public as $$
-  select jsonb_build_object('id', s.id, 'programId', s.program_id, 'familyId', s.family_id,
-    'swimmerId', s.swimmer_id, 'status', s.status, 'createdAt', s.created_at)
+  select jsonb_strip_nulls(jsonb_build_object('id', s.id, 'programId', s.program_id, 'familyId', s.family_id,
+    'swimmerId', s.swimmer_id, 'status', s.status, 'createdAt', s.created_at,
+    'waitlistPosition', case when s.status = 'waitlisted' then (select count(*) from public.program_signups w
+      where w.program_id = s.program_id and w.status = 'waitlisted' and (w.created_at, w.id) <= (s.created_at, s.id)) end))
 $$;
 
 create or replace function public.get_programs() returns jsonb
@@ -236,6 +254,33 @@ language plpgsql stable security definer set search_path = public as $$
 begin
   perform public.require_role('family', 'instructor', 'manager');
   return coalesce((select jsonb_agg(public.program_json(p) order by p.starts_on, p.name) from public.group_programs p), '[]'::jsonb);
+end $$;
+
+-- Spots taken or held for a manager's approval.
+create or replace function public.program_spots_held(p_program_id text) returns int
+language sql stable security definer set search_path = public as $$
+  select count(*)::int from public.program_signups where program_id = p_program_id and status in ('enrolled', 'pending')
+$$;
+
+-- While a program has a free spot, the first waitlisted swimmer moves up to wait for a
+-- manager's approval. The family and the managers are told. Call with the program locked.
+create or replace function public.move_program_waitlist_up(p_program_id text) returns void
+language plpgsql security definer set search_path = public as $$
+declare p public.group_programs; nxt public.program_signups; who text;
+begin
+  select * into p from public.group_programs where id = p_program_id;
+  if not found then return; end if;
+  while public.program_spots_held(p.id) < p.capacity loop
+    select * into nxt from public.program_signups where program_id = p.id and status = 'waitlisted'
+      order by created_at limit 1 for update;
+    exit when not found;
+    update public.program_signups set status = 'pending' where id = nxt.id;
+    select name into who from public.swimmers where id = nxt.swimmer_id;
+    perform public.push_notification(nxt.family_id, 'A spot opened in ' || p.name,
+      coalesce(who, 'Your swimmer') || ' is off the waitlist and waiting for a manager to approve the spot.', 'request');
+    perform public.push_notification('managers', 'Group program signup to approve',
+      'A spot opened in ' || p.name || '. ' || coalesce(who, 'A swimmer') || ' was next on the waitlist. Approve it under Group programs.', 'request');
+  end loop;
 end $$;
 
 create or replace function public.save_program(p_program jsonb) returns jsonb
@@ -291,6 +336,8 @@ begin
       status = coalesce(p_program ->> 'status', 'open')
     where id = v_id returning * into v;
     if not found then raise exception 'That program is gone.' using errcode = 'P0002'; end if;
+    -- More spots: the waitlist moves up for approval.
+    perform public.move_program_waitlist_up(v.id);
   end if;
   return public.program_json(v);
 end $$;
@@ -305,9 +352,11 @@ begin
     where (fam is null or s.family_id = fam) and (p_program_id is null or s.program_id = p_program_id)), '[]'::jsonb);
 end $$;
 
+-- Family asks for a spot. While there's room it's held for a manager to approve
+-- (pending); once every spot is taken or held, the swimmer goes on the waitlist.
 create or replace function public.sign_up_for_program(p_program_id text, p_swimmer_id text) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare p public.group_programs; sw public.swimmers; s public.program_signups; fam text; taken int;
+declare p public.group_programs; sw public.swimmers; s public.program_signups; fam text;
 begin
   perform public.require_role('family');
   fam := public.my_family_id();
@@ -323,29 +372,81 @@ begin
     raise exception 'This program is for ages up to %.', p.max_age using errcode = '22023';
   end if;
   select * into s from public.program_signups where program_id = p.id and swimmer_id = sw.id and status <> 'cancelled';
+  if found and s.status = 'declined' then
+    raise exception 'A manager didn''t approve % for this program. Ask the club if anything changed.', sw.name using errcode = '22023';
+  end if;
   if found then return public.signup_json(s); end if;
-  select count(*) into taken from public.program_signups where program_id = p.id and status = 'enrolled';
   insert into public.program_signups (program_id, family_id, swimmer_id, status)
-  values (p.id, fam, sw.id, case when taken < p.capacity then 'enrolled' else 'waitlisted' end)
+  values (p.id, fam, sw.id, case when public.program_spots_held(p.id) < p.capacity then 'pending' else 'waitlisted' end)
   returning * into s;
+  if s.status = 'pending' then
+    perform public.push_notification('managers', 'Group program signup to approve',
+      sw.name || ' asked for a spot in ' || p.name || '. Approve it under Group programs.', 'request');
+  else
+    perform public.push_notification('managers', 'Group program waitlist',
+      sw.name || ' joined the waitlist for ' || p.name || ' (it''s full).', 'request');
+  end if;
   return public.signup_json(s);
 end $$;
 
--- Cancel; the first swimmer on the program's waitlist moves in.
+-- Cancel; the first swimmer on the program's waitlist moves up for approval.
 create or replace function public.cancel_program_signup(p_id text) returns void
 language plpgsql security definer set search_path = public as $$
 declare r text := public.require_role('family', 'manager'); s public.program_signups;
 begin
   select * into s from public.program_signups where id = p_id
-    and (r = 'manager' or family_id = public.my_family_id()) for update;
-  if not found then raise exception 'That signup is gone.' using errcode = 'P0002'; end if;
+    and (r = 'manager' or family_id = public.my_family_id());
+  if not found or s.status = 'cancelled' then raise exception 'That signup is gone.' using errcode = 'P0002'; end if;
+  if s.status = 'declined' then raise exception 'A manager already said no to this signup.' using errcode = '22023'; end if;
   perform 1 from public.group_programs where id = s.program_id for update;
   update public.program_signups set status = 'cancelled' where id = s.id;
-  if s.status = 'enrolled' then
-    update public.program_signups set status = 'enrolled' where id = (
-      select id from public.program_signups where program_id = s.program_id and status = 'waitlisted'
-      order by created_at limit 1);
+  perform public.move_program_waitlist_up(s.program_id);
+end $$;
+
+-- Manager: approve a waiting signup (it already holds a spot), or a waitlisted one
+-- when a spot is free.
+create or replace function public.approve_program_signup(p_id text) returns void
+language plpgsql security definer set search_path = public as $$
+declare s public.program_signups; p public.group_programs; pid text; who text; enrolled int;
+begin
+  perform public.require_role('manager');
+  -- Lock the program first, like signing up and cancelling, so two taps can't both take the last spot.
+  select program_id into pid from public.program_signups where id = p_id;
+  select * into p from public.group_programs where id = pid for update;
+  select * into s from public.program_signups where id = p_id for update;
+  if not found or s.status = 'cancelled' then raise exception 'That signup is gone.' using errcode = 'P0002'; end if;
+  if s.status = 'enrolled' then return; end if;
+  if s.status = 'declined' then raise exception 'This signup was already declined.' using errcode = '22023'; end if;
+  select count(*) into enrolled from public.program_signups where program_id = p.id and status = 'enrolled';
+  if enrolled >= p.capacity or (s.status = 'waitlisted' and public.program_spots_held(p.id) >= p.capacity) then
+    raise exception '% is full. Add spots to the program, or approve when someone cancels.', p.name using errcode = '22023';
   end if;
+  update public.program_signups set status = 'enrolled' where id = s.id;
+  select name into who from public.swimmers where id = s.swimmer_id;
+  perform public.push_notification(s.family_id, 'Approved: ' || coalesce(who, 'your swimmer') || ' in ' || p.name,
+    coalesce(who, 'Your swimmer') || ' has a spot. ' || p.schedule || ', starting ' || p.starts_on || '.', 'request');
+end $$;
+
+-- Manager: say no to a waiting or waitlisted signup. The next waitlisted swimmer moves up.
+create or replace function public.decline_program_signup(p_id text, p_reason text default null) returns void
+language plpgsql security definer set search_path = public as $$
+declare s public.program_signups; p public.group_programs; pid text; who text;
+begin
+  perform public.require_role('manager');
+  -- Lock the program first, like signing up and cancelling, so two taps can't both take the last spot.
+  select program_id into pid from public.program_signups where id = p_id;
+  select * into p from public.group_programs where id = pid for update;
+  select * into s from public.program_signups where id = p_id for update;
+  if not found or s.status = 'cancelled' then raise exception 'That signup is gone.' using errcode = 'P0002'; end if;
+  if s.status = 'declined' then return; end if;
+  if s.status = 'enrolled' then
+    raise exception 'This swimmer is already signed up. Use Remove to take them out.' using errcode = '22023';
+  end if;
+  update public.program_signups set status = 'declined' where id = s.id;
+  select name into who from public.swimmers where id = s.swimmer_id;
+  perform public.push_notification(s.family_id, 'Not approved: ' || coalesce(who, 'your swimmer') || ' in ' || p.name,
+    coalesce('Reason: ' || nullif(trim(p_reason), ''), 'A manager didn''t approve this signup. Ask the club if you have questions.'), 'request');
+  perform public.move_program_waitlist_up(p.id);
 end $$;
 
 -- ---- 4. Instructor points ------------------------------------------------------
@@ -453,14 +554,17 @@ revoke all on public.membership_rules, public.waitlist_entries, public.group_pro
 
 revoke execute on function public.club_member_json(public.club_members), public.waitlist_json(public.waitlist_entries),
   public.program_json(public.group_programs), public.signup_json(public.program_signups),
-  public.point_json(public.instructor_points) from public, anon;
+  public.point_json(public.instructor_points), public.program_spots_held(text),
+  public.move_program_waitlist_up(text) from public, anon, authenticated;
 revoke execute on function public.get_membership_rules(), public.save_membership_rules(jsonb), public.get_waitlist(),
   public.import_waitlist(jsonb), public.set_waitlist_status(text, text), public.get_programs(), public.save_program(jsonb),
   public.get_program_signups(text, text), public.sign_up_for_program(text, text), public.cancel_program_signup(text),
+  public.approve_program_signup(text), public.decline_program_signup(text, text),
   public.get_point_entries(text), public.add_point_entry(text, numeric, text, date),
   public.save_club_members(jsonb, boolean) from public, anon;
 grant execute on function public.get_membership_rules(), public.save_membership_rules(jsonb), public.get_waitlist(),
   public.import_waitlist(jsonb), public.set_waitlist_status(text, text), public.get_programs(), public.save_program(jsonb),
   public.get_program_signups(text, text), public.sign_up_for_program(text, text), public.cancel_program_signup(text),
+  public.approve_program_signup(text), public.decline_program_signup(text, text),
   public.get_point_entries(text), public.add_point_entry(text, numeric, text, date),
   public.save_club_members(jsonb, boolean) to authenticated;

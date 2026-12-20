@@ -281,7 +281,7 @@ export interface ClubMemberInput {
 export type NewWaitlistEntry = Omit<WaitlistEntry, 'id' | 'status' | 'updatedAt'>;
 
 /** A group program a manager adds or edits (with id to edit). */
-export type GroupProgramInput = Omit<GroupProgram, 'id' | 'createdAt'> & { id?: string };
+export type GroupProgramInput = Omit<GroupProgram, 'id' | 'createdAt' | 'spotsTaken' | 'waitlistCount'> & { id?: string };
 
 export interface NewPointEntry {
   instructorId: string;
@@ -373,6 +373,8 @@ export interface DataBackend {
   cancelMyRequest(requestId: string): Promise<Request>;
   confirmRequest(requestId: string): Promise<Request>;
   startCheckout(requestId: string, returnUrl: string): Promise<CheckoutStart>;
+  /** Close the family's open card payment page for a request, so they can pay another way. */
+  cancelCheckout(requestId: string): Promise<void>;
   getSettings(): Promise<AppSettings>;
 
   getLessonRecords(filter: LessonRecordFilter): Promise<LessonRecord[]>;
@@ -453,10 +455,14 @@ export interface DataBackend {
   saveProgram(input: GroupProgramInput): Promise<GroupProgram>;
   /** A family's own signups, or every signup for a manager. */
   getProgramSignups(filter: { familyId?: string; programId?: string }): Promise<ProgramSignup[]>;
-  /** Family: sign a swimmer up. Goes on the program's waitlist once it's full. */
+  /** Family: ask for a spot. Waits for a manager's approval, or goes on the waitlist once every spot is taken or held. */
   signUpForProgram(programId: string, swimmerId: string): Promise<ProgramSignup>;
-  /** Family (own) or manager: cancel. The first waitlisted swimmer moves in. */
+  /** Family (own) or manager: cancel. The first waitlisted swimmer moves up to wait for approval. */
   cancelProgramSignup(signupId: string): Promise<void>;
+  /** Manager: approve a waiting signup, or a waitlisted one when there's a free spot. */
+  approveProgramSignup(signupId: string): Promise<void>;
+  /** Manager: say no to a waiting or waitlisted signup. The next waitlisted swimmer moves up. */
+  declineProgramSignup(signupId: string, reason?: string): Promise<void>;
 
   /** An instructor's own points, or everyone's for a manager. */
   getPointEntries(filter: { instructorId?: string }): Promise<PointEntry[]>;

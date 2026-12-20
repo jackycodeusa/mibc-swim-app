@@ -1,9 +1,10 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
-import { PageHeader, Screen } from '@/components/basics';
+import { Button, PageHeader, Screen } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
+import { useSession } from '@/features/auth/session';
 
 /**
  * Where Stripe sends a family after checkout. On a phone the in-app browser
@@ -12,6 +13,8 @@ import { ThemedText } from '@/components/themed-text';
  */
 export default function CheckoutDone() {
   const { checkout } = useLocalSearchParams<{ checkout?: string }>();
+  const session = useSession();
+  const home = !session ? '/' : session.needsSetup ? '/setup' : (`/${session.role}` as const);
   const paid = checkout === 'success';
   const cancelled = checkout === 'cancel' || checkout === 'cancelled';
 
@@ -29,7 +32,7 @@ export default function CheckoutDone() {
         title={paid ? 'Payment received' : cancelled ? 'Payment cancelled' : 'Payment'}
         subtitle={
           paid
-            ? 'Thank you! Your lesson is being booked. You can close this window and go back to the app.'
+            ? 'Thank you. Your lesson is being booked. You can close this window and go back to the app.'
             : cancelled
               ? 'No money was taken. Go back to the app to try again.'
               : 'You can close this window and go back to the app. Your lessons show there once a payment goes through.'
@@ -38,6 +41,7 @@ export default function CheckoutDone() {
       <ThemedText type="small" themeColor="textSecondary">
         Payments are handled securely by Stripe.
       </ThemedText>
+      <Button title="Back to the app" onPress={() => router.replace(home)} />
     </Screen>
   );
 }

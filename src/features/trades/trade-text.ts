@@ -56,10 +56,10 @@ export const TRADE_KIND: Record<ShiftTrade['kind'], string> = {
   swap: 'Swap for one of yours',
 };
 
-export const TRADE_STATUS: Record<ShiftTrade['status'], { label: string; tone: 'waiting' | 'done' | 'problem' }> = {
+export const TRADE_STATUS: Record<ShiftTrade['status'], { label: string; tone: 'waiting' | 'done' | 'problem' | 'neutral' }> = {
   open: { label: 'On the board', tone: 'waiting' },
   claimed: { label: 'Waiting for a manager', tone: 'waiting' },
   approved: { label: 'Approved', tone: 'done' },
   denied: { label: 'Denied', tone: 'problem' },
-  withdrawn: { label: 'Taken down', tone: 'problem' },
+  withdrawn: { label: 'Taken down', tone: 'neutral' },
 };

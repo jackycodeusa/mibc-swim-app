@@ -40,7 +40,7 @@ export function ClubLogo({
           <ThemedText
             style={[
               styles.label,
-              { color: onDark ? '#FFFFFF' : theme.tint, fontSize: Math.max(11, Math.round(height * 0.3)) },
+              { color: onDark ? '#FFFFFF' : theme.tint, fontSize: Math.max(10, Math.min(12, Math.round(height * 0.28))) },
             ]}>
             {label.toUpperCase()}
           </ThemedText>
@@ -52,6 +52,6 @@ export function ClubLogo({
 
 const styles = StyleSheet.create({
   wrap: { gap: 6 },
-  rule: { borderTopWidth: 2, paddingTop: 6, alignItems: 'center' },
-  label: { fontWeight: 800, letterSpacing: 3, lineHeight: 18 },
+  rule: { borderTopWidth: 1, paddingTop: 6, alignItems: 'center' },
+  label: { fontWeight: 600, letterSpacing: 2, lineHeight: 16 },
 });

@@ -258,13 +258,18 @@ function isOutdatedDatabase(error: { message: string; code?: string }) {
   );
 }
 
-const UPDATE_DATABASE =
-  'The shared test database needs an update for this feature. In Supabase, open SQL Editor and run supabase/team-features.sql (it keeps all the data).';
+/** What people see. The fix for whoever runs the database goes to the console only. */
+const UPDATE_DATABASE = "This part of the app isn't available right now. Please try again later, or contact the club.";
+const UPDATE_DATABASE_HINT =
+  'The database is older than this app version. In Supabase, open SQL Editor and run supabase/team-features.sql and supabase/launch.sql (they keep all the data).';
 
 /** Database errors carry a plain-English message from schema.sql. */
 function check<T>(result: { data: T | null; error: { message: string; code?: string } | null }): T {
   if (result.error) {
-    if (isOutdatedDatabase(result.error)) throw new Error(UPDATE_DATABASE);
+    if (isOutdatedDatabase(result.error)) {
+      console.warn(`${UPDATE_DATABASE_HINT} (${result.error.message})`);
+      throw new Error(UPDATE_DATABASE);
+    }
     throw new Error(result.error.message);
   }
   return result.data as T;
@@ -468,7 +473,22 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
       return account;
     },
 
-    chargeToMemberAccount: (id) => rpc<Request>('charge_to_member_account', { p_request_id: id }),
+    async chargeToMemberAccount(id) {
+      try {
+        return await rpc<Request>('charge_to_member_account', { p_request_id: id });
+      } catch (e) {
+        // The family opened the card page, then chose the member account
+        // instead: close the card page (it can't be closed once paid), then book.
+        if (!/card payment for this lesson is still open/i.test((e as Error).message)) throw e;
+        await this.cancelCheckout(id);
+        return rpc<Request>('charge_to_member_account', { p_request_id: id });
+      }
+    },
+
+    async cancelCheckout(requestId) {
+      const { error } = await supabase.functions.invoke('create-checkout', { body: { requestId, cancel: true } });
+      if (error) throw await functionError(error);
+    },
 
     async getMemberCharges(filter) {
       const rows = await allPages((from, to) => {
@@ -564,6 +584,12 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     signUpForProgram: (programId, swimmerId) => write<ProgramSignup>('sign_up_for_program', { p_program_id: programId, p_swimmer_id: swimmerId }),
     async cancelProgramSignup(signupId) {
       await write('cancel_program_signup', { p_id: signupId });
+    },
+    async approveProgramSignup(signupId) {
+      await write('approve_program_signup', { p_id: signupId });
+    },
+    async declineProgramSignup(signupId, reason) {
+      await write('decline_program_signup', { p_id: signupId, p_reason: reason?.trim() || null });
     },
     getPointEntries: (filter) => read<PointEntry[]>('get_point_entries', { p_instructor_id: filter.instructorId ?? null }),
     addPointEntry: (input) =>

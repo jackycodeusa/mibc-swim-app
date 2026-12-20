@@ -5,8 +5,8 @@ import { StyleSheet, View } from 'react-native';
 
 import {
   Button,
+  EmptyState,
   formatWhen,
-  PageTop,
   Screen,
   Section,
   StatusPill,
@@ -27,7 +27,6 @@ import {
   resetSampleData,
 } from '@/data/api';
 import { useData } from '@/data/use-data';
-import { useSession } from '@/features/auth/session';
 import { EventCalendar } from '@/features/calendar/event-calendar';
 import { LEVEL_LABEL } from '@/features/calendar/events';
 import { GoogleCalendarBar } from '@/features/google/calendar-bar';
@@ -64,7 +63,6 @@ export default function ManagerHome() {
   const { data: swimmers } = useData(() => getSwimmers());
   const { data: slots } = useData(() => getSlots());
   const { events, loading: eventsLoading } = useCalendarEvents('manager', '');
-  const session = useSession();
   const tab = useSection<ManagerSection>('requests', MANAGER_SECTIONS);
   const [resetting, setResetting] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -126,17 +124,6 @@ export default function ManagerHome() {
 
   return (
     <Screen wide>
-      {tab === 'requests' && (
-        <PageTop
-          title={`Hi, ${session?.displayName.split(' ')[0] ?? 'there'}`}
-          subtitle={
-            pending.length
-              ? `${pending.length} request${pending.length === 1 ? '' : 's'} waiting for review`
-              : 'All caught up'
-          }
-        />
-      )}
-
       <TabPanel index={MANAGER_SECTIONS.findIndex((s) => s.key === tab)}>
         {tab === 'offers' && <OffersPanel />}
         {tab === 'waitlist' && <WaitlistPanel />}
@@ -157,12 +144,7 @@ export default function ManagerHome() {
               <SearchBox value={query} onChange={setQuery} placeholder="Search instructors or swimmers" />
             )}
             {!(loading && !requests) && pending.length === 0 && (
-              <Box>
-                <ThemedText type="smallBold">Nothing to review</ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">
-                  New lesson requests show up here.
-                </ThemedText>
-              </Box>
+              <EmptyState title="Nothing to review." hint="New lesson requests show up here." />
             )}
             {pending.length > 0 && groups.length === 0 && (
               <ThemedText type="small" themeColor="textSecondary">
@@ -190,12 +172,10 @@ export default function ManagerHome() {
         )}
 
         {tab === 'decided' && (
-          <Section title={`Decided (${decided.length})`} hint="Requests you or another manager approved or denied.">
+          <Section>
             <SearchBox value={query} onChange={setQuery} placeholder="Search swimmers or instructors" />
             {decided.length === 0 && (
-              <ThemedText type="small" themeColor="textSecondary">
-                Nothing decided yet.
-              </ThemedText>
+              <EmptyState title="Nothing decided yet." hint="Requests you approve or deny are listed here." />
             )}
             {decided.length > 0 &&
               !decided.some((r) => matchesSearch(query, name(swimmers, r.swimmerId), name(instructors, r.instructorId))) && (
@@ -203,7 +183,7 @@ export default function ManagerHome() {
                   Nothing matches “{query}”.
                 </ThemedText>
               )}
-            <BoxGrid min={250}>
+            <BoxGrid min={320}>
               {decided
                 .filter((r) => matchesSearch(query, name(swimmers, r.swimmerId), name(instructors, r.instructorId)))
                 .map((r) => (
@@ -237,20 +217,20 @@ export default function ManagerHome() {
         {tab === 'vouchers' && <ManagerVouchers />}
 
         {tab === 'records' && (
-          <Section title="All records">
+          <Section>
             <RecordsCard />
           </Section>
         )}
 
         {tab === 'staff' && (
-          <Section title={`Instructors (${instructors?.length ?? 0})`}>
+          <Section>
             <View style={styles.searchRow}>
               <View style={{ flex: 1, minWidth: 220 }}>
                 <SearchBox value={query} onChange={setQuery} placeholder="Search staff by name or level" />
               </View>
               <Button title="Add an instructor" variant="secondary" onPress={() => router.push('/manager/add-instructor')} />
             </View>
-            <BoxGrid min={240}>
+            <BoxGrid min={320}>
               {instructors
                 ?.filter((i) => matchesSearch(query, i.name, i.title, ...i.levelsTaught.map((l) => LEVEL_LABEL[l])))
                 .map((i) => (
@@ -262,13 +242,12 @@ export default function ManagerHome() {
                       {setupUnfinished(i) ? (
                         <Tag label="Setup not finished" tone="waiting" />
                       ) : (
-                        <Tag label={i.active ? 'Active' : 'Inactive'} tone={i.active ? 'done' : 'problem'} />
+                        <Tag label={i.active ? 'Active' : 'Inactive'} tone={i.active ? 'done' : 'neutral'} />
                       )}
                     </View>
-                    <Fact label="Role" value={i.title ?? (i.tier === 'junior' ? 'Junior instructor' : 'Instructor')} />
                     <Fact label="Levels" value={i.levelsTaught.map((l) => LEVEL_LABEL[l]).join(', ')} />
                     <Fact label="Ages" value={`${i.preferredAges.min} to ${i.preferredAges.max}`} />
-                    <Fact label="Experience" value={`${i.yearsExperience} years`} />
+                    <Fact label="Experience" value={`${i.yearsExperience} year${i.yearsExperience === 1 ? '' : 's'}`} />
                   </Box>
                 ))}
             </BoxGrid>

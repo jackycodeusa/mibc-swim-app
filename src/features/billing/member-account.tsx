@@ -1,12 +1,13 @@
 import { StyleSheet, View } from 'react-native';
 
-import { List, ListRow, Section, StatRow, StatTile } from '@/components/basics';
+import { EmptyState, List, ListRow, Section, StatRow, StatTile } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { getFamily, getMemberCharges } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { monthName, totalCents } from '@/features/payments/member-billing';
 import { dollars } from '@/features/payments/price';
+import { LoadError } from '@/features/records/load-error';
 import { Tag } from '@/features/vouchers/tag';
 
 /**
@@ -15,27 +16,33 @@ import { Tag } from '@/features/vouchers/tag';
  */
 export function MemberAccount({ familyId }: { familyId: string }) {
   const { data: family } = useData(() => getFamily(familyId), [familyId]);
-  const { data: charges } = useData(() => getMemberCharges({ familyId }), [familyId]);
+  const { data: charges, error: loadError } = useData(() => getMemberCharges({ familyId }), [familyId]);
   const list = charges ?? [];
   const pending = list.filter((c) => c.status === 'pending');
   const months = [...new Set(list.map((c) => c.billingMonth))].sort().reverse();
 
   return (
     <View style={styles.wrap}>
-      <StatRow>
-        <StatTile value={family?.memberId ?? '…'} label="Member account" />
-        <StatTile value={dollars(totalCents(pending))} label="Not billed yet" />
-        <StatTile value={pending.length} label={pending.length === 1 ? 'Lesson to bill' : 'Lessons to bill'} />
-      </StatRow>
-      <ThemedText type="small" themeColor="textSecondary">
-        Lessons you book with “Charge to member account” are added to your club member account and show up on your monthly club
-        statement, with your other club charges.
-      </ThemedText>
-      {months.length === 0 && (
+      {/* An ID is a label, not a number to compare: it sits on its own line so it never breaks inside a stat tile. */}
+      <View style={styles.idLine}>
         <ThemedText type="small" themeColor="textSecondary">
-          No lesson charges yet.
+          Member number
         </ThemedText>
+        <ThemedText type="smallBold" numberOfLines={1} selectable style={styles.id}>
+          {family?.memberId ?? '—'}
+        </ThemedText>
+      </View>
+      {pending.length > 0 && (
+        <StatRow>
+          <StatTile value={dollars(totalCents(pending))} label="Not billed yet" />
+          <StatTile value={pending.length} label={pending.length === 1 ? 'Lesson to bill' : 'Lessons to bill'} />
+        </StatRow>
       )}
+      <ThemedText type="small" themeColor="textSecondary">
+        Charges appear on your monthly club statement.
+      </ThemedText>
+      {!charges && loadError && <LoadError what="Your charges" error={loadError} />}
+      {charges && months.length === 0 && <EmptyState title="No lesson charges yet." />}
       {months.map((m) => {
         const rows = list.filter((c) => c.billingMonth === m);
         return (
@@ -60,4 +67,6 @@ export function MemberAccount({ familyId }: { familyId: string }) {
 
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.three },
+  idLine: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: Spacing.two },
+  id: { fontVariant: ['tabular-nums'] },
 });

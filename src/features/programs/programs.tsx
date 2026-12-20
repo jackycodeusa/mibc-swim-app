@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Button, Card, Disclosure, EmptyState, Section } from '@/components/basics';
+import { Button, Card, EmptyState, Section } from '@/components/basics';
 import { Box, BoxGrid, Fact, Segmented } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
 import { BorderWidth, Spacing } from '@/constants/theme';
 import {
+  approveProgramSignup,
   cancelProgramSignup,
+  declineProgramSignup,
   getFamilies,
   getProgramSignups,
   getPrograms,
@@ -20,6 +22,7 @@ import { fromKey } from '@/features/calendar/dates';
 import { ErrorText, Field } from '@/features/manager/field';
 import { dollars } from '@/features/payments/price';
 import { Tag } from '@/features/vouchers/tag';
+import { LoadError } from '@/features/records/load-error';
 import { useAction } from '@/hooks/use-action';
 import { useTheme } from '@/hooks/use-theme';
 import type { GroupProgram, ProgramSignup } from '@/types/booking';
@@ -34,9 +37,27 @@ const dates = (p: GroupProgram) => `${shortDate(p.startsOn)} to ${shortDate(p.en
 function counts(p: GroupProgram, signups: ProgramSignup[]) {
   const mine = signups.filter((s) => s.programId === p.id);
   const enrolled = mine.filter((s) => s.status === 'enrolled').length;
+  const pending = mine.filter((s) => s.status === 'pending').length;
   const waitlisted = mine.filter((s) => s.status === 'waitlisted').length;
-  return { enrolled, waitlisted, full: enrolled >= p.capacity };
+  // Waiting signups hold their spot until a manager decides.
+  return { enrolled, pending, waitlisted, free: Math.max(0, p.capacity - enrolled - pending) };
 }
+
+/** "4 of 12 spots left", or "Full, 3 on the waitlist". From the counts every family can see. */
+function spotsText(p: GroupProgram) {
+  if (p.spotsTaken === undefined) return `${p.capacity} spots`;
+  const left = Math.max(0, p.capacity - p.spotsTaken);
+  if (left > 0) return `${left} of ${p.capacity} spots left`;
+  return `Full${p.waitlistCount ? `, ${p.waitlistCount} on the waitlist` : ''}`;
+}
+
+/** What a family sees for one swimmer's signup. */
+const FAMILY_TAG: Record<Exclude<ProgramSignup['status'], 'cancelled'>, { label: string; tone: 'done' | 'waiting' | 'problem' }> = {
+  pending: { label: 'Waiting for approval', tone: 'waiting' },
+  enrolled: { label: 'Signed up', tone: 'done' },
+  waitlisted: { label: 'On the waitlist', tone: 'waiting' },
+  declined: { label: 'Not approved', tone: 'problem' },
+};
 
 /** The program's name, season and the facts both views show. */
 function ProgramFacts({ p }: { p: GroupProgram }) {
@@ -63,65 +84,87 @@ function ProgramFacts({ p }: { p: GroupProgram }) {
 
 // ---- family ------------------------------------------------------------------------
 
-/** Family: sign swimmers up for the year's group programs. */
+/** Family: ask for spots in the year's group programs. A manager approves each one; full programs take a waitlist. */
 export function FamilyPrograms({ familyId }: { familyId: string }) {
   const theme = useTheme();
-  const { data: programs } = useData(() => getPrograms());
+  const { data: programs, error: loadError } = useData(() => getPrograms());
   const { data: swimmers } = useData(() => getSwimmers({ familyId }), [familyId]);
   const { data: signups } = useData(() => getProgramSignups({ familyId }), [familyId]);
   const { busy, error, run } = useAction();
   const open = (programs ?? []).filter((p) => p.status === 'open' || signups?.some((s) => s.programId === p.id && s.status !== 'cancelled'));
 
   return (
-    <Section title="Group programs" hint="Summer group lessons, Little Waves and offseason groups. Full programs take a waitlist.">
+    <Section hint={open.length ? 'A manager approves each spot. Full programs take a waitlist.' : undefined}>
       <ErrorText>{error}</ErrorText>
-      {programs && open.length === 0 ? (
+      {!programs && loadError ? (
+        <LoadError what="Programs" error={loadError} />
+      ) : programs && open.length === 0 ? (
         <EmptyState title="No programs open right now." hint="Signups for next year usually open in May." />
       ) : (
         <BoxGrid min={300}>
-          {open.map((p) => (
-            <Box key={p.id}>
-              <ProgramFacts p={p} />
-              <View style={{ flex: 1 }} />
-              <View style={[styles.swimmers, { borderTopColor: theme.backgroundSelected }]}>
-                {(swimmers ?? []).map((sw) => {
-                  const signup = signups?.find((s) => s.programId === p.id && s.swimmerId === sw.id && s.status !== 'cancelled');
-                  const tooYoungOrOld = programAgeProblem(p, sw.age);
-                  return (
-                    <View key={sw.id} style={styles.swimmerRow}>
-                      <View style={{ flex: 1 }}>
-                        <ThemedText type="smallBold">{sw.name.split(' ')[0]}</ThemedText>
-                        {!signup && tooYoungOrOld ? (
+          {open.map((p) => {
+            const full = p.spotsTaken !== undefined && p.spotsTaken >= p.capacity;
+            return (
+              <Box key={p.id}>
+                <ProgramFacts p={p} />
+                <Fact label="Spots" value={p.status === 'open' ? spotsText(p) : 'Signups closed'} />
+                <View style={{ flex: 1 }} />
+                <View style={[styles.swimmers, { borderTopColor: theme.backgroundSelected }]}>
+                  {(swimmers ?? []).map((sw) => {
+                    const signup = signups?.find((s) => s.programId === p.id && s.swimmerId === sw.id && s.status !== 'cancelled');
+                    const tooYoungOrOld = programAgeProblem(p, sw.age);
+                    const tag = signup && signup.status !== 'cancelled' ? FAMILY_TAG[signup.status] : undefined;
+                    const note =
+                      signup?.status === 'pending'
+                        ? 'A spot is held while a manager reviews it.'
+                        : signup?.status === 'waitlisted'
+                          ? `Number ${signup.waitlistPosition ?? '?'} in line. When a spot opens, it goes to a manager to approve.`
+                          : !signup && tooYoungOrOld
+                            ? tooYoungOrOld
+                            : undefined;
+                    return (
+                      <View key={sw.id} style={styles.rosterItem}>
+                        <View style={styles.swimmerRow}>
+                          <ThemedText type="smallBold" style={{ flex: 1 }}>
+                            {sw.name.split(' ')[0]}
+                          </ThemedText>
+                          {tag && <Tag label={tag.label} tone={tag.tone} />}
+                        </View>
+                        {note ? (
                           <ThemedText type="small" themeColor="textSecondary">
-                            {tooYoungOrOld}
+                            {note}
                           </ThemedText>
                         ) : null}
+                        {signup ? (
+                          signup.status !== 'declined' && (
+                            <View style={styles.buttons}>
+                              <Button
+                                title={signup.status === 'waitlisted' ? 'Leave waitlist' : 'Cancel'}
+                                variant="secondary"
+                                disabled={!!busy}
+                                accessibilityLabel={`${signup.status === 'waitlisted' ? 'Leave waitlist' : 'Cancel'}: ${sw.name}, ${p.name}`}
+                                onPress={() => void run(signup.id, () => cancelProgramSignup(signup.id))}
+                              />
+                            </View>
+                          )
+                        ) : (
+                          <View style={styles.buttons}>
+                            <Button
+                              title={busy === `${p.id}:${sw.id}` ? 'Sending…' : full ? 'Join waitlist' : 'Request a spot'}
+                              variant={full ? 'secondary' : 'primary'}
+                              disabled={!!busy || !!tooYoungOrOld || p.status !== 'open'}
+                              accessibilityLabel={`${full ? 'Join waitlist' : 'Request a spot'}: ${sw.name}, ${p.name}`}
+                              onPress={() => void run(`${p.id}:${sw.id}`, () => signUpForProgram(p.id, sw.id))}
+                            />
+                          </View>
+                        )}
                       </View>
-                      {signup ? (
-                        <>
-                          <Tag label={signup.status === 'enrolled' ? 'Signed up' : 'On the waitlist'} tone={signup.status === 'enrolled' ? 'done' : 'waiting'} />
-                          <Button
-                            title="Cancel"
-                            variant="secondary"
-                            disabled={!!busy}
-                            accessibilityLabel={`Cancel ${sw.name} from ${p.name}`}
-                            onPress={() => void run(signup.id, () => cancelProgramSignup(signup.id))}
-                          />
-                        </>
-                      ) : (
-                        <Button
-                          title={busy === `${p.id}:${sw.id}` ? 'Signing up…' : 'Sign up'}
-                          disabled={!!busy || !!tooYoungOrOld || p.status !== 'open'}
-                          accessibilityLabel={`Sign up ${sw.name} for ${p.name}`}
-                          onPress={() => void run(`${p.id}:${sw.id}`, () => signUpForProgram(p.id, sw.id))}
-                        />
-                      )}
-                    </View>
-                  );
-                })}
-              </View>
-            </Box>
-          ))}
+                    );
+                  })}
+                </View>
+              </Box>
+            );
+          })}
         </BoxGrid>
       )}
     </Section>
@@ -132,62 +175,148 @@ export function FamilyPrograms({ familyId }: { familyId: string }) {
 
 const EMPTY: GroupProgramInput = { name: '', season: 'summer', schedule: '', startsOn: '', endsOn: '', capacity: 12, status: 'open' };
 
-/** Manager: the year's group programs, who signed up, and opening or closing signups. */
+/** Order in a roster: waiting for approval first, then signed up, then the waitlist in line order, then declined. */
+const ROSTER_ORDER: Record<ProgramSignup['status'], number> = { pending: 0, enrolled: 1, waitlisted: 2, declined: 3, cancelled: 4 };
+
+/** Manager: the year's group programs, approving who signed up, the waitlist, and opening or closing signups. */
 export function ManagerPrograms() {
   const theme = useTheme();
-  const { data: programs } = useData(() => getPrograms());
+  const { data: programs, error: loadError } = useData(() => getPrograms());
   const { data: signups } = useData(() => getProgramSignups());
   const { data: swimmers } = useData(() => getSwimmers());
   const { data: families } = useData(() => getFamilies());
   const { busy, error, run } = useAction();
   const [roster, setRoster] = useState<string>();
+  const [adding, setAdding] = useState(false);
+  const [declining, setDeclining] = useState<{ id: string; reason: string }>();
 
   const swimmerName = (id: string) => swimmers?.find((s) => s.id === id)?.name ?? 'Swimmer';
   const parent = (id: string) => families?.find((f) => f.id === id)?.guardianName ?? '';
+  const toApprove = (signups ?? []).filter((s) => s.status === 'pending').length;
 
   return (
     <View style={styles.wrap}>
-      <ProgramForm />
+      {adding ? (
+        <ProgramForm onClose={() => setAdding(false)} />
+      ) : (
+        <View style={styles.action}>
+          <Button title="Add a program" onPress={() => setAdding(true)} />
+        </View>
+      )}
       <ErrorText>{error}</ErrorText>
-      <Section title="Programs" hint="Signups for summer and next school year usually open together in May.">
-        {programs && programs.length === 0 ? (
-          <EmptyState title="No programs yet." hint="Add the summer and school-year programs above." />
+      <Section
+        hint={toApprove ? `${toApprove} signup${toApprove === 1 ? '' : 's'} waiting for your approval. Open the roster to approve or decline.` : undefined}>
+        {!programs && loadError ? (
+          <LoadError what="Programs" error={loadError} />
+        ) : !programs ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            Loading…
+          </ThemedText>
+        ) : programs.length === 0 ? (
+          <EmptyState title="No programs yet." />
         ) : (
           <BoxGrid min={300}>
             {(programs ?? []).map((p) => {
               const c = counts(p, signups ?? []);
-              const list = (signups ?? []).filter((s) => s.programId === p.id && s.status !== 'cancelled');
-              const { id, createdAt, ...rest } = p;
+              const list = (signups ?? [])
+                .filter((s) => s.programId === p.id && s.status !== 'cancelled')
+                .sort((a, b) => ROSTER_ORDER[a.status] - ROSTER_ORDER[b.status] || a.createdAt.localeCompare(b.createdAt));
+              const { id, createdAt, spotsTaken, waitlistCount, ...rest } = p;
+              const showRoster = roster === p.id;
               return (
                 <Box key={p.id}>
                   <ProgramFacts p={p} />
-                  <Fact label="Signed up" value={`${c.enrolled} of ${p.capacity}${c.waitlisted ? `, ${c.waitlisted} waiting` : ''}`} />
+                  <Fact label="Signed up" value={`${c.enrolled} of ${p.capacity}${c.free === 0 ? ' (full)' : ''}`} />
+                  <Fact label="To approve" value={c.pending ? String(c.pending) : undefined} />
+                  <Fact label="Waitlist" value={c.waitlisted ? String(c.waitlisted) : undefined} />
                   <View style={{ flex: 1 }} />
-                  {roster === p.id && (
+                  {showRoster && (
                     <View style={[styles.swimmers, { borderTopColor: theme.backgroundSelected }]}>
                       {list.length === 0 ? (
                         <ThemedText type="small" themeColor="textSecondary">
                           Nobody yet.
                         </ThemedText>
                       ) : (
-                        list.map((s) => (
-                          <View key={s.id} style={styles.swimmerRow}>
-                            <ThemedText type="small" style={{ flex: 1 }}>
-                              {swimmerName(s.swimmerId)}
-                              <ThemedText type="small" themeColor="textSecondary">{`  ${parent(s.familyId)}`}</ThemedText>
-                            </ThemedText>
-                            {s.status === 'waitlisted' && <Tag label="Waitlist" tone="waiting" />}
-                          </View>
-                        ))
+                        list.map((s) => {
+                          const name = swimmerName(s.swimmerId);
+                          const canApprove = s.status === 'pending' || (s.status === 'waitlisted' && c.free > 0);
+                          return (
+                            <View key={s.id} style={styles.rosterItem}>
+                              <View style={styles.swimmerRow}>
+                                <ThemedText type="small" style={{ flex: 1 }}>
+                                  {name}
+                                  <ThemedText type="small" themeColor="textSecondary">{`  ${parent(s.familyId)}`}</ThemedText>
+                                </ThemedText>
+                                {s.status === 'pending' && <Tag label="To approve" tone="waiting" />}
+                                {s.status === 'enrolled' && <Tag label="Signed up" tone="done" />}
+                                {s.status === 'waitlisted' && <Tag label={`Waitlist #${s.waitlistPosition ?? '?'}`} tone="waiting" />}
+                                {s.status === 'declined' && <Tag label="Declined" tone="problem" />}
+                              </View>
+                              {declining?.id === s.id ? (
+                                <View style={styles.decline}>
+                                  <Field
+                                    label="Reason for the family (optional)"
+                                    value={declining.reason}
+                                    onChangeText={(reason) => setDeclining({ id: s.id, reason })}
+                                  />
+                                  <View style={styles.buttons}>
+                                    <Button
+                                      title={busy === `decline:${s.id}` ? 'Declining…' : 'Decline'}
+                                      variant="danger"
+                                      disabled={!!busy}
+                                      accessibilityLabel={`Decline ${name} for ${p.name}`}
+                                      onPress={async () => {
+                                        if (await run(`decline:${s.id}`, () => declineProgramSignup(s.id, declining.reason))) setDeclining(undefined);
+                                      }}
+                                    />
+                                    <Button title="Keep" variant="secondary" disabled={!!busy} onPress={() => setDeclining(undefined)} />
+                                  </View>
+                                </View>
+                              ) : (
+                                s.status !== 'declined' && (
+                                  <View style={styles.buttons}>
+                                    {(s.status === 'pending' || s.status === 'waitlisted') && (
+                                      <>
+                                        <Button
+                                          title={busy === `approve:${s.id}` ? 'Approving…' : 'Approve'}
+                                          variant={s.status === 'pending' ? 'primary' : 'secondary'}
+                                          disabled={!!busy || !canApprove}
+                                          accessibilityLabel={`Approve ${name} for ${p.name}`}
+                                          onPress={() => void run(`approve:${s.id}`, () => approveProgramSignup(s.id))}
+                                        />
+                                        <Button
+                                          title="Decline"
+                                          variant="secondary"
+                                          disabled={!!busy}
+                                          accessibilityLabel={`Decline ${name} for ${p.name}`}
+                                          onPress={() => setDeclining({ id: s.id, reason: '' })}
+                                        />
+                                      </>
+                                    )}
+                                    {s.status === 'enrolled' && (
+                                      <Button
+                                        title={busy === `remove:${s.id}` ? 'Removing…' : 'Remove'}
+                                        variant="secondary"
+                                        disabled={!!busy}
+                                        accessibilityLabel={`Remove ${name} from ${p.name}`}
+                                        onPress={() => void run(`remove:${s.id}`, () => cancelProgramSignup(s.id))}
+                                      />
+                                    )}
+                                  </View>
+                                )
+                              )}
+                            </View>
+                          );
+                        })
                       )}
                     </View>
                   )}
-                  <View style={styles.buttons}>
+                  <View style={styles.footer}>
                     <View style={{ flex: 1 }}>
                       <Button
-                        title={roster === p.id ? 'Hide roster' : 'Roster'}
+                        title={showRoster ? 'Hide roster' : c.pending ? `Roster (${c.pending} to approve)` : 'Roster'}
                         accessibilityLabel={`Roster for ${p.name}`}
-                        onPress={() => setRoster(roster === p.id ? undefined : p.id)}
+                        onPress={() => setRoster(showRoster ? undefined : p.id)}
                       />
                     </View>
                     <Button
@@ -208,7 +337,7 @@ export function ManagerPrograms() {
   );
 }
 
-function ProgramForm() {
+function ProgramForm({ onClose }: { onClose: () => void }) {
   const [p, setP] = useState<GroupProgramInput>(EMPTY);
   const [nums, setNums] = useState({ minAge: '', maxAge: '', capacity: '12', price: '' });
   const [done, setDone] = useState<string>();
@@ -223,7 +352,7 @@ function ProgramForm() {
     priceCents: num(nums.price) === undefined ? undefined : Math.round(Number(nums.price) * 100),
   };
   return (
-    <Disclosure title="Add a program">
+    <Section title="Add a program">
       <Card>
         <Field label="Name" value={p.name} placeholder="Summer group lessons, session 1" onChangeText={(name) => setP({ ...p, name })} />
         <ThemedText type="small">Season</ThemedText>
@@ -254,34 +383,42 @@ function ProgramForm() {
           </View>
         </View>
         <Field label="Description (optional)" value={p.description ?? ''} onChangeText={(description) => setP({ ...p, description })} />
-        <Button
-          title={busy ? 'Saving…' : 'Add program'}
-          disabled={!!busy}
-          onPress={async () => {
-            setDone(undefined);
-            const problem = checkProgram(input);
-            if (problem) return setError(problem);
-            if (await run('add', () => saveProgram(input))) {
-              setDone(`Added ${input.name.trim()}. Families can sign up now.`);
-              setP(EMPTY);
-              setNums({ minAge: '', maxAge: '', capacity: '12', price: '' });
-            }
-          }}
-        />
+        <View style={styles.formButtons}>
+          <Button
+            title={busy ? 'Saving…' : 'Add program'}
+            disabled={!!busy}
+            onPress={async () => {
+              setDone(undefined);
+              const problem = checkProgram(input);
+              if (problem) return setError(problem);
+              if (await run('add', () => saveProgram(input))) {
+                setDone(`Added ${input.name.trim()}. Families can ask for spots now; you approve each one here.`);
+                setP(EMPTY);
+                setNums({ minAge: '', maxAge: '', capacity: '12', price: '' });
+              }
+            }}
+          />
+          <Button title={done ? 'Done' : 'Cancel'} variant="secondary" disabled={!!busy} onPress={onClose} />
+        </View>
         {done && <ThemedText type="small">{done}</ThemedText>}
         <ErrorText>{error}</ErrorText>
       </Card>
-    </Disclosure>
+    </Section>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.three },
+  action: { alignSelf: 'flex-start' },
+  formButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   top: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
   name: { flex: 1, fontSize: 17, lineHeight: 22 },
   swimmers: { borderTopWidth: BorderWidth, paddingTop: Spacing.two, marginTop: Spacing.two, gap: Spacing.two },
   swimmerRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  buttons: { flexDirection: 'row', gap: Spacing.two, marginTop: Spacing.two },
+  rosterItem: { gap: Spacing.one },
+  decline: { gap: Spacing.one },
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, marginTop: Spacing.two },
+  footer: { flexDirection: 'row', gap: Spacing.two, marginTop: Spacing.two },
   pair: { flexDirection: 'row', gap: Spacing.three, flexWrap: 'wrap' },
   half: { flexGrow: 1, flexBasis: 160, gap: Spacing.one },
 });

@@ -1,9 +1,9 @@
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { Button, Section } from '@/components/basics';
+import { Button, EmptyState, Section } from '@/components/basics';
 import { Box, BoxGrid, Fact } from '@/components/controls';
-import { Avatar } from '@/components/profile-menu';
+import { Avatar } from '@/components/avatar';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { getInstructors, getLessonRecords, getRequests, getSlots, getSwimmers } from '@/data/api';
@@ -36,8 +36,13 @@ export function MySwimmers({ familyId }: { familyId: string }) {
     return { taken, upcoming: dates.length - taken };
   };
   return (
-    <Section title="My swimmers" hint="Your kids, their level and their instructor. Open one to change their details.">
-      {!swimmers && <ThemedText themeColor="textSecondary">Loading…</ThemedText>}
+    <Section>
+      {!swimmers && (
+        <ThemedText type="small" themeColor="textSecondary">
+          Loading…
+        </ThemedText>
+      )}
+      {swimmers && swimmers.length === 0 && <EmptyState title="No swimmers yet." />}
       <BoxGrid min={260}>
         {swimmers?.map((s) => {
           const level = s.assessedLevel ?? s.parentEstimatedLevel;
@@ -50,7 +55,7 @@ export function MySwimmers({ familyId }: { familyId: string }) {
                 <View style={{ flex: 1 }}>
                   <ThemedText type="smallBold">{s.name}</ThemedText>
                   <View style={styles.tags}>
-                    <Tag label={LEVEL_LABEL[level] ?? level} tone="done" />
+                    <Tag label={LEVEL_LABEL[level] ?? level} tone="neutral" />
                     {s.onWaitlist && <Tag label="On the waitlist" tone="waiting" />}
                   </View>
                 </View>
@@ -88,11 +93,9 @@ export function PastLessons({ familyId }: { familyId: string }) {
   const name = (id: string) => swimmers?.find((s) => s.id === id)?.name.split(' ')[0] ?? 'Swimmer';
   const coach = (id?: string) => instructors?.find((i) => i.id === id)?.name ?? 'Instructor';
   return (
-    <Section title="Previous lessons" hint="What each lesson covered, from your instructor’s slip.">
+    <Section>
       {records && list.length === 0 && (
-        <ThemedText type="small" themeColor="textSecondary">
-          No lessons yet. They show here after your instructor fills out the slip.
-        </ThemedText>
+        <EmptyState title="No lessons yet." hint="They show here after your instructor fills out the slip." />
       )}
       <BoxGrid min={260}>
         {list.map((x) => (

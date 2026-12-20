@@ -67,9 +67,10 @@ export default function Privacy() {
           You can see and edit most of your details in the app (Account menu, then “Edit family and swimmers”). To get a
           copy of your information, correct something you can’t edit, or delete your account and your children’s
           information, email <ContactLink subject="Privacy request" />. We’ll reply within 30 days. You can also delete
-          your account yourself at any time: Account menu, then “Delete account”. That removes your sign-in and your
-          family’s personal details from the app right away (a locked copy is kept for 30 days in case you want your
-          account back, then erased); paid lesson and billing records are kept without names, as the law requires.
+          your account yourself at any time: Account menu, then Settings, then “Delete my account”. That removes your
+          sign-in and your family’s personal details from the app right away (a locked copy is kept for 30 days in case
+          you want your account back, then erased); paid lesson and billing records are kept without names, as the law
+          requires.
         </P>
       </LegalSection>
 

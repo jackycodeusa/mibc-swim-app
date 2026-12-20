@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Section } from '@/components/basics';
+import { Button, EmptyState, Section } from '@/components/basics';
 import { Box, BoxGrid, Fact } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
@@ -37,13 +37,9 @@ export function ManagerVouchers() {
 
   return (
     <View style={{ gap: Spacing.four }}>
-      <Section
-        title="Instructor pay"
-        hint="After each lesson the instructor and parent sign a lesson slip. Instructors turn in their signed slips here to get paid. Approve them, then download the list for payroll.">
+      <Section hint="Approve turned-in slips, then download them for payroll.">
         {vouchers && vouchers.length === 0 && (
-          <ThemedText type="small" themeColor="textSecondary">
-            No signed slips turned in yet.
-          </ThemedText>
+          <EmptyState title="No signed slips turned in yet." hint="Slips appear here once an instructor turns them in." />
         )}
         <BoxGrid min={260}>
           {(vouchers ?? []).map((v) => (
@@ -55,7 +51,7 @@ export function ManagerVouchers() {
       </Section>
 
       {lateUnsigned.length > 0 && (
-        <Section title={`Not signed after 48 hours (${lateUnsigned.length})`} hint="Like a missing slip. Follow up with the family.">
+        <Section title="Not signed after 48 hours" hint="Follow up with the family.">
           <BoxGrid min={260}>
             {lateUnsigned.map((x) => (
               <Box key={x.id}>
@@ -72,7 +68,7 @@ export function ManagerVouchers() {
       )}
 
       {reported.length > 0 && (
-        <Section title={`Reported by parents (${reported.length})`} hint="Signed on the coach’s phone, and the parent said it wasn’t them.">
+        <Section title="Reported by parents" hint="Signed on the instructor’s phone, and the parent said it wasn’t them.">
           <BoxGrid min={260}>
             {reported.map((x) => (
               <Box key={x.id}>

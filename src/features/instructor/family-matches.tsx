@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
+import { Button } from '@/components/basics';
 import { BoxGrid, Fact } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
@@ -41,6 +42,8 @@ export function FamilyMatches({ instructorId }: { instructorId: string }) {
   const dayName = WEEKDAYS.find((w) => w.value === day)!.long;
   const fitCount = (f: Family) => slotsOn(day, f.preferredTimes).filter((t) => slotFits(day, t, mine)).length;
   const list = freeOn(day).sort((a, b) => fitCount(b) - fitCount(a));
+  // No family has posted any weekly times at all: one line instead of a row of zeros.
+  const nonePosted = days.every((d) => freeOn(d).length === 0);
 
   const kidLine = (s: Swimmer) => {
     const level = matchLevel(s);
@@ -51,44 +54,60 @@ export function FamilyMatches({ instructorId }: { instructorId: string }) {
 
   return (
     <View style={styles.page}>
-      <ThemedText themeColor="textSecondary">
-        Pick a day to see which families are free and when.
-        {mine.length ? ' Times that also fit your schedule are highlighted.' : ''}{' '}
-        <ThemedText type="linkPrimary" accessibilityRole="button" onPress={() => router.push('/setup')}>
-          {mine.length ? 'Change your times' : 'Add your times'}
-        </ThemedText>
-      </ThemedText>
+      <View style={styles.timesRow}>
+        <Button variant="secondary" title={mine.length ? 'Change your times' : 'Add your times'} onPress={() => router.push('/setup')} />
+        {!!mine.length && (
+          <ThemedText type="small" themeColor="textSecondary" style={styles.timesHint}>
+            Highlighted times also fit your schedule.
+          </ThemedText>
+        )}
+      </View>
 
-      <DayPicker days={days} value={day} onChange={setDay} countFor={(d) => freeOn(d).length} noun={['family', 'families']} />
+      {nonePosted ? (
+        <ThemedText themeColor="textSecondary">No families have posted weekly times yet.</ThemedText>
+      ) : (
+        <>
+          <DayPicker
+            days={days}
+            value={day}
+            onChange={setDay}
+            countFor={(d) => freeOn(d).length}
+            label="Families free each day"
+            noun={['family', 'families']}
+          />
 
-      <ThemedText type="smallBold" themeColor="textSecondary" style={styles.heading}>
-        {list.length ? `${list.length} famil${list.length === 1 ? 'y' : 'ies'} free on ${dayName}` : `No families free on ${dayName}`}
-      </ThemedText>
+          <ThemedText type="smallBold" themeColor="textSecondary" style={styles.heading}>
+            {list.length ? `${list.length} famil${list.length === 1 ? 'y' : 'ies'} free on ${dayName}` : `No families free on ${dayName}`}
+          </ThemedText>
 
-      <BoxGrid min={260}>
-        {list.map((f) => (
-          <View key={`${day}-${f.id}`} style={{ flex: 1 }}>
-            <PersonCard name={familyName(f)} photo={photos[f.id]} about={`Parent: ${f.guardianName}`}>
-              <View style={styles.kids}>
-                {kidsOf(f).map((s) => (
-                  <View key={s.id} style={styles.kids}>
-                    <Fact label={s.name.split(' ')[0]} value={kidLine(s)} />
-                    {/* Only there for families you work with (the database leaves it out otherwise). */}
-                    <Fact label="Notes" value={s.notes} />
+          <BoxGrid min={260}>
+            {list.map((f) => (
+              <View key={`${day}-${f.id}`} style={{ flex: 1 }}>
+                <PersonCard name={familyName(f)} photo={photos[f.id]} about={`Parent: ${f.guardianName}`}>
+                  <View style={styles.kids}>
+                    {kidsOf(f).map((s) => (
+                      <View key={s.id} style={styles.kids}>
+                        <Fact label={s.name.split(' ')[0]} value={kidLine(s)} />
+                        {/* Only there for families you work with (the database leaves it out otherwise). */}
+                        <Fact label="Notes" value={s.notes} />
+                      </View>
+                    ))}
                   </View>
-                ))}
+                  <TimeSlots times={slotsOn(day, f.preferredTimes)} fits={mine.length ? (t) => slotFits(day, t, mine) : undefined} />
+                </PersonCard>
               </View>
-              <TimeSlots times={slotsOn(day, f.preferredTimes)} fits={mine.length ? (t) => slotFits(day, t, mine) : undefined} />
-            </PersonCard>
-          </View>
-        ))}
-      </BoxGrid>
+            ))}
+          </BoxGrid>
+        </>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   page: { gap: Spacing.three },
-  heading: { textTransform: 'uppercase', letterSpacing: 0.6, fontSize: 12, marginTop: Spacing.one },
+  heading: { marginTop: Spacing.one },
+  timesRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three },
+  timesHint: { flexShrink: 1 },
   kids: { gap: 2 },
 });

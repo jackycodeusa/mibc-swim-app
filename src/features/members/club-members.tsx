@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
-import { Button, Card, Disclosure, EmptyState, Section, StatRow, StatTile } from '@/components/basics';
+import { Button, Card, Disclosure, DisclosureGroup, EmptyState, Section, StatRow, StatTile } from '@/components/basics';
 import { Box, BoxGrid, Fact, matchesSearch, SearchBox, Toggle } from '@/components/controls';
-import { Avatar } from '@/components/profile-menu';
+import { Avatar } from '@/components/avatar';
 import { ThemedText } from '@/components/themed-text';
 import { BorderWidth, font, Radius, Spacing } from '@/constants/theme';
 import { getClubMembers, saveClubMembers, setClubMemberStatus, type ClubMemberInput } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { ErrorText, Field } from '@/features/manager/field';
+import { LoadError } from '@/features/records/load-error';
 import { Tag } from '@/features/vouchers/tag';
 import { useAction } from '@/hooks/use-action';
 import { useTheme } from '@/hooks/use-theme';
@@ -32,7 +33,7 @@ export function parseMemberList(text: string): ClubMemberInput[] {
  */
 export function ClubMembersPanel() {
   const theme = useTheme();
-  const { data: members } = useData(() => getClubMembers());
+  const { data: members, error: loadError } = useData(() => getClubMembers());
   const [search, setSearch] = useState('');
   const [one, setOne] = useState({ memberId: '', lastName: '', firstName: '', email: '', membershipType: '' });
   const [pasted, setPasted] = useState('');
@@ -46,70 +47,74 @@ export function ClubMembersPanel() {
 
   return (
     <View style={styles.wrap}>
-      <StatRow>
-        <StatTile value={list.length} label="Members on the list" />
-        <StatTile value={list.filter((m) => m.status === 'active').length} label="Active" />
-        <StatTile value={list.filter((m) => m.registered).length} label="Signed up in the app" />
-      </StatRow>
+      {list.length > 0 && (
+        <StatRow>
+          <StatTile value={list.length} label="Members on the list" />
+          <StatTile value={list.filter((m) => m.status === 'active').length} label="Active" />
+          <StatTile value={list.filter((m) => m.registered).length} label="Signed up in the app" />
+        </StatRow>
+      )}
       <ThemedText type="small" themeColor="textSecondary">
         Only active numbers on this list can sign up. One account per number.
       </ThemedText>
 
-      <Disclosure title="Add one member">
-        <Card>
-          <Field label="Membership number" value={one.memberId} autoCapitalize="characters" onChangeText={(memberId) => setOne({ ...one, memberId })} />
-          <Field label="Last name" value={one.lastName} onChangeText={(lastName) => setOne({ ...one, lastName })} />
-          <Field label="First name (optional)" value={one.firstName} onChangeText={(firstName) => setOne({ ...one, firstName })} />
-          <Field label="Email (optional)" value={one.email} autoCapitalize="none" keyboardType="email-address" onChangeText={(email) => setOne({ ...one, email })} />
-          <Field label="Membership type, e.g. Family or Social" value={one.membershipType} onChangeText={(membershipType) => setOne({ ...one, membershipType })} />
-          <Button
-            title={busy === 'one' ? 'Saving…' : 'Add to the list'}
-            disabled={!!busy || !one.memberId.trim() || !one.lastName.trim()}
-            onPress={async () => {
-              if (await run('one', () => saveClubMembers([one]))) {
-                setMessage(`Added ${one.memberId.toUpperCase()}.`);
-                setOne({ memberId: '', lastName: '', firstName: '', email: '', membershipType: '' });
-              }
-            }}
-          />
-        </Card>
-      </Disclosure>
+      <DisclosureGroup>
+        <Disclosure title="Add one member">
+          <Card>
+            <Field label="Membership number" value={one.memberId} autoCapitalize="characters" onChangeText={(memberId) => setOne({ ...one, memberId })} />
+            <Field label="Last name" value={one.lastName} onChangeText={(lastName) => setOne({ ...one, lastName })} />
+            <Field label="First name (optional)" value={one.firstName} onChangeText={(firstName) => setOne({ ...one, firstName })} />
+            <Field label="Email (optional)" value={one.email} autoCapitalize="none" keyboardType="email-address" onChangeText={(email) => setOne({ ...one, email })} />
+            <Field label="Membership type, e.g. Family or Social" value={one.membershipType} onChangeText={(membershipType) => setOne({ ...one, membershipType })} />
+            <Button
+              title={busy === 'one' ? 'Saving…' : 'Add to the list'}
+              disabled={!!busy || !one.memberId.trim() || !one.lastName.trim()}
+              onPress={async () => {
+                if (await run('one', () => saveClubMembers([one]))) {
+                  setMessage(`Added ${one.memberId.toUpperCase()}.`);
+                  setOne({ memberId: '', lastName: '', firstName: '', email: '', membershipType: '' });
+                }
+              }}
+            />
+          </Card>
+        </Disclosure>
 
-      <Disclosure title="Paste the club’s member list">
-        <Card>
-          <ThemedText type="small" themeColor="textSecondary">
-            One member per line: membership number, last name, first name, email, membership type. Copy the columns straight from Excel.
-          </ThemedText>
-          <TextInput
-            multiline
-            value={pasted}
-            onChangeText={setPasted}
-            placeholder={'10452, Okafor, Jamie, jamie@example.com, Family\n10453, Patel, Priya, , Social'}
-            placeholderTextColor={theme.textSecondary}
-            style={[styles.paste, { color: theme.text, borderColor: theme.backgroundSelected }]}
-          />
-          <View style={styles.switchRow}>
-            <View style={{ flex: 1 }}>
-              <ThemedText type="smallBold">This is the whole list</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                Members not in it are marked inactive (never deleted).
-              </ThemedText>
+        <Disclosure title="Paste the club’s member list">
+          <Card>
+            <ThemedText type="small" themeColor="textSecondary">
+              One member per line: membership number, last name, first name, email, membership type. Copy the columns straight from Excel.
+            </ThemedText>
+            <TextInput
+              multiline
+              value={pasted}
+              onChangeText={setPasted}
+              placeholder={'10452, Okafor, Jamie, jamie@example.com, Family\n10453, Patel, Priya, , Social'}
+              placeholderTextColor={theme.textSecondary}
+              style={[styles.paste, { color: theme.text, borderColor: theme.inputBorder }]}
+            />
+            <View style={styles.switchRow}>
+              <View style={{ flex: 1 }}>
+                <ThemedText type="smallBold">This is the whole list</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  Members not in it are marked inactive (never deleted).
+                </ThemedText>
+              </View>
+              <Toggle value={replace} onChange={setReplace} accessibilityLabel="This is the whole list" />
             </View>
-            <Toggle value={replace} onChange={setReplace} accessibilityLabel="This is the whole list" />
-          </View>
-          <Button
-            title={busy === 'paste' ? 'Saving…' : `Save ${parsed.length} member${parsed.length === 1 ? '' : 's'}`}
-            disabled={!!busy || parsed.length === 0}
-            onPress={async () => {
-              const n = parsed.length;
-              if (await run('paste', () => saveClubMembers(parsed, replace))) {
-                setMessage(`Saved ${n} members.`);
-                setPasted('');
-              }
-            }}
-          />
-        </Card>
-      </Disclosure>
+            <Button
+              title={busy === 'paste' ? 'Saving…' : `Save ${parsed.length} member${parsed.length === 1 ? '' : 's'}`}
+              disabled={!!busy || parsed.length === 0}
+              onPress={async () => {
+                const n = parsed.length;
+                if (await run('paste', () => saveClubMembers(parsed, replace))) {
+                  setMessage(`Saved ${n} members.`);
+                  setPasted('');
+                }
+              }}
+            />
+          </Card>
+        </Disclosure>
+      </DisclosureGroup>
 
       {message && <ThemedText type="small">{message}</ThemedText>}
       <ErrorText>{error}</ErrorText>
@@ -119,21 +124,23 @@ export function ClubMembersPanel() {
           <View style={styles.searchCell}>
             <SearchBox value={search} onChange={setSearch} placeholder="Search by number, name or email" />
           </View>
-          <ThemedText type="smallBold" themeColor="textSecondary">
-            {shown.length} of {list.length}
-          </ThemedText>
-        </View>
-        {shown.length === 0 ? (
-          members ? (
-            <EmptyState
-              title={list.length ? 'No members match.' : 'No members on the list yet.'}
-              hint={list.length ? 'Try a membership number or last name.' : 'Paste the club’s member list above to get started.'}
-            />
-          ) : (
-            <ThemedText type="small" themeColor="textSecondary">
-              Loading…
+          {members && (
+            <ThemedText type="smallBold" themeColor="textSecondary">
+              {shown.length} of {list.length}
             </ThemedText>
-          )
+          )}
+        </View>
+        {!members && loadError ? (
+          <LoadError what="The member list" error={loadError} />
+        ) : !members ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            Loading…
+          </ThemedText>
+        ) : shown.length === 0 ? (
+          <EmptyState
+            title={list.length ? 'No members match.' : 'No members on the list yet.'}
+            hint={list.length ? 'Try a membership number or last name.' : 'Paste the club’s member list above.'}
+          />
         ) : (
           <BoxGrid min={280} minHeight={170}>
             {shown.slice(0, 200).map((m) => {
@@ -151,7 +158,7 @@ export function ClubMembersPanel() {
                         #{m.memberId}
                       </ThemedText>
                     </View>
-                    <Tag label={active ? 'Active' : 'Inactive'} tone={active ? 'done' : 'problem'} />
+                    <Tag label={active ? 'Active' : 'Inactive'} tone={active ? 'done' : 'neutral'} />
                   </View>
                   <Fact label="Type" value={m.membershipType} />
                   <Fact label="Email" value={m.email} />
@@ -180,10 +187,10 @@ export function ClubMembersPanel() {
 
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.three },
-  paste: { minHeight: 120, borderWidth: 1, borderRadius: Radius.input, padding: Spacing.three, fontSize: 15, textAlignVertical: 'top', ...font(400) },
+  paste: { minHeight: 120, borderWidth: BorderWidth, borderRadius: Radius.input, padding: Spacing.three, fontSize: 15, textAlignVertical: 'top', ...font(400) },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   searchRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three },
-  searchCell: { flexGrow: 1, flexBasis: 340, minWidth: 0, maxWidth: '100%' },
+  searchCell: { flexGrow: 1, flexShrink: 1, flexBasis: 240, minWidth: 0 },
   boxTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, marginBottom: Spacing.one },
   name: { fontSize: 17, lineHeight: 22 },
   boxFoot: { borderTopWidth: BorderWidth, paddingTop: Spacing.two, marginTop: Spacing.two },

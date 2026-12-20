@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
-import { Button, Card, Section, StatusPill } from '@/components/basics';
+import { Button, Card, EmptyState, StatusPill } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
 import { font, Radius, Spacing } from '@/constants/theme';
 import { getRequests, getSlots, getSwimmers, moveOccurrence } from '@/data/api';
@@ -28,13 +28,15 @@ export function WeeklySeries({ instructorId }: { instructorId: string }) {
   const { data: swimmers } = useData(() => getSwimmers());
   const weekly = (slots ?? []).filter((s) => s.bookingType === 'recurring' && s.status !== 'cancelled');
 
-  if (!slots) return <ThemedText themeColor="textSecondary">Loading…</ThemedText>;
-  if (weekly.length === 0) {
+  if (!slots) {
     return (
-      <ThemedText themeColor="textSecondary">
-        No weekly times yet. Use “Open a time slot” and choose Every week.
+      <ThemedText type="small" themeColor="textSecondary">
+        Loading…
       </ThemedText>
     );
+  }
+  if (weekly.length === 0) {
+    return <EmptyState title="No weekly times yet." hint="Use “Open a time slot” and choose Every week." />;
   }
 
   return (
@@ -49,6 +51,13 @@ export function WeeklySeries({ instructorId }: { instructorId: string }) {
   );
 }
 
+/** "Every Wednesday at 4 PM until Mar 10 (9 lessons)" */
+function seriesTitle(slot: Slot) {
+  const repeat = repeatText(slot);
+  const time = formatShortTime(slot.start);
+  return /^Every \w+/.test(repeat) ? repeat.replace(/^(Every \w+)/, `$1 at ${time}`) : `${repeat}, ${time}`;
+}
+
 function SeriesCard({ slot, who }: { slot: Slot; who: string[] }) {
   const [picked, setPicked] = useState<string>();
   const dates = occurrences({ ...slot, recurrence: slot.recurrence && { ...slot.recurrence, exceptions: {} } });
@@ -60,7 +69,7 @@ function SeriesCard({ slot, who }: { slot: Slot; who: string[] }) {
       <View style={styles.head}>
         <View style={{ flex: 1 }}>
           <ThemedText type="smallBold">
-            {repeatText(slot)}, {formatShortTime(slot.start)}
+            {seriesTitle(slot)}
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
             {slot.lengthMinutes} min, {slot.lessonType === 'semi-private' ? 'semi-private' : 'private'},{' '}
@@ -69,8 +78,12 @@ function SeriesCard({ slot, who }: { slot: Slot; who: string[] }) {
         </View>
         <StatusPill status={slot.status} />
       </View>
-      <Section title="Dates" hint="Tap a date to move or skip only that week.">
+      <View style={styles.dates}>
+        <ThemedText type="small" themeColor="textSecondary">
+          Move or skip a single week.
+        </ThemedText>
         <Chips
+          placeholder="Pick a date"
           options={dates.map((d) => ({
             value: d.date,
             label: `${shortDay(d.start)}${d.date in changes ? (changes[d.date] === null ? ' (skipped)' : ' (moved)') : ''}`,
@@ -78,7 +91,7 @@ function SeriesCard({ slot, who }: { slot: Slot; who: string[] }) {
           value={picked ?? ''}
           onChange={(v) => setPicked(v === picked ? undefined : v)}
         />
-      </Section>
+      </View>
       {chosen && <ChangeOneDate key={chosen.date} slot={slot} usual={chosen} current={changes[chosen.date]} />}
     </Card>
   );
@@ -129,7 +142,7 @@ function ChangeOneDate({ slot, usual, current }: { slot: Slot; usual: Occurrence
     run(`${date}T${time}:00`, `Moved to ${shortDay(date)} at ${formatShortTime(`${date}T${time}:00`)}. The other weeks stay the same.`);
   }
 
-  const input = [styles.input, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }];
+  const input = [styles.input, { color: theme.text, borderColor: theme.inputBorder, backgroundColor: theme.background }];
   return (
     <View style={styles.change}>
       <ThemedText type="smallBold">
@@ -171,6 +184,7 @@ function ChangeOneDate({ slot, usual, current }: { slot: Slot; usual: Occurrence
 
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-start' },
+  dates: { gap: Spacing.two, marginTop: Spacing.two },
   change: { gap: Spacing.two, marginTop: Spacing.two },
   row: { flexDirection: 'row', gap: Spacing.two, flexWrap: 'wrap' },
   input: {

@@ -5,10 +5,11 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import { Button, Screen, Section } from '@/components/basics';
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { font, Radius, Spacing, TintText } from '@/constants/theme';
+import { Colors, font, Radius, Spacing, TintText } from '@/constants/theme';
 import { getSwimmers, updateSwimmer } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { useSession } from '@/features/auth/session';
+import { LoadError } from '@/features/records/load-error';
 import { LEVEL_LABEL } from '@/features/calendar/events';
 import { Chips } from '@/features/lesson-records/chips';
 import { checkSwimmerAge, NAME_MAX, PRONOUNS_MAX, SWIMMER_AGES } from '@/features/setup/checks';
@@ -65,7 +66,7 @@ function check(form: Form): Errors {
 /** Family edits their swimmer's details: the same ones as in setup (name, pronouns, age, level, experience, goals and notes). */
 export default function StudentDetails() {
   const familyId = useSession()?.accountId ?? '';
-  const { data: swimmers } = useData(() => getSwimmers({ familyId }), [familyId]);
+  const { data: swimmers, error } = useData(() => getSwimmers({ familyId }), [familyId]);
   const { swimmerId } = useLocalSearchParams<{ swimmerId?: string }>();
   // Without an id, open the first swimmer. An id that isn't one of this family's swimmers
   // (an old link, or another family's) must not quietly open a different child.
@@ -73,8 +74,14 @@ export default function StudentDetails() {
   if (!swimmer) {
     return (
       <Screen>
-        <ThemedText>{swimmers ? 'This swimmer isn’t on your account.' : 'Loading…'}</ThemedText>
-        {swimmers && <Button title="Back to my swimmers" onPress={() => goBack('/family?section=swimmers')} />}
+        {!swimmers && error ? (
+          <LoadError what="Your swimmer" error={error} />
+        ) : (
+          <ThemedText type="small" themeColor="textSecondary">
+            {swimmers ? 'This swimmer was not found.' : 'Loading…'}
+          </ThemedText>
+        )}
+        {swimmers && <Button title="Back" variant="secondary" onPress={() => goBack('/family?section=swimmers')} />}
       </Screen>
     );
   }
@@ -133,7 +140,7 @@ function StudentForm({ swimmer }: { swimmer: Swimmer }) {
 
   const inputStyle = [
     styles.input,
-    { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background },
+    { color: theme.text, borderColor: theme.inputBorder, backgroundColor: theme.background },
   ];
   const field = (key: TextField, title: string, props: Partial<ComponentProps<typeof TextInput>>) => (
     <Section title={title}>
@@ -155,9 +162,7 @@ function StudentForm({ swimmer }: { swimmer: Swimmer }) {
 
   return (
     <Screen>
-      <ThemedText themeColor="textSecondary">
-        These details help the club match your swimmer with the right instructor. Instructors see them.
-      </ThemedText>
+      <ThemedText themeColor="textSecondary">Instructors see these details.</ThemedText>
       {field('name', 'Name', { placeholder: 'First and last name', autoCapitalize: 'words', maxLength: NAME_MAX })}
       <Section title="Pronouns (optional)">
         <PressScale
@@ -263,5 +268,5 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   check: { color: TintText },
-  error: { color: '#B4483C' },
+  error: { color: Colors.light.danger },
 });

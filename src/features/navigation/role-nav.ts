@@ -1,9 +1,9 @@
 import { useState } from 'react';
 
 import type { NavGroup } from '@/components/sidebar';
-import { BACKEND, getDeletedAccounts, getLessonRecords, getMemberCharges, getNotes, getRequests, getSlots, getTrades, getVouchers } from '@/data/api';
+import { BACKEND, getDeletedAccounts, getLessonRecords, getMemberCharges, getNotes, getProgramSignups, getRequests, getSlots, getTrades, getVouchers } from '@/data/api';
 import { useData } from '@/data/use-data';
-import { signOut, useSession } from '@/features/auth/session';
+import { useSession } from '@/features/auth/session';
 import { savedSlips, slipsToWrite } from '@/features/lesson-records/slips';
 
 /**
@@ -50,7 +50,7 @@ export const FAMILY_SECTIONS: { key: FamilySection; title: string }[] = [
   { key: 'swimmers', title: 'My swimmers' },
   { key: 'past', title: 'Previous lessons' },
   { key: 'to-sign', title: 'Lessons to sign' },
-  { key: 'requests', title: 'Requests and payments' },
+  { key: 'requests', title: 'My requests' },
   { key: 'account', title: 'Member account' },
   { key: 'feedback', title: 'Praise and feedback' },
   { key: 'programs', title: 'Group programs' },
@@ -101,7 +101,6 @@ export function sectionTitle<T extends string>(list: { key: T; title: string }[]
   return list.find((s) => s.key === key)?.title ?? list[0].title;
 }
 
-const signOutItem = { key: 'sign-out', label: 'Sign out', icon: 'logout' as const, onPress: signOut, danger: true };
 
 export function useInstructorNav(): NavGroup[] {
   const instructorId = useSession()?.accountId ?? '';
@@ -143,10 +142,6 @@ export function useInstructorNav(): NavGroup[] {
         { key: 'feedback', section: 'feedback', label: 'Feedback and notes', icon: 'star' },
       ],
     },
-    {
-      title: 'Account',
-      items: [{ key: 'profile', href: '/setup', label: 'Profile and availability', icon: 'person' }, signOutItem],
-    },
   ];
 }
 
@@ -182,10 +177,6 @@ export function useFamilyNav(): NavGroup[] {
         { key: 'feedback', section: 'feedback', label: 'Praise and feedback', icon: 'star' },
       ],
     },
-    {
-      title: 'Account',
-      items: [{ key: 'profile', href: '/setup', label: 'Edit family and swimmers', icon: 'person' }, signOutItem],
-    },
   ];
 }
 
@@ -199,6 +190,8 @@ export function useManagerNav(): NavGroup[] {
   const { data: notes } = useData(() => getNotes().catch(() => []));
   // Older databases without supabase/launch.sql have no deleted-accounts list yet.
   const { data: deleted } = useData(() => getDeletedAccounts().catch(() => []));
+  const { data: programSignups } = useData(() => getProgramSignups().catch(() => []));
+  const programsToApprove = programSignups?.filter((s) => s.status === 'pending').length ?? 0;
   const restorable = deleted?.filter((d) => !d.restoredAt && !d.problem).length ?? 0;
   const claimed = trades?.filter((t) => t.status === 'claimed').length ?? 0;
   const toBill = new Set(charges?.filter((c) => c.status === 'pending').map((c) => c.memberId)).size;
@@ -218,7 +211,7 @@ export function useManagerNav(): NavGroup[] {
         { key: 'calendar', section: 'calendar', label: 'All lessons', icon: 'calendar' },
         { key: 'waitlist', section: 'waitlist', label: 'Waitlist', icon: 'list' },
         { key: 'offers', section: 'offers', label: 'Offers', icon: 'gift' },
-        { key: 'programs', section: 'programs', label: 'Group programs', icon: 'sun' },
+        { key: 'programs', section: 'programs', label: 'Group programs', icon: 'sun', count: programsToApprove },
         { key: 'trades', section: 'trades', label: 'Instructor trades', icon: 'swap', count: claimed },
       ],
     },
@@ -242,10 +235,6 @@ export function useManagerNav(): NavGroup[] {
         // Resetting only makes sense for the in-memory sample data.
         ...(BACKEND === 'sample' ? [{ key: 'test-data', section: 'test-data' as const, label: 'Test data', icon: 'gear' as const }] : []),
       ],
-    },
-    {
-      title: 'Account',
-      items: [{ key: 'profile', href: '/setup', label: 'Edit my profile', icon: 'person' }, signOutItem],
     },
   ];
 }

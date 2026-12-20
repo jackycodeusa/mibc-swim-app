@@ -4,13 +4,14 @@ import { StyleSheet, View } from 'react-native';
 import { Button, Card, Disclosure, EmptyState, Section, StatRow, StatTile } from '@/components/basics';
 import { Box, BoxGrid, Fact, SelectMenu } from '@/components/controls';
 import { PressScale } from '@/components/motion';
-import { Avatar } from '@/components/profile-menu';
+import { Avatar } from '@/components/avatar';
 import { ThemedText } from '@/components/themed-text';
 import { BorderWidth, Radius, Spacing } from '@/constants/theme';
 import { addPointEntry, getInstructors, getPointEntries } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { fromKey, pacificNow } from '@/features/calendar/dates';
 import { ErrorText, Field } from '@/features/manager/field';
+import { LoadError } from '@/features/records/load-error';
 import { useAction } from '@/hooks/use-action';
 import { useTheme } from '@/hooks/use-theme';
 import type { PointEntry } from '@/types/booking';
@@ -30,8 +31,8 @@ function PeriodPicker({ period, onChange }: { period: PointPeriod; onChange: (p:
       accessibilityRole="button"
       accessibilityLabel={dir < 0 ? 'Previous year' : 'Next year'}
       onPress={() => onChange(shiftPeriod(period, dir))}
-      style={({ hovered }) => [styles.arrow, { borderColor: theme.backgroundSelected, backgroundColor: hovered ? theme.tintSoft : theme.background }]}>
-      <ThemedText style={[styles.arrowText, { color: theme.link }]}>{dir < 0 ? '‹' : '›'}</ThemedText>
+      style={({ hovered }) => [styles.arrow, { borderColor: theme.inputBorder, backgroundColor: hovered ? theme.backgroundElement : theme.background }]}>
+      <ThemedText style={[styles.arrowText, { color: theme.text }]}>{dir < 0 ? '‹' : '›'}</ThemedText>
     </PressScale>
   );
   return (
@@ -65,24 +66,28 @@ function EntryRow({ e, who, first }: { e: PointEntry; who?: string; first?: bool
 
 /** Instructor: their point balance for the June to May year, and what earned it. */
 export function InstructorPoints({ instructorId }: { instructorId: string }) {
-  const { data: entries } = useData(() => getPointEntries({ instructorId }), [instructorId]);
+  const { data: entries, error } = useData(() => getPointEntries({ instructorId }), [instructorId]);
   const [period, setPeriod] = useState(() => pointPeriod(today()));
   const list = (entries ?? []).filter((e) => inPeriod(e, period));
   const total = balances(list, period).get(instructorId) ?? 0;
   return (
-    <Section title="My points" hint="Points run from June 1 to May 31. A manager adds them.">
+    <Section>
       <PeriodPicker period={period} onChange={setPeriod} />
-      <StatRow>
-        <StatTile value={Number.isInteger(total) ? total : total.toFixed(1)} label="Points this year" />
-      </StatRow>
-      {entries && list.length === 0 ? (
-        <EmptyState title="No points this year yet." />
-      ) : (
+      {entries && (
+        <StatRow>
+          <StatTile value={Number.isInteger(total) ? total : total.toFixed(1)} label="Points this year" />
+        </StatRow>
+      )}
+      {!entries ? (
+        error ? <LoadError what="Your points" error={error} /> : null
+      ) : list.length ? (
         <Card>
           {list.map((e, i) => (
             <EntryRow key={e.id} e={e} first={i === 0} />
           ))}
         </Card>
+      ) : (
+        <EmptyState title="No points this year yet." />
       )}
     </Section>
   );
@@ -90,7 +95,7 @@ export function InstructorPoints({ instructorId }: { instructorId: string }) {
 
 /** Manager: every instructor's balance for the year, and adding points. */
 export function ManagerPoints() {
-  const { data: entries } = useData(() => getPointEntries());
+  const { data: entries, error: entriesError } = useData(() => getPointEntries());
   const { data: instructors } = useData(() => getInstructors());
   const [period, setPeriod] = useState(() => pointPeriod(today()));
   const [open, setOpen] = useState<string>();
@@ -103,8 +108,10 @@ export function ManagerPoints() {
     <View style={styles.wrap}>
       <PeriodPicker period={period} onChange={setPeriod} />
       <AddPoints />
-      <Section title="Balances" hint="Highest first. Tap an instructor to see what earned their points.">
-        {instructors && staff.length === 0 ? (
+      <Section title="Balances">
+        {!entries && entriesError ? (
+          <LoadError what="Points" error={entriesError} />
+        ) : instructors && staff.length === 0 ? (
           <EmptyState title="No instructors yet." />
         ) : (
           <BoxGrid min={280}>
@@ -115,12 +122,14 @@ export function ManagerPoints() {
                   <View style={styles.boxTop}>
                     <Avatar size={40} name={i.name} photo={i.photoUrl} />
                     <View style={{ flex: 1 }}>
-                      <ThemedText type="smallBold" numberOfLines={1}>
+                      <ThemedText type="smallBold" numberOfLines={2}>
                         {i.name}
                       </ThemedText>
-                      <ThemedText type="small" themeColor="textSecondary">
-                        {mine.length} entr{mine.length === 1 ? 'y' : 'ies'}
-                      </ThemedText>
+                      {mine.length > 0 && (
+                        <ThemedText type="small" themeColor="textSecondary">
+                          {mine.length} entr{mine.length === 1 ? 'y' : 'ies'}
+                        </ThemedText>
+                      )}
                     </View>
                     <ThemedText type="smallBold" style={styles.total}>
                       {pts(totals.get(i.id) ?? 0)}
@@ -187,7 +196,7 @@ const styles = StyleSheet.create({
   periodRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, maxWidth: 420 },
   periodLabel: { flex: 1, textAlign: 'center', fontSize: 17 },
   arrow: { width: 44, height: 44, borderWidth: BorderWidth, borderRadius: Radius.button, alignItems: 'center', justifyContent: 'center' },
-  arrowText: { fontSize: 26, lineHeight: 28, fontWeight: 700 },
+  arrowText: { fontSize: 26, lineHeight: 28, fontWeight: 400 },
   boxTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   total: { fontSize: 17 },
   firstEntry: { borderTopWidth: 0, paddingTop: 0, marginTop: 0 },

@@ -8,6 +8,7 @@ import { Spacing } from '@/constants/theme';
 import { decideTrade, getInstructors, getRequests, getSlots, getSwimmers, getTrades, withdrawTrade } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { ErrorText, Field } from '@/features/manager/field';
+import { LoadError } from '@/features/records/load-error';
 import { Tag } from '@/features/vouchers/tag';
 import { useAction } from '@/hooks/use-action';
 import { useTheme } from '@/hooks/use-theme';
@@ -22,12 +23,22 @@ import { cantTeachReason, slotLevels, swimmerNames, TRADE_KIND, TRADE_STATUS } f
  * bookings move with it. Denying puts it back on the board.
  */
 export function ManagerTrades() {
-  const { data: trades } = useData(() => getTrades());
-  const { data: slots } = useData(() => getSlots());
+  const { data: trades, error: tradesError } = useData(() => getTrades());
+  const { data: slots, error: slotsError } = useData(() => getSlots());
   const { data: requests } = useData(() => getRequests());
   const { data: swimmers } = useData(() => getSwimmers());
-  const { data: instructors } = useData(() => getInstructors());
-  if (!trades || !slots || !instructors) return <ThemedText themeColor="textSecondary">Loading…</ThemedText>;
+  const { data: instructors, error: instructorsError } = useData(() => getInstructors());
+  if (!trades || !slots || !instructors) {
+    // A quiet line while loading; if a load fails, say so with a Try again button instead of waiting forever.
+    const failed = tradesError ?? slotsError ?? instructorsError;
+    return failed ? (
+      <LoadError what="Trades" error={failed} />
+    ) : (
+      <ThemedText type="small" themeColor="textSecondary">
+        Loading…
+      </ThemedText>
+    );
+  }
   const ctx = { slots, requests: requests ?? [], swimmers: swimmers ?? [], instructors };
   const waiting = trades.filter((t) => t.status === 'claimed');
   const open = trades.filter((t) => t.status === 'open');
@@ -36,7 +47,7 @@ export function ManagerTrades() {
 
   return (
     <View style={styles.wrap}>
-      <Section title={`Waiting for approval (${waiting.length})`}>
+      <Section title="Waiting for approval">
         {waiting.length === 0 ? (
           <EmptyState title="No trades to approve." hint="When an instructor takes a lesson someone else put up, it waits here for you." />
         ) : (
@@ -49,10 +60,8 @@ export function ManagerTrades() {
           </BoxGrid>
         )}
       </Section>
-      <Section title={`On the board (${open.length})`} hint="Posted, nobody has taken them yet.">
-        {open.length === 0 && (
-          <EmptyState title="Nothing on the board." hint="Lessons instructors can’t teach show here until someone takes them." />
-        )}
+      <Section title="On the board">
+        {open.length === 0 && <EmptyState title="Nothing on the board." />}
         <BoxGrid min={260}>
           {open.map((t) => {
             const slot = slots.find((s) => s.id === t.slotId);
@@ -72,9 +81,7 @@ export function ManagerTrades() {
         </BoxGrid>
       </Section>
       <Section title="Recently decided">
-        {done.length === 0 && (
-          <EmptyState title="Nothing decided yet." hint="Trades you approve or that get taken down are listed here." />
-        )}
+        {done.length === 0 && <EmptyState title="Nothing decided yet." />}
         <BoxGrid min={260}>
           {done.map((t) => {
             const slot = slots.find((s) => s.id === t.slotId);

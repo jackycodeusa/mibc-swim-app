@@ -3,7 +3,7 @@ import { DefaultTheme, router, Stack, ThemeProvider, usePathname, type Href, typ
 import { useEffect, useRef, useState } from 'react';
 import { useColorScheme } from 'react-native';
 
-import { AuthBubble } from '@/components/auth-bubble';
+import { AuthWave } from '@/components/auth-wave';
 import { DocumentTitle } from '@/components/document-title';
 import { NetworkNotice } from '@/components/network-notice';
 import { useStackOptions } from '@/components/stack-options';
@@ -77,7 +77,7 @@ export default function RootLayout() {
       <StatusBar style="dark" />
       <Stack screenOptions={stackOptions}>
         <Stack.Protected guard={!session}>
-          <Stack.Screen name="index" options={{ title: 'MIBC Swim Lessons' }} />
+          <Stack.Screen name="index" options={{ title: 'MIBC Swim Lessons', headerShown: false }} />
           <Stack.Screen name="sign-up" options={{ title: 'Create your account' }} />
         </Stack.Protected>
         <Stack.Protected guard={role === 'family'}>
@@ -96,6 +96,9 @@ export default function RootLayout() {
             options={{ title: session?.needsSetup ? 'Welcome' : 'Your profile', headerBackVisible: !session?.needsSetup }}
           />
         </Stack.Protected>
+        <Stack.Protected guard={!!role}>
+          <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+        </Stack.Protected>
         {/* Open to everyone, signed in or out. */}
         <Stack.Screen name="privacy" options={{ title: 'Privacy Policy' }} />
         <Stack.Screen name="health-data" options={{ title: 'Health Data Policy' }} />
@@ -104,7 +107,7 @@ export default function RootLayout() {
       </Stack>
       <DocumentTitle />
       <NetworkNotice />
-      <AuthBubble />
+      <AuthWave />
       {covered && <LoadingScreen />}
     </ThemeProvider>
   );

@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
+    "@expo-google-fonts/newsreader": "^0.4.1",
     "@expo/ui": "~58.1.1",
     "@supabase/supabase-js": "^2.120.0",
     "expo": "~58.1.2",
@@ -48,7 +49,8 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "lint": "expo lint",
+    "lint": "node scripts/check-secrets.mjs && expo lint",
+    "check-secrets": "node scripts/check-secrets.mjs",
     "typecheck": "tsc --noEmit",
     "db:sample-sql": "node --no-warnings scripts/make-sample-sql.ts"
   },

@@ -10,7 +10,7 @@
 -- =============================================================================
 
 -- ---- 1. Delete my account, and restoring it ----------------------------------------
--- The signed-in person deletes their own account from the Account menu.
+-- The signed-in person deletes their own account from Settings.
 --
 -- Right away: they're signed out everywhere and can't sign in, and their
 -- personal details (names, phone, email, swimmer notes, goals, photos) are
@@ -105,7 +105,7 @@ begin
         from public.lesson_records x where x.family_id = p.family_id and x.signed_name is not null), '[]'::jsonb));
     if to_regclass('public.program_signups') is not null then
       execute 'select coalesce(jsonb_agg(jsonb_build_object(''id'', id, ''status'', status)), ''[]''::jsonb)
-        from public.program_signups where family_id = $1 and status <> ''cancelled''' into ids using p.family_id;
+        from public.program_signups where family_id = $1 and status not in (''cancelled'', ''declined'')' into ids using p.family_id;
       snap := snap || jsonb_build_object('programSignups', ids);
     end if;
   elsif p.role = 'instructor' then
@@ -136,8 +136,13 @@ begin
       from (select distinct slot_id from public.requests
             where family_id = p.family_id and slot_id is not null and status = 'cancelled') x;
     if to_regclass('public.program_signups') is not null then
-      execute 'update public.program_signups set status = ''cancelled'' where family_id = $1 and status <> ''cancelled'''
+      execute 'update public.program_signups set status = ''cancelled'' where family_id = $1 and status not in (''cancelled'', ''declined'')'
         using p.family_id;
+      -- Their spots open up: the next swimmer on each waitlist moves up for approval.
+      if to_regprocedure('public.move_program_waitlist_up(text)') is not null then
+        execute 'select public.move_program_waitlist_up(g.id) from public.group_programs g
+          where exists (select 1 from public.program_signups x where x.program_id = g.id and x.family_id = $1)' using p.family_id;
+      end if;
     end if;
     update public.swimmers set
       name = 'Deleted swimmer', pronouns = null, photo_url = null, experience = '', goals = '', notes = '',
@@ -316,9 +321,13 @@ begin
         execute 'select count(*) from public.program_signups where program_id = $1 and status <> ''cancelled''
           and swimmer_id = (select swimmer_id from public.program_signups where id = $2)' into live using prg.id, x ->> 'id';
         if live > 0 then lost_signups := lost_signups + 1; continue; end if;
-        execute 'select count(*) from public.program_signups where program_id = $1 and status = ''enrolled''' into live using prg.id;
+        -- Back in the same place if a spot is still free (a waiting signup waits for approval
+        -- again); otherwise the waitlist.
+        execute 'select count(*) from public.program_signups where program_id = $1 and status in (''enrolled'', ''pending'')'
+          into live using prg.id;
         execute 'update public.program_signups set status = $2 where id = $1'
-          using x ->> 'id', case when x ->> 'status' = 'enrolled' and live < prg.capacity then 'enrolled' else 'waitlisted' end;
+          using x ->> 'id', case when live >= prg.capacity then 'waitlisted'
+                                 when x ->> 'status' = 'enrolled' then 'enrolled' else 'pending' end;
         back_signups := back_signups + 1;
       end loop;
     end if;

@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, TextInput } from 'react-native';
-import Animated, { FadeInDown, LinearTransition, ZoomIn } from 'react-native-reanimated';
+import Animated, { LinearTransition } from 'react-native-reanimated';
 
 import { Button, Card, formatWhen, Screen, Section } from '@/components/basics';
 import { Fact, Segmented, SelectMenu } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
-import { font, Radius, Spacing } from '@/constants/theme';
+import { FadeInSoft } from '@/components/motion';
+import { Colors, font, Motion, Radius, Spacing } from '@/constants/theme';
 import { createSlot, getInstructor, getSlots } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { SAMPLE_INSTRUCTOR_ID } from '@/data/session';
@@ -81,16 +82,16 @@ export default function SlotEditor() {
 
   const inputStyle = [
     styles.input,
-    { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background },
+    { color: theme.text, borderColor: theme.inputBorder, backgroundColor: theme.background },
   ];
   const preview = parseSlotForm(values, instructorId);
 
   const timeOptions = startTimeOptions(values.lengthMinutes);
   return (
     <Screen>
-      <Animated.View entering={FadeInDown.duration(260)}>
+      <Animated.View entering={FadeInSoft}>
         <ThemedText themeColor="textSecondary">
-          Open a lesson time. Families who can book with you will see it right away.
+          Families who can book with you see it right away.
         </ThemedText>
       </Animated.View>
 
@@ -125,7 +126,7 @@ export default function SlotEditor() {
       </Step>
 
       {values.bookingType === 'recurring' && (
-        <Animated.View entering={FadeInDown.duration(220)}>
+        <Animated.View entering={FadeInSoft}>
           <Section title="Last lesson date">
             <TextInput
               style={inputStyle}
@@ -207,7 +208,7 @@ export default function SlotEditor() {
       </Step>
 
       {preview.ok && (
-        <Animated.View entering={ZoomIn.duration(220)} layout={LinearTransition}>
+        <Animated.View entering={FadeInSoft} layout={LinearTransition.duration(Motion.menu)}>
           <Card>
             <ThemedText type="smallBold">{formatWhen(preview.slot.start)}</ThemedText>
             <Fact label="Length" value={`${preview.slot.lengthMinutes} minutes`} />
@@ -235,9 +236,9 @@ export default function SlotEditor() {
   );
 }
 
-/** Each part of the form slides up in turn when the screen opens. */
+/** Each part of the form fades in together when the screen opens. */
 function Step({ index, children }: { index: number; children: ReactNode }) {
-  return <Animated.View entering={FadeInDown.delay(index * 50).duration(260)}>{children}</Animated.View>;
+  return <Animated.View entering={FadeInSoft}>{children}</Animated.View>;
 }
 
 function ErrorText({ children }: { children: string }) {
@@ -257,5 +258,5 @@ const styles = StyleSheet.create({
     fontSize: 16,
     ...font(500),
   },
-  error: { color: '#B4483C' },
+  error: { color: Colors.light.danger },
 });
