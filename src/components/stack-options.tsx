@@ -1,6 +1,7 @@
 import { getHeaderTitle, Header } from 'expo-router/react-navigation';
 import { Platform, View } from 'react-native';
 
+import { HeaderTitle } from '@/components/home-logo';
 import { Colors, font } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
@@ -26,6 +27,8 @@ export function useStackOptions() {
     headerStyle: { backgroundColor: c.header },
     headerTitleStyle: { ...font(800), fontSize: 17, color: c.tint },
     headerTintColor: c.link,
+    // The club logo (a button home) next to every page title, when signed in.
+    headerTitle: ({ children }: { children: string }) => <HeaderTitle>{children}</HeaderTitle>,
     // The back arrow reads "Back", not the name of the folder behind it ("family, back").
     headerBackTitle: 'Back',
     contentStyle: { backgroundColor: c.page },

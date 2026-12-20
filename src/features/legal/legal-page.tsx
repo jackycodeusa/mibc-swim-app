@@ -1,4 +1,4 @@
-import { Link, router, type Href } from 'expo-router';
+import { Link, router, useNavigation, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -16,7 +16,9 @@ export function LegalPage({ title, updated, children }: { title: string; updated
   // Opened from a link or a reload there is no back button, so always offer the way out:
   // back to the page they came from (sign-up, checkout…), or home when there's none.
   const home = !session ? '/' : session.needsSetup ? '/setup' : `/${session.role}`;
-  const canBack = router.canGoBack();
+  // The hook, not router.canGoBack(): the imperative router doesn't exist yet
+  // while the web server renders the page, and calling it there throws.
+  const canBack = useNavigation().canGoBack();
   return (
     <Screen narrow>
       <Link href={home as Href} replace onPress={(e) => {
