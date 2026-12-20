@@ -3,7 +3,7 @@ import { DefaultTheme, router, Stack, ThemeProvider, usePathname, type Href, typ
 import { useEffect, useRef, useState } from 'react';
 import { useColorScheme } from 'react-native';
 
-import { AuthBubble } from '@/components/auth-bubble';
+import { AuthWave } from '@/components/auth-wave';
 import { DocumentTitle } from '@/components/document-title';
 import { NetworkNotice } from '@/components/network-notice';
 import { useStackOptions } from '@/components/stack-options';
@@ -107,7 +107,7 @@ export default function RootLayout() {
       </Stack>
       <DocumentTitle />
       <NetworkNotice />
-      <AuthBubble />
+      <AuthWave />
       {covered && <LoadingScreen />}
     </ThemeProvider>
   );

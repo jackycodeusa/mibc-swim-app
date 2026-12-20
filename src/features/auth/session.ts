@@ -108,7 +108,7 @@ export function hideSigningIn() {
 
 /** Sign in with the bubble: a short beat, then a check and "Welcome", then the home screen. */
 export async function finishSignIn(account: SignedInAccount, open: () => void) {
-  await wait(450);
+  await wait(560); // the wave has covered the screen before it switches
   setSession(account);
   // So the login screen can offer "Sign in as Pat" next time, unless Remember
   // me is off (a shared computer): then forget whoever was saved before too.
