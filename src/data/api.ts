@@ -590,13 +590,23 @@ export function getProgramSignups(filter: { familyId?: string; programId?: strin
   return backend.getProgramSignups(filter);
 }
 
-/** Family: sign a swimmer up. Over capacity, they go on the program's waitlist. */
+/** Family: ask for a spot. A manager approves it; once every spot is taken or held, they go on the waitlist. */
 export function signUpForProgram(programId: string, swimmerId: string): Promise<ProgramSignup> {
   return once('signUpForProgram', [programId, swimmerId], () => backend.signUpForProgram(programId, swimmerId));
 }
 
 export function cancelProgramSignup(signupId: string): Promise<void> {
   return once('cancelProgramSignup', [signupId], () => backend.cancelProgramSignup(signupId));
+}
+
+/** Manager: approve a group program signup (waiting, or waitlisted when a spot is free). */
+export function approveProgramSignup(signupId: string): Promise<void> {
+  return once('approveProgramSignup', [signupId], () => backend.approveProgramSignup(signupId));
+}
+
+/** Manager: say no to a waiting or waitlisted group program signup. */
+export function declineProgramSignup(signupId: string, reason?: string): Promise<void> {
+  return once('declineProgramSignup', [signupId], () => backend.declineProgramSignup(signupId, reason));
 }
 
 /** Points entries: an instructor's own, or everyone's for a manager. */

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import type { NavGroup } from '@/components/sidebar';
-import { BACKEND, getDeletedAccounts, getLessonRecords, getMemberCharges, getNotes, getRequests, getSlots, getTrades, getVouchers } from '@/data/api';
+import { BACKEND, getDeletedAccounts, getLessonRecords, getMemberCharges, getNotes, getProgramSignups, getRequests, getSlots, getTrades, getVouchers } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { useSession } from '@/features/auth/session';
 import { savedSlips, slipsToWrite } from '@/features/lesson-records/slips';
@@ -190,6 +190,8 @@ export function useManagerNav(): NavGroup[] {
   const { data: notes } = useData(() => getNotes().catch(() => []));
   // Older databases without supabase/launch.sql have no deleted-accounts list yet.
   const { data: deleted } = useData(() => getDeletedAccounts().catch(() => []));
+  const { data: programSignups } = useData(() => getProgramSignups().catch(() => []));
+  const programsToApprove = programSignups?.filter((s) => s.status === 'pending').length ?? 0;
   const restorable = deleted?.filter((d) => !d.restoredAt && !d.problem).length ?? 0;
   const claimed = trades?.filter((t) => t.status === 'claimed').length ?? 0;
   const toBill = new Set(charges?.filter((c) => c.status === 'pending').map((c) => c.memberId)).size;
@@ -209,7 +211,7 @@ export function useManagerNav(): NavGroup[] {
         { key: 'calendar', section: 'calendar', label: 'All lessons', icon: 'calendar' },
         { key: 'waitlist', section: 'waitlist', label: 'Waitlist', icon: 'list' },
         { key: 'offers', section: 'offers', label: 'Offers', icon: 'gift' },
-        { key: 'programs', section: 'programs', label: 'Group programs', icon: 'sun' },
+        { key: 'programs', section: 'programs', label: 'Group programs', icon: 'sun', count: programsToApprove },
         { key: 'trades', section: 'trades', label: 'Instructor trades', icon: 'swap', count: claimed },
       ],
     },

@@ -864,7 +864,8 @@ begin
     'public.get_membership_rules()', 'public.save_membership_rules(jsonb)', 'public.get_waitlist()',
     'public.import_waitlist(jsonb)', 'public.set_waitlist_status(text, text)', 'public.get_programs()',
     'public.save_program(jsonb)', 'public.get_program_signups(text, text)', 'public.sign_up_for_program(text, text)',
-    'public.cancel_program_signup(text)', 'public.get_point_entries(text)',
+    'public.cancel_program_signup(text)', 'public.approve_program_signup(text)',
+    'public.decline_program_signup(text, text)', 'public.get_point_entries(text)',
     'public.add_point_entry(text, numeric, text, date)', 'public.delete_my_account(text)'
   ] loop
     if to_regprocedure(f) is not null then
