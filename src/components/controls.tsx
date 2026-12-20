@@ -319,10 +319,14 @@ export function SelectMenu<T extends string>({
       </PressScale>
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
-        <Pressable style={styles.backdrop} accessibilityLabel="Close list" onPress={close}>
+        <View style={styles.backdrop}>
+          {/* Tapping outside the list closes it. A sibling, not a parent, so taps inside the list (its search box) don't close it. */}
+          <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Close list" onPress={close} />
           <Animated.View
             entering={FadeInUp.duration(180)}
-            onStartShouldSetResponder={() => true}
+            role="dialog"
+            aria-modal
+            aria-label={title ?? placeholder}
             style={[styles.sheet, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
             <View style={styles.sheetHead}>
               <ThemedText type="smallBold" style={{ flex: 1 }}>
@@ -389,7 +393,7 @@ export function SelectMenu<T extends string>({
               </View>
             )}
           </Animated.View>
-        </Pressable>
+        </View>
       </Modal>
     </>
   );

@@ -178,6 +178,6 @@ const styles = StyleSheet.create({
   heading: { textTransform: 'uppercase', letterSpacing: 0.6, fontSize: 12, marginTop: Spacing.one },
   filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
   // Search gets its own full-width line on a phone; the filters sit two to a row under it.
-  searchCell: { flexGrow: 2, flexBasis: 320, gap: Spacing.one },
+  searchCell: { flexGrow: 2, flexBasis: 320, minWidth: 0, maxWidth: '100%', gap: Spacing.one },
   filterCell: { flexGrow: 1, flexBasis: 140, gap: Spacing.one },
 });

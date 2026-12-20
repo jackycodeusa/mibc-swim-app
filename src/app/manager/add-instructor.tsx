@@ -1,5 +1,4 @@
 import * as Linking from 'expo-linking';
-import { router } from 'expo-router';
 import { useState } from 'react';
 
 import { Button, Card, Screen, Section } from '@/components/basics';
@@ -10,6 +9,7 @@ import { LEVEL_LABEL } from '@/features/calendar/events';
 import { ErrorText, Field } from '@/features/manager/field';
 import { NAME_MAX, SWIMMER_AGES, YEARS_MAX } from '@/features/setup/checks';
 import type { Gender, InstructorTier, SwimLevel } from '@/types/booking';
+import { goBack } from '@/features/navigation/go';
 
 const GENDERS: { value: Gender; label: string }[] = [
   { value: 'female', label: 'Female' },
@@ -108,7 +108,7 @@ export default function AddInstructor() {
             }
           />
         )}
-        <Button title="Done" onPress={() => router.back()} />
+        <Button title="Done" onPress={() => goBack('/manager?section=staff')} />
       </Screen>
     );
   }

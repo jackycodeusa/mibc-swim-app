@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -14,6 +14,7 @@ import { openCheckout, type CheckoutOutcome } from '@/features/payments/open-che
 import { dollars, LESSON_TYPE_LABEL, lessonPrice } from '@/features/payments/price';
 import { lessonCount } from '@/features/scheduling/series';
 import { useTheme } from '@/hooks/use-theme';
+import { goBack } from '@/features/navigation/go';
 
 /**
  * Book an approved lesson. The usual way is "Charge to my member account":
@@ -56,6 +57,7 @@ export default function Checkout() {
     return (
       <Screen>
         <ThemedText>{requests ? 'This request was not found.' : 'Loading…'}</ThemedText>
+        {requests && <Button title="Back to my requests" onPress={() => goBack('/family?section=requests')} />}
       </Screen>
     );
   }
@@ -154,7 +156,7 @@ export default function Checkout() {
               {paidHow}
             </ThemedText>
           )}
-          <Button title="Back to my lessons" onPress={() => router.back()} />
+          <Button title="Back to my lessons" onPress={() => goBack('/family?section=requests')} />
         </>
       ) : request.status !== 'approved' ? (
         <ThemedText type="small">Payment opens after a manager approves this request.</ThemedText>

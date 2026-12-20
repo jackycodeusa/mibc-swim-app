@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState, type ComponentProps } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
@@ -11,9 +11,10 @@ import { useData } from '@/data/use-data';
 import { useSession } from '@/features/auth/session';
 import { LEVEL_LABEL } from '@/features/calendar/events';
 import { Chips } from '@/features/lesson-records/chips';
-import { checkSwimmerAge, SWIMMER_AGES } from '@/features/setup/checks';
+import { checkSwimmerAge, NAME_MAX, PRONOUNS_MAX, SWIMMER_AGES } from '@/features/setup/checks';
 import { useTheme } from '@/hooks/use-theme';
 import type { SwimLevel, Swimmer } from '@/types/booking';
+import { goBack } from '@/features/navigation/go';
 
 const LEVELS: SwimLevel[] = ['beginner', 'intermediate', 'advanced', 'swim-team'];
 
@@ -49,8 +50,11 @@ function pronounsToSave(form: Form): string | undefined {
 function check(form: Form): Errors {
   const errors: Errors = {};
   if (!form.name.trim()) errors.name = 'Enter your swimmer’s name.';
+  else if (form.name.trim().length > NAME_MAX) errors.name = `Keep the name under ${NAME_MAX} characters.`;
   if (form.pronounChoice === 'other' && !form.otherPronouns.trim()) {
     errors.otherPronouns = 'Type your swimmer’s pronouns, or pick one from the list.';
+  } else if (form.pronounChoice === 'other' && form.otherPronouns.trim().length > PRONOUNS_MAX) {
+    errors.otherPronouns = `Keep pronouns under ${PRONOUNS_MAX} characters.`;
   }
   const age = /^\d+$/.test(form.age.trim()) ? Number(form.age.trim()) : Number.NaN;
   const ageProblem = checkSwimmerAge(age, form.name.trim() || 'your swimmer');
@@ -63,11 +67,14 @@ export default function StudentDetails() {
   const familyId = useSession()?.accountId ?? '';
   const { data: swimmers } = useData(() => getSwimmers({ familyId }), [familyId]);
   const { swimmerId } = useLocalSearchParams<{ swimmerId?: string }>();
-  const swimmer = swimmers?.find((s) => s.id === swimmerId) ?? swimmers?.[0];
+  // Without an id, open the first swimmer. An id that isn't one of this family's swimmers
+  // (an old link, or another family's) must not quietly open a different child.
+  const swimmer = swimmerId ? swimmers?.find((s) => s.id === swimmerId) : swimmers?.[0];
   if (!swimmer) {
     return (
       <Screen>
-        <ThemedText>Loading…</ThemedText>
+        <ThemedText>{swimmers ? 'This swimmer isn’t on your account.' : 'Loading…'}</ThemedText>
+        {swimmers && <Button title="Back to my swimmers" onPress={() => goBack('/family?section=swimmers')} />}
       </Screen>
     );
   }
@@ -116,7 +123,7 @@ function StudentForm({ swimmer }: { swimmer: Swimmer }) {
         goals: form.goals.trim(),
         notes: form.notes.trim(),
       });
-      router.back();
+      goBack('/family?section=swimmers');
     } catch (e) {
       setSaveError((e as Error).message);
     } finally {
@@ -151,7 +158,7 @@ function StudentForm({ swimmer }: { swimmer: Swimmer }) {
       <ThemedText themeColor="textSecondary">
         These details help the club match your swimmer with the right instructor. Instructors see them.
       </ThemedText>
-      {field('name', 'Name', { placeholder: 'First and last name', autoCapitalize: 'words' })}
+      {field('name', 'Name', { placeholder: 'First and last name', autoCapitalize: 'words', maxLength: NAME_MAX })}
       <Section title="Pronouns (optional)">
         <PressScale
           accessibilityRole="button"
@@ -231,7 +238,7 @@ function StudentForm({ swimmer }: { swimmer: Swimmer }) {
         </ThemedText>
       )}
       <Button title={saving ? 'Saving…' : 'Save details'} onPress={save} disabled={saving} />
-      <Button title="Cancel" variant="secondary" onPress={() => router.back()} />
+      <Button title="Cancel" variant="secondary" onPress={() => goBack('/family?section=swimmers')} />
     </Screen>
   );
 }

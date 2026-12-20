@@ -183,7 +183,7 @@ const styles = StyleSheet.create({
   paste: { minHeight: 120, borderWidth: 1, borderRadius: Radius.input, padding: Spacing.three, fontSize: 15, textAlignVertical: 'top', ...font(400) },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   searchRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three },
-  searchCell: { flexGrow: 1, flexBasis: 340 },
+  searchCell: { flexGrow: 1, flexBasis: 340, minWidth: 0, maxWidth: '100%' },
   boxTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, marginBottom: Spacing.one },
   name: { fontSize: 17, lineHeight: 22 },
   boxFoot: { borderTopWidth: BorderWidth, paddingTop: Spacing.two, marginTop: Spacing.two },

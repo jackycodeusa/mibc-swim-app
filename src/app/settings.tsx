@@ -1,35 +1,40 @@
 import { router } from 'expo-router';
-import { Linking, Platform, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import { Button, Card, Screen, Section } from '@/components/basics';
 import { Fact } from '@/components/controls';
 import { HoldToConfirm } from '@/components/hold-button';
 import { ThemedText } from '@/components/themed-text';
-import { contactMailto } from '@/constants/club';
 import { Spacing } from '@/constants/theme';
-import { signOut, useSession } from '@/features/auth/session';
+import { deleteAccount, signOut, useSession } from '@/features/auth/session';
 import { ContactLink } from '@/features/legal/legal-page';
 
 const ROLE_LABEL = { family: 'Family', instructor: 'Instructor', manager: 'Manager' } as const;
 
 /**
- * Settings, from the profile menu and the sidebar. Account details, and the
- * request to delete the account, kept here so it isn't in the everyday menu.
+ * Settings, from the profile menu and the sidebar. Account details, and
+ * Delete account (kept here so it isn't in the everyday menu). Deleting
+ * happens right inside the app, as the App Store requires.
  */
 export default function Settings() {
   const session = useSession();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
   if (!session) return null;
 
-  function requestDeletion() {
-    if (!session) return;
-    const mail = contactMailto(
-      'Account deletion request',
-      `Please delete my MIBC Swim account${session.memberId ? ` (member ID ${session.memberId})` : ''} and the information in it.\n\nName: ${session.displayName}`,
-    );
-    // On the web, open the email app in place: some browsers block a new
-    // window opened this long after the press started.
-    if (Platform.OS === 'web') window.location.href = mail;
-    else Linking.openURL(mail);
+  async function removeAccount() {
+    if (busy) return;
+    setError(undefined);
+    setBusy(true);
+    try {
+      // The button was held down, which stands in for typing DELETE.
+      await deleteAccount('DELETE');
+      router.replace('/');
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
   }
 
   return (
@@ -55,12 +60,19 @@ export default function Settings() {
       <Section title="Delete account">
         <Card>
           <ThemedText style={styles.text}>
-            This sends the club an email asking to delete your account
-            {session.role === 'family' ? ' and your swimmers’ details' : ''}. The club replies within 30 days.
+            {session.role === 'family'
+              ? 'This removes your sign-in, contact details and swimmers’ details, and cancels requests that aren’t booked yet. Paid lesson records stay with the club without your names.'
+              : 'This removes your sign-in and profile details. Past lesson records stay with the club.'}{' '}
+            If you change your mind, a manager can restore it for 30 days; after that it’s gone for good.
           </ThemedText>
-          <HoldToConfirm title="Request account deletion" onConfirm={requestDeletion} />
+          <HoldToConfirm title={busy ? 'Deleting…' : 'Delete my account'} onConfirm={removeAccount} />
+          {error && (
+            <ThemedText role="alert" type="small" style={styles.error}>
+              {error}
+            </ThemedText>
+          )}
           <ThemedText type="small" themeColor="textSecondary" style={styles.alt}>
-            Or email <ContactLink subject="Account deletion request" /> and ask us to delete your account.
+            Can’t hold the button? Email <ContactLink subject="Account deletion request" /> and we’ll delete it for you.
           </ThemedText>
         </Card>
       </Section>
@@ -73,4 +85,5 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   text: { marginBottom: Spacing.three },
   alt: { marginTop: Spacing.three },
+  error: { color: '#B4483C', marginTop: Spacing.two },
 });

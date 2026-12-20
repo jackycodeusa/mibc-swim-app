@@ -213,12 +213,13 @@ function ProgramForm() {
   const [nums, setNums] = useState({ minAge: '', maxAge: '', capacity: '12', price: '' });
   const [done, setDone] = useState<string>();
   const { busy, error, run, setError } = useAction();
-  const num = (v: string) => (v.trim() === '' ? undefined : Number(v));
+  // Plain numbers only: "abc" or "1e9" stays NaN and is caught by checkProgram().
+  const num = (v: string) => (v.trim() === '' ? undefined : /^\d+(\.\d+)?$/.test(v.trim()) ? Number(v.trim()) : Number.NaN);
   const input: GroupProgramInput = {
     ...p,
     minAge: num(nums.minAge),
     maxAge: num(nums.maxAge),
-    capacity: Number(nums.capacity) || 0,
+    capacity: num(nums.capacity) ?? 0,
     priceCents: num(nums.price) === undefined ? undefined : Math.round(Number(nums.price) * 100),
   };
   return (

@@ -37,6 +37,7 @@ import { ErrorText, Field } from '@/features/manager/field';
 import { RecordsCard } from '@/features/records/records-card';
 import { ManagerBilling } from '@/features/billing/manager-billing';
 import { ClubMembersPanel } from '@/features/members/club-members';
+import { DeletedAccountsPanel } from '@/features/members/deleted-accounts';
 import { FamilyDirectory, InstructorDirectory } from '@/features/directory/directory';
 import { AllFeedback } from '@/features/notes/notes';
 import { ManagerTrades } from '@/features/trades/manager-trades';
@@ -84,7 +85,10 @@ export default function ManagerHome() {
     ]
       .filter(Boolean)
       .join('\n');
-  const [query, setQuery] = useState('');
+  // Each page keeps its own search, so a search typed on one page never hides things on another.
+  const [queries, setQueries] = useState<Partial<Record<ManagerSection, string>>>({});
+  const query = queries[tab] ?? '';
+  const setQuery = (q: string) => setQueries((all) => ({ ...all, [tab]: q }));
 
   const pending = requests?.filter((r) => r.status === 'pending') ?? [];
   const decided = requests?.filter((r) => r.status !== 'pending') ?? [];
@@ -99,8 +103,10 @@ export default function ManagerHome() {
     { instructor: undefined, items: pending.filter((r) => !r.instructorId) },
   ]
     // Brand-new instructors still doing first-time setup only show once they have requests.
-    .filter((g) => (g.instructor && !setupUnfinished(g.instructor)) || g.items.length)
-    .filter((g) => matchesSearch(query, g.instructor?.name ?? 'Any instructor', ...g.items.map((r) => name(swimmers, r.swimmerId))))
+    // Only cards with something to decide; the Instructors page lists everyone.
+    .filter((g) => g.items.length)
+    // The search box only shows with more than 3 requests; with fewer, nothing is filtered.
+    .filter((g) => pending.length <= 3 || matchesSearch(query, g.instructor?.name ?? 'Any instructor', ...g.items.map((r) => name(swimmers, r.swimmerId))))
     .sort((a, b) => b.items.length - a.items.length);
 
   async function reset() {
@@ -139,6 +145,7 @@ export default function ManagerHome() {
         {tab === 'trades' && <ManagerTrades />}
         {tab === 'billing' && <ManagerBilling />}
         {tab === 'members' && <ClubMembersPanel />}
+        {tab === 'deleted' && <DeletedAccountsPanel />}
         {tab === 'feedback' && <AllFeedback />}
         {tab === 'search-coaches' && <InstructorDirectory forManager />}
         {tab === 'search-families' && <FamilyDirectory forManager />}
@@ -146,7 +153,22 @@ export default function ManagerHome() {
         {tab === 'requests' && (
           <>
             {loading && !requests && <ThemedText themeColor="textSecondary">Loading…</ThemedText>}
-            <SearchBox value={query} onChange={setQuery} placeholder="Search instructors or swimmers" />
+            {pending.length > 3 && (
+              <SearchBox value={query} onChange={setQuery} placeholder="Search instructors or swimmers" />
+            )}
+            {!(loading && !requests) && pending.length === 0 && (
+              <Box>
+                <ThemedText type="smallBold">Nothing to review</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  New lesson requests show up here.
+                </ThemedText>
+              </Box>
+            )}
+            {pending.length > 0 && groups.length === 0 && (
+              <ThemedText type="small" themeColor="textSecondary">
+                Nothing matches “{query}”.
+              </ThemedText>
+            )}
             {!(loading && !requests) && (
               <CardGrid>
                 {groups.map(({ instructor, items }) => (
@@ -175,6 +197,12 @@ export default function ManagerHome() {
                 Nothing decided yet.
               </ThemedText>
             )}
+            {decided.length > 0 &&
+              !decided.some((r) => matchesSearch(query, name(swimmers, r.swimmerId), name(instructors, r.instructorId))) && (
+                <ThemedText type="small" themeColor="textSecondary">
+                  Nothing matches “{query}”.
+                </ThemedText>
+              )}
             <BoxGrid min={250}>
               {decided
                 .filter((r) => matchesSearch(query, name(swimmers, r.swimmerId), name(instructors, r.instructorId)))
@@ -371,8 +399,7 @@ function PendingRow({
           </View>
           {!hasTime && (
             <ThemedText type="small" themeColor="textSecondary" style={styles.hint}>
-              Pick an instructor and time first. An instructor who teaches this level can pick it up from their
-              Requests page, or you can send the family an offer under Offers.
+              An instructor can pick it up, or send the family an offer under Offers.
             </ThemedText>
           )}
         </>

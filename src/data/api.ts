@@ -29,6 +29,7 @@ import type {
   CheckoutStart,
   CreatedInstructorAccount,
   DataBackend,
+  DeletedAccount,
   GoogleSyncResult,
   LessonRecordFilter,
   LessonSignature,
@@ -38,6 +39,7 @@ import type {
   NewRequest,
   NewSlot,
   RequestFilter,
+  RestoreResult,
   SignedInAccount,
   SlotFilter,
   SwimmerDetails,
@@ -62,6 +64,7 @@ export type {
   AppSettings,
   CheckoutStart,
   CreatedInstructorAccount,
+  DeletedAccount,
   GoogleSyncResult,
   LessonRecordFilter,
   LessonSignature,
@@ -71,6 +74,7 @@ export type {
   NewRequest,
   NewSlot,
   RequestFilter,
+  RestoreResult,
   SignedInAccount,
   SlotFilter,
   SwimmerDetails,
@@ -145,6 +149,26 @@ export function signIn(memberId: string, password = ''): Promise<SignedInAccount
 /** End the backend session. The app's signOut() in features/auth calls this. */
 export function signOutOfBackend(): Promise<void> {
   return backend.signOut();
+}
+
+/** Delete the signed-in person's own account. `confirm` must be "DELETE". */
+export function deleteMyAccount(confirm: string): Promise<void> {
+  return backend.deleteMyAccount(confirm);
+}
+
+/** Manager: accounts deleted in the last 30 days (they can still be restored). */
+export function getDeletedAccounts(): Promise<DeletedAccount[]> {
+  return backend.getDeletedAccounts();
+}
+
+/** Manager: restore a deleted account. They sign in again with their member number and old password. */
+export function restoreDeletedAccount(id: string): Promise<RestoreResult> {
+  return once('restoreDeletedAccount', [id], () => backend.restoreDeletedAccount(id));
+}
+
+/** Manager: erase a deleted account now instead of after 30 days. Can't be undone. */
+export function eraseDeletedAccount(id: string): Promise<void> {
+  return once('eraseDeletedAccount', [id], () => backend.eraseDeletedAccount(id));
 }
 
 // ---- first-time setup ----------------------------------------------------------
@@ -247,6 +271,11 @@ export function approveRequest(requestId: string): Promise<Request> {
 /** Manager denies a request. A reason is required and is shown to the family. */
 export function denyRequest(requestId: string, reason: string): Promise<Request> {
   return once('denyRequest', [requestId, reason], () => backend.denyRequest(requestId, reason));
+}
+
+/** Family withdraws its own request that isn't paid for yet, so the time opens up again. */
+export function cancelMyRequest(requestId: string): Promise<Request> {
+  return once('cancelMyRequest', [requestId], () => backend.cancelMyRequest(requestId));
 }
 
 /**

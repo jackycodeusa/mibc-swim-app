@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 import type { SignedInAccount } from '@/data/api';
 
 /** Pages anyone can open, signed in or out. */
-export const PUBLIC_PATHS = ['/privacy', '/terms', '/checkout-done'];
+export const PUBLIC_PATHS = ['/privacy', '/health-data', '/terms', '/checkout-done'];
 
 /** The address the app was opened at (web: the address bar, including ?section=…). */
 export function initialAddress(): string | undefined {
@@ -26,4 +26,16 @@ export function landingFor(address: string | undefined, account: SignedInAccount
   if (path === '/setup' || path === '/settings') return address;
   if (path === home || path.startsWith(`${home}/`)) return address;
   return home;
+}
+
+/**
+ * The page a signed-out person opened (e.g. a lesson slip link from an email).
+ * The sign-in screen sends them there once they sign in, if their role may
+ * see it. Used once: a later sign-in on the same tab opens the home page.
+ */
+let openedAddress = initialAddress();
+export function takeOpenedAddress(): string | undefined {
+  const address = openedAddress;
+  openedAddress = undefined;
+  return address;
 }

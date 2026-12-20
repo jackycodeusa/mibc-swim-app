@@ -168,6 +168,11 @@ export interface Slot {
   lessonType?: LessonType;
   /** Optional note the instructor shows families, e.g. "Good for beginners". */
   note?: string;
+  /**
+   * Swimmers in it now (live requests), counting other families' too. A family
+   * only sees its own requests, so use this for the places left.
+   */
+  placesTaken?: number;
   createdAt: ISODateTime;
 }
 

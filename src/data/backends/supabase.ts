@@ -10,7 +10,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import type { AppNotification, ClubMember, GroupProgram, MembershipRule, PointEntry, ProgramSignup, WaitlistEntry, MemberCharge, Note, ShiftTrade, Family, Instructor, LessonRecord, ManagerProfile, Offer, Request, Slot, Swimmer, SwimLevel, Voucher } from '@/types/booking';
 
-import type { AppSettings, DataBackend, EmailCodeSent, GoogleSyncResult, SignedInAccount } from '../api-types';
+import type { AppSettings, DataBackend, DeletedAccount, EmailCodeSent, GoogleSyncResult, RestoreResult, SignedInAccount } from '../api-types';
 
 /** Keep in sync with public.member_email() in supabase/schema.sql. */
 export function memberEmail(memberId: string) {
@@ -82,6 +82,7 @@ function toSlot(r: Row): Slot {
     lessonType: r.lesson_type ?? 'private',
     status: r.status,
     note: opt(r.note),
+    placesTaken: typeof r.places_taken === 'number' ? r.places_taken : undefined,
     createdAt: r.created_at,
   };
 }
@@ -321,14 +322,25 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     }
     return data as GoogleSyncResult;
   }
-  function scheduleGoogleSync(result: unknown) {
+  function scheduleGoogleSync(result: unknown, queued = false) {
     if (googleOff) return;
     if (myRole !== 'manager') {
       // The booking this write touched: a request, or the request behind a lesson record.
       const r = (result ?? {}) as Row;
       const id = typeof r.requestId === 'string' ? r.requestId : r.swimmerId && r.path ? r.id : undefined;
-      if (typeof id !== 'string') return;
-      googlePending.add(id);
+      if (typeof id === 'string') googlePending.add(id);
+      else if (typeof r.id === 'string' && r.instructorId && r.start && r.bookingType) {
+        // A lesson time (moved, skipped or cancelled week): sync every booking in it.
+        supabase
+          .from('requests')
+          .select('id')
+          .eq('slot_id', r.id)
+          .then(({ data }) => {
+            for (const x of (data ?? []) as Row[]) googlePending.add(x.id);
+            if (data?.length) scheduleGoogleSync(undefined, true);
+          });
+        return;
+      } else if (!queued) return;
     }
     clearTimeout(googleTimer);
     googleTimer = setTimeout(() => {
@@ -357,8 +369,19 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
   }
   const read = async <T>(fn: string, args: Row = {}) => check(await supabase.rpc(fn, args)) as T;
 
+  // removeAllChannels() is async and ends by closing the socket: if a new channel subscribed
+  // before it finished, that close cut it off for good and other phones' changes never arrived.
+  // So wait for it, and run one setup after another.
+  let listening = Promise.resolve();
   function listenForChanges() {
-    supabase.removeAllChannels();
+    listening = listening.then(subscribeToChanges).catch(() => undefined);
+  }
+  async function stopListening() {
+    listening = listening.then(() => supabase.removeAllChannels()).then(() => undefined).catch(() => undefined);
+    await listening;
+  }
+  async function subscribeToChanges() {
+    await supabase.removeAllChannels();
     const channel = supabase.channel('booking-changes');
     for (const table of [
       'instructors',
@@ -469,7 +492,7 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     },
 
     async getTrades() {
-      const trades = check(await supabase.from('shift_trades').select('*').order('created_at', { ascending: false })).map(toTrade);
+      const trades = (await allPages((from, to) => supabase.from('shift_trades').select('*').order('created_at', { ascending: false }).order('id').range(from, to))).map(toTrade);
       // The booked swimmers' levels on live trades (instructors can't read other
       // instructors' bookings), so the board can tell who can take each one.
       const { data, error } = await supabase.rpc('trade_swimmer_levels');
@@ -496,12 +519,15 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     },
 
     async getNotes(filter) {
-      let q = supabase.from('notes').select('*').order('created_at', { ascending: false });
-      if (filter.kind) q = q.eq('kind', filter.kind);
-      if (filter.instructorId) q = q.eq('instructor_id', filter.instructorId);
-      if (filter.familyId) q = q.eq('family_id', filter.familyId);
-      if (filter.swimmerId) q = q.eq('swimmer_id', filter.swimmerId);
-      return check(await q).map(toNote);
+      const rows = await allPages((from, to) => {
+        let q = supabase.from('notes').select('*').order('created_at', { ascending: false }).order('id');
+        if (filter.kind) q = q.eq('kind', filter.kind);
+        if (filter.instructorId) q = q.eq('instructor_id', filter.instructorId);
+        if (filter.familyId) q = q.eq('family_id', filter.familyId);
+        if (filter.swimmerId) q = q.eq('swimmer_id', filter.swimmerId);
+        return q.range(from, to);
+      });
+      return rows.map(toNote);
     },
     addNote: (input) =>
       rpc<Note>('add_note', {
@@ -605,12 +631,26 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
 
     async signOut() {
       myRole = undefined;
-      await supabase.removeAllChannels();
+      await stopListening();
       await supabase.auth.signOut();
     },
 
+    async deleteMyAccount(confirm) {
+      await rpc('delete_my_account', { p_confirm: confirm });
+      myRole = undefined;
+      await stopListening();
+      // The login is gone on the server; just forget the session on this device.
+      await supabase.auth.signOut({ scope: 'local' });
+    },
+
+    getDeletedAccounts: () => read<DeletedAccount[]>('get_deleted_accounts'),
+    restoreDeletedAccount: (id) => write<RestoreResult>('restore_deleted_account', { p_id: id }),
+    async eraseDeletedAccount(id) {
+      await write('erase_deleted_account', { p_id: id });
+    },
+
     async getInstructors() {
-      return check(await supabase.from('instructors').select('*').order('name')).map(toInstructor);
+      return (await allPages((from, to) => supabase.from('instructors').select('*').order('name').order('id').range(from, to))).map(toInstructor);
     },
 
     async getInstructor(id) {
@@ -641,7 +681,7 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     },
 
     async getFamilies() {
-      const full = check(await supabase.from('families').select('*, swimmers(id)').order('guardian_name')).map(toFamily);
+      const full = (await allPages((from, to) => supabase.from('families').select('*, swimmers(id)').order('guardian_name').order('id').range(from, to))).map(toFamily);
       if (myRole !== 'instructor') return full;
       // Instructors read full records only for families they work with. Everyone
       // else comes from the short directory (no phone, email or membership number).
@@ -655,9 +695,12 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     },
 
     async getSwimmers(filter) {
-      let q = supabase.from('swimmers').select('*').order('name');
-      if (filter.familyId) q = q.eq('family_id', filter.familyId);
-      const full = check(await q).map(toSwimmer);
+      const rows = await allPages((from, to) => {
+        let q = supabase.from('swimmers').select('*').order('name').order('id');
+        if (filter.familyId) q = q.eq('family_id', filter.familyId);
+        return q.range(from, to);
+      });
+      const full = rows.map(toSwimmer);
       if (myRole !== 'instructor') return full;
       // Same as getFamilies(): other families' swimmers without the notes.
       const { data, error } = await supabase.rpc('instructor_swimmer_directory');
@@ -674,10 +717,13 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     },
 
     async getSlots(filter) {
-      let q = supabase.from('slots').select('*').order('start_at');
-      if (filter.instructorId) q = q.eq('instructor_id', filter.instructorId);
-      if (filter.status) q = q.eq('status', filter.status);
-      return check(await q).map(toSlot);
+      const rows = await allPages((from, to) => {
+        let q = supabase.from('slots').select('*').order('start_at').order('id');
+        if (filter.instructorId) q = q.eq('instructor_id', filter.instructorId);
+        if (filter.status) q = q.eq('status', filter.status);
+        return q.range(from, to);
+      });
+      return rows.map(toSlot);
     },
 
     async createSlot(input) {
@@ -697,12 +743,15 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     },
 
     async getRequests(filter) {
-      let q = supabase.from('requests').select('*').order('created_at', { ascending: false });
-      if (filter.familyId) q = q.eq('family_id', filter.familyId);
-      if (filter.instructorId) q = q.eq('instructor_id', filter.instructorId);
-      if (filter.status) q = q.eq('status', filter.status);
-      if (filter.openToAny) q = q.eq('status', 'pending').is('slot_id', null).is('instructor_id', null);
-      return check(await q).map(toRequest);
+      const rows = await allPages((from, to) => {
+        let q = supabase.from('requests').select('*').order('created_at', { ascending: false }).order('id');
+        if (filter.familyId) q = q.eq('family_id', filter.familyId);
+        if (filter.instructorId) q = q.eq('instructor_id', filter.instructorId);
+        if (filter.status) q = q.eq('status', filter.status);
+        if (filter.openToAny) q = q.eq('status', 'pending').is('slot_id', null).is('instructor_id', null);
+        return q.range(from, to);
+      });
+      return rows.map(toRequest);
     },
 
     async createRequest(input) {
@@ -721,6 +770,7 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
 
     approveRequest: (id) => rpc<Request>('approve_request', { p_request_id: id }),
     denyRequest: (id, reason) => rpc<Request>('deny_request', { p_request_id: id, p_reason: reason }),
+    cancelMyRequest: (id) => rpc<Request>('cancel_my_request', { p_request_id: id }),
     confirmRequest: (id) => rpc<Request>('confirm_request', { p_request_id: id }),
 
     async getSettings(): Promise<AppSettings> {
@@ -746,11 +796,14 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     },
 
     async getLessonRecords(filter) {
-      let q = supabase.from('lesson_records').select('*').order('lesson_at', { ascending: false });
-      if (filter.familyId) q = q.eq('family_id', filter.familyId);
-      if (filter.instructorId) q = q.eq('instructor_id', filter.instructorId);
-      if (filter.requestId) q = q.eq('request_id', filter.requestId);
-      return check(await q).map(toLessonRecord);
+      const rows = await allPages((from, to) => {
+        let q = supabase.from('lesson_records').select('*').order('lesson_at', { ascending: false }).order('id');
+        if (filter.familyId) q = q.eq('family_id', filter.familyId);
+        if (filter.instructorId) q = q.eq('instructor_id', filter.instructorId);
+        if (filter.requestId) q = q.eq('request_id', filter.requestId);
+        return q.range(from, to);
+      });
+      return rows.map(toLessonRecord);
     },
 
     saveLessonRecord: (input) =>
@@ -783,9 +836,12 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     pickUpRequest: (requestId, slotId) => rpc<Request>('pick_up_request', { p_request_id: requestId, p_slot_id: slotId }),
 
     async getOffers(filter) {
-      let q = supabase.from('offers').select('*, offer_replies(*)').order('created_at', { ascending: false });
-      if (filter.instructorId) q = q.eq('instructor_id', filter.instructorId);
-      const offers = check(await q).map(toOffer);
+      const rows = await allPages((from, to) => {
+        let q = supabase.from('offers').select('*, offer_replies(*)').order('created_at', { ascending: false }).order('id');
+        if (filter.instructorId) q = q.eq('instructor_id', filter.instructorId);
+        return q.range(from, to);
+      });
+      const offers = rows.map(toOffer);
       if (!filter.familyId) return offers;
       // Row Level Security already limits a family to offers for their swimmers;
       // a manager filtering by family needs the family's swimmers.
@@ -822,9 +878,12 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
       rpc<LessonRecord>('dispute_lesson_record', { p_record_id: recordId, p_reason: reason }),
 
     async getVouchers(filter) {
-      let q = supabase.from('vouchers').select('*, lesson_records(id)').order('turned_in_at', { ascending: false });
-      if (filter.instructorId) q = q.eq('instructor_id', filter.instructorId);
-      return check(await q).map(toVoucher);
+      const rows = await allPages((from, to) => {
+        let q = supabase.from('vouchers').select('*, lesson_records(id)').order('turned_in_at', { ascending: false }).order('id');
+        if (filter.instructorId) q = q.eq('instructor_id', filter.instructorId);
+        return q.range(from, to);
+      });
+      return rows.map(toVoucher);
     },
 
     turnInVoucher: () => rpc<Voucher>('turn_in_voucher'),

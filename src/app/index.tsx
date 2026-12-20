@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
@@ -11,6 +11,7 @@ import { font, Radius, Spacing } from '@/constants/theme';
 import { BACKEND, SHOW_TEST_ACCOUNTS, signIn } from '@/data/api';
 import { saveLastMember, setRememberMe, useRememberedOnDevice } from '@/data/remember';
 import { finishSignIn, hideSigningIn, showSigningIn } from '@/features/auth/session';
+import { landingFor, takeOpenedAddress } from '@/features/navigation/landing';
 import { LegalFooter } from '@/features/legal/legal-page';
 import { QuoteRotator } from '@/features/quotes/quote-rotator';
 import { useTheme } from '@/hooks/use-theme';
@@ -61,11 +62,11 @@ export default function Login() {
         setError("That member ID or password didn't match. Check them and try again.");
         return;
       }
-      // Open the right first screen: setup for a brand-new account, otherwise their home.
-      // (Wait a tick so the root layout has unlocked it.)
-      await finishSignIn(account, () =>
-        setTimeout(() => router.replace(account.needsSetup ? '/setup' : `/${account.role}`), 0),
-      );
+      // Open the right first screen: the page they opened before signing in (a link to a
+      // lesson slip, say) if their role may see it, else setup for a brand-new account, else
+      // their home. (Wait a tick so the root layout has unlocked it.)
+      const to = landingFor(takeOpenedAddress(), account);
+      await finishSignIn(account, () => setTimeout(() => router.replace(to as Href), 0));
     } catch (e) {
       hideSigningIn();
       setError((e as Error).message);

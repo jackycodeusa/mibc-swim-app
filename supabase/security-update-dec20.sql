@@ -1,9 +1,10 @@
 -- =============================================================================
 -- MIBC swim lessons: security update (Dec 20). Safe to run again.
 --
--- Run this once on a database set up before Dec 20, AFTER running
--- supabase/team-features.sql again (that file has the other half of this
--- update: stricter sign-up checks). A new database gets this from schema.sql.
+-- On a database set up before Dec 20: run team-features.sql, club-programs.sql
+-- and launch.sql again, in that order (they have the other half of this
+-- update: stricter sign-up and member-list checks), then this file. A new
+-- database gets all of it from the usual files.
 --
 -- Email verification codes now come from the cryptographic random generator.
 -- The old version used random(), which isn't meant for secrets and can be

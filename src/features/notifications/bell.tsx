@@ -67,12 +67,21 @@ export function NotificationBell() {
       </PressScale>
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <Pressable style={styles.backdrop} accessibilityLabel="Close notifications" onPress={() => setOpen(false)}>
+        <View style={styles.backdrop}>
+          {/* Tapping outside closes. A sibling, not a parent, so taps and scrolls inside the panel don't close it. */}
+          <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Close notifications" onPress={() => setOpen(false)} />
           <Animated.View
             entering={FadeInUp.duration(180)}
+            role="dialog"
+            aria-label="Notifications"
             style={[styles.panel, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
             <View style={styles.head}>
-              <ThemedText type="smallBold">Notifications</ThemedText>
+              <ThemedText type="smallBold" style={{ flex: 1 }}>
+                Notifications
+              </ThemedText>
+              <PressScale accessibilityRole="button" accessibilityLabel="Close notifications" onPress={() => setOpen(false)} hitSlop={8}>
+                <Icon name="close" size={20} color={theme.textSecondary} />
+              </PressScale>
             </View>
             <ScrollView style={{ maxHeight: 420 }}>
               {list.length === 0 && (
@@ -106,7 +115,7 @@ export function NotificationBell() {
               ))}
             </ScrollView>
           </Animated.View>
-        </Pressable>
+        </View>
       </Modal>
     </>
   );
@@ -138,7 +147,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     overflow: 'hidden',
   },
-  head: { padding: Spacing.three },
+  head: { padding: Spacing.three, flexDirection: 'row', alignItems: 'center' },
   empty: { padding: Spacing.three },
   item: { flexDirection: 'row', padding: Spacing.three, borderTopWidth: 1 },
   itemBody: { flexDirection: 'row', gap: Spacing.two },

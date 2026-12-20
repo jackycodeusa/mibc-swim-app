@@ -30,6 +30,7 @@ import {
   step,
   weekDays,
   type CalendarMode,
+  pacificToday,
 } from './dates';
 import { EventDetails, KindBadge, type EventDetailsProps } from './event-details';
 import { EVENT_KINDS, type CalendarEvent, type EventKind } from './events';
@@ -85,9 +86,10 @@ export function EventCalendar({ events, loading, kinds, initialMode = 'month', .
     kinds ?? (Object.keys(EVENT_KINDS) as EventKind[]).filter((k) => events.some((e) => e.kind === k));
 
   // Until someone moves the calendar, start on the first upcoming lesson.
-  const todayKey = dateKey(new Date());
+  // The club's today (Pacific), not the device's, so it matches lesson times from any time zone.
+  const todayKey = pacificToday();
   const firstUpcoming = [...groupByDay(events).keys()].find((k) => k >= todayKey);
-  const anchor = pickedDate ?? (firstUpcoming ? fromKey(firstUpcoming) : new Date());
+  const anchor = pickedDate ?? (firstUpcoming ? fromKey(firstUpcoming) : fromKey(todayKey));
 
   const openEvent = events.find((e) => e.id === openId);
 
@@ -125,7 +127,7 @@ export function EventCalendar({ events, loading, kinds, initialMode = 'month', .
           <IconButton label="‹" accessibilityLabel="Previous" onPress={() => setPickedDate((cur) => step(cur ?? anchor, mode, -1))} />
           <PressScale
             accessibilityRole="button"
-            onPress={() => setPickedDate(new Date())}
+            onPress={() => setPickedDate(fromKey(pacificToday()))}
             style={[styles.todayButton, { borderColor: theme.backgroundSelected }]}>
             <ThemedText type="smallBold">Today</ThemedText>
           </PressScale>
@@ -436,7 +438,7 @@ function MonthGrid({
   onOpenDay: (d: Date) => void;
 }) {
   const theme = useTheme();
-  const today = new Date();
+  const today = fromKey(pacificToday());
   return (
     <View style={[styles.month, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
       <View style={[styles.monthRow, { borderColor: theme.backgroundSelected }]}>
@@ -537,7 +539,7 @@ function WeekColumns({
   ...chip
 }: ChipHandlers & { anchor: Date; byDay: Map<string, CalendarEvent[]>; onOpenDay: (d: Date) => void }) {
   const theme = useTheme();
-  const today = new Date();
+  const today = fromKey(pacificToday());
   return (
     <View style={[styles.week, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
       {weekDays(anchor).map((day) => {

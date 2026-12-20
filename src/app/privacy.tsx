@@ -1,7 +1,11 @@
+import { type Href, Link } from 'expo-router';
+
 import { ContactLink, Item, LegalPage, LegalSection, P } from '@/features/legal/legal-page';
+import { useTheme } from '@/hooks/use-theme';
 
 /** Privacy Policy. A plain-language DRAFT for the club to review; open signed in or out. */
 export default function Privacy() {
+  const theme = useTheme();
   return (
     <LegalPage title="Privacy Policy" updated="December 2026 (draft)">
       <P>
@@ -11,7 +15,11 @@ export default function Privacy() {
 
       <LegalSection title="What we collect">
         <Item>Parent or guardian details: name, club membership number, email, phone number, and the password you choose.</Item>
-        <Item>Your children’s details that you enter: first and last name, age, swimming level, pronouns if you add them, an optional photo, and notes you choose to share with instructors (for example allergies or how they feel about water).</Item>
+        <Item>Your children’s details that you enter: first and last name, age, swimming level, pronouns if you add them, an optional photo, and notes you choose to share with instructors (for example allergies or how they feel about water). Health details are also covered by our{' '}
+          <Link href={'/health-data' as Href} style={{ color: theme.link, textDecorationLine: 'underline' }}>
+            Consumer Health Data Privacy Policy
+          </Link>
+          .</Item>
         <Item>Lessons: what you booked, attendance, the lesson slips instructors write, and what you sign.</Item>
         <Item>Payments: the amount, status and a reference from our payment provider. We never see or store your full card number.</Item>
         <Item>For staff: name, contact details, availability, lessons taught and pay vouchers.</Item>
@@ -39,8 +47,9 @@ export default function Privacy() {
         <P>
           We keep account and lesson information while your family is an active club member, and for up to [to be
           confirmed by the club] years afterwards for records and accounting. Payment records are kept as long as tax
-          law requires. When you delete your account, we delete or anonymise the rest within 30 days, unless we must
-          keep something by law.
+          law requires. When you delete your account, your details disappear from the app right away. We keep a locked
+          copy for 30 days, which only a club manager can use, and only to restore your account if you ask; after 30
+          days we erase it, unless we must keep something by law. You can ask us to erase it sooner.
         </P>
       </LegalSection>
 
@@ -57,15 +66,21 @@ export default function Privacy() {
         <P>
           You can see and edit most of your details in the app (Account menu, then “Edit family and swimmers”). To get a
           copy of your information, correct something you can’t edit, or delete your account and your children’s
-          information, email <ContactLink subject="Privacy request" /> or use “Request account deletion” in Settings (open
-          the Account menu, then Settings). We’ll reply within 30 days.
+          information, email <ContactLink subject="Privacy request" />. We’ll reply within 30 days. You can also delete
+          your account yourself at any time: Account menu, then Settings, then “Delete my account”. That removes your
+          sign-in and your family’s personal details from the app right away (a locked copy is kept for 30 days in case
+          you want your account back, then erased); paid lesson and billing records are kept without names, as the law
+          requires.
         </P>
       </LegalSection>
 
       <LegalSection title="Security">
         <P>
-          Information travels over encrypted connections, and access is limited by role: families see their own
-          information, instructors see the swimmers they teach, and managers see what they need to run the program.
+          Information is encrypted in transit (HTTPS) and at rest in our database. Access is enforced by the database
+          itself, by role: families see only their own information, instructors see contact details only for families
+          they teach, and managers see what they need to run the program. Passwords are stored only as one-way hashes,
+          and we never receive full card numbers. If a breach ever affects your information, we’ll tell you as the law
+          requires.
         </P>
       </LegalSection>
 

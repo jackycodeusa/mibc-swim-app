@@ -26,6 +26,8 @@ export function useStackOptions() {
     headerStyle: { backgroundColor: c.header },
     headerTitleStyle: { ...font(800), fontSize: 17, color: c.tint },
     headerTintColor: c.link,
+    // The back arrow reads "Back", not the name of the folder behind it ("family, back").
+    headerBackTitle: 'Back',
     contentStyle: { backgroundColor: c.page },
     ...(Platform.OS === 'web' ? { header: webHeader } : {}),
   } as const;
