@@ -1,12 +1,11 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Linking, Modal, Pressable, StyleSheet, View } from 'react-native';
-import Animated, { FadeInUp } from 'react-native-reanimated';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import Animated, { Keyframe } from 'react-native-reanimated';
 
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { contactMailto } from '@/constants/club';
 import { FloatingShadow, Radius, Spacing, Tint, TintText } from '@/constants/theme';
 import { signOut, useSession } from '@/features/auth/session';
 import { pickAndSaveProfilePhoto, removeProfilePhoto, useProfilePhotos } from '@/features/profile/photo';
@@ -14,6 +13,15 @@ import { useTheme } from '@/hooks/use-theme';
 
 const BLUE = Tint;
 const LINK = TintText;
+/**
+ * The menu grows out of the profile button it was opened from (top right),
+ * instead of just fading in, so it's clear where it came from.
+ */
+const GROW_FROM_BUTTON = new Keyframe({
+  0: { opacity: 0, transform: [{ scale: 0.85 }] },
+  100: { opacity: 1, transform: [{ scale: 1 }] },
+}).duration(200);
+
 const ROLE_LABEL = { family: 'Family', instructor: 'Instructor', manager: 'Manager' } as const;
 
 /** "Coach Rowan Tide" -> "RT", "Pat" -> "P". */
@@ -29,11 +37,11 @@ export function initialsOf(name?: string) {
 }
 
 /**
- * A square profile picture, or a square navy tile with the person's initials
- * when there isn't one. Never a circle.
+ * A round profile picture, or a navy circle with the person's initials when
+ * there isn't one (a plain person shape if there is no name yet either).
  */
 export function Avatar({ photo, size = 32, label, name }: { photo?: string; size?: number; label?: string; name?: string }) {
-  const box = { width: size, height: size, borderRadius: Math.max(4, Math.round(size / 8)) };
+  const box = { width: size, height: size, borderRadius: size / 2 };
   if (!photo) {
     const letters = initialsOf(name);
     return (
@@ -106,7 +114,7 @@ export function ProfileMenu() {
           <Animated.View
             role="dialog"
             aria-label="Account menu"
-            entering={FadeInUp.duration(180)}
+            entering={GROW_FROM_BUTTON}
             style={[styles.menu, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
             <View style={[styles.menuHeader, styles.headerRow]}>
               <Avatar photo={photo} size={48} name={session.displayName} label="Your profile picture" />
@@ -134,20 +142,8 @@ export function ProfileMenu() {
             {session.role === 'family' && (
               <MenuItem label="Edit swimmer’s details" onPress={() => go(() => router.push('/family/student'))} />
             )}
-            <MenuItem
-              label="Request account deletion"
-              onPress={() =>
-                go(() =>
-                  Linking.openURL(
-                    contactMailto(
-                      'Account deletion request',
-                      `Please delete my MIBC Swim account${session.memberId ? ` (member ID ${session.memberId})` : ''} and the information in it.\n\nName: ${session.displayName}`,
-                    ),
-                  ),
-                )
-              }
-            />
-            <MenuItem label="Sign out" onPress={() => go(signOut)} danger />
+            <MenuItem label="Settings" onPress={() => go(() => router.push('/settings'))} />
+            <MenuItem label="Sign out" onPress={() => go(signOut)} danger centered />
           </Animated.View>
         </View>
       </Modal>
@@ -155,7 +151,7 @@ export function ProfileMenu() {
   );
 }
 
-function MenuItem({ label, onPress, danger }: { label: string; onPress: () => void; danger?: boolean }) {
+function MenuItem({ label, onPress, danger, centered }: { label: string; onPress: () => void; danger?: boolean; centered?: boolean }) {
   const theme = useTheme();
   return (
     <PressScale
@@ -163,10 +159,11 @@ function MenuItem({ label, onPress, danger }: { label: string; onPress: () => vo
       onPress={onPress}
       style={({ pressed }) => [
         styles.menuItem,
+        centered && styles.menuItemCentered,
         { borderTopColor: theme.backgroundSelected },
         pressed && { backgroundColor: theme.backgroundElement },
       ]}>
-      <ThemedText style={{ color: danger ? '#B4483C' : LINK }}>{label}</ThemedText>
+      <ThemedText style={[{ color: danger ? '#B4483C' : LINK }, centered && styles.centeredLabel]}>{label}</ThemedText>
     </PressScale>
   );
 }
@@ -180,12 +177,13 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   initials: { color: '#ffffff', fontWeight: 800, letterSpacing: 0.3 },
-  // A plain head-and-shoulders made of squares, for someone with no name yet.
+  // A plain head-and-shoulders, for someone with no name yet.
   person: { alignItems: 'center', gap: 2 },
-  head: { borderRadius: 2, backgroundColor: '#ffffff' },
-  body: { borderTopLeftRadius: 3, borderTopRightRadius: 3, backgroundColor: '#ffffff' },
+  head: { borderRadius: 999, backgroundColor: '#ffffff' },
+  body: { borderTopLeftRadius: 999, borderTopRightRadius: 999, backgroundColor: '#ffffff' },
   backdrop: { flex: 1, backgroundColor: 'rgba(31, 42, 68, 0.25)', alignItems: 'flex-end' },
   menu: {
+    transformOrigin: 'top right',
     marginTop: 96,
     marginRight: Spacing.three,
     width: 260,
@@ -199,4 +197,8 @@ const styles = StyleSheet.create({
   photo: { borderWidth: 1.5, borderColor: '#ffffff', overflow: 'hidden' },
   error: { color: '#B4483C', paddingHorizontal: Spacing.three, paddingBottom: Spacing.two },
   menuItem: { paddingVertical: Spacing.two + Spacing.one, paddingHorizontal: Spacing.three, borderTopWidth: 1 },
+  // Sign out, the last row: its label sits in the middle, with the same space
+  // above and below it and on both sides.
+  menuItemCentered: { alignItems: 'center', justifyContent: 'center', paddingVertical: Spacing.three },
+  centeredLabel: { textAlign: 'center' },
 });

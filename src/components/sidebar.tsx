@@ -216,6 +216,14 @@ function SidebarPanel({ home, groups, defaultSection }: { home: string; groups: 
     }
   }
 
+  const homeItem = groups.flatMap((g) => g.items).find((i) => i.section === defaultSection);
+  const homeLabel = homeItem?.label ?? 'home';
+  function goHome() {
+    if (homeItem) return choose(homeItem);
+    setOpen(false);
+    router.dismissTo({ pathname: home as never, params: { section: defaultSection } });
+  }
+
   const panelRef = useRef<ComponentRef<typeof Animated.View>>(null);
   useFocusTrap(panelRef, ctx.open);
 
@@ -246,7 +254,15 @@ function SidebarPanel({ home, groups, defaultSection }: { home: string; groups: 
             style={({ hovered }) => [styles.menuButton, hovered && { backgroundColor: theme.backgroundElement }]}>
             <MenuGlyph progress={progress} color={theme.text} />
           </PressScale>
-          <ClubLogo height={26} align="flex-start" />
+          {/* The club logo goes back to the first page (Overview for families). */}
+          <PressScale
+            accessibilityRole="link"
+            accessibilityLabel={`Go to ${homeLabel}`}
+            scaleTo={0.97}
+            onPress={goHome}
+            style={({ hovered }) => [styles.logoButton, hovered && { backgroundColor: theme.backgroundElement }]}>
+            <ClubLogo height={26} align="flex-start" />
+          </PressScale>
         </View>
 
         {session && (
@@ -411,6 +427,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  logoButton: { paddingHorizontal: Spacing.one, paddingVertical: Spacing.one, borderRadius: Radius.small },
   glyph: { width: 20, height: 14, justifyContent: 'space-between' },
   bar: { height: 2, width: 20, borderRadius: 1 },
   who: {

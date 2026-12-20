@@ -57,8 +57,8 @@ export default function Privacy() {
         <P>
           You can see and edit most of your details in the app (Account menu, then “Edit family and swimmers”). To get a
           copy of your information, correct something you can’t edit, or delete your account and your children’s
-          information, email <ContactLink subject="Privacy request" /> or use “Request account deletion” in the Account
-          menu. We’ll reply within 30 days.
+          information, email <ContactLink subject="Privacy request" /> or use “Request account deletion” in Settings (open
+          the Account menu, then Settings). We’ll reply within 30 days.
         </P>
       </LegalSection>
 

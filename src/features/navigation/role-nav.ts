@@ -99,6 +99,7 @@ export function sectionTitle<T extends string>(list: { key: T; title: string }[]
   return list.find((s) => s.key === key)?.title ?? list[0].title;
 }
 
+const settingsItem = { key: 'settings', href: '/settings' as const, label: 'Settings', icon: 'gear' as const };
 const signOutItem = { key: 'sign-out', label: 'Sign out', icon: 'logout' as const, onPress: signOut, danger: true };
 
 export function useInstructorNav(): NavGroup[] {
@@ -144,7 +145,7 @@ export function useInstructorNav(): NavGroup[] {
     },
     {
       title: 'Account',
-      items: [{ key: 'profile', href: '/setup', label: 'Profile and availability', icon: 'person' }, signOutItem],
+      items: [{ key: 'profile', href: '/setup', label: 'Profile and availability', icon: 'person' }, settingsItem, signOutItem],
     },
   ];
 }
@@ -184,7 +185,7 @@ export function useFamilyNav(): NavGroup[] {
     },
     {
       title: 'Account',
-      items: [{ key: 'profile', href: '/setup', label: 'Edit family and swimmers', icon: 'person' }, signOutItem],
+      items: [{ key: 'profile', href: '/setup', label: 'Edit family and swimmers', icon: 'person' }, settingsItem, signOutItem],
     },
   ];
 }
@@ -248,7 +249,7 @@ export function useManagerNav(): NavGroup[] {
     },
     {
       title: 'Account',
-      items: [{ key: 'profile', href: '/setup', label: 'Edit my profile', icon: 'person' }, signOutItem],
+      items: [{ key: 'profile', href: '/setup', label: 'Edit my profile', icon: 'person' }, settingsItem, signOutItem],
     },
   ];
 }

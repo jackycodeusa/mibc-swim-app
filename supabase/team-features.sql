@@ -270,6 +270,11 @@ begin
   perform public.require_role('manager');
   for r in select value from jsonb_array_elements(coalesce(p_rows, '[]'::jsonb)) loop
     if trim(coalesce(r ->> 'memberId', '')) = '' or trim(coalesce(r ->> 'lastName', '')) = '' then continue; end if;
+    -- Same rule as sign-up (register_family): plain letters, digits and dashes.
+    if upper(trim(r ->> 'memberId')) !~ '^[A-Z0-9-]{1,20}$' then
+      raise exception 'Membership number "%" can only use letters, digits and dashes (at most 20).', left(trim(r ->> 'memberId'), 24)
+        using errcode = '22023';
+    end if;
     insert into public.club_members (member_id, last_name, first_name, email, status)
     values (upper(trim(r ->> 'memberId')), trim(r ->> 'lastName'), nullif(trim(coalesce(r ->> 'firstName', '')), ''),
       nullif(lower(trim(coalesce(r ->> 'email', ''))), ''), coalesce(nullif(r ->> 'status', ''), 'active'))
@@ -302,6 +307,16 @@ create or replace function public.register_family(p_member_id text, p_last_name 
 language plpgsql security definer set search_path = public, extensions as $$
 declare m public.club_members; v_id text := upper(trim(coalesce(p_member_id, ''))); fam public.families; uid uuid;
 begin
+  -- Plain letters, digits and dashes only, and short. Look-alike Unicode
+  -- letters (a Cyrillic "А" for "A") can't make a second account that reads
+  -- the same, and very long values can't fill the attempts table.
+  if v_id !~ '^[A-Z0-9-]{1,20}$' then
+    return jsonb_build_object('error',
+      'We couldn''t find that membership number with that last name. Check your club statement, or ask the front desk.');
+  end if;
+  if length(coalesce(p_last_name, '')) > 100 then
+    raise exception 'That last name is too long.' using errcode = '22023';
+  end if;
   if (select count(*) from public.sign_up_attempts where member_id = v_id and at > now() - interval '15 minutes') >= 5 then
     raise exception 'Too many tries. Wait 15 minutes, or ask the front desk.' using errcode = '22023';
   end if;
@@ -319,6 +334,10 @@ begin
   end if;
   if length(coalesce(p_password, '')) < 8 then
     raise exception 'The password needs at least 8 characters.' using errcode = '22023';
+  end if;
+  -- Passwords are stored with bcrypt, which ignores anything past 72 bytes.
+  if octet_length(p_password) > 72 then
+    raise exception 'The password can be at most 72 characters.' using errcode = '22023';
   end if;
   -- Attach to an existing family record only if no login uses it yet.
   select * into fam from public.families f where upper(f.member_id) = v_id;

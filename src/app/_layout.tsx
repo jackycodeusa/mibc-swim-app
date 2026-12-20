@@ -95,6 +95,9 @@ export default function RootLayout() {
             options={{ title: session?.needsSetup ? 'Welcome' : 'Your profile', headerBackVisible: !session?.needsSetup }}
           />
         </Stack.Protected>
+        <Stack.Protected guard={!!role}>
+          <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+        </Stack.Protected>
         {/* Open to everyone, signed in or out. */}
         <Stack.Screen name="privacy" options={{ title: 'Privacy Policy' }} />
         <Stack.Screen name="terms" options={{ title: 'Terms of Use' }} />
