@@ -44,7 +44,8 @@ export default function Terms() {
       <LegalSection title="Changes and ending your account">
         <P>
           We may update these terms; if a change matters, we’ll tell you in the app. You can delete your account
-          at any time from the Account menu (“Delete account”).
+          at any time from the Account menu (“Delete account”). For 30 days a club manager can restore it if you ask;
+          after that it’s erased.
         </P>
       </LegalSection>
 

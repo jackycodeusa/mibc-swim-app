@@ -147,7 +147,7 @@ export function ProfileMenu() {
                   {session.role === 'family'
                     ? 'This removes your sign-in, contact details and swimmers’ details, and cancels requests that aren’t booked yet. Paid lesson records stay with the club without your names.'
                     : 'This removes your sign-in and profile details. Past lesson records stay with the club.'}{' '}
-                  This can’t be undone.
+                  If you change your mind, a manager can restore it for 30 days; after that it’s gone for good.
                 </ThemedText>
                 <TextInput
                   value={typed}

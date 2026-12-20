@@ -7,7 +7,7 @@ Tick items off in a pull request when they're done.
 
 ### Launch update (December 15)
 
-- [ ] **Run the database setup, in this order:** `supabase/schema.sql`, `team-features.sql`, `sample-data.sql`, `club-programs.sql`, then `launch.sql`. (`launch.sql` adds in-app **Delete account**, which the App Store requires, hides other families' profile pictures from families, and locks internal helper functions.) For the shared test project, the same five files are joined into one paste-ready file in the project's shared folder: `launch/run-in-supabase.sql`.
+- [ ] **Run the database setup, in this order:** `supabase/schema.sql`, `team-features.sql`, `sample-data.sql`, `club-programs.sql`, then `launch.sql`. (`launch.sql` adds in-app **Delete account**, which the App Store requires, with a 30-day window where a manager can restore it from **Deleted accounts**, hides other families' profile pictures from families, and locks internal helper functions.) For the shared test project, the same five files are joined into one paste-ready file in the project's shared folder: `launch/run-in-supabase.sql`.
 - [ ] **Health data policy.** Swimmer notes can hold allergies and medical details, which Washington's My Health My Data Act treats as consumer health data. The app now has a separate draft policy at `/health-data`, linked in every footer. Have the club's lawyer review it with `/privacy` and `/terms`.
 - [ ] **App Store privacy answers.** In App Store Connect, declare: contact info (name, email, phone), user content (photos, notes), health (swimmer notes), purchases, identifiers (member ID). Used for app functionality only, linked to the user, not used for tracking. Privacy Policy URL: `https://<your web domain>/privacy`.
 

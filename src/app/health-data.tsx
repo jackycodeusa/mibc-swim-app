@@ -33,7 +33,7 @@ export default function HealthData() {
 
       <LegalSection title="Your rights">
         <Item>See it, change it or remove it at any time: Account menu, then “Edit family and swimmers”.</Item>
-        <Item>Take back your consent by clearing the notes, or delete your whole account from the Account menu (“Delete account”). Deleting removes the notes right away.</Item>
+        <Item>Take back your consent by clearing the notes, or delete your whole account from the Account menu (“Delete account”). Deleting removes the notes from the app right away; a locked copy is kept for 30 days only so a manager can restore your account if you ask, then erased.</Item>
         <Item>Ask which companies received it, or for a copy, by emailing <ContactLink subject="Health data request" />. We reply within 45 days, and you can appeal a decision by replying to our answer.</Item>
       </LegalSection>
 
