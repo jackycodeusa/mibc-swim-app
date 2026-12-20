@@ -37,6 +37,52 @@ import type {
   Swimmer,
 } from '@/types/booking';
 
+/**
+ * An account its owner deleted in the last 30 days. A manager can restore it
+ * (the person signs in again with their member number and old password) or
+ * erase it now. After 30 days it's erased by itself.
+ */
+export interface DeletedAccount {
+  id: string;
+  role: Role;
+  /** The member number they signed in with. */
+  memberId: string;
+  /** fam-1, ins-1, mgr-03. */
+  accountId: string;
+  displayName: string;
+  email?: string;
+  /** A family's swimmers, by name. */
+  swimmers?: string[];
+  /** Waiting requests (family) or open time slots (instructor) that deleting cancelled. */
+  cancelledRequests: number;
+  cancelledSlots: number;
+  deletedAt: string;
+  /** After this it's erased for good. */
+  restoreUntil: string;
+  restoredAt?: string;
+  restoredBy?: string;
+  /** A staff member whose number was taken meanwhile got this new one. */
+  restoredMemberId?: string;
+  /** Why it can't be restored right now (e.g. the family signed up again). */
+  problem?: string;
+}
+
+/** What restoring an account brought back. */
+export interface RestoreResult {
+  role: Role;
+  displayName: string;
+  /** The member number they sign in with now. */
+  memberId: string;
+  /** True when a staff member's old number was taken, so they got a new one. */
+  newMemberId?: boolean;
+  requestsBack: number;
+  requestsLost: number;
+  slotsBack: number;
+  slotsLost: number;
+  signupsBack: number;
+  signupsLost: number;
+}
+
 /** Who signed in, and which view the app should open for them. */
 export interface SignedInAccount {
   role: Role;
@@ -287,6 +333,17 @@ export interface GoogleSyncResult {
 export interface DataBackend {
   signIn(memberId: string, password: string): Promise<SignedInAccount | undefined>;
   signOut(): Promise<void>;
+  /**
+   * Delete the signed-in person's own account and personal details (App Store
+   * rule 5.1.1(v)). `confirm` must be "DELETE". Signs out when it's done.
+   */
+  deleteMyAccount(confirm: string): Promise<void>;
+  /** Manager: accounts deleted in the last 30 days, newest first (restored ones too). */
+  getDeletedAccounts(): Promise<DeletedAccount[]>;
+  /** Manager: bring a deleted account back. */
+  restoreDeletedAccount(id: string): Promise<RestoreResult>;
+  /** Manager: erase a deleted account now, for good. */
+  eraseDeletedAccount(id: string): Promise<void>;
 
   getInstructors(): Promise<Instructor[]>;
   getInstructor(id: string): Promise<Instructor | undefined>;

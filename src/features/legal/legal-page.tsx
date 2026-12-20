@@ -98,6 +98,12 @@ export function LegalFooter() {
         </ThemedText>
       </Link>
       {dot}
+      <Link href={'/health-data' as Href}>
+        <ThemedText type="small" style={link}>
+          Health Data
+        </ThemedText>
+      </Link>
+      {dot}
       <Link href={'/terms' as Href}>
         <ThemedText type="small" style={link}>
           Terms

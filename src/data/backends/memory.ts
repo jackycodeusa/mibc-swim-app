@@ -24,6 +24,7 @@ import {
   type PointEntry,
   type ProgramSignup,
   type MemberCharge,
+  type Family,
   type Instructor,
   type Note,
   type ShiftTrade,
@@ -34,10 +35,11 @@ import {
   type RequestStatus,
   type Role,
   type Slot,
+  type Swimmer,
   type Voucher,
 } from '@/types/booking';
 
-import type { DataBackend, SignedInAccount } from '../api-types';
+import type { DataBackend, DeletedAccount, RestoreResult, SignedInAccount } from '../api-types';
 import { sampleSignIn } from '../remember';
 import {
   sampleClubMembers,
@@ -53,6 +55,25 @@ import {
 import { TEST_ACCOUNTS, TEST_PASSWORD } from '../test-accounts';
 
 const LIVE: RequestStatus[] = ['pending', 'approved', 'confirmed'];
+
+/** A deleted account can be restored for this many days (as in supabase/launch.sql). */
+const RESTORE_DAYS = 30;
+
+/** What deleting an account removed, so a manager can put it back. */
+interface DeletedSnapshot {
+  login: SignedInAccount & { memberId: string; password: string; firstTime?: boolean };
+  family?: Family;
+  swimmers?: Swimmer[];
+  instructor?: Instructor;
+  manager?: ManagerProfile;
+  photo?: string;
+  notes: Note[];
+  notifications: AppNotification[];
+  requests: { id: string; status: RequestStatus }[];
+  signups: { id: string; status: ProgramSignup['status'] }[];
+  slips: { id: string; signedName: string }[];
+  slots: string[];
+}
 
 /**
  * One paid lesson that already happened: Ellie with Coach Rowan Tide, 3 days
@@ -150,6 +171,37 @@ export function createMemoryBackend(notify: () => void): DataBackend {
   const managers: Record<string, ManagerProfile> = {};
   /** Emailed codes waiting to be checked, by account id. Sample data never sends real email. */
   const codes: Record<string, { email: string; code: string; expires: number; tries: number }> = {};
+
+  /** Accounts deleted in the last 30 days, newest first, with what's needed to restore them. Kept when the sample data is reset. */
+  const deleted: { info: DeletedAccount; snapshot: DeletedSnapshot }[] = [];
+
+  /** Erase copies whose 30 days are over (same as purge_deleted_accounts() in supabase/launch.sql). */
+  function purgeDeleted() {
+    const cutoff = new Date().toISOString();
+    for (let i = deleted.length - 1; i >= 0; i -= 1) if (deleted[i].info.restoreUntil < cutoff) deleted.splice(i, 1);
+  }
+
+  /** Why a deleted account can't be restored right now, or undefined. Same as deleted_account_problem(). */
+  function restoreProblem(d: { info: DeletedAccount; snapshot: DeletedSnapshot }) {
+    if (d.info.restoredAt) return 'Already restored.';
+    if (d.info.role === 'family') {
+      const club = d.snapshot.family?.memberId ?? d.info.memberId;
+      const numbers = [d.info.memberId, club].map((m) => m.toUpperCase());
+      if (
+        logins.some((l) => numbers.includes(l.memberId.toUpperCase())) ||
+        db.families.some((f) => f.id !== d.info.accountId && numbers.includes(f.memberId.toUpperCase()))
+      ) {
+        return `Membership number ${club} signed up again as a new account. Restore isn’t possible while that account exists.`;
+      }
+      if (!db.families.some((f) => f.id === d.info.accountId)) {
+        return 'The family’s records were removed when the test data was reset, so there’s nothing to restore.';
+      }
+    }
+    if (d.info.role === 'instructor' && !db.instructors.some((i) => i.id === d.info.accountId)) {
+      return 'The instructor’s record was removed, so there’s nothing to restore.';
+    }
+    return undefined;
+  }
 
   let idCounter = 100;
   const newId = (prefix: string) => `${prefix}-${(idCounter += 1)}`;
@@ -428,6 +480,231 @@ export function createMemoryBackend(notify: () => void): DataBackend {
     async signOut() {
       me = null;
       sampleSignIn.set(null);
+    },
+
+    async deleteMyAccount(confirm) {
+      const who = requireRole('family', 'instructor', 'manager');
+      if (confirm.trim().toUpperCase() !== 'DELETE') throw new Error('Type DELETE to confirm.');
+      if (who.role === 'manager' && logins.filter((l) => l.role === 'manager').length <= 1) {
+        throw new Error('You’re the only manager. Add another manager before deleting this account.');
+      }
+      const id = who.accountId;
+      const login = logins.find((l) => l.accountId === id);
+      // Same as delete_my_account() in supabase/launch.sql: keep a copy for 30 days so a manager can restore it.
+      const family = db.families.find((f) => f.id === id);
+      const snapshot: DeletedSnapshot = {
+        login: structuredClone(login ?? { ...who, password: '' }),
+        photo: photos[id],
+        manager: managers[id] && structuredClone(managers[id]),
+        notifications: structuredClone(db.notifications.filter((n) => n.accountId === id)),
+        notes: structuredClone(
+          db.notes.filter(
+            (n) =>
+              (n.authorId === id && (n.kind === 'praise' || n.kind === 'feedback')) ||
+              (who.role === 'family' && (n.kind === 'family-note' || n.kind === 'swimmer-note') && n.familyId === id),
+          ),
+        ),
+        requests: [],
+        signups: [],
+        slips: [],
+        slots: [],
+      };
+      if (who.role === 'family') {
+        snapshot.family = structuredClone(family);
+        snapshot.swimmers = structuredClone(db.swimmers.filter((s) => s.familyId === id));
+        for (const r of db.requests) {
+          if (r.familyId !== id || (r.status !== 'pending' && r.status !== 'approved')) continue;
+          snapshot.requests.push({ id: r.id, status: r.status });
+          r.status = 'cancelled';
+          r.updatedAt = now();
+          refreshSlot(r.slotId);
+        }
+        for (const p of db.programSignups) {
+          if (p.familyId !== id || p.status === 'cancelled') continue;
+          snapshot.signups.push({ id: p.id, status: p.status });
+          p.status = 'cancelled';
+        }
+        for (const x of db.lessonRecords) {
+          if (x.familyId !== id || !x.signedName) continue;
+          snapshot.slips.push({ id: x.id, signedName: x.signedName });
+          x.signedName = 'Deleted account';
+        }
+        for (const s of db.swimmers) {
+          if (s.familyId !== id) continue;
+          Object.assign(s, { name: 'Deleted swimmer', pronouns: undefined, photoUrl: undefined, experience: '', goals: '', notes: '', assignedInstructorId: undefined, onWaitlist: false });
+        }
+        if (family) Object.assign(family, { memberId: `deleted-${family.id}`, guardianName: 'Deleted account', email: '', phone: '', photoUrl: undefined, preferredTimes: [], preferredInstructorGender: undefined });
+      } else if (who.role === 'instructor') {
+        const i = db.instructors.find((x) => x.id === id);
+        snapshot.instructor = structuredClone(i);
+        if (i) Object.assign(i, { active: false, bio: '', photoUrl: undefined, age: undefined });
+        for (const slot of db.slots) {
+          if (slot.instructorId !== id || slot.status !== 'open') continue;
+          snapshot.slots.push(slot.id);
+          slot.status = 'cancelled';
+        }
+      } else {
+        delete managers[id];
+      }
+      const gone = new Set(snapshot.notes.map((n) => n.id));
+      db.notes = db.notes.filter((n) => !gone.has(n.id));
+      db.notifications = db.notifications.filter((n) => n.accountId !== id);
+      delete photos[id];
+      const at = logins.findIndex((l) => l.accountId === id);
+      if (at >= 0) logins.splice(at, 1);
+      const when = new Date();
+      deleted.unshift({
+        info: {
+          id: newId('del'),
+          role: who.role,
+          memberId: who.memberId,
+          accountId: id,
+          displayName: login?.displayName ?? who.displayName,
+          email: family?.email || snapshot.manager?.email || login?.email || undefined,
+          swimmers: snapshot.swimmers?.map((s) => s.name),
+          cancelledRequests: snapshot.requests.length,
+          cancelledSlots: snapshot.slots.length,
+          deletedAt: when.toISOString(),
+          restoreUntil: new Date(when.getTime() + RESTORE_DAYS * 86_400_000).toISOString(),
+        },
+        snapshot,
+      });
+      me = null;
+      sampleSignIn.set(null);
+      notify();
+    },
+
+    async getDeletedAccounts() {
+      requireRole('manager');
+      purgeDeleted();
+      return reply(deleted.map((d) => ({ ...d.info, problem: d.info.restoredAt ? undefined : restoreProblem(d) })));
+    },
+
+    async restoreDeletedAccount(deletedId) {
+      const who = requireRole('manager');
+      purgeDeleted();
+      const d = deleted.find((x) => x.info.id === deletedId);
+      if (!d) throw new Error('That deleted account isn’t on the list any more.');
+      const problem = restoreProblem(d);
+      if (problem) throw new Error(problem);
+      const s = d.snapshot;
+      const today = pacificNow().slice(0, 10);
+      const result: RestoreResult = {
+        role: d.info.role,
+        displayName: d.info.displayName,
+        memberId: d.info.memberId,
+        requestsBack: 0,
+        requestsLost: 0,
+        slotsBack: 0,
+        slotsLost: 0,
+        signupsBack: 0,
+        signupsLost: 0,
+      };
+      // Staff numbers are only for signing in: if someone got theirs meanwhile, give the next free one.
+      if (d.info.role !== 'family' && logins.some((l) => l.memberId === d.info.memberId)) {
+        const numbers = [...logins.map((l) => l.memberId), ...deleted.map((x) => x.info.memberId)].filter((m) => /^\d+$/.test(m)).map(Number);
+        result.memberId = String(Math.max(0, ...numbers) + 1).padStart(2, '0');
+        result.newMemberId = true;
+      }
+      const accountId = d.info.role === 'manager' ? `mgr-${result.memberId}` : d.info.accountId;
+      const isPast = (slot: Slot) => (slot.bookingType === 'recurring' ? (slot.recurrence?.endDate ?? '9999') : slot.start.slice(0, 10)) < today;
+
+      if (d.info.role === 'family' && s.family) {
+        const family = db.families.find((f) => f.id === accountId);
+        if (family) Object.assign(family, { ...s.family, swimmerIds: family.swimmerIds });
+        for (const saved of s.swimmers ?? []) {
+          const sw = db.swimmers.find((x) => x.id === saved.id && x.familyId === accountId);
+          if (!sw) continue;
+          Object.assign(sw, saved);
+          if (saved.assignedInstructorId && !db.instructors.some((i) => i.id === saved.assignedInstructorId)) sw.assignedInstructorId = undefined;
+        }
+        for (const saved of s.requests) {
+          const r = db.requests.find((x) => x.id === saved.id && x.status === 'cancelled');
+          const slot = r?.slotId ? db.slots.find((x) => x.id === r.slotId) : undefined;
+          let ok = !!r;
+          if (r && r.slotId) {
+            ok = !!slot && slot.status !== 'cancelled' && !isPast(slot) && liveOn(slot.id).length < capacity(slot);
+            if (ok && slot) {
+              try {
+                checkSwimmerFree(r.swimmerId, slot, slot.id);
+              } catch {
+                ok = false;
+              }
+            }
+          }
+          if (!r || !ok) {
+            result.requestsLost += 1;
+            continue;
+          }
+          r.status = saved.status;
+          r.updatedAt = now();
+          refreshSlot(r.slotId);
+          result.requestsBack += 1;
+        }
+        for (const saved of s.signups) {
+          const signup = db.programSignups.find((x) => x.id === saved.id && x.status === 'cancelled');
+          const program = signup && db.programs.find((p) => p.id === signup.programId);
+          const live = program ? db.programSignups.filter((x) => x.programId === program.id && x.status !== 'cancelled') : [];
+          if (!signup || !program || program.status !== 'open' || program.endsOn < today || live.some((x) => x.swimmerId === signup.swimmerId)) {
+            result.signupsLost += 1;
+            continue;
+          }
+          const enrolled = live.filter((x) => x.status === 'enrolled').length;
+          signup.status = saved.status === 'enrolled' && enrolled < program.capacity ? 'enrolled' : 'waitlisted';
+          result.signupsBack += 1;
+        }
+        for (const saved of s.slips) {
+          const x = db.lessonRecords.find((y) => y.id === saved.id && y.signedName === 'Deleted account');
+          if (x) x.signedName = saved.signedName;
+        }
+      } else if (d.info.role === 'instructor' && s.instructor) {
+        const i = db.instructors.find((x) => x.id === accountId);
+        if (i) Object.assign(i, { active: s.instructor.active, bio: s.instructor.bio, photoUrl: s.instructor.photoUrl, age: s.instructor.age });
+        for (const slotId of s.slots) {
+          const slot = db.slots.find((x) => x.id === slotId && x.status === 'cancelled');
+          let ok = !!slot && !isPast(slot);
+          if (ok && slot) {
+            try {
+              checkInstructorFree(slot, slot.id);
+            } catch {
+              ok = false;
+            }
+          }
+          if (!slot || !ok) {
+            result.slotsLost += 1;
+            continue;
+          }
+          slot.status = 'open';
+          refreshSlot(slot.id);
+          result.slotsBack += 1;
+        }
+      } else if (s.manager) {
+        managers[accountId] = { ...s.manager, id: accountId };
+      }
+
+      if (s.photo) photos[accountId] = s.photo;
+      for (const n of s.notes) if (!db.notes.some((x) => x.id === n.id)) db.notes.push(n);
+      for (const n of s.notifications) if (!db.notifications.some((x) => x.id === n.id)) db.notifications.push({ ...n, accountId });
+      pushNotification(accountId, 'Welcome back', 'A manager restored your account. Sign in with your member number and your old password.', 'note');
+      logins.push({ ...s.login, memberId: result.memberId, accountId });
+
+      Object.assign(d.info, {
+        restoredAt: now(),
+        restoredBy: managers[who.accountId]?.name ?? who.displayName,
+        restoredMemberId: result.newMemberId ? result.memberId : undefined,
+      });
+      d.snapshot = { login: d.snapshot.login, notes: [], notifications: [], requests: [], signups: [], slips: [], slots: [] };
+      notify();
+      return reply(result);
+    },
+
+    async eraseDeletedAccount(deletedId) {
+      requireRole('manager');
+      const at = deleted.findIndex((x) => x.info.id === deletedId);
+      if (at < 0) throw new Error('That deleted account isn’t on the list any more.');
+      if (deleted[at].info.restoredAt) throw new Error('That account was restored, so it can’t be erased here.');
+      deleted.splice(at, 1);
+      notify();
     },
 
     getInstructors: async () => reply(db.instructors.map(withSetupStatus)),

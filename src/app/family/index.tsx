@@ -117,7 +117,6 @@ export default function FamilyHome() {
           <>
             <LessonsToSign familyId={familyId} />
             <OffersForYou familyId={familyId} />
-            <MySwimmers familyId={familyId} />
           </>
         ) : tab === 'account' ? (
           <MemberAccount familyId={familyId} />
@@ -125,10 +124,13 @@ export default function FamilyHome() {
           <FamilyPrograms familyId={familyId} />
         ) : tab === 'feedback' ? (
           <FamilyFeedback familyId={familyId} />
-        ) : tab === 'search-instructors' ? (
-          <InstructorDirectory />
-        ) : tab === 'instructors' ? (
-          <InstructorMatches familyId={familyId} />
+        ) : tab === 'instructors' || tab === 'search-instructors' ? (
+          <>
+            <InstructorMatches familyId={familyId} />
+            <Disclosure title="Search all instructors">
+              <InstructorDirectory />
+            </Disclosure>
+          </>
         ) : tab === 'swimmers' ? (
           <MySwimmers familyId={familyId} />
         ) : tab === 'past' ? (

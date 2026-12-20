@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import type { NavGroup } from '@/components/sidebar';
-import { BACKEND, getLessonRecords, getMemberCharges, getNotes, getRequests, getSlots, getTrades, getVouchers } from '@/data/api';
+import { BACKEND, getDeletedAccounts, getLessonRecords, getMemberCharges, getNotes, getRequests, getSlots, getTrades, getVouchers } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { signOut, useSession } from '@/features/auth/session';
 import { savedSlips, slipsToWrite } from '@/features/lesson-records/slips';
@@ -33,7 +33,7 @@ export const INSTRUCTOR_SECTIONS: { key: InstructorSection; title: string }[] = 
   { key: 'submitted-slips', title: 'Submitted slips' },
   { key: 'voucher', title: 'Turn in for pay' },
   { key: 'requests', title: 'Requests' },
-  { key: 'families', title: 'Matching families' },
+  { key: 'families', title: 'Families' },
   { key: 'trades', title: 'Trading board' },
   { key: 'feedback', title: 'Feedback and notes' },
   { key: 'search-families', title: 'Search families' },
@@ -70,6 +70,7 @@ export type ManagerSection =
   | 'records'
   | 'staff'
   | 'members'
+  | 'deleted'
   | 'feedback'
   | 'search-coaches'
   | 'search-families'
@@ -87,11 +88,12 @@ export const MANAGER_SECTIONS: { key: ManagerSection; title: string }[] = [
   { key: 'vouchers', title: 'Instructor pay' },
   { key: 'billing', title: 'Member billing' },
   { key: 'records', title: 'All records' },
-  { key: 'staff', title: 'Staff' },
+  { key: 'staff', title: 'Instructors' },
   { key: 'members', title: 'Club members' },
+  { key: 'deleted', title: 'Deleted accounts' },
   { key: 'feedback', title: 'All feedback and notes' },
   { key: 'search-coaches', title: 'Search coaches' },
-  { key: 'search-families', title: 'Search families' },
+  { key: 'search-families', title: 'Families' },
   { key: 'test-data', title: 'Test data' },
 ];
 
@@ -137,8 +139,7 @@ export function useInstructorNav(): NavGroup[] {
       title: 'Families',
       items: [
         { key: 'requests', section: 'requests', label: 'Requests', icon: 'inbox', count: pending },
-        { key: 'search-families', section: 'search-families', label: 'Search families', icon: 'search' },
-        { key: 'families', section: 'families', label: 'Matching families', icon: 'people' },
+        { key: 'families', section: 'families', label: 'Families', icon: 'people' },
         { key: 'feedback', section: 'feedback', label: 'Feedback and notes', icon: 'star' },
       ],
     },
@@ -162,7 +163,6 @@ export function useFamilyNav(): NavGroup[] {
         { key: 'home', section: 'home', label: 'Overview', icon: 'home' },
         { key: 'book', section: 'book', label: 'Book a lesson', icon: 'calendar' },
         { key: 'instructors', section: 'instructors', label: 'Instructors', icon: 'people' },
-        { key: 'search-instructors', section: 'search-instructors', label: 'Search instructors', icon: 'search' },
         { key: 'programs', section: 'programs', label: 'Group programs', icon: 'sun' },
       ],
     },
@@ -197,18 +197,14 @@ export function useManagerNav(): NavGroup[] {
   const { data: trades } = useData(() => getTrades().catch(() => []));
   const { data: charges } = useData(() => getMemberCharges().catch(() => []));
   const { data: notes } = useData(() => getNotes().catch(() => []));
+  // Older databases without supabase/launch.sql have no deleted-accounts list yet.
+  const { data: deleted } = useData(() => getDeletedAccounts().catch(() => []));
+  const restorable = deleted?.filter((d) => !d.restoredAt && !d.problem).length ?? 0;
   const claimed = trades?.filter((t) => t.status === 'claimed').length ?? 0;
   const toBill = new Set(charges?.filter((c) => c.status === 'pending').map((c) => c.memberId)).size;
   const [weekAgo] = useState(() => new Date(Date.now() - 7 * 86_400_000).toISOString());
   const newFeedback = notes?.filter((n) => (n.kind === 'feedback' || n.kind === 'family-note') && n.createdAt > weekAgo).length ?? 0;
   return [
-    {
-      title: 'Search',
-      items: [
-        { key: 'search-coaches', section: 'search-coaches', label: 'Search coaches', icon: 'search' },
-        { key: 'search-families', section: 'search-families', label: 'Search families', icon: 'search' },
-      ],
-    },
     {
       title: 'Requests',
       items: [
@@ -238,10 +234,11 @@ export function useManagerNav(): NavGroup[] {
     {
       title: 'Staff and settings',
       items: [
-        { key: 'staff', section: 'staff', label: 'Staff', icon: 'people' },
-        { key: 'points', section: 'points', label: 'Instructor points', icon: 'trophy' },
+        { key: 'staff', section: 'staff', label: 'Instructors', icon: 'people' },
+        { key: 'search-families', section: 'search-families', label: 'Families', icon: 'search' },
         { key: 'members', section: 'members', label: 'Club members', icon: 'id-card' },
-        { key: 'add-instructor', href: '/manager/add-instructor', label: 'Add an instructor', icon: 'plus' },
+        { key: 'deleted', section: 'deleted', label: 'Deleted accounts', icon: 'history', count: restorable },
+        { key: 'points', section: 'points', label: 'Instructor points', icon: 'trophy' },
         // Resetting only makes sense for the in-memory sample data.
         ...(BACKEND === 'sample' ? [{ key: 'test-data', section: 'test-data' as const, label: 'Test data', icon: 'gear' as const }] : []),
       ],

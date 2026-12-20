@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import {
   Button,
+  Disclosure,
   formatWhen,
   PageTop,
   Screen,
@@ -77,8 +78,13 @@ export default function InstructorHome() {
       )}
 
       <TabPanel index={INSTRUCTOR_SECTIONS.findIndex((s) => s.key === tab)}>
-        {tab === 'families' ? (
-          <FamilyMatches instructorId={instructorId} />
+        {tab === 'families' || tab === 'search-families' ? (
+          <>
+            <FamilyMatches instructorId={instructorId} />
+            <Disclosure title="Search all families">
+              <FamilyDirectory />
+            </Disclosure>
+          </>
         ) : tab === 'points' ? (
           <InstructorPoints instructorId={instructorId} />
         ) : tab === 'trades' ? (
@@ -95,8 +101,6 @@ export default function InstructorHome() {
           <SavedSlips instructorId={instructorId} />
         ) : tab === 'submitted-slips' ? (
           <SubmittedSlips instructorId={instructorId} />
-        ) : tab === 'search-families' ? (
-          <FamilyDirectory />
         ) : tab === 'requests' ? (
           <>
             {requests.length === 0 && (
