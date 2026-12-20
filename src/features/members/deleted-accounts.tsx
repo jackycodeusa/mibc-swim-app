@@ -107,7 +107,7 @@ export function DeletedAccountsPanel() {
             hint={
               list.some((a) => !a.restoredAt)
                 ? 'Try a name or member number.'
-                : 'When someone deletes their account from the Account menu, it shows up here for 30 days.'
+                : 'When someone deletes their account in Settings, it shows up here for 30 days.'
             }
           />
         )}

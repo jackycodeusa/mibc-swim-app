@@ -72,7 +72,7 @@ export default function Setup() {
     <Stack.Screen
       options={{
         headerLeft: () => (
-          <PressScale accessibilityRole="link" onPress={() => router.replace(`/${session.role}`)} hitSlop={8} style={styles.home}>
+          <PressScale accessibilityRole="button" onPress={() => router.replace(`/${session.role}`)} hitSlop={8} style={styles.home}>
             <Icon name="home" size={20} color={theme.link} />
             <ThemedText type="linkPrimary">Home</ThemedText>
           </PressScale>

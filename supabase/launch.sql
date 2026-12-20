@@ -10,7 +10,7 @@
 -- =============================================================================
 
 -- ---- 1. Delete my account, and restoring it ----------------------------------------
--- The signed-in person deletes their own account from the Account menu.
+-- The signed-in person deletes their own account from Settings.
 --
 -- Right away: they're signed out everywhere and can't sign in, and their
 -- personal details (names, phone, email, swimmer notes, goals, photos) are

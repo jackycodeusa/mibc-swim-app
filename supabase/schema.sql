@@ -1005,6 +1005,10 @@ begin
   if length(coalesce(p_password, '')) < 8 then
     raise exception 'The password needs at least 8 characters.' using errcode = '22023';
   end if;
+  -- Passwords are stored with bcrypt, which ignores anything past 72 bytes.
+  if octet_length(p_password) > 72 then
+    raise exception 'The password can be at most 72 characters.' using errcode = '22023';
+  end if;
   -- Next free two-digit member ID (06, 07, ...).
   select lpad((coalesce(max(member_id::int), 0) + 1)::text, 2, '0') into member
     from public.profiles where member_id ~ '^\d+$';
@@ -1038,13 +1042,14 @@ create or replace function public.issue_email_code(p_user_id uuid, p_email text)
 language plpgsql security definer set search_path = public, extensions as $$
 declare code text; clean text := lower(trim(coalesce(p_email, '')));
 begin
-  if clean !~ '^[^\s@]+@[^\s@]+\.[^\s@]+$' then
+  if length(clean) > 254 or clean !~ '^[^\s@]+@[^\s@]+\.[^\s@]+$' then
     raise exception 'That email doesn''t look right.' using errcode = '22023';
   end if;
   if exists (select 1 from public.email_codes where user_id = p_user_id and sent_at > now() - interval '1 minute') then
     raise exception 'We just sent a code. Wait a minute before asking for another.' using errcode = '22023';
   end if;
-  code := lpad((floor(random() * 1000000))::int::text, 6, '0');
+  -- From the cryptographic random generator, not random(), which can be predicted.
+  code := lpad(((('x' || encode(extensions.gen_random_bytes(4), 'hex'))::bit(32)::bigint % 1000000))::text, 6, '0');
   insert into public.email_codes (user_id, email, code_hash, expires_at)
   values (p_user_id, clean, extensions.crypt(code, extensions.gen_salt('bf')), now() + interval '10 minutes')
   on conflict (user_id) do update set email = excluded.email, code_hash = excluded.code_hash,

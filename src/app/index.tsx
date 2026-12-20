@@ -183,7 +183,7 @@ export default function Login() {
         </PressScale>
         {!saved && <Button title={busy ? 'Signing in…' : 'Sign in'} onPress={() => submit()} disabled={busy} />}
         <PressScale accessibilityRole="link" onPress={() => router.push('/sign-up')} style={styles.signUp}>
-          <ThemedText type="small" themeColor="textSecondary" style={styles.center}>
+          <ThemedText type="small" style={styles.center}>
             New family?{' '}
             <ThemedText type="smallBold" style={{ color: theme.link }}>
               Create an account

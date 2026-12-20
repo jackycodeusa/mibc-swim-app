@@ -40,6 +40,11 @@ begin
   perform public.require_role('manager');
   for r in select value from jsonb_array_elements(coalesce(p_rows, '[]'::jsonb)) loop
     if trim(coalesce(r ->> 'memberId', '')) = '' or trim(coalesce(r ->> 'lastName', '')) = '' then continue; end if;
+    -- Same rule as sign-up (register_family): plain letters, digits and dashes.
+    if upper(trim(r ->> 'memberId')) !~ '^[A-Z0-9-]{1,40}$' then
+      raise exception 'Membership number "%" can only use letters, digits and dashes (at most 40).', left(trim(r ->> 'memberId'), 44)
+        using errcode = '22023';
+    end if;
     insert into public.club_members (member_id, last_name, first_name, email, status, membership_type)
     values (upper(trim(r ->> 'memberId')), trim(r ->> 'lastName'), nullif(trim(coalesce(r ->> 'firstName', '')), ''),
       nullif(lower(trim(coalesce(r ->> 'email', ''))), ''), coalesce(nullif(r ->> 'status', ''), 'active'),

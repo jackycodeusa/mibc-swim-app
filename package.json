@@ -49,7 +49,8 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "lint": "expo lint",
+    "lint": "node scripts/check-secrets.mjs && expo lint",
+    "check-secrets": "node scripts/check-secrets.mjs",
     "typecheck": "tsc --noEmit",
     "db:sample-sql": "node --no-warnings scripts/make-sample-sql.ts"
   },

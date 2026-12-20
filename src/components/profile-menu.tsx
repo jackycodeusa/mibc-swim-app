@@ -1,24 +1,27 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import Animated, { FadeInUp } from 'react-native-reanimated';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import Animated, { Keyframe } from 'react-native-reanimated';
 
 import { Avatar } from '@/components/avatar';
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, Colors, FloatingShadow, font, Motion, Radius, Spacing } from '@/constants/theme';
-import { deleteAccount, signOut, useSession } from '@/features/auth/session';
+import { BorderWidth, FloatingShadow, font, Radius, Spacing } from '@/constants/theme';
+import { signOut, useSession } from '@/features/auth/session';
 import { pickAndSaveProfilePhoto, removeProfilePhoto, useProfilePhotos } from '@/features/profile/photo';
 import { useTheme } from '@/hooks/use-theme';
 
-const C = Colors.light;
+/**
+ * The menu grows out of the profile button it was opened from (top right),
+ * instead of just fading in, so it's clear where it came from.
+ */
+const GROW_FROM_BUTTON = new Keyframe({
+  0: { opacity: 0, transform: [{ scale: 0.85 }] },
+  100: { opacity: 1, transform: [{ scale: 1 }] },
+}).duration(200);
+
 const ROLE_LABEL = { family: 'Family', instructor: 'Instructor', manager: 'Manager' } as const;
 
-/**
- * Person icon (or profile picture) for the top right of every signed-in view.
- * Tapping it opens a menu with who is signed in, profile picture, the family's
- * swimmer details, and Sign out.
- */
 export function ProfileMenu() {
   const session = useSession();
   const theme = useTheme();
@@ -26,10 +29,7 @@ export function ProfileMenu() {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [typed, setTyped] = useState('');
   if (!session) return null;
-  const typedOk = typed.trim().toUpperCase() === 'DELETE';
   const photo = photos[session.accountId];
 
   async function changePhoto(action: () => Promise<unknown>) {
@@ -45,29 +45,8 @@ export function ProfileMenu() {
   }
 
   function go(action: () => void) {
-    close();
-    action();
-  }
-
-  function close() {
     setOpen(false);
-    setConfirmDelete(false);
-    setTyped('');
-    setError(undefined);
-  }
-
-  async function removeAccount() {
-    setError(undefined);
-    setBusy(true);
-    try {
-      await deleteAccount(typed);
-      close();
-      router.replace('/');
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    action();
   }
 
   return (
@@ -81,14 +60,14 @@ export function ProfileMenu() {
         <Avatar photo={photo} name={session.displayName} label="Your profile picture" />
       </PressScale>
 
-      <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <View style={styles.backdrop}>
           {/* Clicking outside closes; Escape does the same from the keyboard. */}
-          <Pressable style={StyleSheet.absoluteFill} aria-hidden focusable={false} onPress={close} />
+          <Pressable style={StyleSheet.absoluteFill} aria-hidden focusable={false} onPress={() => setOpen(false)} />
           <Animated.View
             role="dialog"
             aria-label="Account menu"
-            entering={FadeInUp.duration(Motion.menu)}
+            entering={GROW_FROM_BUTTON}
             style={[styles.menu, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
             <View style={[styles.menuHeader, styles.headerRow]}>
               <Avatar photo={photo} size={48} name={session.displayName} label="Your profile picture" />
@@ -99,68 +78,25 @@ export function ProfileMenu() {
                 </ThemedText>
               </View>
             </View>
-            {confirmDelete ? (
-              <View style={[styles.confirm, { borderTopColor: theme.backgroundSelected }]}>
-                <ThemedText type="smallBold">Delete your account?</ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">
-                  {session.role === 'family'
-                    ? 'This removes your sign-in, contact details and swimmers’ details, and cancels requests that aren’t booked yet. Paid lesson records stay with the club without your names.'
-                    : 'This removes your sign-in and profile details. Past lesson records stay with the club.'}{' '}
-                  If you change your mind, a manager can restore it for 30 days; after that it’s gone for good.
-                </ThemedText>
-                <TextInput
-                  value={typed}
-                  onChangeText={setTyped}
-                  placeholder="Type DELETE"
-                  placeholderTextColor={theme.textSecondary}
-                  autoCapitalize="characters"
-                  autoCorrect={false}
-                  accessibilityLabel="Type DELETE to confirm"
-                  style={[styles.input, { color: theme.text, borderColor: theme.inputBorder }]}
-                />
-                {error && (
-                  <ThemedText role="alert" type="small" style={{ color: theme.danger }}>
-                    {error}
-                  </ThemedText>
-                )}
-                <View style={styles.confirmRow}>
-                  <PressScale accessibilityRole="button" onPress={() => setConfirmDelete(false)} style={styles.confirmButton}>
-                    <ThemedText style={{ color: theme.link, ...font(500) }}>Keep account</ThemedText>
-                  </PressScale>
-                  <PressScale
-                    accessibilityRole="button"
-                    disabled={busy || !typedOk}
-                    onPress={removeAccount}
-                    style={[styles.confirmButton, styles.dangerButton, (busy || !typedOk) && { opacity: 0.4 }]}>
-                    <ThemedText style={styles.dangerText}>{busy ? 'Deleting…' : 'Delete'}</ThemedText>
-                  </PressScale>
-                </View>
-              </View>
-            ) : (
-              <>
-              <MenuItem
-                label={busy ? 'Saving picture…' : photo ? 'Change profile picture' : 'Add a profile picture'}
-                onPress={() => !busy && changePhoto(pickAndSaveProfilePhoto)}
-              />
-              {photo && !busy && <MenuItem label="Remove profile picture" onPress={() => changePhoto(removeProfilePhoto)} />}
-              {error && (
-                <ThemedText role="alert" type="small" style={styles.error}>
-                  {error}
-                </ThemedText>
-              )}
-              <MenuItem
-                label={session.role === 'family' ? 'Edit family and swimmers' : session.role === 'instructor' ? 'Edit profile and availability' : 'Edit my profile'}
-                onPress={() => go(() => router.push('/setup'))}
-              />
-              {session.role === 'family' && (
-                <MenuItem label="Edit swimmer’s details" onPress={() => go(() => router.push('/family/student'))} />
-              )}
-              <MenuItem label="Sign out" onPress={() => go(signOut)} />
-              {/* Kept apart from Sign out, behind a divider and in quieter type, so it isn't tapped by mistake. */}
-              <View style={[styles.divider, { backgroundColor: theme.backgroundSelected }]} />
-              <MenuItem label="Delete account" onPress={() => setConfirmDelete(true)} danger />
-              </>
+            <MenuItem
+              label={busy ? 'Saving picture…' : photo ? 'Change profile picture' : 'Add a profile picture'}
+              onPress={() => !busy && changePhoto(pickAndSaveProfilePhoto)}
+            />
+            {photo && !busy && <MenuItem label="Remove profile picture" onPress={() => changePhoto(removeProfilePhoto)} />}
+            {error && (
+              <ThemedText role="alert" type="small" style={[styles.error, { color: theme.danger }]}>
+                {error}
+              </ThemedText>
             )}
+            <MenuItem
+              label={session.role === 'family' ? 'Edit family and swimmers' : session.role === 'instructor' ? 'Edit profile and availability' : 'Edit my profile'}
+              onPress={() => go(() => router.push('/setup'))}
+            />
+            {session.role === 'family' && (
+              <MenuItem label="Edit swimmer’s details" onPress={() => go(() => router.push('/family/student'))} />
+            )}
+            <MenuItem label="Settings" onPress={() => go(() => router.push('/settings'))} />
+            <MenuItem label="Sign out" onPress={() => go(signOut)} danger centered />
           </Animated.View>
         </View>
       </Modal>
@@ -168,7 +104,7 @@ export function ProfileMenu() {
   );
 }
 
-function MenuItem({ label, onPress, danger }: { label: string; onPress: () => void; danger?: boolean }) {
+function MenuItem({ label, onPress, danger, centered }: { label: string; onPress: () => void; danger?: boolean; centered?: boolean }) {
   const theme = useTheme();
   return (
     <PressScale
@@ -176,13 +112,11 @@ function MenuItem({ label, onPress, danger }: { label: string; onPress: () => vo
       onPress={onPress}
       style={({ pressed }) => [
         styles.menuItem,
+        centered && styles.menuItemCentered,
         { borderTopColor: theme.backgroundSelected },
-        danger && styles.dangerItem,
         pressed && { backgroundColor: theme.backgroundElement },
       ]}>
-      <ThemedText type={danger ? 'small' : 'default'} style={{ color: danger ? theme.danger : theme.link, ...font(danger ? 400 : 500) }}>
-        {label}
-      </ThemedText>
+      <ThemedText style={[{ color: danger ? theme.danger : theme.link, ...font(500) }, centered && styles.centeredLabel]}>{label}</ThemedText>
     </PressScale>
   );
 }
@@ -191,6 +125,7 @@ const styles = StyleSheet.create({
   iconButton: { marginRight: Spacing.two },
   backdrop: { flex: 1, backgroundColor: 'rgba(31, 42, 68, 0.25)', alignItems: 'flex-end' },
   menu: {
+    transformOrigin: 'top right',
     marginTop: 96,
     marginRight: Spacing.three,
     width: 260,
@@ -201,15 +136,10 @@ const styles = StyleSheet.create({
   },
   menuHeader: { padding: Spacing.three, gap: Spacing.half },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  error: { color: C.danger, paddingHorizontal: Spacing.three, paddingBottom: Spacing.two },
-  confirm: { padding: Spacing.three, gap: Spacing.two, borderTopWidth: BorderWidth },
-  input: { borderWidth: BorderWidth, borderRadius: Radius.small, padding: Spacing.two, fontSize: 16 },
-  confirmRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: Spacing.two },
-  confirmButton: { minHeight: 44, paddingHorizontal: Spacing.three, borderRadius: Radius.small, justifyContent: 'center' },
-  dangerButton: { backgroundColor: C.danger },
-  dangerText: { color: C.onTint, ...font(600) },
+  error: { paddingHorizontal: Spacing.three, paddingBottom: Spacing.two },
   menuItem: { minHeight: 44, justifyContent: 'center', paddingVertical: Spacing.two + Spacing.one, paddingHorizontal: Spacing.three, borderTopWidth: BorderWidth },
-  // The divider above Delete account does the separating, so it has no border of its own.
-  dangerItem: { borderTopWidth: 0 },
-  divider: { height: BorderWidth, marginTop: Spacing.two },
+  // Sign out, the last row: its label sits in the middle, with the same space
+  // above and below it and on both sides.
+  menuItemCentered: { alignItems: 'center', justifyContent: 'center', paddingVertical: Spacing.three },
+  centeredLabel: { textAlign: 'center' },
 });

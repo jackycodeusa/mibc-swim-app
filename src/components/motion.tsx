@@ -74,6 +74,7 @@ export function PressScale({
             if (!disabled) pressable.onPress?.(e as never);
           } else if (enterFollows && e.key === 'Enter') {
             e.preventDefault();
+            if ((e as { repeat?: boolean }).repeat) return; // holding Enter opens it once
             if (!disabled) pressable.onPress?.(e as never);
           }
         }

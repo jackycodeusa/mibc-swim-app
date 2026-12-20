@@ -23,7 +23,7 @@ export function landingFor(address: string | undefined, account: SignedInAccount
   const path = address.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
   if (PUBLIC_PATHS.includes(path)) return address;
   if (account.needsSetup) return home;
-  if (path === '/setup') return address;
+  if (path === '/setup' || path === '/settings') return address;
   if (path === home || path.startsWith(`${home}/`)) return address;
   return home;
 }
