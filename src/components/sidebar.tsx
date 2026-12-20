@@ -16,6 +16,7 @@ import { Icon, type IconName } from '@/components/icons';
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { contactMailto } from '@/constants/club';
+import { deviceStore } from '@/data/device-store';
 import { FloatingShadow, Motion, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { openSection } from '@/features/navigation/go';
@@ -25,7 +26,8 @@ import { openSection } from '@/features/navigation/go';
  * sidebar that is always showing on the left, like most professional web
  * apps. On phones and narrower windows it is a drawer that slides in from a
  * menu button at the top left. Each role (family, instructor, manager)
- * passes its own groups of sections.
+ * passes its own groups of sections. The docked sidebar's menu button folds
+ * it down to a narrow strip of icons and back, remembered on the device.
  */
 
 export interface NavItem {
@@ -55,6 +57,8 @@ const EASE_IN = Easing.bezier(0.3, 0, 1, 1);
 /** From this window width (web only) the sidebar stays docked on the left. */
 export const DOCK_WIDTH = 1024;
 const DOCKED_PANEL = 248;
+const RAIL_WIDTH = 60;
+const FOLD_KEY = 'mibc.sidebar.folded';
 
 /** True when the sidebar is docked: a computer-size browser window. */
 export function useDockedNav() {
@@ -64,12 +68,24 @@ export function useDockedNav() {
 
 interface SidebarState {
   docked: boolean;
+  /** Docked and folded down to icons. */
+  folded: boolean;
+  setFolded: (folded: boolean) => void;
   open: boolean;
   setOpen: (open: boolean) => void;
   progress: SharedValue<number>;
 }
 
 const SidebarContext = createContext<SidebarState | null>(null);
+
+/**
+ * True while the sidebar shows the club logo itself (docked and not folded,
+ * or the drawer is open), so the page header can leave its own logo out.
+ */
+export function useSidebarShowsLogo() {
+  const ctx = useContext(SidebarContext);
+  return !!ctx && ((ctx.docked && !ctx.folded) || (!ctx.docked && ctx.open));
+}
 
 /**
  * The section of the home screen that is showing, from the address (?section=).
@@ -117,6 +133,22 @@ export function SidebarProvider({
     if (docked) progress.set(0);
   }, [docked, progress]);
 
+  // Remember a folded sidebar on this device. (Role screens only show after
+  // sign-in, so the server never draws this and there's nothing to match.)
+  const [folded, setFoldedState] = useState(() => {
+    try {
+      return deviceStore.getItem(FOLD_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const setFolded = useCallback((next: boolean) => {
+    setFoldedState(next);
+    try {
+      deviceStore.setItem(FOLD_KEY, next ? '1' : '0');
+    } catch {}
+  }, []);
+
   // Take the sidebar off the screen once it has slid away.
   useEffect(() => {
     if (open) return;
@@ -139,7 +171,10 @@ export function SidebarProvider({
     return () => sub.remove();
   }, [open, setOpen]);
 
-  const value = useMemo(() => ({ docked, open, setOpen, progress }), [docked, open, setOpen, progress]);
+  const value = useMemo(
+    () => ({ docked, folded, setFolded, open, setOpen, progress }),
+    [docked, folded, setFolded, open, setOpen, progress],
+  );
 
   return (
     <SidebarContext.Provider value={value}>
@@ -222,7 +257,14 @@ function useNav(home: string, groups: NavGroup[], defaultSection: string, close:
       else router.push(item.href);
     }
   }
-  return { isActive, choose };
+  const homeItem = groups.flatMap((g) => g.items).find((i) => i.section === defaultSection);
+  const homeLabel = homeItem?.label ?? 'home';
+  function goHome(delay?: number) {
+    if (homeItem) return choose(homeItem, delay);
+    close();
+    router.dismissTo({ pathname: home as never, params: { section: defaultSection } });
+  }
+  return { isActive, choose, goHome, homeLabel };
 }
 
 /** The groups of links, then a small line of policy and contact links. */
@@ -230,24 +272,32 @@ function NavGroups({
   groups,
   isActive,
   choose,
+  folded = false,
 }: {
   groups: NavGroup[];
   isActive: (item: NavItem) => boolean;
   choose: (item: NavItem) => void;
+  /** Icons only, for the folded docked sidebar. */
+  folded?: boolean;
 }) {
+  const theme = useTheme();
   return (
     <>
-      {groups.map((group) => (
+      {groups.map((group, g) => (
         <View key={group.title} style={styles.group}>
-          <ThemedText type="small" themeColor="textSecondary" style={styles.groupTitle}>
-            {group.title}
-          </ThemedText>
+          {folded ? (
+            g > 0 && <View style={[styles.rule, { backgroundColor: theme.backgroundSelected }]} />
+          ) : (
+            <ThemedText type="small" themeColor="textSecondary" style={styles.groupTitle} numberOfLines={1}>
+              {group.title}
+            </ThemedText>
+          )}
           {group.items.map((item) => (
-            <SidebarRow key={item.key} item={item} active={isActive(item)} onPress={() => choose(item)} />
+            <SidebarRow key={item.key} item={item} active={isActive(item)} folded={folded} onPress={() => choose(item)} />
           ))}
         </View>
       ))}
-      <FooterLinks />
+      {!folded && <FooterLinks />}
     </>
   );
 }
@@ -273,19 +323,53 @@ function FooterLinks() {
   );
 }
 
-/** The always-showing sidebar on a wide computer screen. */
+/**
+ * The always-showing sidebar on a wide computer screen. Its menu button folds
+ * it to a strip of icons and back.
+ */
 function DockedPanel({ home, groups, defaultSection }: { home: string; groups: NavGroup[]; defaultSection: string }) {
+  const { folded, setFolded } = useContext(SidebarContext)!;
   const theme = useTheme();
-  const { isActive, choose } = useNav(home, groups, defaultSection, () => {});
+  const { isActive, choose, goHome, homeLabel } = useNav(home, groups, defaultSection, () => {});
+  const fold = useSharedValue(folded ? 1 : 0);
+  useEffect(() => {
+    fold.set(withTiming(folded ? 1 : 0, { duration: Motion.sheet, easing: EASE_OUT }));
+  }, [folded, fold]);
+  const box = useAnimatedStyle(() => ({ width: interpolate(fold.get(), [0, 1], [DOCKED_PANEL, RAIL_WIDTH]) }));
+  const still = useSharedValue(0);
   return (
-    <View style={[styles.docked, { backgroundColor: theme.background, borderRightColor: theme.backgroundSelected }]}>
-      <View style={[styles.dockedTop, { borderBottomColor: theme.backgroundSelected }]}>
-        <ClubLogo height={28} align="flex-start" />
+    <Animated.View style={[styles.docked, { backgroundColor: theme.background, borderRightColor: theme.backgroundSelected }, box]}>
+      <View style={[styles.dockedTop, folded && styles.dockedTopFolded, { borderBottomColor: theme.backgroundSelected }]}>
+        <PressScale
+          accessibilityRole="button"
+          accessibilityLabel={folded ? 'Show menu labels' : 'Fold menu to icons'}
+          accessibilityState={{ expanded: !folded }}
+          aria-expanded={!folded}
+          hitSlop={4}
+          onPress={() => setFolded(!folded)}
+          style={({ hovered }) => [styles.menuButton, hovered && { backgroundColor: theme.backgroundElement }]}>
+          <MenuGlyph progress={still} color={theme.text} />
+        </PressScale>
+        {!folded && (
+          // The club logo goes back to the first page (Overview for families).
+          <PressScale
+            accessibilityRole="button"
+            accessibilityLabel={`Go to ${homeLabel}`}
+            scaleTo={0.97}
+            onPress={() => goHome()}
+            style={({ hovered }) => [styles.logoButton, styles.dockedLogo, hovered && { backgroundColor: theme.backgroundElement }]}>
+            <ClubLogo height={24} align="flex-start" />
+          </PressScale>
+        )}
       </View>
-      <ScrollView role="navigation" aria-label="Main" contentContainerStyle={styles.dockedScroll}>
-        <NavGroups groups={groups} isActive={isActive} choose={choose} />
+      <ScrollView
+        role="navigation"
+        aria-label="Main"
+        contentContainerStyle={[styles.dockedScroll, folded && styles.dockedScrollFolded]}
+        showsVerticalScrollIndicator={false}>
+        <NavGroups groups={groups} isActive={isActive} choose={choose} folded={folded} />
       </ScrollView>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -296,20 +380,12 @@ function SidebarPanel({ home, groups, defaultSection }: { home: string; groups: 
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
   const width = Math.min(312, Math.round(screenWidth * 0.84));
-  const { isActive, choose } = useNav(home, groups, defaultSection, () => setOpen(false));
+  const { isActive, choose, goHome, homeLabel } = useNav(home, groups, defaultSection, () => setOpen(false));
 
   const backdrop = useAnimatedStyle(() => ({ opacity: progress.get() }));
   const panel = useAnimatedStyle(() => ({
     transform: [{ translateX: interpolate(progress.get(), [0, 1], [-width - 24, 0]) }],
   }));
-
-  const homeItem = groups.flatMap((g) => g.items).find((i) => i.section === defaultSection);
-  const homeLabel = homeItem?.label ?? 'home';
-  function goHome() {
-    if (homeItem) return choose(homeItem);
-    setOpen(false);
-    router.dismissTo({ pathname: home as never, params: { section: defaultSection } });
-  }
 
   const panelRef = useRef<ComponentRef<typeof Animated.View>>(null);
   useFocusTrap(panelRef, ctx.open);
@@ -345,7 +421,7 @@ function SidebarPanel({ home, groups, defaultSection }: { home: string; groups: 
             accessibilityRole="button"
             accessibilityLabel={`Go to ${homeLabel}`}
             scaleTo={0.97}
-            onPress={goHome}
+            onPress={() => goHome()}
             style={({ hovered }) => [styles.logoButton, hovered && { backgroundColor: theme.backgroundElement }]}>
             <ClubLogo height={26} align="flex-start" />
           </PressScale>
@@ -404,27 +480,50 @@ function useFocusTrap(ref: { current: unknown }, open: boolean) {
   }, [ref, open]);
 }
 
-function SidebarRow({ item, active, onPress }: { item: NavItem; active: boolean; onPress: () => void }) {
+function SidebarRow({
+  item,
+  active,
+  folded = false,
+  onPress,
+}: {
+  item: NavItem;
+  active: boolean;
+  folded?: boolean;
+  onPress: () => void;
+}) {
   const theme = useTheme();
   const color = active ? theme.tint : theme.text;
   return (
     <PressScale
       accessibilityRole={item.onPress ? 'button' : 'link'}
+      accessibilityLabel={folded ? `${item.label}${item.count ? `, ${item.count}` : ''}` : undefined}
       accessibilityState={{ selected: active }}
       aria-current={active ? 'page' : undefined}
       onPress={onPress}
       style={({ pressed, hovered }) => [
         styles.row,
+        folded && styles.rowFolded,
         (hovered || pressed) && { backgroundColor: theme.backgroundElement },
         active && { backgroundColor: theme.tintSoft },
       ]}>
       {active && <View style={[styles.activeBar, { backgroundColor: theme.tint }]} />}
-      <Icon name={item.icon} color={active ? theme.tint : theme.textSecondary} />
-      <ThemedText style={[styles.rowLabel, { color }, active && styles.rowLabelActive]} numberOfLines={1}>
-        {item.label}
-      </ThemedText>
-      {!!item.count && (
-        <ThemedText style={[styles.count, { backgroundColor: theme.tint, color: theme.onTint }]}>{item.count}</ThemedText>
+      <View>
+        <Icon name={item.icon} color={active ? theme.tint : theme.textSecondary} />
+        {folded && !!item.count && (
+          <ThemedText style={[styles.badge, { backgroundColor: theme.tint, color: theme.onTint }]}>
+            {item.count > 9 ? '9+' : item.count}
+          </ThemedText>
+        )}
+      </View>
+      {!folded && (
+        <>
+          <ThemedText style={[styles.rowLabel, { color }, active && styles.rowLabelActive]} numberOfLines={1}>
+            {item.label}
+          </ThemedText>
+          {!!item.count && (
+            <ThemedText style={[styles.count, { backgroundColor: theme.tint, color: theme.onTint }]}>{item.count}</ThemedText>
+          )}
+        </>
       )}
     </PressScale>
   );
@@ -436,8 +535,10 @@ const styles = StyleSheet.create({
   dockedGap: { width: Spacing.four },
   footer: { flexDirection: 'row', flexWrap: 'wrap', borderTopWidth: 1, marginTop: Spacing.four, paddingTop: Spacing.two, paddingHorizontal: Spacing.one },
   footerLink: { paddingHorizontal: Spacing.two, minHeight: 36, justifyContent: 'center' },
-  docked: { width: DOCKED_PANEL, borderRightWidth: 1, height: '100%' },
-  dockedTop: { height: 64, justifyContent: 'center', paddingHorizontal: Spacing.four - Spacing.one, borderBottomWidth: 1 },
+  docked: { borderRightWidth: 1, height: '100%', overflow: 'hidden' },
+  dockedTop: { height: 64, flexDirection: 'row', alignItems: 'center', gap: Spacing.one, paddingHorizontal: Spacing.two, borderBottomWidth: 1 },
+  dockedTopFolded: { justifyContent: 'center', paddingHorizontal: 0 },
+  dockedLogo: { flexShrink: 1, minWidth: 0 },
   backdrop: { backgroundColor: 'rgba(16, 24, 40, 0.4)' },
   panel: {
     position: 'absolute',
@@ -477,6 +578,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   dockedScroll: { paddingHorizontal: Spacing.two + Spacing.one, paddingBottom: Spacing.five },
+  dockedScrollFolded: { paddingHorizontal: Spacing.two },
+  rule: { height: 1, marginHorizontal: Spacing.one, marginBottom: Spacing.two },
   whoText: { flex: 1 },
   groups: { paddingHorizontal: Spacing.two },
   group: { marginTop: Spacing.three },
@@ -488,6 +591,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     height: 40,
     borderRadius: Radius.small,
+    overflow: 'hidden',
+  },
+  rowFolded: { justifyContent: 'center', paddingHorizontal: 0, overflow: 'visible' },
+  badge: {
+    position: 'absolute',
+    top: -7,
+    right: -10,
+    minWidth: 16,
+    height: 16,
+    lineHeight: 16,
+    borderRadius: 4,
+    paddingHorizontal: 3,
+    textAlign: 'center',
+    fontSize: 10,
+    fontWeight: 700,
     overflow: 'hidden',
   },
   activeBar: { position: 'absolute', left: 0, top: 10, bottom: 10, width: 3, borderRadius: 2 },

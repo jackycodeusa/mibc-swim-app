@@ -4,6 +4,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { ClubLogo } from '@/components/club-logo';
 import { PressScale } from '@/components/motion';
+import { useSidebarShowsLogo } from '@/components/sidebar';
 import { ThemedText } from '@/components/themed-text';
 import { Colors, font, Radius, Spacing } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
@@ -28,14 +29,16 @@ export function goHome(role: keyof typeof HOME, pathname: string) {
 
 /**
  * The club logo as a button that goes back to the first page. On every
- * signed-in page, for every kind of account, next to the page title.
+ * signed-in page, for every kind of account, next to the page title. Left out
+ * while the sidebar beside it is showing the same logo.
  */
 export function HomeLogo() {
   const session = useSession();
   const pathname = usePathname();
   const theme = useTheme();
   const { width } = useWindowDimensions();
-  if (!session || session.needsSetup) return null;
+  const sidebarHasLogo = useSidebarShowsLogo();
+  if (!session || session.needsSetup || sidebarHasLogo) return null;
   const home = HOME[session.role];
   return (
     <PressScale
