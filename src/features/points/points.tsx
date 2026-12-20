@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { Button, Card, Disclosure, EmptyState, Section, StatRow, StatTile } from '@/components/basics';
 import { Box, BoxGrid, Fact, SelectMenu } from '@/components/controls';
 import { PressScale } from '@/components/motion';
-import { Avatar } from '@/components/profile-menu';
+import { Avatar } from '@/components/avatar';
 import { ThemedText } from '@/components/themed-text';
 import { BorderWidth, Radius, Spacing } from '@/constants/theme';
 import { addPointEntry, getInstructors, getPointEntries } from '@/data/api';

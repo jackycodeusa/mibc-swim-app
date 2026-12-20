@@ -1,59 +1,18 @@
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 
+import { Avatar } from '@/components/avatar';
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { FloatingShadow, Radius, Spacing, Tint, TintText } from '@/constants/theme';
+import { FloatingShadow, Radius, Spacing, TintText } from '@/constants/theme';
 import { deleteAccount, signOut, useSession } from '@/features/auth/session';
 import { pickAndSaveProfilePhoto, removeProfilePhoto, useProfilePhotos } from '@/features/profile/photo';
 import { useTheme } from '@/hooks/use-theme';
 
-const BLUE = Tint;
 const LINK = TintText;
 const ROLE_LABEL = { family: 'Family', instructor: 'Instructor', manager: 'Manager' } as const;
-
-/** "Coach Rowan Tide" -> "RT", "Pat" -> "P". */
-export function initialsOf(name?: string) {
-  return (name ?? '')
-    .replace(/^Coach\s+/i, '')
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((w) => Array.from(w)[0] ?? '')
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
-}
-
-/**
- * A square profile picture, or a square navy tile with the person's initials
- * when there isn't one. Never a circle.
- */
-export function Avatar({ photo, size = 32, label, name }: { photo?: string; size?: number; label?: string; name?: string }) {
-  const box = { width: size, height: size, borderRadius: Math.max(4, Math.round(size / 8)) };
-  if (!photo) {
-    const letters = initialsOf(name);
-    return (
-      <View style={[styles.icon, box]} accessibilityLabel={label} role={label ? 'img' : undefined}>
-        {letters ? (
-          <ThemedText style={[styles.initials, { fontSize: Math.round(size * 0.38), lineHeight: Math.round(size * 0.5) }]}>
-            {letters}
-          </ThemedText>
-        ) : (
-          <View style={styles.person}>
-            <View style={[styles.head, { width: size * 0.3, height: size * 0.3 }]} />
-            <View style={[styles.body, { width: size * 0.56, height: size * 0.22 }]} />
-          </View>
-        )}
-      </View>
-    );
-  }
-  return (
-    <Image source={photo} contentFit="cover" accessibilityLabel={label ?? 'Profile picture'} style={[styles.photo, box]} />
-  );
-}
 
 /**
  * Person icon (or profile picture) for the top right of every signed-in view.
@@ -225,17 +184,6 @@ function MenuItem({ label, onPress, danger }: { label: string; onPress: () => vo
 
 const styles = StyleSheet.create({
   iconButton: { marginRight: Spacing.two },
-  icon: {
-    backgroundColor: BLUE,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  initials: { color: '#ffffff', fontWeight: 800, letterSpacing: 0.3 },
-  // A plain head-and-shoulders made of squares, for someone with no name yet.
-  person: { alignItems: 'center', gap: 2 },
-  head: { borderRadius: 2, backgroundColor: '#ffffff' },
-  body: { borderTopLeftRadius: 3, borderTopRightRadius: 3, backgroundColor: '#ffffff' },
   backdrop: { flex: 1, backgroundColor: 'rgba(31, 42, 68, 0.25)', alignItems: 'flex-end' },
   menu: {
     marginTop: 96,
@@ -248,7 +196,6 @@ const styles = StyleSheet.create({
   },
   menuHeader: { padding: Spacing.three, gap: Spacing.half },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  photo: { borderWidth: 1.5, borderColor: '#ffffff', overflow: 'hidden' },
   error: { color: '#B4483C', paddingHorizontal: Spacing.three, paddingBottom: Spacing.two },
   confirm: { padding: Spacing.three, gap: Spacing.two, borderTopWidth: 1 },
   input: { borderWidth: 1.5, borderRadius: Radius.small, padding: Spacing.two, fontSize: 16 },
