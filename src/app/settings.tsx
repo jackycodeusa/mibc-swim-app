@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Linking, StyleSheet, View } from 'react-native';
+import { Linking, Platform, StyleSheet, View } from 'react-native';
 
 import { Button, Card, Screen, Section } from '@/components/basics';
 import { Fact } from '@/components/controls';
@@ -8,6 +8,7 @@ import { ThemedText } from '@/components/themed-text';
 import { contactMailto } from '@/constants/club';
 import { Spacing } from '@/constants/theme';
 import { signOut, useSession } from '@/features/auth/session';
+import { ContactLink } from '@/features/legal/legal-page';
 
 const ROLE_LABEL = { family: 'Family', instructor: 'Instructor', manager: 'Manager' } as const;
 
@@ -21,12 +22,14 @@ export default function Settings() {
 
   function requestDeletion() {
     if (!session) return;
-    Linking.openURL(
-      contactMailto(
-        'Account deletion request',
-        `Please delete my MIBC Swim account${session.memberId ? ` (member ID ${session.memberId})` : ''} and the information in it.\n\nName: ${session.displayName}`,
-      ),
+    const mail = contactMailto(
+      'Account deletion request',
+      `Please delete my MIBC Swim account${session.memberId ? ` (member ID ${session.memberId})` : ''} and the information in it.\n\nName: ${session.displayName}`,
     );
+    // On the web, open the email app in place: some browsers block a new
+    // window opened this long after the press started.
+    if (Platform.OS === 'web') window.location.href = mail;
+    else Linking.openURL(mail);
   }
 
   return (
@@ -56,6 +59,9 @@ export default function Settings() {
             {session.role === 'family' ? ' and your swimmers’ details' : ''}. The club replies within 30 days.
           </ThemedText>
           <HoldToConfirm title="Request account deletion" onConfirm={requestDeletion} />
+          <ThemedText type="small" themeColor="textSecondary" style={styles.alt}>
+            Or email <ContactLink subject="Account deletion request" /> and ask us to delete your account.
+          </ThemedText>
         </Card>
       </Section>
     </Screen>
@@ -66,4 +72,5 @@ const styles = StyleSheet.create({
   facts: { gap: Spacing.one, marginBottom: Spacing.three },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   text: { marginBottom: Spacing.three },
+  alt: { marginTop: Spacing.three },
 });

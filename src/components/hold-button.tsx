@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { PressScale } from '@/components/motion';
@@ -13,8 +13,10 @@ const HOLD_MS = 1500;
  * A red button for something serious, like deleting an account. It only goes
  * ahead once it has been held down: a colour fills it from left to right while
  * it's held, and letting go early empties it again. A plain tap does nothing
- * but say "Keep holding". Screen reader users can activate it directly, since
- * holding is hard with VoiceOver or TalkBack.
+ * but say "Keep holding". On phones, VoiceOver and TalkBack users can
+ * activate it directly, since holding is hard with them. On the web, where
+ * that isn't possible, put a plain alternative next to it (Settings shows the
+ * club's email address).
  */
 export function HoldToConfirm({ title, onConfirm }: { title: string; onConfirm: () => void }) {
   const theme = useTheme();
@@ -56,9 +58,11 @@ export function HoldToConfirm({ title, onConfirm }: { title: string; onConfirm: 
         onPressIn={start}
         onPressOut={stop}
         scaleTo={0.98}
-        style={[styles.button, { borderColor: theme.danger }]}>
+        style={[styles.button, NO_SELECT, { borderColor: theme.danger }]}>
         <Animated.View style={[styles.fill, { backgroundColor: theme.danger }, fillStyle]} />
-        <ThemedText style={[styles.label, { color: theme.danger }]}>{title}</ThemedText>
+        <ThemedText selectable={false} style={[styles.label, { color: theme.danger }]}>
+          {title}
+        </ThemedText>
       </PressScale>
       <ThemedText type="small" themeColor="textSecondary" aria-live="polite" style={styles.hint}>
         {hint ? 'Keep holding until the bar fills up.' : 'Press and hold to confirm.'}
@@ -66,6 +70,12 @@ export function HoldToConfirm({ title, onConfirm }: { title: string; onConfirm: 
     </View>
   );
 }
+
+/**
+ * Phone browsers start selecting text (or show a callout) after about half a
+ * second of holding, which would cancel the hold. Turn that off for this button.
+ */
+const NO_SELECT = Platform.OS === 'web' ? ({ userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' } as object) : null;
 
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.one, alignItems: 'flex-start' },

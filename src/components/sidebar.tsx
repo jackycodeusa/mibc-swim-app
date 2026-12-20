@@ -256,7 +256,7 @@ function SidebarPanel({ home, groups, defaultSection }: { home: string; groups: 
           </PressScale>
           {/* The club logo goes back to the first page (Overview for families). */}
           <PressScale
-            accessibilityRole="link"
+            accessibilityRole="button"
             accessibilityLabel={`Go to ${homeLabel}`}
             scaleTo={0.97}
             onPress={goHome}

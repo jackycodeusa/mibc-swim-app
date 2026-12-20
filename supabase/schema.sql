@@ -918,6 +918,10 @@ begin
   if length(coalesce(p_password, '')) < 8 then
     raise exception 'The password needs at least 8 characters.' using errcode = '22023';
   end if;
+  -- Passwords are stored with bcrypt, which ignores anything past 72 bytes.
+  if octet_length(p_password) > 72 then
+    raise exception 'The password can be at most 72 characters.' using errcode = '22023';
+  end if;
   -- Next free two-digit member ID (06, 07, ...).
   select lpad((coalesce(max(member_id::int), 0) + 1)::text, 2, '0') into member
     from public.profiles where member_id ~ '^\d+$';

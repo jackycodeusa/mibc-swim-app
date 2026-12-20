@@ -64,13 +64,22 @@ export function PressScale({
   }));
   const role = rest.role ?? rest.accessibilityRole;
   const spaceToggles = Platform.OS === 'web' && !!role && SPACE_ROLES.includes(role);
-  const onKeyDown = spaceToggles
-    ? (e: { key: string; target: unknown; currentTarget: unknown; preventDefault: () => void }) => {
-        if (e.key !== ' ' || e.target !== e.currentTarget) return;
-        e.preventDefault(); // don't scroll the page
-        if (!disabled) rest.onPress?.(e as never);
-      }
-    : undefined;
+  // React Native Web leaves Enter on role="link" to the browser, but a link
+  // drawn as a <div> (no href) never gets a click from it. Do it ourselves.
+  const enterFollows = Platform.OS === 'web' && role === 'link' && !(rest as { href?: string }).href;
+  const onKeyDown =
+    spaceToggles || enterFollows
+      ? (e: { key: string; target: unknown; currentTarget: unknown; preventDefault: () => void }) => {
+          if (e.target !== e.currentTarget) return;
+          if (spaceToggles && e.key === ' ') {
+            e.preventDefault(); // don't scroll the page
+            if (!disabled) rest.onPress?.(e as never);
+          } else if (enterFollows && e.key === 'Enter') {
+            e.preventDefault();
+            if (!disabled) rest.onPress?.(e as never);
+          }
+        }
+      : undefined;
   return (
     <Animated.View style={[containerStyle, animated]}>
       <Pressable

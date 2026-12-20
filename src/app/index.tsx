@@ -170,7 +170,7 @@ export default function Login() {
           <Toggle value={remember} onChange={setRemember} accessibilityLabel="Remember me" />
         </View>
         {!saved && <Button title={busy ? 'Signing in…' : 'Sign in'} onPress={() => submit()} disabled={busy} />}
-        <PressScale accessibilityRole="link" onPress={() => router.push('/sign-up')} style={styles.signUp}>
+        <PressScale accessibilityRole="button" onPress={() => router.push('/sign-up')} style={styles.signUp}>
           <ThemedText type="small" style={styles.center}>
             New family?{' '}
             <ThemedText type="smallBold" style={{ color: theme.link }}>
