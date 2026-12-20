@@ -47,8 +47,9 @@ export default function Privacy() {
         <P>
           We keep account and lesson information while your family is an active club member, and for up to [to be
           confirmed by the club] years afterwards for records and accounting. Payment records are kept as long as tax
-          law requires. When you delete your account, we delete or anonymise the rest within 30 days, unless we must
-          keep something by law.
+          law requires. When you delete your account, your details disappear from the app right away. We keep a locked
+          copy for 30 days, which only a club manager can use, and only to restore your account if you ask; after 30
+          days we erase it, unless we must keep something by law. You can ask us to erase it sooner.
         </P>
       </LegalSection>
 
@@ -67,8 +68,8 @@ export default function Privacy() {
           copy of your information, correct something you can’t edit, or delete your account and your children’s
           information, email <ContactLink subject="Privacy request" />. We’ll reply within 30 days. You can also delete
           your account yourself at any time: Account menu, then “Delete account”. That removes your sign-in and your
-          family’s personal details right away; paid lesson and billing records are kept without names, as the law
-          requires.
+          family’s personal details from the app right away (a locked copy is kept for 30 days in case you want your
+          account back, then erased); paid lesson and billing records are kept without names, as the law requires.
         </P>
       </LegalSection>
 

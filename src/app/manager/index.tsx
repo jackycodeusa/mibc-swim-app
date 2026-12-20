@@ -37,6 +37,7 @@ import { ErrorText, Field } from '@/features/manager/field';
 import { RecordsCard } from '@/features/records/records-card';
 import { ManagerBilling } from '@/features/billing/manager-billing';
 import { ClubMembersPanel } from '@/features/members/club-members';
+import { DeletedAccountsPanel } from '@/features/members/deleted-accounts';
 import { FamilyDirectory, InstructorDirectory } from '@/features/directory/directory';
 import { AllFeedback } from '@/features/notes/notes';
 import { ManagerTrades } from '@/features/trades/manager-trades';
@@ -144,6 +145,7 @@ export default function ManagerHome() {
         {tab === 'trades' && <ManagerTrades />}
         {tab === 'billing' && <ManagerBilling />}
         {tab === 'members' && <ClubMembersPanel />}
+        {tab === 'deleted' && <DeletedAccountsPanel />}
         {tab === 'feedback' && <AllFeedback />}
         {tab === 'search-coaches' && <InstructorDirectory forManager />}
         {tab === 'search-families' && <FamilyDirectory forManager />}
