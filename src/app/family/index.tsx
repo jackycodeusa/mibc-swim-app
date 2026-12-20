@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import {
   Button,
   Disclosure,
+  EmptyState,
   formatWhen,
   PageTop,
   Screen,
@@ -37,6 +38,7 @@ import { LessonsToSign } from '@/features/lesson-records/to-sign-list';
 import { dollars, LESSON_TYPE_LABEL, lessonPrice } from '@/features/payments/price';
 import { occurrences, shortDay } from '@/features/scheduling/series';
 import { MemberAccount } from '@/features/billing/member-account';
+import { ErrorText } from '@/features/manager/field';
 import { LessonStrip } from '@/features/calendar/lesson-strip';
 import { FamilyFeedback } from '@/features/notes/notes';
 import type { Swimmer } from '@/types/booking';
@@ -81,8 +83,8 @@ export default function FamilyHome() {
       {tab === 'home' && (
         <>
           <PageTop
-            title={`Hi, ${session?.displayName.split(' ')[0] ?? 'there'}`}
-            subtitle={swimmer ? `Swim lessons for ${swimmers?.map((s) => s.name.split(' ')[0]).join(' and ')}` : 'Swim lessons'}
+            display
+            title={swimmer ? `Lessons for ${swimmers?.map((s) => s.name.split(' ')[0]).join(' and ')}` : 'Your lessons'}
             action={<Button title="Book a lesson" onPress={() => openSection('/family', 'book', '/family')} />}
           />
           <StatRow>
@@ -91,15 +93,13 @@ export default function FamilyHome() {
                 !loaded
                   ? '…'
                   : nextLesson
-                    ? new Date(nextLesson.start).toLocaleDateString('en-US', {
+                    ? `${new Date(nextLesson.start).toLocaleDateString('en-US', {
                         month: 'short',
                         day: 'numeric',
-                      })
+                      })}, ${formatShortTime(nextLesson.start)}`
                     : '—'
               }
-              label={
-                !loaded ? 'Next lesson' : nextLesson ? `Next lesson, ${formatShortTime(nextLesson.start)}` : 'No lesson booked yet'
-              }
+              label={!loaded || nextLesson ? 'Next lesson' : 'No lesson booked yet'}
               color={EVENT_KINDS.booked.color}
             />
             <StatTile value={myRequests ? waiting : '…'} label="Waiting for review" color={EVENT_KINDS.pending.color} />
@@ -108,7 +108,6 @@ export default function FamilyHome() {
           <LessonStrip
             events={events.filter((e) => e.mine)}
             who="instructor"
-            title="Your recent and upcoming lessons"
             // An approved lesson goes straight to checkout; the others open My requests.
             onPress={(e) =>
               e.kind === 'approved' && e.request ? goToCheckout(e.request.id) : openSection('/family', 'requests', '/family')
@@ -173,34 +172,35 @@ export default function FamilyHome() {
           <>
             <OffersForYou familyId={familyId} />
             {myRequests && myRequests.length === 0 && (
-              <ThemedText type="small" themeColor="textSecondary">
-                No requests yet. Pick an open time under Book a lesson.
-              </ThemedText>
+              <EmptyState title="No requests yet." hint="Pick an open time under Book a lesson." />
             )}
             <BoxGrid min={260}>
-              {myRequests?.map((r) => {
-                const when = slotTime(r.slotId);
-                return (
-                  <Box key={r.id}>
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-                      <ThemedText type="smallBold" style={{ flex: 1 }}>
-                        {when ? formatWhen(when) : 'No set time'}
-                      </ThemedText>
-                      <StatusPill status={r.status} />
-                    </View>
-                    <Fact label="Swimmer" value={swimmers?.find((s) => s.id === r.swimmerId)?.name.split(' ')[0]} />
-                    <Fact label="Instructor" value={instructorName(r.instructorId)} />
-                    <Fact label="Lesson" value={`${r.lengthMinutes} min, ${LESSON_TYPE_LABEL[r.lessonType ?? 'private'].toLowerCase()}`} />
-                    <Fact label="Repeats" value={r.bookingType === 'recurring' ? 'Every week' : 'One time'} />
-                    <Fact label="Times" value={r.preferredTimes && !r.slotId ? `Waiting for an instructor (${r.preferredTimes})` : ''} />
-                    <Fact label="Update" value={r.pickedUpAt ? 'An instructor picked this up' : ''} />
-                    <Fact label="Reason" value={r.denialReason} />
-                    <View style={{ flex: 1 }} />
-                    {r.status === 'approved' && <Button title="Book it" onPress={() => goToCheckout(r.id)} />}
-                    {(r.status === 'pending' || r.status === 'approved') && <WithdrawRequest requestId={r.id} />}
-                  </Box>
-                );
-              })}
+              {[...(myRequests ?? [])]
+                // Soonest lesson first; requests with no set time go last.
+                .sort((a, b) => (slotTime(a.slotId) ?? '~').localeCompare(slotTime(b.slotId) ?? '~'))
+                .map((r) => {
+                  const when = slotTime(r.slotId);
+                  return (
+                    <Box key={r.id}>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                        <ThemedText type="smallBold" style={{ flex: 1 }}>
+                          {when ? formatWhen(when) : 'No set time'}
+                        </ThemedText>
+                        <StatusPill status={r.status} />
+                      </View>
+                      <Fact label="Swimmer" value={swimmers?.find((s) => s.id === r.swimmerId)?.name.split(' ')[0]} />
+                      <Fact label="Instructor" value={instructorName(r.instructorId)} />
+                      <Fact label="Lesson" value={`${r.lengthMinutes} min, ${LESSON_TYPE_LABEL[r.lessonType ?? 'private'].toLowerCase()}`} />
+                      <Fact label="Repeats" value={r.bookingType === 'recurring' ? 'Every week' : 'One time'} />
+                      <Fact label="Times" value={r.preferredTimes && !r.slotId ? `Waiting for an instructor (${r.preferredTimes})` : ''} />
+                      <Fact label="Update" value={r.pickedUpAt ? 'An instructor picked this up' : ''} />
+                      <Fact label="Reason" value={r.denialReason} />
+                      <View style={{ flex: 1 }} />
+                      {r.status === 'approved' && <Button title="Book it" onPress={() => goToCheckout(r.id)} />}
+                      {(r.status === 'pending' || r.status === 'approved') && <WithdrawRequest requestId={r.id} />}
+                    </Box>
+                  );
+                })}
             </BoxGrid>
           </>
         )}
@@ -296,11 +296,7 @@ function FamilyActions({
             onPress={() => go([swimmer, sibling])}
           />
         )}
-        {error && (
-          <ThemedText type="small" style={{ color: '#B4483C' }}>
-            {error}
-          </ThemedText>
-        )}
+        <ErrorText>{error}</ErrorText>
       </>
     );
   }
@@ -317,7 +313,7 @@ function FamilyActions({
     return (
       <>
         <Button
-          title="Approved! Book it"
+          title="Book it"
           onPress={() => {
             close();
             // Let the details panel finish closing before the next screen opens.

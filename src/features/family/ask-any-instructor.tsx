@@ -91,7 +91,7 @@ export function AskAnyInstructor({ familyId, swimmer }: { familyId: string; swim
         placeholder="Days and times that work, like Tue or Thu after 4 PM"
         placeholderTextColor={theme.textSecondary}
         accessibilityLabel="Days and times that work"
-        style={[styles.input, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}
+        style={[styles.input, { color: theme.text, borderColor: theme.inputBorder, backgroundColor: theme.background }]}
       />
       <Button title={busy ? 'Sending…' : 'Ask any eligible instructor'} disabled={busy || !swimmer} onPress={send} />
       {error && (

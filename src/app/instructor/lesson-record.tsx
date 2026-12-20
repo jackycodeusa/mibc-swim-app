@@ -15,6 +15,7 @@ import { Chips } from '@/features/lesson-records/chips';
 import { defaultLessonDate, lessonDates } from '@/features/lesson-records/occurrences';
 import { QrCode } from '@/features/lesson-records/qr-code';
 import { SignForm } from '@/features/lesson-records/sign-form';
+import { LoadError } from '@/features/records/load-error';
 import { signLink } from '@/features/lesson-records/sign-link';
 import { useTheme } from '@/hooks/use-theme';
 import {
@@ -49,7 +50,7 @@ const ATTENDANCE = [
 export default function LessonRecordScreen() {
   const { requestId, lessonAt } = useLocalSearchParams<{ requestId: string; lessonAt?: string }>();
   const instructorId = useSession()?.accountId ?? '';
-  const { data: requests } = useData(() => getRequests({ instructorId }), [instructorId]);
+  const { data: requests, error } = useData(() => getRequests({ instructorId }), [instructorId]);
   const request = requests?.find((r) => r.id === requestId);
   const { data: slots } = useData(() => getSlots({ instructorId }), [instructorId]);
   const { data: swimmers } = useData(() => getSwimmers());
@@ -82,11 +83,19 @@ export default function LessonRecordScreen() {
   );
   const date = picked ?? (lessonAt && dates.includes(lessonAt) ? lessonAt : dates.length ? defaultLessonDate(dates) : undefined);
 
+  // Loaded, but the lesson, its time or its swimmer is gone: say so instead of loading forever.
+  const missing = !!requests && !!slots && (!request || !slot || !date || (!!swimmers && !swimmer));
   if (!request || !slot || !date || !records || !swimmer) {
     return (
       <Screen>
-        <ThemedText>{requests && slots && !request ? 'This lesson was not found.' : 'Loading…'}</ThemedText>
-        {requests && slots && !request && <Button title="Back to my schedule" onPress={() => goBack('/instructor')} />}
+        {!requests && error ? (
+          <LoadError what="This lesson" error={error} />
+        ) : (
+          <ThemedText type="small" themeColor="textSecondary">
+            {missing ? 'This lesson was not found.' : 'Loading…'}
+          </ThemedText>
+        )}
+        {missing && <Button title="Back" variant="secondary" onPress={() => goBack('/instructor')} />}
       </Screen>
     );
   }
@@ -202,7 +211,7 @@ function RecordForDate({
   if (record?.signedAt && record.instructorSignedAt) {
     return (
       <>
-        <ThemedText type="smallBold" style={{ color: EVENT_KINDS.booked.color }}>
+        <ThemedText type="smallBold" style={{ color: EVENT_KINDS.booked.text }}>
           Signed by both sides and complete
         </ThemedText>
         {slip()}
@@ -241,13 +250,13 @@ function RecordForDate({
       <>
         <Section
           title="E-signature"
-          hint={iSigned ? 'You signed. Now the member signs their side.' : 'Check the slip, then sign your side first.'}>
+          hint={iSigned ? 'You signed. Now the parent signs their side.' : 'Check the slip, then sign your side first.'}>
           {slip({
             instructorSignHere: (
               <SignForm recordId={record.id} signer="instructor" defaultName={instructorName ?? ''} />
             ),
             memberSignHere: record.signedAt ? undefined : (
-              <ThemedText type="small" style={styles.slipHint}>
+              <ThemedText type="small" themeColor="textSecondary" style={styles.slipHint}>
                 {iSigned ? 'Waiting for the member to sign (see below).' : 'The member signs after you.'}
               </ThemedText>
             ),
@@ -263,7 +272,7 @@ function RecordForDate({
             <View style={styles.qr}>
               <QrCode value={signLink(record.id)} />
               <ThemedText type="small" themeColor="textSecondary" style={styles.center}>
-                Waiting for {guardianName ?? 'the parent'} to sign… This page updates by itself.
+                Waiting for {guardianName ?? 'the parent'} to sign. This page updates by itself.
               </ThemedText>
             </View>
           </Card>
@@ -296,7 +305,7 @@ function RecordForDate({
           <Section title="Level worked on">
             <Chips options={LEVELS} value={level} onChange={setLevel} />
           </Section>
-          <Section title="Skills" hint={last ? 'Ticked from last time. Tap to change.' : 'Tap everything you worked on.'}>
+          <Section title="Skills" hint={last ? 'Ticked from last time.' : undefined}>
             <Chips
               options={SKILLS}
               values={skills}
@@ -314,7 +323,7 @@ function RecordForDate({
           placeholder="Floated on her own for 5 seconds!"
           placeholderTextColor={theme.textSecondary}
           accessibilityLabel="Notes for the family"
-          style={[styles.notes, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}
+          style={[styles.notes, { color: theme.text, borderColor: theme.inputBorder, backgroundColor: theme.background }]}
         />
       </Section>
 
@@ -340,5 +349,5 @@ const styles = StyleSheet.create({
   or: { gap: Spacing.two },
   qr: { alignItems: 'center', gap: Spacing.two },
   center: { textAlign: 'center' },
-  slipHint: { color: '#4A5A66', fontStyle: 'italic' },
+  slipHint: { fontStyle: 'italic' },
 });

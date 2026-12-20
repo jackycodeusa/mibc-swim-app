@@ -6,7 +6,6 @@ import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { completeSetup, type SignedInAccount, type SwimmerSetup } from '@/data/api';
 import { isPlaceholderName } from '@/data/test-accounts';
-import { useSession } from '@/features/auth/session';
 import { AvailabilityEditor } from '@/features/availability/availability-editor';
 import { checkAvailability, describeAvailability } from '@/features/availability/availability';
 import { LEVEL_LABEL } from '@/features/calendar/events';
@@ -82,7 +81,6 @@ export function FamilySetup({ family, swimmers, onDone }: { family: Family; swim
   // billed to it, so a family can't change it here (complete_setup keeps the
   // one on the account). It is only shown.
   const memberId = family.memberId.trim();
-  const signedUpWith = useSession()?.memberId?.toUpperCase() === family.memberId.toUpperCase();
   const [times, setTimes] = useState<AvailabilityWindow[]>(family.preferredTimes ?? []);
   const [drafts, setDrafts] = useState<SwimmerDraft[]>(() =>
     swimmers.length ? swimmers.map(fromSwimmer) : [blankSwimmer()],
@@ -132,22 +130,17 @@ export function FamilySetup({ family, swimmers, onDone }: { family: Family; swim
                   label="Club membership number"
                   value={memberId}
                   editable={false}
-                  hint={
-                    signedUpWith
-                      ? 'You signed up with this number, and lessons you charge to your member account go on it.'
-                      : 'Lessons you charge to your member account go on this number. To change it, ask the front desk.'
-                  }
+                  hint="Lesson charges go on this number. To change it, ask the front desk."
                 />
               ) : (
                 <View style={styles.noMemberId}>
                   <ThemedText type="smallBold">Club membership number</ThemedText>
                   <ThemedText type="small" themeColor="textSecondary">
-                    Your account doesn’t have a club membership number yet. Please contact the club front desk so they can add
-                    it. Until then you can’t charge lessons to your member account.
+                    None on file yet. Ask the front desk to add it. Until then you can’t charge lessons to your member account.
                   </ThemedText>
                 </View>
               )}
-              <PhotoPicker hint="Helps your instructor recognize you at the pool." />
+              <PhotoPicker hint="Optional" />
             </>
           ),
         },
@@ -167,14 +160,14 @@ export function FamilySetup({ family, swimmers, onDone }: { family: Family; swim
                 />
               ))}
               <ThemedText type="linkPrimary" accessibilityRole="button" onPress={() => setDrafts((cur) => [...cur, blankSwimmer()])}>
-                + Add another swimmer
+                Add another swimmer
               </ThemedText>
             </>
           ),
         },
         {
           title: 'When can you swim?',
-          hint: 'Turn on each day that usually works for lessons and set the hours. Instructors free at these times show at the top of your list; the rest are grayed out.',
+          hint: 'Instructors free at these times show first in your list.',
           check: () => (times.length === 0 ? 'Turn on at least one day that works for lessons.' : checkAvailability(times)),
           content: <AvailabilityEditor value={times} onChange={setTimes} />,
         },

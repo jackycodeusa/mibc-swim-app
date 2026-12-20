@@ -62,13 +62,13 @@ export function ManagerSetup({
               <TextBox label="Job title" value={title} onChangeText={setTitle} placeholder="Aquatics Director" autoCapitalize="words" />
               <EmailVerify label="Work email" email={email} onChangeEmail={setEmail} />
               <TextBox label="Work phone (optional)" value={phone} onChangeText={setPhone} placeholder="206-555-0100" keyboardType="phone-pad" maxLength={25} />
-              <PhotoPicker hint="Shows next to your name in the app." />
+              <PhotoPicker hint="Optional" />
             </>
           ),
         },
         {
           title: 'Do you teach lessons too?',
-          hint: 'Some managers also teach private lessons. If you do, add the times you can usually teach each week.',
+          hint: 'If you do, add the times you can usually teach each week.',
           check: () => {
             if (!teaches) return undefined;
             if (availability.length === 0) return 'Turn on at least one day you can teach, or choose “No, I only manage”.';

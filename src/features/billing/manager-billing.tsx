@@ -11,6 +11,7 @@ import { useData } from '@/data/use-data';
 import { ErrorText } from '@/features/manager/field';
 import { billingMonthOf, monthName, totalCents } from '@/features/payments/member-billing';
 import { dollars } from '@/features/payments/price';
+import { LoadError } from '@/features/records/load-error';
 import { saveFile } from '@/features/records/save-file';
 import { buildXlsx } from '@/features/records/xlsx';
 import { Tag } from '@/features/vouchers/tag';
@@ -42,12 +43,11 @@ function MonthArrow({ dir, onPress, disabled }: { dir: -1 | 1; onPress: () => vo
       style={({ hovered }) => [
         styles.arrow,
         {
-          borderColor: theme.backgroundSelected,
-          backgroundColor: hovered && !disabled ? theme.tintSoft : theme.background,
-          opacity: disabled ? 0.4 : 1,
+          borderColor: disabled ? theme.backgroundSelected : theme.inputBorder,
+          backgroundColor: hovered && !disabled ? theme.backgroundElement : theme.background,
         },
       ]}>
-      <ThemedText style={[styles.arrowText, { color: theme.link }]}>{dir < 0 ? '‹' : '›'}</ThemedText>
+      <ThemedText style={[styles.arrowText, { color: disabled ? theme.textTertiary : theme.text }]}>{dir < 0 ? '‹' : '›'}</ThemedText>
     </PressScale>
   );
 }
@@ -58,7 +58,7 @@ function MonthArrow({ dir, onPress, disabled }: { dir: -1 | 1; onPress: () => vo
  * adds other charges to the monthly member statement), then mark it billed.
  */
 export function ManagerBilling() {
-  const { data: charges } = useData(() => getMemberCharges());
+  const { data: charges, error: loadError } = useData(() => getMemberCharges());
   const { data: families } = useData(() => getFamilies());
   const thisMonth = billingMonthOf(new Date().toISOString());
   const [month, setMonthState] = useState(thisMonth);
@@ -109,8 +109,7 @@ export function ManagerBilling() {
   return (
     <View style={styles.wrap}>
       <ThemedText type="small" themeColor="textSecondary">
-        Families book lessons with “Charge to member account”. Each month, download the charges and add them to the club’s member
-        statements, then mark the month as billed.
+        Monthly charges to export for member statements.
       </ThemedText>
       <View style={styles.monthRow}>
         <MonthArrow dir={-1} disabled={month <= firstMonth} onPress={() => setMonth(shiftMonth(month, -1))} />
@@ -119,16 +118,23 @@ export function ManagerBilling() {
         </View>
         <MonthArrow dir={1} disabled={month >= lastMonth} onPress={() => setMonth(shiftMonth(month, 1))} />
       </View>
-      <StatRow>
-        <StatTile value={dollars(totalCents(rows))} label={`Charged in ${monthName(month)}`} />
-        <StatTile value={dollars(totalCents(pending))} label="Not on a statement yet" />
-        <StatTile value={byMember.size} label={byMember.size === 1 ? 'Member account' : 'Member accounts'} />
-      </StatRow>
-      {rows.length === 0 ? (
-        <EmptyState
-          title={`Nothing to bill for ${monthName(month)}`}
-          hint="No family charged a lesson to their member account this month, so there is nothing to download or mark as billed. Use the arrows to look at another month."
-        />
+      {rows.length > 0 && (
+        <StatRow>
+          <StatTile value={dollars(totalCents(rows))} label={`Charged in ${monthName(month)}`} />
+          <StatTile value={dollars(totalCents(pending))} label="Not on a statement yet" />
+          <StatTile value={byMember.size} label={byMember.size === 1 ? 'Member account' : 'Member accounts'} />
+        </StatRow>
+      )}
+      {!charges ? (
+        loadError ? (
+          <LoadError what="Charges" error={loadError} />
+        ) : (
+          <ThemedText type="small" themeColor="textSecondary">
+            Loading…
+          </ThemedText>
+        )
+      ) : rows.length === 0 ? (
+        <EmptyState title={`Nothing to bill for ${monthName(month)}.`} />
       ) : (
         <Card>
           <View style={styles.row}>
@@ -191,12 +197,12 @@ const styles = StyleSheet.create({
   monthRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, maxWidth: 480 },
   monthPick: { flex: 1 },
   arrow: {
-    width: 48,
-    height: 48,
+    width: 44,
+    height: 44,
     borderWidth: BorderWidth,
     borderRadius: Radius.button,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  arrowText: { fontSize: 26, lineHeight: 28, fontWeight: 700 },
+  arrowText: { fontSize: 26, lineHeight: 28, fontWeight: 400 },
 });

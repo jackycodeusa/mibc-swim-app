@@ -4,16 +4,16 @@ import { StyleSheet, TextInput, View } from 'react-native';
 
 import { Button, Screen } from '@/components/basics';
 import { ClubLogo } from '@/components/club-logo';
-import { Toggle } from '@/components/controls';
+import { TickBox } from '@/components/controls';
+import { useDisplayFont } from '@/components/display-font';
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { font, Radius, Spacing } from '@/constants/theme';
+import { CardShadow, font, Radius, Spacing } from '@/constants/theme';
 import { BACKEND, SHOW_TEST_ACCOUNTS, signIn } from '@/data/api';
 import { saveLastMember, setRememberMe, useRememberedOnDevice } from '@/data/remember';
 import { finishSignIn, hideSigningIn, showSigningIn } from '@/features/auth/session';
 import { landingFor, takeOpenedAddress } from '@/features/navigation/landing';
 import { LegalFooter } from '@/features/legal/legal-page';
-import { QuoteRotator } from '@/features/quotes/quote-rotator';
 import { useTheme } from '@/hooks/use-theme';
 
 const TEST_IDS = [
@@ -33,6 +33,7 @@ const TEST_IDS = [
  */
 export default function Login() {
   const theme = useTheme();
+  const display = useDisplayFont();
   // The last member who signed in on this device: their ID is filled in, and
   // "Sign in as Pat" signs them in with one tap.
   const device = useRememberedOnDevice();
@@ -75,17 +76,25 @@ export default function Login() {
     }
   }
 
-  const inputStyle = [styles.input, { color: theme.text, borderColor: theme.backgroundSelected, backgroundColor: theme.background }];
+  const inputStyle = [styles.input, { color: theme.text, borderColor: error ? theme.danger : theme.inputBorder, backgroundColor: theme.background }];
   const label = (text: string) => (
     <ThemedText style={[styles.label, { color: theme.textSecondary }]}>{text}</ThemedText>
   );
 
   return (
     <Screen narrow>
-      <ClubLogo height={44} label="Swim lessons" />
+      <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
+      <ClubLogo height={40} label="Swim lessons" />
 
       <View style={styles.form}>
-        <ThemedText role="heading" aria-level={1} themeColor="tint" style={styles.heading}>{saved ? 'Welcome back' : 'Sign in'}</ThemedText>
+        <View style={styles.titleBlock}>
+          <ThemedText role="heading" aria-level={1} themeColor="text" style={[styles.heading, display]}>
+            {saved ? 'Welcome back' : 'Sign in'}
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary" style={styles.center}>
+            Book and manage swim lessons at the club.
+          </ThemedText>
+        </View>
 
         {saved && (
           <View style={[styles.saved, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
@@ -125,8 +134,8 @@ export default function Login() {
             style={inputStyle}
             value={memberId}
             onChangeText={setMemberId}
-            placeholder="Member ID"
-            placeholderTextColor={theme.textSecondary}
+            placeholderTextColor={theme.textTertiary}
+            aria-invalid={!!error}
             autoCapitalize="characters"
             autoCorrect={false}
             autoComplete="username"
@@ -143,9 +152,10 @@ export default function Login() {
             value={password}
             onChangeText={setPassword}
             placeholder={
-              !SHOW_TEST_ACCOUNTS ? 'Password' : saved ? 'Password (blank for test accounts)' : 'Leave blank for test accounts'
+              !SHOW_TEST_ACCOUNTS ? undefined : 'Leave blank for test accounts'
             }
-            placeholderTextColor={theme.textSecondary}
+            placeholderTextColor={theme.textTertiary}
+            aria-invalid={!!error}
             secureTextEntry
             autoCapitalize="none"
             autoCorrect={false}
@@ -161,24 +171,26 @@ export default function Login() {
             {error}
           </ThemedText>
         )}
-        <View style={styles.rememberRow}>
-          <View style={{ flex: 1 }}>
-            <ThemedText type="smallBold">Remember me</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              Stay signed in on this device. Turn off on a shared computer.
-            </ThemedText>
-          </View>
-          <Toggle value={remember} onChange={setRemember} accessibilityLabel="Remember me" />
-        </View>
+        <PressScale
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: remember }}
+          aria-checked={remember}
+          accessibilityHint="Turn off on a shared computer."
+          onPress={() => setRemember(!remember)}
+          style={styles.rememberRow}>
+          <TickBox on={remember} size={18} />
+          <ThemedText type="small">Keep me signed in on this device</ThemedText>
+        </PressScale>
         {!saved && <Button title={busy ? 'Signing in…' : 'Sign in'} onPress={() => submit()} disabled={busy} />}
         <PressScale accessibilityRole="link" onPress={() => router.push('/sign-up')} style={styles.signUp}>
-          <ThemedText type="small" style={styles.center}>
+          <ThemedText type="small" themeColor="textSecondary" style={styles.center}>
             New family?{' '}
             <ThemedText type="smallBold" style={{ color: theme.link }}>
-              Create your account with your club membership number
+              Create an account
             </ThemedText>
           </ThemedText>
         </PressScale>
+      </View>
       </View>
 
       {/* Test accounts: sample data, or the shared test project with EXPO_PUBLIC_SHOW_TEST_ACCOUNTS=1 only. */}
@@ -214,26 +226,32 @@ export default function Login() {
         </View>
       )}
 
-      <View style={styles.quote}>
-        <QuoteRotator compact />
-      </View>
       <LegalFooter />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  heading: { fontSize: 32, lineHeight: 38, fontWeight: 800, letterSpacing: 2, textTransform: 'uppercase', textAlign: 'center' },
+  card: {
+    borderWidth: 1,
+    borderRadius: Radius.sheet,
+    paddingHorizontal: Spacing.four + Spacing.two,
+    paddingVertical: Spacing.five,
+    boxShadow: CardShadow,
+    marginTop: Spacing.four,
+  },
+  titleBlock: { gap: Spacing.one, marginBottom: Spacing.two },
+  heading: { fontSize: 32, lineHeight: 38, letterSpacing: -0.3, textAlign: 'center' },
   center: { textAlign: 'center' },
-  form: { gap: Spacing.three, marginTop: Spacing.four },
+  form: { gap: Spacing.three, marginTop: Spacing.four + Spacing.two },
   field: { gap: Spacing.one + Spacing.half },
   label: { fontSize: 13, lineHeight: 18, fontWeight: 500 },
   input: {
     borderWidth: 1,
     borderRadius: Radius.input,
     paddingHorizontal: Spacing.three,
-    minHeight: 50,
-    fontSize: 17,
+    minHeight: 46,
+    fontSize: 16,
     ...font(400),
   },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: Spacing.four, gap: Spacing.three },
@@ -247,9 +265,8 @@ const styles = StyleSheet.create({
     borderRadius: Radius.card,
     padding: Spacing.three,
   },
-  initial: { width: 40, height: 40, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
-  initialText: { fontSize: 18, lineHeight: 22, fontWeight: 700 },
-  rememberRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  initial: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  initialText: { fontSize: 17, lineHeight: 22, fontWeight: 600 },
+  rememberRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two + Spacing.half, minHeight: 44, alignSelf: 'flex-start' },
   signUp: { paddingVertical: Spacing.one },
-  quote: { marginTop: Spacing.four },
 });

@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { SlideInDown, ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
 
 import { Avatar } from '@/components/avatar';
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, FloatingShadow, Radius, Spacing } from '@/constants/theme';
+import { BorderWidth, FloatingShadow, Motion, Radius, Spacing, Type } from '@/constants/theme';
 import { dollars, LESSON_TYPE_LABEL, lessonPrice } from '@/features/payments/price';
 import { useProfilePhotos } from '@/features/profile/photo';
 import { useTheme } from '@/hooks/use-theme';
@@ -13,15 +13,12 @@ import { useTheme } from '@/hooks/use-theme';
 import { formatLongDate, formatTimeRange } from './dates';
 import { EVENT_KINDS, LEVEL_LABEL, PATH_LABEL, repeatText, type CalendarEvent } from './events';
 
-/** Small label with a square colour edge, e.g. "Booked". Dark text so it stays readable on every colour. */
+/** Quiet status badge, e.g. "Booked": the status text/fill pair from the theme (at least 4.5:1). */
 export function KindBadge({ event }: { event: CalendarEvent }) {
-  const theme = useTheme();
-  const { color, label } = EVENT_KINDS[event.kind];
+  const { text, fill, label } = EVENT_KINDS[event.kind];
   return (
-    <View style={[styles.badge, { backgroundColor: `${color}1F`, borderColor: color }]}>
-      <ThemedText type="smallBold" style={{ color: theme.text }}>
-        {label}
-      </ThemedText>
+    <View style={[styles.badge, { backgroundColor: fill }]}>
+      <ThemedText style={[styles.badgeText, { color: text }]}>{label}</ThemedText>
     </View>
   );
 }
@@ -88,13 +85,12 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
         <Pressable style={StyleSheet.absoluteFill} aria-hidden focusable={false} onPress={onClose} />
         {event && (
           <Animated.View
-            entering={
-              wide
-                ? ZoomIn.duration(220).withInitialValues({ transform: [{ scale: 0.94 }] })
-                : SlideInDown.duration(280)
-            }
-            style={[styles.sheet, wide ? styles.sheetWide : styles.sheetPhone, { backgroundColor: theme.background }]}>
-            <View style={[styles.colorBar, { backgroundColor: EVENT_KINDS[event.kind].color }]} />
+            entering={wide ? FadeIn.duration(Motion.sheet) : SlideInDown.duration(Motion.sheet)}
+            style={[
+              styles.sheet,
+              wide ? styles.sheetWide : styles.sheetPhone,
+              { backgroundColor: theme.background, borderColor: theme.backgroundSelected },
+            ]}>
             <ScrollView contentContainerStyle={styles.sheetContent}>
               <View style={styles.headerRow}>
                 <View style={{ flex: 1, gap: Spacing.one }}>
@@ -106,8 +102,10 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
                   accessibilityLabel="Close"
                   onPress={onClose}
                   hitSlop={10}
-                  style={[styles.close, { backgroundColor: theme.backgroundElement }]}>
-                  <ThemedText style={styles.closeText}>×</ThemedText>
+                  style={({ hovered }) => [styles.close, hovered && { backgroundColor: theme.backgroundElement }]}>
+                  <ThemedText themeColor="textSecondary" style={styles.closeText}>
+                    ×
+                  </ThemedText>
                 </PressScale>
               </View>
 
@@ -131,8 +129,8 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
                 {EVENT_KINDS[event.kind].help}
               </ThemedText>
 
-              <ThemedText type="smallBold" themeColor="textSecondary" style={styles.sectionTitle}>
-                PEOPLE ON THIS LESSON
+              <ThemedText themeColor="textSecondary" style={styles.sectionTitle}>
+                People on this lesson
               </ThemedText>
               {event.instructor && (
                 <PersonCard
@@ -211,8 +209,8 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
 
               {event.request && showPeople(event) && (
                 <>
-                  <ThemedText type="smallBold" themeColor="textSecondary" style={styles.sectionTitle}>
-                    REQUEST
+                  <ThemedText themeColor="textSecondary" style={styles.sectionTitle}>
+                    Request
                   </ThemedText>
                   <View style={[styles.block, { backgroundColor: theme.backgroundElement }]}>
                     <Detail label="Status" value={EVENT_KINDS[event.kind].label} />
@@ -239,34 +237,29 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(31, 42, 68, 0.35)' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(16, 24, 40, 0.4)' },
   backdropCenter: { alignItems: 'center', justifyContent: 'center', padding: Spacing.four },
   backdropBottom: { justifyContent: 'flex-end' },
-  sheet: { overflow: 'hidden', maxHeight: '90%', boxShadow: FloatingShadow },
+  sheet: { overflow: 'hidden', maxHeight: '90%', borderWidth: BorderWidth, boxShadow: FloatingShadow },
   sheetWide: { width: '100%', maxWidth: 520, borderRadius: Radius.sheet },
-  sheetPhone: { width: '100%', borderTopLeftRadius: Spacing.four, borderTopRightRadius: Spacing.four },
-  colorBar: { height: 6 },
+  sheetPhone: { width: '100%', borderTopLeftRadius: Radius.sheet, borderTopRightRadius: Radius.sheet, borderBottomWidth: 0 },
   sheetContent: { padding: Spacing.four, gap: Spacing.three },
   headerRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three },
-  title: { fontSize: 24, lineHeight: 30, fontWeight: 600, letterSpacing: -0.3 },
-  close: { width: 32, height: 32, borderRadius: Radius.button, alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 22, lineHeight: 28, fontWeight: 600, letterSpacing: -0.3 },
+  close: { width: 44, height: 44, marginTop: -Spacing.two, marginRight: -Spacing.two, borderRadius: Radius.button, alignItems: 'center', justifyContent: 'center' },
   closeText: { fontSize: 22, lineHeight: 24 },
   badge: {
     alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.one,
     paddingHorizontal: Spacing.two,
     paddingVertical: Spacing.half,
-    borderRadius: Radius.small,
-    borderWidth: 0,
-    borderLeftWidth: 4,
+    borderRadius: Radius.pill,
   },
+  badgeText: { fontSize: 12, lineHeight: 16, fontWeight: 500 },
   block: { borderRadius: Radius.card, padding: Spacing.three, gap: Spacing.one },
   detail: { flexDirection: 'row', gap: Spacing.two },
   detailLabel: { width: 90 },
   detailValue: { flex: 1 },
-  sectionTitle: { marginTop: Spacing.one },
+  sectionTitle: { ...Type.label, marginTop: Spacing.one },
   person: { borderWidth: BorderWidth, borderRadius: Radius.card, padding: Spacing.three, gap: Spacing.two },
   personTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   actions: { gap: Spacing.two, marginTop: Spacing.one },

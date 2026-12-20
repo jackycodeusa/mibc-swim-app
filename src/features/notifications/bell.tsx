@@ -1,12 +1,12 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import Animated, { FadeInDown, FadeInUp, ZoomIn } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 
 import { Icon } from '@/components/icons';
-import { PressScale } from '@/components/motion';
+import { FadeInSoft, PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { FloatingShadow, Radius, Spacing } from '@/constants/theme';
+import { BorderWidth, Colors, FloatingShadow, Radius, Spacing } from '@/constants/theme';
 import { getNotifications, markNotificationsRead } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { useSession } from '@/features/auth/session';
@@ -60,7 +60,7 @@ export function NotificationBell() {
         style={styles.button}>
         <Icon name="bell" size={24} color={theme.link} />
         {unread > 0 && (
-          <Animated.View key={unread} entering={ZoomIn.springify()} style={styles.badge}>
+          <Animated.View key={unread} entering={FadeInSoft} style={styles.badge}>
             <ThemedText style={styles.badgeText}>{unread > 9 ? '9+' : unread}</ThemedText>
           </Animated.View>
         )}
@@ -71,7 +71,7 @@ export function NotificationBell() {
           {/* Tapping outside closes. A sibling, not a parent, so taps and scrolls inside the panel don't close it. */}
           <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Close notifications" onPress={() => setOpen(false)} />
           <Animated.View
-            entering={FadeInUp.duration(180)}
+            entering={FadeInSoft}
             role="dialog"
             aria-label="Notifications"
             style={[styles.panel, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
@@ -92,7 +92,7 @@ export function NotificationBell() {
               {list.map((n, i) => (
                 <Animated.View
                   key={n.id}
-                  entering={FadeInDown.delay(Math.min(i, 6) * 35).duration(200)}
+                  entering={FadeInSoft}
                   style={[styles.item, { borderTopColor: theme.backgroundSelected }, !n.readAt && { backgroundColor: theme.tintSoft }]}>
                   <PressScale
                     accessibilityRole={opensRequests(n) ? 'link' : undefined}
@@ -131,11 +131,11 @@ const styles = StyleSheet.create({
     height: 18,
     borderRadius: 4,
     paddingHorizontal: 4,
-    backgroundColor: '#D9473B',
+    backgroundColor: Colors.light.danger,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badgeText: { color: '#fff', fontSize: 11, lineHeight: 14, fontWeight: 700 },
+  badgeText: { color: Colors.light.onTint, fontSize: 11, lineHeight: 14, fontWeight: 600 },
   backdrop: { flex: 1, backgroundColor: 'rgba(31, 42, 68, 0.25)', alignItems: 'flex-end' },
   panel: {
     marginTop: 96,
@@ -144,11 +144,11 @@ const styles = StyleSheet.create({
     maxWidth: '92%',
     borderRadius: Radius.card,
     boxShadow: FloatingShadow,
-    borderWidth: 1,
+    borderWidth: BorderWidth,
     overflow: 'hidden',
   },
   head: { padding: Spacing.three, flexDirection: 'row', alignItems: 'center' },
   empty: { padding: Spacing.three },
-  item: { flexDirection: 'row', padding: Spacing.three, borderTopWidth: 1 },
+  item: { flexDirection: 'row', padding: Spacing.three, borderTopWidth: BorderWidth },
   itemBody: { flexDirection: 'row', gap: Spacing.two },
 });

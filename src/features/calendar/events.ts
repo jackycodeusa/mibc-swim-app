@@ -1,19 +1,44 @@
+import { StatusColors, Tint } from '@/constants/theme';
 import { capacity, occurrences, type Occurrence } from '@/features/scheduling/series';
 import type { Family, Instructor, Request, Slot, Swimmer, Weekday } from '@/types/booking';
 
 /**
  * What a calendar entry means to the person looking at it. Each kind has its
- * own color and plain-English label, shown in the legend.
+ * own status colours and plain-English label, shown in the legend.
  */
 export type EventKind = 'open' | 'pending' | 'approved' | 'booked' | 'cancelled' | 'trade';
 
-export const EVENT_KINDS: Record<EventKind, { label: string; color: string; help: string }> = {
-  open: { label: 'Open', color: '#2B7BE4', help: 'Anyone eligible can request this time.' },
-  pending: { label: 'Waiting for review', color: '#E08600', help: 'A family asked for this time. A manager reviews it next.' },
-  approved: { label: 'Approved', color: '#8E44D6', help: 'Approved. The family finishes forms and payment next.' },
-  booked: { label: 'Booked', color: '#1E9B55', help: 'The lesson is confirmed.' },
-  cancelled: { label: 'Cancelled', color: '#98A1AD', help: 'This time was withdrawn.' },
-  trade: { label: 'Up for grabs', color: '#3A4FB8', help: 'Another instructor can’t teach this lesson. Take it, and a manager approves the trade.' },
+interface KindStyle {
+  label: string;
+  /** The strong status colour: only for a thin edge bar or a dot, never for text. */
+  color: string;
+  /** Badge text, paired with `fill` (at least 4.5:1). */
+  text: string;
+  /** Badge fill, paired with `text`. */
+  fill: string;
+  help: string;
+}
+
+const kindStyle = (c: { text: string; fill: string; bar: string }, label: string, help: string): KindStyle => ({
+  label,
+  color: c.bar,
+  text: c.text,
+  fill: c.fill,
+  help,
+});
+
+export const EVENT_KINDS: Record<EventKind, KindStyle> = {
+  open: kindStyle(StatusColors.open, 'Open', 'Anyone eligible can request this time.'),
+  pending: kindStyle(StatusColors.pending, 'Waiting for review', 'A family asked for this time. A manager reviews it next.'),
+  approved: kindStyle(StatusColors.approved, 'Approved', 'Approved. The family finishes forms and payment next.'),
+  booked: kindStyle(StatusColors.confirmed, 'Booked', 'The lesson is confirmed.'),
+  cancelled: kindStyle(StatusColors.cancelled, 'Cancelled', 'This time was withdrawn.'),
+  // Neutral badge with a club-navy bar, so it reads apart from the lighter "Open" bar.
+  trade: kindStyle(
+    { ...StatusColors.neutral, bar: Tint },
+    'Up for grabs',
+    'Another instructor can’t teach this lesson. Take it, and a manager approves the trade.',
+  ),
 };
 
 /** One lesson time on the calendar, with everything the details panel shows. */

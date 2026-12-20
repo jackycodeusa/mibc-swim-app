@@ -116,7 +116,7 @@ export default function AddInstructor() {
   return (
     <Screen>
       <Section title="Instructor">
-        <Field label="Name" value={name} onChangeText={setName} placeholder="Coach First Last" maxLength={NAME_MAX} autoCapitalize="words" />
+        <Field label="Name" value={name} onChangeText={setName} placeholder="First and last name" maxLength={NAME_MAX} autoCapitalize="words" />
         <Field
           label="Email (optional, to send them their sign-in)"
           value={email}
@@ -142,12 +142,12 @@ export default function AddInstructor() {
         />
       </Section>
 
-      <Section title="Ages they teach" hint={`Swimmers are matched by age. The club teaches ages ${SWIMMER_AGES.min} to ${SWIMMER_AGES.max}.`}>
+      <Section title="Ages they teach" hint={`The club teaches ages ${SWIMMER_AGES.min} to ${SWIMMER_AGES.max}.`}>
         <Field label="Youngest" value={minAge} onChangeText={setMinAge} keyboardType="number-pad" maxLength={2} />
         <Field label="Oldest" value={maxAge} onChangeText={setMaxAge} keyboardType="number-pad" maxLength={2} />
       </Section>
 
-      <Section title="Role and prices" hint="Sets which slip they fill out and the half-hour price per person (private / semi-private).">
+      <Section title="Role and prices" hint="Sets which slip they fill out and their half-hour price.">
         {TIERS.map((t) => (
           <Button key={t.value} title={t.label} variant={t.value === tier ? 'primary' : 'secondary'} onPress={() => setTier(t.value)} />
         ))}

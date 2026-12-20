@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { Avatar } from '@/components/avatar';
-import { PressScale } from '@/components/motion';
+import { FadeInSoft, PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { BorderWidth, CardShadow, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -41,54 +41,74 @@ export function slotFits(day: Weekday, start: string, windows: AvailabilityWindo
   return !!windows?.some((w) => w.weekday === day && toMinutes(w.from) <= s && s + 30 <= toMinutes(w.to));
 }
 
-/** Seven day buttons in one row (a compact 7-column grid on a phone), each with how many people are free that day. */
+/** Below this tile width "Today" would be cut off, so the tile shows the short day name instead. */
+const TODAY_FITS = 42;
+
+/**
+ * Seven day buttons that fill the row, each with how many people are free
+ * that day. `label` says once, above the strip, what the numbers count.
+ */
 export function DayPicker({
   days,
   value,
   onChange,
   countFor,
+  label,
   noun = ['free', 'free'],
 }: {
   days: Weekday[];
   value: Weekday;
   onChange: (day: Weekday) => void;
   countFor: (day: Weekday) => number;
-  /** What the count is, singular and plural: ["coach", "coaches"]. */
+  /** One small line above the strip, e.g. "Instructors free each day". */
+  label?: string;
+  /** What the count is, singular and plural, for screen readers: ["instructor", "instructors"]. */
   noun?: [string, string];
 }) {
   const theme = useTheme();
+  const windowWidth = useWindowDimensions().width;
+  const [rowWidth, setRowWidth] = useState<number>();
+  // Before the row is measured, guess from the window (phones have about 32px of page padding).
+  const tileWidth = ((rowWidth ?? windowWidth - Spacing.three * 2) - Spacing.one * 6) / 7;
+  const todayFits = tileWidth >= TODAY_FITS;
   return (
-    <View style={styles.days} accessibilityRole="tablist">
-      {days.map((d, i) => {
-        const on = d === value;
-        const count = countFor(d);
-        const label = WEEKDAYS.find((w) => w.value === d)!;
-        return (
-          <PressScale
-            key={d}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: on }}
-            aria-selected={on}
-            accessibilityLabel={`${label.long}, ${count} ${count === 1 ? noun[0] : noun[1]}`}
-            onPress={() => onChange(d)}
-            containerStyle={styles.dayBox}
-            style={({ hovered }) => [
-              styles.day,
-              { borderColor: on ? theme.tint : theme.backgroundSelected, backgroundColor: on ? theme.tint : theme.background },
-              hovered && !on && { backgroundColor: theme.backgroundElement },
-            ]}>
-            <ThemedText type="small" numberOfLines={1} style={[styles.dayName, { color: on ? theme.onTint : theme.textSecondary }]}>
-              {i === 0 ? 'Today' : label.short}
-            </ThemedText>
-            <ThemedText style={[styles.dayCount, { color: on ? theme.onTint : count ? theme.text : theme.textSecondary }]}>
-              {count}
-            </ThemedText>
-            <ThemedText numberOfLines={1} style={[styles.dayNoun, { color: on ? theme.onTint : theme.textSecondary }]}>
-              {count === 1 ? noun[0] : noun[1]}
-            </ThemedText>
-          </PressScale>
-        );
-      })}
+    <View style={styles.dayStrip}>
+      {!!label && (
+        <ThemedText type="small" themeColor="textSecondary">
+          {label}
+        </ThemedText>
+      )}
+      <View style={styles.days} accessibilityRole="tablist" onLayout={(e) => setRowWidth(e.nativeEvent.layout.width)}>
+        {days.map((d, i) => {
+          const on = d === value;
+          const count = countFor(d);
+          const day = WEEKDAYS.find((w) => w.value === d)!;
+          return (
+            <PressScale
+              key={d}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: on }}
+              aria-selected={on}
+              accessibilityLabel={`${i === 0 ? 'Today, ' : ''}${day.long}, ${count} ${count === 1 ? noun[0] : noun[1]}`}
+              onPress={() => onChange(d)}
+              containerStyle={styles.dayBox}
+              style={({ hovered }) => [
+                styles.day,
+                { borderColor: on ? theme.tint : theme.backgroundSelected, backgroundColor: on ? theme.tint : theme.background },
+                hovered && !on && { backgroundColor: theme.backgroundElement },
+              ]}>
+              <ThemedText
+                numberOfLines={1}
+                style={[styles.dayName, i === 0 && styles.dayNameToday, { color: on ? theme.onTint : theme.textSecondary }]}>
+                {i === 0 && todayFits ? 'Today' : day.short}
+              </ThemedText>
+              <ThemedText style={[styles.dayCount, { color: on ? theme.onTint : count ? theme.text : theme.textSecondary }]}>
+                {count}
+              </ThemedText>
+            </PressScale>
+          );
+        })}
+      </View>
     </View>
   );
 }
@@ -134,7 +154,7 @@ export function PersonCard({
   const theme = useTheme();
   return (
     <Animated.View
-      entering={FadeIn.duration(220)}
+      entering={FadeInSoft}
       style={[styles.card, { backgroundColor: theme.background, borderColor: theme.backgroundSelected, boxShadow: CardShadow }]}>
       <View style={styles.cardTop}>
         <Avatar photo={photo} size={44} name={name} label={name} />
@@ -160,19 +180,21 @@ export function useFirstBusyDay(days: Weekday[], countFor: (d: Weekday) => numbe
 }
 
 const styles = StyleSheet.create({
-  days: { flexDirection: 'row', gap: Spacing.one, maxWidth: 840 },
+  dayStrip: { gap: Spacing.two },
+  days: { flexDirection: 'row', gap: Spacing.one },
   dayBox: { flex: 1, minWidth: 0 },
   day: {
     borderWidth: BorderWidth,
     borderRadius: Radius.small,
     paddingVertical: Spacing.two,
-    paddingHorizontal: 2,
+    paddingHorizontal: 0,
     minHeight: 44,
     alignItems: 'center',
+    gap: 2,
   },
   dayName: { fontSize: 13, lineHeight: 18 },
-  dayCount: { fontSize: 18, fontWeight: 800, lineHeight: 22 },
-  dayNoun: { fontSize: 10, lineHeight: 13, fontWeight: 600 },
+  dayNameToday: { fontWeight: 600 },
+  dayCount: { fontSize: 18, fontWeight: 600, lineHeight: 22, fontVariant: ['tabular-nums'] },
   slots: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   slot: { borderWidth: BorderWidth, borderRadius: Radius.small, paddingHorizontal: Spacing.two + 2, paddingVertical: Spacing.one },
   card: { flex: 1, borderWidth: BorderWidth, borderRadius: Radius.card, padding: Spacing.three, gap: Spacing.three },

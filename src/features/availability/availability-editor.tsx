@@ -92,7 +92,7 @@ export function AvailabilityEditor({
                 style={styles.add}
                 accessibilityRole="button"
                 onPress={() => addWindow(d.value)}>
-                + Add another time on {d.long}
+                Add another time on {d.long}
               </ThemedText>
             )}
           </View>
@@ -135,7 +135,7 @@ const styles = StyleSheet.create({
   window: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
   stepper: { flexDirection: 'row', alignItems: 'center', borderWidth: BorderWidth, borderRadius: Radius.input, padding: 2, gap: Spacing.one },
   stepButton: { width: 40, height: 40, borderRadius: Radius.small, alignItems: 'center', justifyContent: 'center' },
-  stepSign: { fontSize: 20, lineHeight: 24, fontWeight: 800 },
+  stepSign: { fontSize: 20, lineHeight: 24, fontWeight: 600 },
   time: { minWidth: 64, textAlign: 'center', fontVariant: ['tabular-nums'] },
   remove: {
     flexDirection: 'row',
