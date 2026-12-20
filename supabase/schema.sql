@@ -25,6 +25,33 @@
 create extension if not exists pgcrypto with schema extensions;
 create extension if not exists btree_gist with schema extensions;
 
+-- SAFETY CHECK: this file wipes the app's tables. Refuse to run on a
+-- database that looks like the club's real one (live payments, real card
+-- payments, or more families than the test data has). To wipe anyway, on
+-- purpose, run this first in the same SQL Editor tab:
+--   set mibc.allow_wipe = 'yes';
+do $$
+declare why text; hit boolean;
+begin
+  if coalesce(current_setting('mibc.allow_wipe', true), '') = 'yes' then return; end if;
+  -- Dynamic SQL, so a brand-new database (no tables yet) passes.
+  if to_regclass('public.app_settings') is not null then
+    execute 'select exists (select 1 from public.app_settings where payments_mode = ''stripe-live'')' into hit;
+    if hit then why := 'payments are set to stripe-live'; end if;
+  end if;
+  if why is null and to_regclass('public.requests') is not null then
+    execute 'select exists (select 1 from public.requests where payment_ref like ''cs_live_%'' or payment_ref like ''pi_%'')' into hit;
+    if hit then why := 'it has real card payments'; end if;
+  end if;
+  if why is null and to_regclass('public.families') is not null then
+    execute 'select count(*) > 50 from public.families' into hit;
+    if hit then why := 'it has more than 50 families'; end if;
+  end if;
+  if why is not null then
+    raise exception 'Stopped: schema.sql would erase this database, and it looks like the real one (%). Nothing was changed. Back it up first; to wipe it anyway, run  set mibc.allow_wipe = ''yes'';  then this file again.', why;
+  end if;
+end $$;
+
 drop table if exists public.email_codes cascade;
 drop table if exists public.manager_profiles cascade;
 drop table if exists public.account_photos cascade;

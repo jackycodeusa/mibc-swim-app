@@ -10,7 +10,7 @@ export default function Terms() {
       </P>
 
       <LegalSection title="Your account">
-        <Item>Accounts are for club members and staff. Use your own membership number and keep your password private.</Item>
+        <Item>Accounts are for club members and staff. A family account must be opened by a parent or guardian who is 18 or older. Children don’t get their own accounts. Use your own membership number and keep your password private.</Item>
         <Item>A parent or guardian manages each child’s details and bookings, and is responsible for them being accurate, including anything an instructor should know for safety.</Item>
         <Item>Turn off “Remember me” on a shared computer.</Item>
       </LegalSection>

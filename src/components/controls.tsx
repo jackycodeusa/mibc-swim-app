@@ -1,6 +1,15 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View, type LayoutChangeEvent } from 'react-native';
-import Animated, { FadeIn, FadeInDown, FadeInUp } from 'react-native-reanimated';
+import Animated, {
+  FadeIn,
+  FadeInDown,
+  FadeInUp,
+  interpolate,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 
 import { Icon } from '@/components/icons';
 import { PressScale, SlidingHighlight, useFrames } from '@/components/motion';
@@ -146,12 +155,28 @@ export function Toggle({
   );
 }
 
-/** Just the look of a Toggle, for a row that is itself the button. */
+/**
+ * Just the look of a Toggle, for a row that is itself the button. The knob
+ * stretches a little as it slides across, then settles (no motion when the
+ * person has asked for reduced motion).
+ */
 export function ToggleTrack({ on }: { on: boolean }) {
   const theme = useTheme();
+  const reduce = useReducedMotion();
+  const p = useSharedValue(on ? 1 : 0);
+  useEffect(() => {
+    p.value = reduce ? (on ? 1 : 0) : withTiming(on ? 1 : 0, { duration: 220 });
+  }, [on, reduce, p]);
+  const knob = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: p.value * 20 },
+      { scaleX: interpolate(p.value, [0, 0.5, 1], [1, 1.3, 1]) },
+      { scaleY: interpolate(p.value, [0, 0.5, 1], [1, 0.86, 1]) },
+    ],
+  }));
   return (
     <View style={[styles.toggle, { backgroundColor: on ? theme.tint : theme.backgroundSelected, borderColor: on ? theme.tint : theme.backgroundSelected }]}>
-      <View style={[styles.knob, on && styles.knobOn]} />
+      <Animated.View style={[styles.knob, knob]} />
     </View>
   );
 }
@@ -484,7 +509,6 @@ const styles = StyleSheet.create({
   toggleHit: { minWidth: 48, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   toggle: { width: 48, height: 28, borderRadius: Radius.small, borderWidth: BorderWidth, padding: 2, justifyContent: 'center' },
   knob: { width: 20, height: 20, borderRadius: 4, backgroundColor: '#ffffff' },
-  knobOn: { transform: [{ translateX: 20 }] },
   tick: { borderWidth: 1.5, borderRadius: 4, alignItems: 'center', justifyContent: 'center' },
   checkGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   checkCell: { flexGrow: 1, flexBasis: 160 },
