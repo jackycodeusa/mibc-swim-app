@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Button, EmptyState, Section } from '@/components/basics';
 import { Box, BoxGrid, Fact, matchesSearch, SearchBox } from '@/components/controls';
-import { Avatar } from '@/components/profile-menu';
+import { Avatar } from '@/components/avatar';
 import { ThemedText } from '@/components/themed-text';
 import { BorderWidth, Spacing } from '@/constants/theme';
 import {
