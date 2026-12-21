@@ -8,7 +8,7 @@ import { ContactLink, Item, LegalPage, LegalSection, P } from '@/features/legal/
  */
 export default function HealthData() {
   return (
-    <LegalPage title="Consumer Health Data Privacy Policy" updated="December 2026 (draft)">
+    <LegalPage title="Consumer Health Data Privacy Policy">
       <P>
         This policy covers health information about your swimmers that you choose to give us in MIBC Swim. It adds to
         our Privacy Policy and is written for Washington’s My Health My Data Act.
@@ -34,7 +34,7 @@ export default function HealthData() {
       <LegalSection title="Your rights">
         <Item>See it, change it or remove it at any time: Account menu, then “Edit family and swimmers”.</Item>
         <Item>Take back your consent by clearing the notes, or delete your whole account in Settings (“Delete my account”). Deleting removes the notes from the app right away; a locked copy is kept for 30 days only so a manager can restore your account if you ask, then erased.</Item>
-        <Item>Ask which companies received it, or for a copy, by emailing <ContactLink subject="Health data request" />. We reply within 45 days, and you can appeal a decision by replying to our answer.</Item>
+        <Item>Ask which companies received it, or for a copy: <ContactLink subject="Health data request" />. We reply within 45 days, and you can appeal a decision by replying to our answer.</Item>
       </LegalSection>
 
       <LegalSection title="Contact">

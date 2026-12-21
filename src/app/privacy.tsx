@@ -3,11 +3,11 @@ import { type Href, Link } from 'expo-router';
 import { ContactLink, Item, LegalPage, LegalSection, P } from '@/features/legal/legal-page';
 import { useTheme } from '@/hooks/use-theme';
 
-/** Privacy Policy. A plain-language DRAFT for the club to review; open signed in or out. */
+/** Privacy Policy. Plain language; shows a draft notice until POLICIES_APPROVED. Open signed in or out. */
 export default function Privacy() {
   const theme = useTheme();
   return (
-    <LegalPage title="Privacy Policy" updated="December 2026 (draft)">
+    <LegalPage title="Privacy Policy">
       <P>
         MIBC Swim is the Mercer Island Beach Club’s app for booking swim lessons. This page explains what we collect,
         why, who helps us run the service, and how you can see, fix or delete your information.
@@ -66,7 +66,7 @@ export default function Privacy() {
         <P>
           You can see and edit most of your details in the app (Account menu, then “Edit family and swimmers”). To get a
           copy of your information, correct something you can’t edit, or delete your account and your children’s
-          information, email <ContactLink subject="Privacy request" />. We’ll reply within 30 days. You can also delete
+          information, <ContactLink subject="Privacy request" />. We’ll reply within 30 days. You can also delete
           your account yourself at any time: Account menu, then Settings, then “Delete my account”. That removes your
           sign-in and your family’s personal details from the app right away (a locked copy is kept for 30 days in case
           you want your account back, then erased); paid lesson and billing records are kept without names, as the law

@@ -119,6 +119,16 @@ export const BACKEND: 'supabase' | 'sample' = supabase ? 'supabase' : 'sample';
 export const SHOW_TEST_ACCOUNTS = BACKEND === 'sample' || process.env.EXPO_PUBLIC_SHOW_TEST_ACCOUNTS === '1';
 
 /**
+ * A release build (a published website or store app) with no Supabase keys
+ * would quietly run on the made-up sample data, with its one-tap test
+ * accounts. Refuse that: the app shows a "not connected" screen instead.
+ * `npx expo start` (development) still uses sample data. For a deliberate
+ * sample-data demo build, set EXPO_PUBLIC_ALLOW_SAMPLE_DATA=1.
+ */
+export const SAMPLE_DATA_BLOCKED =
+  BACKEND === 'sample' && !__DEV__ && process.env.EXPO_PUBLIC_ALLOW_SAMPLE_DATA !== '1';
+
+/**
  * Duplicate-tap guard: while a write is still in flight, the same call with
  * the same arguments gets the same answer instead of running again.
  * (The database also refuses duplicates, so two phones can't double-book.)

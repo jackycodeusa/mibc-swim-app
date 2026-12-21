@@ -72,7 +72,7 @@ export default function Settings() {
             </ThemedText>
           )}
           <ThemedText type="small" themeColor="textSecondary" style={styles.alt}>
-            Can’t hold the button? Email <ContactLink subject="Account deletion request" /> and we’ll delete it for you.
+            Can’t hold the button? <ContactLink capital subject="Account deletion request" /> and we’ll delete it for you.
           </ThemedText>
         </Card>
       </Section>

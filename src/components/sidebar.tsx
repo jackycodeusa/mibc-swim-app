@@ -302,11 +302,12 @@ function NavGroups({
   );
 }
 
-/** Privacy, Terms and Contact, small and quiet at the bottom of the menu. */
+/** Privacy, Health data, Terms and Contact, small and quiet at the bottom of the menu. */
 function FooterLinks() {
   const theme = useTheme();
   const links = [
     { label: 'Privacy', onPress: () => router.push('/privacy' as Href) },
+    { label: 'Health data', onPress: () => router.push('/health-data' as Href) },
     { label: 'Terms', onPress: () => router.push('/terms' as Href) },
     { label: 'Contact', onPress: () => Linking.openURL(contactMailto('MIBC Swim question')) },
   ];

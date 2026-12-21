@@ -1,9 +1,9 @@
 import { ContactLink, Item, LegalPage, LegalSection, P } from '@/features/legal/legal-page';
 
-/** Terms of Use. A plain-language DRAFT for the club to review; open signed in or out. */
+/** Terms of Use. Plain language; shows a draft notice until POLICIES_APPROVED. Open signed in or out. */
 export default function Terms() {
   return (
-    <LegalPage title="Terms of Use" updated="December 2026 (draft)">
+    <LegalPage title="Terms of Use">
       <P>
         These terms cover using MIBC Swim, the Mercer Island Beach Club’s app for swim lessons. By creating an account
         or booking a lesson you agree to them and to our Privacy Policy.

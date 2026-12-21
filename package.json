@@ -51,6 +51,7 @@
     "web": "expo start --web",
     "lint": "node scripts/check-secrets.mjs && expo lint",
     "check-secrets": "node scripts/check-secrets.mjs",
+    "check:launch": "node scripts/check-launch.mjs",
     "typecheck": "tsc --noEmit",
     "db:sample-sql": "node --no-warnings scripts/make-sample-sql.ts"
   },
