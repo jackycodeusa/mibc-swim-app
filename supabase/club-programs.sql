@@ -507,8 +507,8 @@ begin
 end $$;
 
 -- ---- Sample rows (test database only) ---------------------------------------------
--- Only where sample-data.sql has been run (it creates reset_sample_data()),
--- and only where the table is empty, so the club's real database never gets
+-- Only where the sample families from sample-data.sql are there, and only
+-- where the table is empty, so the club's real database never gets
 -- the fictional waitlist, programs or points.
 
 update public.club_members set membership_type = t.kind
@@ -525,7 +525,7 @@ select * from (values
   ('wl-5', '2026-12-01T19:22:00Z', 'Sam Ortiz', 'sam.ortiz@example.com', null, null, 'Mia Ortiz', 6, 'Beginner', 'recurring', 'Tuesdays or Thursdays', null)
 ) as v(id, submitted_at, parent_name, email, phone, member_id, swimmer_name, swimmer_age, level, wants, preferred_times, notes)
 where not exists (select 1 from public.waitlist_entries)
-  and to_regprocedure('public.reset_sample_data()') is not null;
+  and exists (select 1 from public.families where id = 'fam-1');
 
 insert into public.group_programs (id, name, season, description, schedule, starts_on, ends_on, min_age, max_age, capacity, price_cents)
 select * from (values
@@ -534,7 +534,7 @@ select * from (values
   ('prg-3', 'Offseason group lessons', 'offseason', 'Keep skills up over the winter.', 'Saturdays, 9:00 to 9:45 AM', '2027-10-02', '2028-03-25', 4, 10, 2, 42000)
 ) as v(id, name, season, description, schedule, starts_on, ends_on, min_age, max_age, capacity, price_cents)
 where not exists (select 1 from public.group_programs)
-  and to_regprocedure('public.reset_sample_data()') is not null;
+  and exists (select 1 from public.families where id = 'fam-1');
 
 insert into public.instructor_points (id, instructor_id, points, reason, earned_on)
 select v.* from (values
@@ -544,7 +544,7 @@ select v.* from (values
   ('pt-4', 'ins-2', 4, 'Last year: summer session 2', '2026-05-20')
 ) as v(id, instructor_id, points, reason, earned_on)
 where not exists (select 1 from public.instructor_points)
-  and to_regprocedure('public.reset_sample_data()') is not null
+  and exists (select 1 from public.families where id = 'fam-1')
   and exists (select 1 from public.instructors i where i.id = v.instructor_id);
 
 -- ---- Who can read what --------------------------------------------------------

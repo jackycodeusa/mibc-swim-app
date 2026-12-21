@@ -33,14 +33,16 @@ if (/POLICIES_APPROVED\s*=\s*false/.test(club)) {
 // ---- Policy pages -----------------------------------------------------------------
 for (const page of ['src/app/privacy.tsx', 'src/app/terms.tsx', 'src/app/health-data.tsx']) {
   const text = read(page);
-  const n = (text.match(/to be confirmed/gi) ?? []).length;
+  const n = (text.match(/to\s+be\s+confirmed/gi) ?? []).length;
   if (n) mustFix.push(`${page} still has ${n} part${n === 1 ? '' : 's'} marked "to be confirmed by the club".`);
 }
 
 // ---- Environment (.env, or the build's own environment such as EAS) ---------------
 const env = { ...process.env };
-if (existsSync(new URL('.env', root))) {
-  for (const line of read('.env').split(/\r?\n/)) {
+// The files Expo loads for a release build, most specific first.
+for (const file of ['.env.production.local', '.env.local', '.env.production', '.env']) {
+  if (!existsSync(new URL(file, root))) continue;
+  for (const line of read(file).split(/\r?\n/)) {
     const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
     if (m && env[m[1]] === undefined) env[m[1]] = m[2].replace(/^['"]|['"]$/g, '');
   }
