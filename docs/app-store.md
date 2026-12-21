@@ -32,6 +32,13 @@ npx eas-cli@latest submit --platform ios --profile production
 
 The build appears in App Store Connect under TestFlight. Test it on a real iPhone before sending it to review.
 
+## Unlisted, by link only
+
+Members install the app from a link; it isn't in App Store search. Say "intended for unlisted
+distribution" in the review notes, choose manual release, submit for review, then send
+[Apple's request form](https://developer.apple.com/contact/request/unlisted-app/). Release only once
+Pricing and Availability shows "Unlisted App".
+
 ## Check on a real iPhone
 
 These can't be checked in a browser:
