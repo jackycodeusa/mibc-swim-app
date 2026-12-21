@@ -142,6 +142,7 @@ serve(async (req) => {
     ]);
     const { slot, instructor, lessons } = charge;
     const amount = charge.unitCents;
+    if (lessons < 1) return json({ error: 'That lesson time has already passed, so it can’t be booked.' }, 409);
     const minutes = Number(q.length_minutes);
     const semi = q.lesson_type === 'semi-private';
     if (!Number.isInteger(amount) || amount < 50) return json({ error: 'The lesson price is not set up yet.' }, 500);

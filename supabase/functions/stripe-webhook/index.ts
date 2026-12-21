@@ -107,7 +107,10 @@ Deno.serve(async (req) => {
   }
   let expected: number;
   try {
-    expected = (await lessonCharge(admin, q)).totalCents;
+    // Count the dates still ahead when the payment page was made, the same
+    // moment create-checkout counted them, so a week passing meanwhile
+    // doesn't look like a wrong amount.
+    expected = (await lessonCharge(admin, q, new Date(session.created * 1000))).totalCents;
   } catch (e) {
     console.error('stripe-webhook: could not work out the price', e);
     return json({ error: 'price check failed' }, 500); // Stripe retries
