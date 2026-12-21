@@ -18,6 +18,7 @@ import { ThemedText } from '@/components/themed-text';
 import { contactMailto } from '@/constants/club';
 import { deviceStore } from '@/data/device-store';
 import { FloatingShadow, Motion, Radius, Spacing, Type } from '@/constants/theme';
+import { QuoteRotator } from '@/features/quotes/quote-rotator';
 import { useTheme } from '@/hooks/use-theme';
 import { openSection } from '@/features/navigation/go';
 
@@ -332,6 +333,16 @@ function FooterLinks() {
   );
 }
 
+/** The rotating swim or science quote, small and quiet, for the bottom of the menu. */
+function SidebarQuote({ width }: { width?: number }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.quote, width ? { width, flexShrink: 0 } : null, { borderTopColor: theme.backgroundSelected }]}>
+      <QuoteRotator compact align="left" />
+    </View>
+  );
+}
+
 /**
  * The always-showing sidebar on a wide computer screen. Its menu button folds
  * it to a strip of icons and back.
@@ -346,6 +357,7 @@ function DockedPanel({ home, groups, defaultSection }: { home: string; groups: N
   }, [folded, fold]);
   const box = useAnimatedStyle(() => ({ width: interpolate(fold.get(), [0, 1], [DOCKED_PANEL, RAIL_WIDTH]) }));
   const still = useSharedValue(0);
+  const { height: windowHeight } = useWindowDimensions();
   return (
     <Animated.View style={[styles.docked, { backgroundColor: theme.background, borderRightColor: theme.backgroundSelected }, box]}>
       <View style={[styles.dockedTop, folded && styles.dockedTopFolded, { borderBottomColor: theme.backgroundSelected }]}>
@@ -378,6 +390,10 @@ function DockedPanel({ home, groups, defaultSection }: { home: string; groups: N
         showsVerticalScrollIndicator={false}>
         <NavGroups groups={groups} isActive={isActive} choose={choose} folded={folded} />
       </ScrollView>
+      {/* A swim or science quote, kept at the bottom of the sidebar. */}
+      {/* Laid out at the open width at once, so it doesn't squeeze tall while the sidebar unfolds.
+          Left out on short windows, where the menu needs the room. */}
+      {!folded && windowHeight >= 640 && <SidebarQuote width={DOCKED_PANEL} />}
     </Animated.View>
   );
 }
@@ -441,6 +457,7 @@ function SidebarPanel({ home, groups, defaultSection }: { home: string; groups: 
           aria-label="Main"
           contentContainerStyle={[styles.groups, { paddingBottom: insets.bottom + Spacing.four }]}>
           <NavGroups groups={groups} isActive={isActive} choose={(item) => choose(item, 120)} />
+          {ctx.open && <SidebarQuote />}
         </ScrollView>
       </Animated.View>
     </View>
@@ -539,6 +556,8 @@ function SidebarRow({
 }
 
 const styles = StyleSheet.create({
+  // Room for the longest quote, so the divider above it stays put as quotes change.
+  quote: { borderTopWidth: 1, minHeight: 148, justifyContent: 'center', paddingTop: Spacing.two, paddingBottom: Spacing.three, paddingHorizontal: Spacing.three },
   fill: { flex: 1 },
   row2: { flexDirection: 'row' },
   dockedGap: { width: Spacing.four },

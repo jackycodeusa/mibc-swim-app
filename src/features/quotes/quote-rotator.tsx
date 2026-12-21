@@ -42,7 +42,9 @@ export function QuoteRotator({ compact, align = 'center' }: { compact?: boolean;
   const q = QUOTES[index];
   const textAlign = align === 'center' ? 'center' : 'left';
   return (
-    <View style={[styles.box, compact && styles.compact]} accessibilityLiveRegion="polite">
+    // No live region: the quote is decoration, and announcing a new one every
+    // few seconds would talk over screen reader users on every page.
+    <View style={[styles.box, compact && styles.compact]}>
       <Animated.View style={style}>
         <ThemedText type={compact ? 'small' : 'default'} style={[styles.text, { textAlign }]}>
           “{q.text}”
