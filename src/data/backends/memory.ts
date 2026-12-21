@@ -213,6 +213,110 @@ export function createMemoryBackend(notify: () => void): DataBackend {
   const reply = <T>(value: T, ms = 150): Promise<T> =>
     new Promise((resolve) => setTimeout(() => resolve(structuredClone(value)), ms));
 
+  /**
+   * Delete one account (same as delete_account_of() in supabase/launch.sql):
+   * keep a copy for 30 days so a manager can restore it, then take the
+   * person's details out of the app. Used by deleteMyAccount and removeFamily.
+   */
+  function deleteAccount(who: { role: Role; accountId: string; memberId: string; displayName: string }) {
+    const id = who.accountId;
+    const login = logins.find((l) => l.accountId === id);
+    // Same as delete_my_account() in supabase/launch.sql: keep a copy for 30 days so a manager can restore it.
+    const family = db.families.find((f) => f.id === id);
+    const snapshot: DeletedSnapshot = {
+      login: structuredClone(login ?? { ...who, password: '' }),
+      photo: photos[id],
+      manager: managers[id] && structuredClone(managers[id]),
+      notifications: structuredClone(db.notifications.filter((n) => n.accountId === id)),
+      notes: structuredClone(
+        db.notes.filter(
+          (n) =>
+            (n.authorId === id && (n.kind === 'praise' || n.kind === 'feedback')) ||
+            (who.role === 'family' && (n.kind === 'family-note' || n.kind === 'swimmer-note') && n.familyId === id),
+        ),
+      ),
+      requests: [],
+      signups: [],
+      slips: [],
+      slots: [],
+    };
+    if (who.role === 'family') {
+      snapshot.family = structuredClone(family);
+      snapshot.swimmers = structuredClone(db.swimmers.filter((s) => s.familyId === id));
+      for (const r of db.requests) {
+        if (r.familyId !== id || (r.status !== 'pending' && r.status !== 'approved')) continue;
+        snapshot.requests.push({ id: r.id, status: r.status });
+        r.status = 'cancelled';
+        r.updatedAt = now();
+        refreshSlot(r.slotId);
+      }
+      const freed = new Set<string>();
+      for (const p of db.programSignups) {
+        if (p.familyId !== id || p.status === 'cancelled' || p.status === 'declined') continue;
+        snapshot.signups.push({ id: p.id, status: p.status });
+        p.status = 'cancelled';
+        freed.add(p.programId);
+      }
+      for (const programId of freed) moveWaitlistUp(programId);
+      for (const x of db.lessonRecords) {
+        if (x.familyId !== id || !x.signedName) continue;
+        snapshot.slips.push({ id: x.id, signedName: x.signedName });
+        x.signedName = 'Deleted account';
+      }
+      for (const s of db.swimmers) {
+        if (s.familyId !== id) continue;
+        Object.assign(s, { name: 'Deleted swimmer', pronouns: undefined, photoUrl: undefined, experience: '', goals: '', notes: '', assignedInstructorId: undefined, onWaitlist: false });
+      }
+      if (family) Object.assign(family, { memberId: `deleted-${family.id}`, guardianName: 'Deleted account', email: '', phone: '', photoUrl: undefined, preferredTimes: [], preferredInstructorGender: undefined });
+    } else if (who.role === 'instructor') {
+      const i = db.instructors.find((x) => x.id === id);
+      snapshot.instructor = structuredClone(i);
+      if (i) Object.assign(i, { active: false, bio: '', photoUrl: undefined, age: undefined });
+      // Same as delete_my_account in supabase/launch.sql: open times close (with any request
+      // in a half-booked semi-private time), and nothing stays on the trading board.
+      for (const slot of db.slots) {
+        if (slot.instructorId !== id || slot.status !== 'open') continue;
+        snapshot.slots.push(slot.id);
+        for (const r of liveOn(slot.id)) {
+          snapshot.requests.push({ id: r.id, status: r.status });
+          Object.assign(r, { status: 'cancelled', updatedAt: now() });
+        }
+        slot.status = 'cancelled';
+      }
+      for (const t of db.trades) {
+        if (t.fromInstructorId === id && (t.status === 'open' || t.status === 'claimed')) t.status = 'withdrawn';
+      }
+      if (db.slots.some((x) => x.instructorId === id && (x.status === 'pending' || x.status === 'confirmed'))) {
+        pushNotification('managers', 'Instructor account deleted', `${i?.name ?? 'An instructor'} deleted their account. Their booked lessons need a new instructor (Instructor trades or All lessons).`, 'trade');
+      }
+    } else {
+      delete managers[id];
+    }
+    const gone = new Set(snapshot.notes.map((n) => n.id));
+    db.notes = db.notes.filter((n) => !gone.has(n.id));
+    db.notifications = db.notifications.filter((n) => n.accountId !== id);
+    delete photos[id];
+    const at = logins.findIndex((l) => l.accountId === id);
+    if (at >= 0) logins.splice(at, 1);
+    const when = new Date();
+    deleted.unshift({
+      info: {
+        id: newId('del'),
+        role: who.role,
+        memberId: who.memberId,
+        accountId: id,
+        displayName: login?.displayName ?? who.displayName,
+        email: family?.email || snapshot.manager?.email || login?.email || undefined,
+        swimmers: snapshot.swimmers?.map((s) => s.name),
+        cancelledRequests: snapshot.requests.length,
+        cancelledSlots: snapshot.slots.length,
+        deletedAt: when.toISOString(),
+        restoreUntil: new Date(when.getTime() + RESTORE_DAYS * 86_400_000).toISOString(),
+      },
+      snapshot,
+    });
+  }
+
   function requireRole(...roles: Role[]) {
     if (!me) throw new Error('Please sign in first.');
     if (!roles.includes(me.role)) throw new Error(`Your account (${me.role}) is not allowed to do that.`);
@@ -515,104 +619,18 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       if (who.role === 'manager' && logins.filter((l) => l.role === 'manager').length <= 1) {
         throw new Error('You’re the only manager. Add another manager before deleting this account.');
       }
-      const id = who.accountId;
-      const login = logins.find((l) => l.accountId === id);
-      // Same as delete_my_account() in supabase/launch.sql: keep a copy for 30 days so a manager can restore it.
-      const family = db.families.find((f) => f.id === id);
-      const snapshot: DeletedSnapshot = {
-        login: structuredClone(login ?? { ...who, password: '' }),
-        photo: photos[id],
-        manager: managers[id] && structuredClone(managers[id]),
-        notifications: structuredClone(db.notifications.filter((n) => n.accountId === id)),
-        notes: structuredClone(
-          db.notes.filter(
-            (n) =>
-              (n.authorId === id && (n.kind === 'praise' || n.kind === 'feedback')) ||
-              (who.role === 'family' && (n.kind === 'family-note' || n.kind === 'swimmer-note') && n.familyId === id),
-          ),
-        ),
-        requests: [],
-        signups: [],
-        slips: [],
-        slots: [],
-      };
-      if (who.role === 'family') {
-        snapshot.family = structuredClone(family);
-        snapshot.swimmers = structuredClone(db.swimmers.filter((s) => s.familyId === id));
-        for (const r of db.requests) {
-          if (r.familyId !== id || (r.status !== 'pending' && r.status !== 'approved')) continue;
-          snapshot.requests.push({ id: r.id, status: r.status });
-          r.status = 'cancelled';
-          r.updatedAt = now();
-          refreshSlot(r.slotId);
-        }
-        const freed = new Set<string>();
-        for (const p of db.programSignups) {
-          if (p.familyId !== id || p.status === 'cancelled' || p.status === 'declined') continue;
-          snapshot.signups.push({ id: p.id, status: p.status });
-          p.status = 'cancelled';
-          freed.add(p.programId);
-        }
-        for (const programId of freed) moveWaitlistUp(programId);
-        for (const x of db.lessonRecords) {
-          if (x.familyId !== id || !x.signedName) continue;
-          snapshot.slips.push({ id: x.id, signedName: x.signedName });
-          x.signedName = 'Deleted account';
-        }
-        for (const s of db.swimmers) {
-          if (s.familyId !== id) continue;
-          Object.assign(s, { name: 'Deleted swimmer', pronouns: undefined, photoUrl: undefined, experience: '', goals: '', notes: '', assignedInstructorId: undefined, onWaitlist: false });
-        }
-        if (family) Object.assign(family, { memberId: `deleted-${family.id}`, guardianName: 'Deleted account', email: '', phone: '', photoUrl: undefined, preferredTimes: [], preferredInstructorGender: undefined });
-      } else if (who.role === 'instructor') {
-        const i = db.instructors.find((x) => x.id === id);
-        snapshot.instructor = structuredClone(i);
-        if (i) Object.assign(i, { active: false, bio: '', photoUrl: undefined, age: undefined });
-        // Same as delete_my_account in supabase/launch.sql: open times close (with any request
-        // in a half-booked semi-private time), and nothing stays on the trading board.
-        for (const slot of db.slots) {
-          if (slot.instructorId !== id || slot.status !== 'open') continue;
-          snapshot.slots.push(slot.id);
-          for (const r of liveOn(slot.id)) {
-            snapshot.requests.push({ id: r.id, status: r.status });
-            Object.assign(r, { status: 'cancelled', updatedAt: now() });
-          }
-          slot.status = 'cancelled';
-        }
-        for (const t of db.trades) {
-          if (t.fromInstructorId === id && (t.status === 'open' || t.status === 'claimed')) t.status = 'withdrawn';
-        }
-        if (db.slots.some((x) => x.instructorId === id && (x.status === 'pending' || x.status === 'confirmed'))) {
-          pushNotification('managers', 'Instructor account deleted', `${i?.name ?? 'An instructor'} deleted their account. Their booked lessons need a new instructor (Instructor trades or All lessons).`, 'trade');
-        }
-      } else {
-        delete managers[id];
-      }
-      const gone = new Set(snapshot.notes.map((n) => n.id));
-      db.notes = db.notes.filter((n) => !gone.has(n.id));
-      db.notifications = db.notifications.filter((n) => n.accountId !== id);
-      delete photos[id];
-      const at = logins.findIndex((l) => l.accountId === id);
-      if (at >= 0) logins.splice(at, 1);
-      const when = new Date();
-      deleted.unshift({
-        info: {
-          id: newId('del'),
-          role: who.role,
-          memberId: who.memberId,
-          accountId: id,
-          displayName: login?.displayName ?? who.displayName,
-          email: family?.email || snapshot.manager?.email || login?.email || undefined,
-          swimmers: snapshot.swimmers?.map((s) => s.name),
-          cancelledRequests: snapshot.requests.length,
-          cancelledSlots: snapshot.slots.length,
-          deletedAt: when.toISOString(),
-          restoreUntil: new Date(when.getTime() + RESTORE_DAYS * 86_400_000).toISOString(),
-        },
-        snapshot,
-      });
+      deleteAccount(who);
       me = null;
       sampleSignIn.set(null);
+      notify();
+    },
+
+    async removeFamily(familyId, confirm) {
+      requireRole('manager');
+      if (confirm.trim().toUpperCase() !== 'REMOVE') throw new Error('Confirm the removal first.');
+      const login = logins.find((l) => l.role === 'family' && l.accountId === familyId);
+      if (!login) throw new Error('That family has no account to remove (it may be removed already).');
+      deleteAccount(login);
       notify();
     },
 

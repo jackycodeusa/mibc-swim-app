@@ -66,15 +66,17 @@ begin
 end $$;
 revoke all on function public.purge_deleted_accounts() from public, anon, authenticated;
 
-create or replace function public.delete_my_account(p_confirm text) returns void
+-- Deletes the account of one login (p_user), as described above. Server
+-- only: called by delete_my_account (yourself) and remove_family (a manager
+-- removing a family who left the club).
+create or replace function public.delete_account_of(p_user uuid) returns void
 language plpgsql security definer set search_path = public as $$
 declare p public.profiles; account text; snap jsonb := '{}'::jsonb; login text; ids jsonb;
 begin
-  perform public.require_role('family', 'instructor', 'manager');
-  if upper(trim(coalesce(p_confirm, ''))) <> 'DELETE' then
-    raise exception 'Type DELETE to confirm.' using errcode = '22023';
+  select * into p from public.profiles where user_id = p_user for update;
+  if not found then
+    raise exception 'That account is already gone.' using errcode = 'P0002';
   end if;
-  select * into p from public.profiles where user_id = auth.uid() for update;
   account := coalesce(p.family_id, p.instructor_id, 'mgr-' || p.member_id);
 
   -- Lock the managers first, so two managers deleting at the same moment can't leave none.
@@ -122,9 +124,9 @@ begin
       'managerProfile', (select to_jsonb(m) from public.manager_profiles m where m.account_id = account));
   end if;
 
-  select email into login from auth.users where id = auth.uid();
+  select email into login from auth.users where id = p_user;
   insert into public.deleted_accounts (user_id, member_id, role, account_id, display_name, login_email, snapshot)
-  values (auth.uid(), p.member_id, p.role, account, p.display_name, coalesce(login, public.member_email(p.member_id)), snap);
+  values (p_user, p.member_id, p.role, account, p.display_name, coalesce(login, public.member_email(p.member_id)), snap);
 
   -- 2. Remove it from the app.
   if p.role = 'family' then
@@ -183,18 +185,50 @@ begin
   delete from public.notes where author_id = account and kind in ('praise', 'feedback');
   delete from public.notifications where account_id = account;
   delete from public.account_photos where account_id = account;
-  delete from public.email_codes where user_id = auth.uid();
-  delete from public.profiles where user_id = auth.uid();
+  delete from public.email_codes where user_id = p_user;
+  delete from public.profiles where user_id = p_user;
 
   -- 3. Switch the login off: signed out on every device, and the member
   -- number's sign-in email is free (a family can sign up again with it).
   update auth.users set
     email = 'deleted-' || id || '@deleted.invalid', banned_until = '2999-12-31', updated_at = now()
-    where id = auth.uid();
+    where id = p_user;
   update auth.identities set identity_data = identity_data || jsonb_build_object('email', 'deleted-' || user_id || '@deleted.invalid')
-    where user_id = auth.uid() and provider = 'email';
-  delete from auth.sessions where user_id = auth.uid(); -- refresh tokens go with their session
+    where user_id = p_user and provider = 'email';
+  delete from auth.sessions where user_id = p_user; -- refresh tokens go with their session
 end $$;
+
+revoke all on function public.delete_account_of(uuid) from public, anon, authenticated;
+
+create or replace function public.delete_my_account(p_confirm text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform public.require_role('family', 'instructor', 'manager');
+  if upper(trim(coalesce(p_confirm, ''))) <> 'DELETE' then
+    raise exception 'Type DELETE to confirm.' using errcode = '22023';
+  end if;
+  perform public.delete_account_of(auth.uid());
+end $$;
+
+-- Manager: remove a family who left the club. Same as the family deleting
+-- their own account (the privacy policy promises it): their details go right
+-- away, and for 30 days a manager can restore it from Deleted accounts.
+create or replace function public.remove_family(p_family_id text, p_confirm text) returns void
+language plpgsql security definer set search_path = public as $$
+declare uid uuid;
+begin
+  perform public.require_role('manager');
+  if upper(trim(coalesce(p_confirm, ''))) <> 'REMOVE' then
+    raise exception 'Confirm the removal first.' using errcode = '22023';
+  end if;
+  select user_id into uid from public.profiles where role = 'family' and family_id = p_family_id;
+  if uid is null then
+    raise exception 'That family has no account to remove (it may be removed already).' using errcode = 'P0002';
+  end if;
+  perform public.delete_account_of(uid);
+end $$;
+revoke all on function public.remove_family(text, text) from public, anon;
+grant execute on function public.remove_family(text, text) to authenticated;
 
 revoke all on function public.delete_my_account(text) from public, anon;
 grant execute on function public.delete_my_account(text) to authenticated;

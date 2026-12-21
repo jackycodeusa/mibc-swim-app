@@ -166,6 +166,11 @@ export function deleteMyAccount(confirm: string): Promise<void> {
   return backend.deleteMyAccount(confirm);
 }
 
+/** Manager: remove a family who left the club (restorable for 30 days). `confirm` must be "REMOVE". */
+export function removeFamily(familyId: string, confirm: string): Promise<void> {
+  return once('removeFamily', [familyId], () => backend.removeFamily(familyId, confirm));
+}
+
 /** Manager: accounts deleted in the last 30 days (they can still be restored). */
 export function getDeletedAccounts(): Promise<DeletedAccount[]> {
   return backend.getDeletedAccounts();
