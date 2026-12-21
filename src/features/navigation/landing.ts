@@ -1,3 +1,4 @@
+import * as Linking from 'expo-linking';
 import { Platform } from 'react-native';
 
 import type { SignedInAccount } from '@/data/api';
@@ -5,10 +6,24 @@ import type { SignedInAccount } from '@/data/api';
 /** Pages anyone can open, signed in or out. */
 export const PUBLIC_PATHS = ['/privacy', '/health-data', '/terms', '/checkout-done'];
 
-/** The address the app was opened at (web: the address bar, including ?section=…). */
+/**
+ * The address the app was opened at. Web: the address bar, including
+ * ?section=…. Phone: the link that opened the app, such as a lesson slip's QR
+ * code (mibcswim://family/sign-lesson?recordId=…), as a path.
+ */
 export function initialAddress(): string | undefined {
-  if (Platform.OS !== 'web' || typeof window === 'undefined') return undefined;
+  if (Platform.OS !== 'web') {
+    const url = Linking.getLinkingURL();
+    return url ? pathFromLink(url) : undefined;
+  }
+  if (typeof window === 'undefined') return undefined;
   return window.location.pathname + window.location.search;
+}
+
+/** An app link as a path: "mibcswim://family/x?id=1" is "/family/x?id=1" (the scheme's "host" is the first folder). */
+export function pathFromLink(url: string): string | undefined {
+  const rest = url.match(/^mibcswim:\/\/\/?([^#]*)/)?.[1];
+  return rest ? `/${rest}` : undefined;
 }
 
 /**

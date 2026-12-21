@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { Button, Card, PageHeader, Screen, StatusPill } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
@@ -113,6 +113,10 @@ export default function Checkout() {
   }
 
   const memberBilling = settings?.memberBilling !== false;
+  // Store builds never offer the practice card checkout: until real payments
+  // are on, a member would only get an error from it, and Apple rejects test
+  // features. Charging to the member account still works.
+  const cardReady = mode === 'stripe-live' || Platform.OS === 'web' || __DEV__;
   const paidHow =
     request.paymentMethod === 'member-account'
       ? `Charged to member account ${family?.memberId ?? ''}. It will be on your next club statement.`
@@ -233,12 +237,17 @@ export default function Checkout() {
               />
             </Card>
           )}
-          <Button
-            title={busy === 'card' ? 'Opening secure checkout…' : `${memberBilling ? 'Or pay' : 'Pay'} ${totalCents !== undefined ? dollars(totalCents) : ''} by card`}
-            variant={memberBilling ? 'secondary' : 'primary'}
-            disabled={!!busy}
-            onPress={pay}
-          />
+          {cardReady && (
+            <Button
+              title={busy === 'card' ? 'Opening secure checkout…' : `${memberBilling ? 'Or pay' : 'Pay'} ${totalCents !== undefined ? dollars(totalCents) : ''} by card`}
+              variant={memberBilling ? 'secondary' : 'primary'}
+              disabled={!!busy}
+              onPress={pay}
+            />
+          )}
+          {!cardReady && !memberBilling && (
+            <ThemedText type="small">Ask the front desk to finish booking this lesson.</ThemedText>
+          )}
           {outcome === 'cancelled' && (
             <ThemedText type="small" themeColor="textSecondary">
               Payment was cancelled. No money was taken.
@@ -249,12 +258,14 @@ export default function Checkout() {
               {error}
             </ThemedText>
           )}
-          <ThemedText type="small" themeColor="textSecondary">
-            {mode === 'sample'
-              ? 'Sample checkout: no money moves while the club is testing.'
-              : 'Secure checkout by Stripe. Pay by card, Apple Pay or Google Pay. Your card details never touch this app.'}
-          </ThemedText>
-          {mode === 'stripe-test' && (
+          {cardReady && (
+            <ThemedText type="small" themeColor="textSecondary">
+              {mode === 'sample'
+                ? 'Sample checkout: no money moves while the club is testing.'
+                : `Secure checkout by Stripe. Pay by card${Platform.OS === 'ios' ? ' or Apple Pay' : ', Apple Pay or Google Pay'}. Your card details never touch this app.`}
+            </ThemedText>
+          )}
+          {cardReady && mode === 'stripe-test' && (
             <ThemedText type="small" themeColor="textSecondary">
               Test mode: use card 4242 4242 4242 4242, any future date and any 3-digit code.
             </ThemedText>
