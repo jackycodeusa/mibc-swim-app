@@ -42,7 +42,11 @@ export function MySwimmers({ familyId }: { familyId: string }) {
           Loading…
         </ThemedText>
       )}
-      {swimmers && swimmers.length === 0 && <EmptyState title="No swimmers yet." />}
+      {swimmers && swimmers.length === 0 && <EmptyState
+          title="No swimmers yet."
+          hint="Add your swimmer to start booking."
+          action={{ label: 'Add a swimmer', onPress: () => router.push('/setup') }}
+        />}
       <BoxGrid min={260}>
         {swimmers?.map((s) => {
           const level = s.assessedLevel ?? s.parentEstimatedLevel;
@@ -95,7 +99,7 @@ export function PastLessons({ familyId }: { familyId: string }) {
   return (
     <Section>
       {records && list.length === 0 && (
-        <EmptyState title="No lessons yet." hint="They show here after your instructor fills out the slip." />
+        <EmptyState title="No lessons yet." hint="After each lesson your instructor writes up the skills and notes, and they show here." />
       )}
       <BoxGrid min={260}>
         {list.map((x) => (

@@ -17,13 +17,17 @@ export function goBack(fallback: Href) {
  * adds a browser history entry, so the browser's Back button returns to the
  * previous section instead of leaving the app. Phones keep one home screen
  * and just switch the section.
+ *
+ * `instructor` opens Book a lesson showing one instructor's times only. It is
+ * always set (or cleared), so an old choice never sticks to the next visit.
  */
-export function openSection(home: string, section: string, currentPath: string) {
+export function openSection(home: string, section: string, currentPath: string, instructor?: string) {
+  const params = { section, instructor };
   if (currentPath !== home) {
-    router.dismissTo({ pathname: home as never, params: { section } });
+    router.dismissTo({ pathname: home as never, params });
   } else if (Platform.OS === 'web') {
-    router.push({ pathname: home as never, params: { section } });
+    router.push({ pathname: home as never, params });
   } else {
-    router.setParams({ section });
+    router.setParams(params);
   }
 }

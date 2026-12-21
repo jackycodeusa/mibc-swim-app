@@ -6,6 +6,7 @@ import { Avatar } from '@/components/avatar';
 import { FadeInSoft, PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { BorderWidth, CardShadow, Radius, Spacing } from '@/constants/theme';
+import { fromKey, pacificToday } from '@/features/calendar/dates';
 import { useTheme } from '@/hooks/use-theme';
 import type { AvailabilityWindow, Weekday } from '@/types/booking';
 
@@ -19,9 +20,9 @@ import { formatTime, fromMinutes, toMinutes, WEEKDAYS } from './availability';
 
 const JS_DAY: Weekday[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
-/** Today's weekday, then the rest of the week in order. */
+/** The club's weekday today (Pacific, whatever the device says), then the rest of the week in order. */
 export function weekFromToday(): Weekday[] {
-  const today = new Date().getDay();
+  const today = fromKey(pacificToday()).getDay();
   return Array.from({ length: 7 }, (_, i) => JS_DAY[(today + i) % 7]);
 }
 

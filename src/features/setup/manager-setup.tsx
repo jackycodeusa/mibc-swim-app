@@ -43,7 +43,7 @@ export function ManagerSetup({
   return (
     <Wizard
       intro="Welcome. Set up your manager profile so instructors and families know who is reviewing their lessons."
-      finishLabel="Save and continue"
+      finishLabel="Finish"
       onFinish={save}
       steps={[
         {
@@ -62,7 +62,7 @@ export function ManagerSetup({
               <TextBox label="Job title" value={title} onChangeText={setTitle} placeholder="Aquatics Director" autoCapitalize="words" />
               <EmailVerify label="Work email" email={email} onChangeEmail={setEmail} />
               <TextBox label="Work phone (optional)" value={phone} onChangeText={setPhone} placeholder="206-555-0100" keyboardType="phone-pad" maxLength={25} />
-              <PhotoPicker hint="Optional" />
+              <PhotoPicker hint="Optional." />
             </>
           ),
         },

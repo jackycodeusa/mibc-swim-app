@@ -6,6 +6,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Colors, font, Radius, Spacing } from '@/constants/theme';
 import { approveRequest, denyRequest } from '@/data/api';
 import { useTheme } from '@/hooks/use-theme';
+import { CancelOpenTime } from '@/features/calendar/cancel-open-time';
 import type { CalendarEvent } from '@/features/calendar/events';
 
 /** Approve or deny (with a reason the family sees) from a lesson's details on the calendar. */
@@ -17,6 +18,8 @@ export function ManagerCalendarActions({ event }: { event: CalendarEvent }) {
   const [error, setError] = useState<string>();
 
   const request = event.request;
+  // Nobody has asked for it yet: it can come straight off the calendar.
+  if (event.kind === 'open' && event.requests.length === 0) return <CancelOpenTime event={event} />;
   if (!request || request.status !== 'pending') return null;
 
   async function run(action: () => Promise<unknown>) {

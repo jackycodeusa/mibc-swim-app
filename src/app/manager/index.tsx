@@ -33,6 +33,9 @@ import { GoogleCalendarBar } from '@/features/google/calendar-bar';
 import { useCalendarEvents } from '@/features/calendar/use-calendar-events';
 import { ManagerCalendarActions } from '@/features/manager/calendar-actions';
 import { ErrorText, Field } from '@/features/manager/field';
+import { NeedsAttention } from '@/features/manager/needs-attention';
+import { pacificNow } from '@/features/calendar/dates';
+import { splitRequests, type TimedRequest } from '@/features/scheduling/request-timing';
 import { RecordsCard } from '@/features/records/records-card';
 import { ManagerBilling } from '@/features/billing/manager-billing';
 import { ClubMembersPanel } from '@/features/members/club-members';
@@ -91,6 +94,26 @@ export default function ManagerHome() {
   const pending = requests?.filter((r) => r.status === 'pending') ?? [];
   const decided = requests?.filter((r) => r.status !== 'pending') ?? [];
 
+  const found = splitRequests(
+    decided.filter((r) => matchesSearch(query, name(swimmers, r.swimmerId), name(instructors, r.instructorId))),
+    slots,
+    pacificNow(),
+  );
+  const decidedBox = ({ request: r, when: at, status }: TimedRequest) => (
+    <Box key={r.id}>
+      <View style={styles.boxTop}>
+        <ThemedText type="smallBold" style={{ flex: 1 }}>
+          {name(swimmers, r.swimmerId)}
+        </ThemedText>
+        <StatusPill status={status} />
+      </View>
+      <Fact label="Instructor" value={name(instructors, r.instructorId)} />
+      <Fact label="When" value={at ? formatWhen(at) : 'No set time'} />
+      <Fact label="Lesson" value={extra(r)} />
+      <Fact label="Reason" value={r.denialReason} />
+    </Box>
+  );
+
   // One card per instructor with their waiting requests, busiest first, then
   // a card for requests any eligible instructor can take (if there are any).
   const groups = [
@@ -139,6 +162,7 @@ export default function ManagerHome() {
 
         {tab === 'requests' && (
           <>
+            <NeedsAttention />
             {loading && !requests && <ThemedText themeColor="textSecondary">Loading…</ThemedText>}
             {pending.length > 3 && (
               <SearchBox value={query} onChange={setQuery} placeholder="Search instructors or swimmers" />
@@ -173,34 +197,24 @@ export default function ManagerHome() {
 
         {tab === 'decided' && (
           <Section>
-            <SearchBox value={query} onChange={setQuery} placeholder="Search swimmers or instructors" />
-            {decided.length === 0 && (
+            {decided.length > 0 && (
+              <SearchBox value={query} onChange={setQuery} placeholder="Search swimmers or instructors" />
+            )}
+            {requests && decided.length === 0 && (
               <EmptyState title="Nothing decided yet." hint="Requests you approve or deny are listed here." />
             )}
             {decided.length > 0 &&
-              !decided.some((r) => matchesSearch(query, name(swimmers, r.swimmerId), name(instructors, r.instructorId))) && (
+              found.ahead.length + found.over.length === 0 && (
                 <ThemedText type="small" themeColor="textSecondary">
                   Nothing matches “{query}”.
                 </ThemedText>
               )}
-            <BoxGrid min={320}>
-              {decided
-                .filter((r) => matchesSearch(query, name(swimmers, r.swimmerId), name(instructors, r.instructorId)))
-                .map((r) => (
-                  <Box key={r.id}>
-                    <View style={styles.boxTop}>
-                      <ThemedText type="smallBold" style={{ flex: 1 }}>
-                        {name(swimmers, r.swimmerId)}
-                      </ThemedText>
-                      <StatusPill status={r.status} />
-                    </View>
-                    <Fact label="Instructor" value={name(instructors, r.instructorId)} />
-                    <Fact label="When" value={when(r)} />
-                    <Fact label="Lesson" value={extra(r)} />
-                    <Fact label="Reason" value={r.denialReason} />
-                  </Box>
-                ))}
-            </BoxGrid>
+            {!!found.ahead.length && <BoxGrid min={320}>{found.ahead.map(decidedBox)}</BoxGrid>}
+            {!!found.over.length && (
+              <Section title="Past and cancelled">
+                <BoxGrid min={320}>{found.over.map(decidedBox)}</BoxGrid>
+              </Section>
+            )}
           </Section>
         )}
 
@@ -209,6 +223,7 @@ export default function ManagerHome() {
           <EventCalendar
             events={events}
             loading={eventsLoading}
+            pickInstructor
             showPeople={() => true}
             actions={(e) => <ManagerCalendarActions event={e} />}
           />
@@ -255,7 +270,7 @@ export default function ManagerHome() {
         )}
 
         {tab === 'test-data' && (
-          <Section title="Test data">
+          <Section>
             <ThemedText type="small" themeColor="textSecondary">
               {BACKEND === 'supabase'
                 ? 'Connected to the shared test database. Changes are saved and everyone sees them.'
@@ -370,15 +385,15 @@ function PendingRow({
           <View style={styles.actions}>
             {!hasTime && (
               <ThemedText type="smallBold" style={styles.waiting}>
-                Waiting for an instructor to pick it up
+                Waiting for an instructor
               </ThemedText>
             )}
             <Button title="Deny…" variant="secondary" disabled={busy} onPress={() => setDenying(true)} />
             {hasTime && <Button title="Approve" disabled={busy} onPress={() => run(() => approveRequest(request.id))} />}
           </View>
           {!hasTime && (
-            <ThemedText type="small" themeColor="textSecondary" style={styles.hint}>
-              An instructor can pick it up, or send the family an offer under Offers.
+            <ThemedText type="small" themeColor="textSecondary">
+              An instructor can pick this up, or you can send the family a time under Offers.
             </ThemedText>
           )}
         </>
@@ -395,6 +410,5 @@ const styles = StyleSheet.create({
   searchRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three, alignItems: 'center' },
   narrowButton: { alignSelf: 'flex-start', minWidth: 220 },
   resetRow: { flexDirection: 'row', gap: Spacing.two, alignSelf: 'flex-start' },
-  hint: { textAlign: 'right' },
   waiting: { flex: 1, alignSelf: 'center' },
 });

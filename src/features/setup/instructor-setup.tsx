@@ -69,7 +69,7 @@ export function InstructorSetup({ instructor, onDone }: { instructor: Instructor
   return (
     <Wizard
       intro="Welcome to the MIBC swim team of instructors. Families see your profile when they pick an instructor, and the managers use your ages, levels and availability to match swimmers with you."
-      finishLabel="Save and continue"
+      finishLabel="Finish"
       onFinish={save}
       steps={[
         {
@@ -89,7 +89,7 @@ export function InstructorSetup({ instructor, onDone }: { instructor: Instructor
             <>
               <TextBox label="Name families see" value={name} onChangeText={setName} placeholder="First and last name" autoCapitalize="words" maxLength={NAME_MAX} />
               <EmailVerify label="Email (managers use it to reach you)" email={email} onChangeEmail={setEmail} />
-              <PhotoPicker hint="Optional" />
+              <PhotoPicker hint="Optional. Families like to see who’s teaching." />
               <TextBox
                 label="Short bio"
                 value={bio}

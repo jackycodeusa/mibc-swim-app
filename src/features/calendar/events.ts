@@ -28,7 +28,7 @@ const kindStyle = (c: { text: string; fill: string; bar: string }, label: string
 });
 
 export const EVENT_KINDS: Record<EventKind, KindStyle> = {
-  open: kindStyle(StatusColors.open, 'Open', 'Anyone eligible can request this time.'),
+  open: kindStyle(StatusColors.open, 'Open', 'Families can request this time.'),
   pending: kindStyle(StatusColors.pending, 'Waiting for review', 'A family asked for this time. A manager reviews it next.'),
   approved: kindStyle(StatusColors.approved, 'Approved', 'Approved. The family finishes forms and payment next.'),
   booked: kindStyle(StatusColors.confirmed, 'Booked', 'The lesson is confirmed.'),
@@ -40,6 +40,38 @@ export const EVENT_KINDS: Record<EventKind, KindStyle> = {
     'Another instructor can’t teach this lesson. Take it, and a manager approves the trade.',
   ),
 };
+
+/** The same line for the family whose lesson it is. */
+const MY_HELP: Partial<Record<EventKind, string>> = {
+  pending: 'You asked for this time. A manager will review it soon.',
+  approved: 'Approved. Book it to finish.',
+  booked: 'You’re booked. See you at the pool.',
+};
+
+/** Has a booked lesson already started? Then it reads "Done" instead of "Booked". */
+export const isDone = (e: CalendarEvent, now: string) => e.kind === 'booked' && e.start < now;
+
+/** One line on what a lesson's status means to the person looking at it. */
+export function kindHelp(e: CalendarEvent, now: string) {
+  if (isDone(e, now)) return 'This lesson has happened.';
+  return (e.mine && MY_HELP[e.kind]) || EVENT_KINDS[e.kind].help;
+}
+
+/** "2 lessons, 1 open time": open times aren't lessons yet, so they're counted apart. */
+export function daySummary(events: CalendarEvent[]) {
+  const count = (kinds: EventKind[]) => events.filter((e) => kinds.includes(e.kind)).length;
+  const say = (n: number, one: string, many: string) => (n ? `${n} ${n === 1 ? one : many}` : '');
+  return (
+    [
+      say(count(['booked', 'approved', 'pending']), 'lesson', 'lessons'),
+      say(count(['open']), 'open time', 'open times'),
+      say(count(['trade']), 'up for grabs', 'up for grabs'),
+      say(count(['cancelled']), 'cancelled', 'cancelled'),
+    ]
+      .filter(Boolean)
+      .join(', ') || 'No lessons'
+  );
+}
 
 /** One lesson time on the calendar, with everything the details panel shows. */
 export interface CalendarEvent {
@@ -79,7 +111,7 @@ export interface EventSources {
   instructors?: Instructor[];
   swimmers?: Swimmer[];
   families?: Family[];
-  /** Set for the family view, so their own lessons are labelled "yours". */
+  /** Set for the family view, so their own lessons are marked `mine`. */
   myFamilyId?: string;
 }
 
@@ -150,7 +182,6 @@ export function buildEvents({ slots, requests = [], instructors = [], swimmers =
       label = names.length ? names.map((n) => shortName(n)).join(' & ') : EVENT_KINDS[kind].label;
       title = who ? `${who} with ${instructor?.name ?? 'an instructor'}` : `${EVENT_KINDS[kind].label} lesson`;
     }
-    if (mine && myFamilyId) label = `${label} (yours)`;
 
     return {
       id: slot.id,

@@ -18,8 +18,9 @@ import {
   type GroupProgramInput,
 } from '@/data/api';
 import { useData } from '@/data/use-data';
+import { DateField } from '@/features/calendar/date-field';
 import { fromKey } from '@/features/calendar/dates';
-import { ErrorText, Field } from '@/features/manager/field';
+import { ErrorText, Field, Labeled } from '@/features/manager/field';
 import { dollars } from '@/features/payments/price';
 import { Tag } from '@/features/vouchers/tag';
 import { LoadError } from '@/features/records/load-error';
@@ -32,7 +33,9 @@ import { ageText, checkProgram, programAgeProblem, SEASON_LABEL } from './checks
 const SEASONS = (Object.keys(SEASON_LABEL) as GroupProgram['season'][]).map((value) => ({ value, label: SEASON_LABEL[value] }));
 
 const shortDate = (key: string) => fromKey(key).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-const dates = (p: GroupProgram) => `${shortDate(p.startsOn)} to ${shortDate(p.endsOn)}`;
+/** "Jun 21 to Jul 1, 2027"; the first year only when the two differ. */
+const dates = (p: GroupProgram) =>
+  `${p.startsOn.slice(0, 4) === p.endsOn.slice(0, 4) ? shortDate(p.startsOn).replace(/, \d{4}$/, '') : shortDate(p.startsOn)} to ${shortDate(p.endsOn)}`;
 
 function counts(p: GroupProgram, signups: ProgramSignup[]) {
   const mine = signups.filter((s) => s.programId === p.id);
@@ -76,7 +79,7 @@ function ProgramFacts({ p }: { p: GroupProgram }) {
       ) : null}
       <Fact label="When" value={p.schedule} />
       <Fact label="Dates" value={dates(p)} />
-      <Fact label="Ages" value={ageText(p)} />
+      <Fact label="Ages" value={ageText(p).replace(/^Ages /, '')} />
       <Fact label="Price" value={p.priceCents ? dollars(p.priceCents) : undefined} />
     </>
   );
@@ -91,6 +94,8 @@ export function FamilyPrograms({ familyId }: { familyId: string }) {
   const { data: swimmers } = useData(() => getSwimmers({ familyId }), [familyId]);
   const { data: signups } = useData(() => getProgramSignups({ familyId }), [familyId]);
   const { busy, error, run } = useAction();
+  /** The signup whose "are you sure?" is showing. */
+  const [leaving, setLeaving] = useState<string>();
   const open = (programs ?? []).filter((p) => p.status === 'open' || signups?.some((s) => s.programId === p.id && s.status !== 'cancelled'));
 
   return (
@@ -129,35 +134,59 @@ export function FamilyPrograms({ familyId }: { familyId: string }) {
                             {sw.name.split(' ')[0]}
                           </ThemedText>
                           {tag && <Tag label={tag.label} tone={tag.tone} />}
+                          {!signup && !tooYoungOrOld && p.status === 'open' && (
+                            <Button
+                              title={busy === `${p.id}:${sw.id}` ? 'Sending…' : full ? 'Join waitlist' : 'Request a spot'}
+                              variant={full ? 'secondary' : 'primary'}
+                              disabled={!!busy}
+                              accessibilityLabel={`${full ? 'Join waitlist' : 'Request a spot'}: ${sw.name}, ${p.name}`}
+                              onPress={() => void run(`${p.id}:${sw.id}`, () => signUpForProgram(p.id, sw.id))}
+                            />
+                          )}
                         </View>
                         {note ? (
                           <ThemedText type="small" themeColor="textSecondary">
                             {note}
                           </ThemedText>
                         ) : null}
-                        {signup ? (
-                          signup.status !== 'declined' && (
+                        {signup &&
+                          signup.status !== 'declined' &&
+                          (leaving === signup.id ? (
+                            <View style={styles.rosterItem}>
+                              <ThemedText type="small">
+                                {signup.status === 'waitlisted'
+                                  ? 'Leave the line? If you ask again later, you start at the end.'
+                                  : 'Give up this spot? It may go to another family.'}
+                              </ThemedText>
+                              <View style={styles.buttons}>
+                                <Button
+                                  title={busy === signup.id ? 'Saving…' : signup.status === 'waitlisted' ? 'Yes, leave' : 'Yes, give it up'}
+                                  variant="danger"
+                                  disabled={!!busy}
+                                  onPress={() => void run(signup.id, () => cancelProgramSignup(signup.id)).then(() => setLeaving(undefined))}
+                                />
+                                <Button title="Keep it" variant="secondary" disabled={!!busy} onPress={() => setLeaving(undefined)} />
+                              </View>
+                            </View>
+                          ) : (
                             <View style={styles.buttons}>
                               <Button
-                                title={signup.status === 'waitlisted' ? 'Leave waitlist' : 'Cancel'}
+                                title={
+                                  signup.status === 'waitlisted'
+                                    ? 'Leave waitlist'
+                                    : signup.status === 'enrolled'
+                                      ? 'Give up this spot'
+                                      : 'Cancel request'
+                                }
                                 variant="secondary"
                                 disabled={!!busy}
                                 accessibilityLabel={`${signup.status === 'waitlisted' ? 'Leave waitlist' : 'Cancel'}: ${sw.name}, ${p.name}`}
-                                onPress={() => void run(signup.id, () => cancelProgramSignup(signup.id))}
+                                onPress={() =>
+                                  signup.status === 'pending' ? void run(signup.id, () => cancelProgramSignup(signup.id)) : setLeaving(signup.id)
+                                }
                               />
                             </View>
-                          )
-                        ) : (
-                          <View style={styles.buttons}>
-                            <Button
-                              title={busy === `${p.id}:${sw.id}` ? 'Sending…' : full ? 'Join waitlist' : 'Request a spot'}
-                              variant={full ? 'secondary' : 'primary'}
-                              disabled={!!busy || !!tooYoungOrOld || p.status !== 'open'}
-                              accessibilityLabel={`${full ? 'Join waitlist' : 'Request a spot'}: ${sw.name}, ${p.name}`}
-                              onPress={() => void run(`${p.id}:${sw.id}`, () => signUpForProgram(p.id, sw.id))}
-                            />
-                          </View>
-                        )}
+                          ))}
                       </View>
                     );
                   })}
@@ -205,7 +234,9 @@ export function ManagerPrograms() {
       )}
       <ErrorText>{error}</ErrorText>
       <Section
-        hint={toApprove ? `${toApprove} signup${toApprove === 1 ? '' : 's'} waiting for your approval. Open the roster to approve or decline.` : undefined}>
+        hint={
+          toApprove ? `${toApprove} signup${toApprove === 1 ? '' : 's'} waiting for your approval. Open the roster to approve or decline.` : undefined
+        }>
         {!programs && loadError ? (
           <LoadError what="Programs" error={loadError} />
         ) : !programs ? (
@@ -213,7 +244,7 @@ export function ManagerPrograms() {
             Loading…
           </ThemedText>
         ) : programs.length === 0 ? (
-          <EmptyState title="No programs yet." />
+          <EmptyState title="No programs yet." hint="Add one above and families can ask for spots." />
         ) : (
           <BoxGrid min={300}>
             {(programs ?? []).map((p) => {
@@ -355,15 +386,21 @@ function ProgramForm({ onClose }: { onClose: () => void }) {
     <Section title="Add a program">
       <Card>
         <Field label="Name" value={p.name} placeholder="Summer group lessons, session 1" onChangeText={(name) => setP({ ...p, name })} />
-        <ThemedText type="small">Season</ThemedText>
-        <Segmented options={SEASONS} value={p.season} onChange={(season) => setP({ ...p, season })} />
-        <Field label="When it meets" value={p.schedule} placeholder="Mon to Thu, 10:00 to 10:45 AM" onChangeText={(schedule) => setP({ ...p, schedule })} />
+        <Labeled label="Season">
+          <Segmented options={SEASONS} value={p.season} onChange={(season) => setP({ ...p, season })} />
+        </Labeled>
+        <Field
+          label="When it meets"
+          value={p.schedule}
+          placeholder="Mon to Thu, 10:00 to 10:45 AM"
+          onChangeText={(schedule) => setP({ ...p, schedule })}
+        />
         <View style={styles.pair}>
           <View style={styles.half}>
-            <Field label="First date" value={p.startsOn} placeholder="2027-06-21" onChangeText={(startsOn) => setP({ ...p, startsOn })} />
+            <DateField label="First date" value={p.startsOn} onChange={(startsOn) => setP({ ...p, startsOn })} />
           </View>
           <View style={styles.half}>
-            <Field label="Last date" value={p.endsOn} placeholder="2027-07-01" onChangeText={(endsOn) => setP({ ...p, endsOn })} />
+            <DateField label="Last date" value={p.endsOn} min={p.startsOn || undefined} onChange={(endsOn) => setP({ ...p, endsOn })} />
           </View>
         </View>
         <View style={styles.pair}>

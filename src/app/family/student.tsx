@@ -2,13 +2,14 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState, type ComponentProps } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
-import { Button, Screen, Section } from '@/components/basics';
-import { PressScale } from '@/components/motion';
+import { Button, Card, Screen } from '@/components/basics';
+import { SelectMenu } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
-import { Colors, font, Radius, Spacing, TintText } from '@/constants/theme';
+import { Colors, font, Radius, Spacing } from '@/constants/theme';
 import { getSwimmers, updateSwimmer } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { useSession } from '@/features/auth/session';
+import { Labeled } from '@/features/manager/field';
 import { LoadError } from '@/features/records/load-error';
 import { LEVEL_LABEL } from '@/features/calendar/events';
 import { Chips } from '@/features/lesson-records/chips';
@@ -103,17 +104,11 @@ function StudentForm({ swimmer }: { swimmer: Swimmer }) {
   const [saveError, setSaveError] = useState<string>();
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
-  const [pronounsOpen, setPronounsOpen] = useState(false);
 
   const set = (key: TextField, value: string) => {
     setForm({ ...form, [key]: value });
     if (errors[key]) setErrors({ ...errors, [key]: undefined });
   };
-  const choosePronouns = (choice: PronounChoice) => {
-    setForm({ ...form, pronounChoice: choice });
-    setPronounsOpen(false);
-  };
-
   async function save() {
     const found = check(form);
     setErrors(found);
@@ -138,12 +133,9 @@ function StudentForm({ swimmer }: { swimmer: Swimmer }) {
     }
   }
 
-  const inputStyle = [
-    styles.input,
-    { color: theme.text, borderColor: theme.inputBorder, backgroundColor: theme.background },
-  ];
+  const inputStyle = [styles.input, { color: theme.text, borderColor: theme.inputBorder, backgroundColor: theme.background }];
   const field = (key: TextField, title: string, props: Partial<ComponentProps<typeof TextInput>>) => (
-    <Section title={title}>
+    <Labeled label={title}>
       <TextInput
         style={[inputStyle, props.multiline && styles.multiline]}
         value={form[key]}
@@ -157,86 +149,69 @@ function StudentForm({ swimmer }: { swimmer: Swimmer }) {
           {errors[key]}
         </ThemedText>
       )}
-    </Section>
+    </Labeled>
   );
 
   return (
     <Screen>
       <ThemedText themeColor="textSecondary">Instructors see these details.</ThemedText>
-      {field('name', 'Name', { placeholder: 'First and last name', autoCapitalize: 'words', maxLength: NAME_MAX })}
-      <Section title="Pronouns (optional)">
-        <PressScale
-          accessibilityRole="button"
-          accessibilityLabel="Pronouns"
-          accessibilityState={{ expanded: pronounsOpen }}
-          aria-expanded={pronounsOpen}
-          onPress={() => setPronounsOpen(!pronounsOpen)}
-          style={[inputStyle, styles.dropdown]}>
-          <ThemedText themeColor={form.pronounChoice ? 'text' : 'textSecondary'}>
-            {form.pronounChoice === 'other' ? 'Other' : form.pronounChoice || 'Choose pronouns'}
-          </ThemedText>
-          <ThemedText themeColor="textSecondary">{pronounsOpen ? '▲' : '▼'}</ThemedText>
-        </PressScale>
-        {pronounsOpen && (
-          <View style={[styles.options, { borderColor: theme.backgroundSelected }]}>
-            {[...PRONOUN_OPTIONS, 'other' as const].map((option) => {
-              const selected = form.pronounChoice === option;
-              return (
-                <PressScale
-                  key={option}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  aria-pressed={selected}
-                  scaleTo={0.99}
-                  onPress={() => choosePronouns(option)}
-                  style={({ pressed }) => [
-                    styles.option,
-                    { borderTopColor: theme.backgroundSelected },
-                    (pressed || selected) && { backgroundColor: theme.backgroundElement },
-                  ]}>
-                  <ThemedText>{option === 'other' ? 'Other' : option}</ThemedText>
-                  {selected && <ThemedText style={styles.check}>✓</ThemedText>}
-                </PressScale>
-              );
+      <Card>
+        <View style={styles.form}>
+          {field('name', 'Name', { placeholder: 'First and last name', autoCapitalize: 'words', maxLength: NAME_MAX })}
+          <Labeled label="Pronouns (optional)">
+            <SelectMenu
+              title="Pronouns"
+              placeholder="Choose pronouns"
+              options={[
+                ...PRONOUN_OPTIONS.map((o) => ({ value: o as PronounChoice, label: o })),
+                { value: 'other' as PronounChoice, label: 'Other' },
+              ]}
+              value={form.pronounChoice || undefined}
+              onChange={(pronounChoice) => setForm({ ...form, pronounChoice })}
+            />
+          </Labeled>
+          {form.pronounChoice === 'other' &&
+            field('otherPronouns', 'Other pronouns', {
+              placeholder: 'xe/xem',
+              autoCapitalize: 'none',
+              autoCorrect: false,
+              autoFocus: true,
             })}
-          </View>
-        )}
-      </Section>
-      {form.pronounChoice === 'other' &&
-        field('otherPronouns', 'Other pronouns', {
-          placeholder: 'xe/xem',
-          autoCapitalize: 'none',
-          autoCorrect: false,
-          autoFocus: true,
-        })}
-      {field('age', `Age (${SWIMMER_AGES.min} to ${SWIMMER_AGES.max})`, { placeholder: '6', keyboardType: 'number-pad', maxLength: 2 })}
-      <Section title="Swim level (your best guess)">
-        <Chips
-          options={LEVELS.map((l) => ({ value: l, label: LEVEL_LABEL[l] }))}
-          value={form.level}
-          onChange={(level) => setForm({ ...form, level })}
-        />
-        {swimmer.assessedLevel && (
-          <ThemedText type="small" themeColor="textSecondary">
-            Your instructor assessed {swimmer.name.split(' ')[0]} as {LEVEL_LABEL[swimmer.assessedLevel]}. Lessons are matched to that.
-          </ThemedText>
-        )}
-      </Section>
-      {field('experience', 'Swimming experience (optional)', {
-        placeholder: 'Lessons taken, strokes they know, comfort in deep water',
-        multiline: true,
-        maxLength: 500,
-      })}
-      {field('goals', 'Goals (optional)', {
-        placeholder: 'Swim a width without a noodle',
-        multiline: true,
-        maxLength: 300,
-      })}
-      {field('notes', 'Notes for the instructor (optional)', {
-        placeholder: 'Allergies, medical needs, fears, anything that helps',
-        multiline: true,
-        maxLength: 500,
-      })}
+          {field('age', `Age (${SWIMMER_AGES.min} to ${SWIMMER_AGES.max})`, {
+            placeholder: '6',
+            keyboardType: 'number-pad',
+            maxLength: 2,
+          })}
+          <Labeled label="Swim level (your best guess)">
+            <Chips
+              options={LEVELS.map((l) => ({ value: l, label: LEVEL_LABEL[l] }))}
+              value={form.level}
+              onChange={(level) => setForm({ ...form, level })}
+            />
+            {swimmer.assessedLevel && (
+              <ThemedText type="small" themeColor="textSecondary">
+                Your instructor assessed {swimmer.name.split(' ')[0]} as {LEVEL_LABEL[swimmer.assessedLevel]}. Lessons are matched
+                to that.
+              </ThemedText>
+            )}
+          </Labeled>
+          {field('experience', 'Swimming experience (optional)', {
+            placeholder: 'Lessons taken, strokes they know, comfort in deep water',
+            multiline: true,
+            maxLength: 500,
+          })}
+          {field('goals', 'Goals (optional)', {
+            placeholder: 'Swim a width without a noodle',
+            multiline: true,
+            maxLength: 300,
+          })}
+          {field('notes', 'Notes for the instructor (optional)', {
+            placeholder: 'Allergies, medical needs, fears, anything that helps',
+            multiline: true,
+            maxLength: 500,
+          })}
+        </View>
+      </Card>
       {saveError && (
         <ThemedText type="small" style={styles.error}>
           {saveError}
@@ -258,15 +233,6 @@ const styles = StyleSheet.create({
     ...font(500),
   },
   multiline: { minHeight: 110, textAlignVertical: 'top' },
-  dropdown: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  options: { borderWidth: 1, borderRadius: Spacing.two, overflow: 'hidden' },
-  option: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two + Spacing.one,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  check: { color: TintText },
+  form: { gap: Spacing.three },
   error: { color: Colors.light.danger },
 });

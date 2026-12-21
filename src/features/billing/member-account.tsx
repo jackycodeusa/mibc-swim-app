@@ -42,7 +42,7 @@ export function MemberAccount({ familyId }: { familyId: string }) {
         Charges appear on your monthly club statement.
       </ThemedText>
       {!charges && loadError && <LoadError what="Your charges" error={loadError} />}
-      {charges && months.length === 0 && <EmptyState title="No lesson charges yet." />}
+      {charges && months.length === 0 && <EmptyState title="No lesson charges yet." hint="Lessons you charge to your account are listed here by month." />}
       {months.map((m) => {
         const rows = list.filter((c) => c.billingMonth === m);
         return (

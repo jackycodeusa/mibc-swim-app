@@ -103,7 +103,8 @@ export function ContactLink({ subject, capital }: { subject?: string; capital?: 
   const link = { color: theme.link, textDecorationLine: 'underline' } as const;
   const phone = (
     <Link href={CLUB_PHONE_TEL as Href} style={link}>
-      {CLUB_PHONE}
+      {/* A no-break space, so the number never splits across two lines. */}
+      {CLUB_PHONE.replace(' ', '\u00a0').replace('-', '\u2011')}
     </Link>
   );
   if (!CLUB_CONTACT_EMAIL) {
