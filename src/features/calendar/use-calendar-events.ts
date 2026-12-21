@@ -1,4 +1,4 @@
-import { getFamily, getInstructors, getRequests, getSlots, getSwimmers } from '@/data/api';
+import { getFamilies, getFamily, getInstructors, getRequests, getSlots, getSwimmers } from '@/data/api';
 import { useData } from '@/data/use-data';
 import type { Family, Role } from '@/types/booking';
 
@@ -26,10 +26,9 @@ export function useCalendarEvents(role: Role, accountId: string) {
       role === 'family' ? getSwimmers({ familyId: accountId }) : getSwimmers(),
     ]);
 
-    const familyIds = [...new Set(requests.map((r) => r.familyId))];
-    const families = (await Promise.all(familyIds.map((id) => getFamily(id).catch(() => undefined)))).filter(
-      (f): f is Family => !!f,
-    );
+    // Staff: one list of families, not one request per family on the calendar.
+    const families: Family[] =
+      role === 'family' ? [await getFamily(accountId).catch(() => undefined)].filter((f): f is Family => !!f) : await getFamilies();
 
     let events = buildEvents({
       slots,
