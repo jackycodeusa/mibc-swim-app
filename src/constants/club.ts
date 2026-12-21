@@ -3,16 +3,15 @@
  * From the club's website, https://www.mibeachclub.com/ (December 2026).
  *
  * LAUNCH CHECKLIST: `npm run check:launch` lists what is still missing.
- * - CLUB_CONTACT_EMAIL: the club's website lists no email address, so this is
- *   empty and every Contact link calls CLUB_PHONE instead. Put the address the
- *   club reads for privacy, account and refund requests here once the club
- *   gives one; then every Contact link offers email first.
+ * - CLUB_CONTACT_EMAIL: the club's swim lessons address (confirmed by the
+ *   club, December 2026), for privacy, account and refund requests. Leave it
+ *   empty to make every Contact link call CLUB_PHONE instead.
  * - POLICIES_APPROVED: set to true once the club (ideally its lawyer) has
  *   approved /privacy, /health-data and /terms. Until then those pages show a
  *   "Draft for the club to review" notice.
  */
 export const CLUB_NAME = 'Mercer Island Beach Club';
-export const CLUB_CONTACT_EMAIL = '';
+export const CLUB_CONTACT_EMAIL = 'swimlessons@mibeachclub.com';
 export const CLUB_PHONE = '(206) 232-3125';
 export const CLUB_PHONE_TEL = 'tel:+12062323125';
 export const CLUB_ADDRESS = '8326 Avalon Dr., Mercer Island, WA 98040';

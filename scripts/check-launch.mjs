@@ -62,7 +62,7 @@ const app = JSON.parse(read('app.json')).expo ?? {};
 if (!app.ios?.bundleIdentifier) check.push('app.json has no ios.bundleIdentifier (needed for an App Store build).');
 if (!app.android?.package) check.push('app.json has no android.package (needed for a Google Play build).');
 
-check.push('Supabase: delete the test sign-ins 01 to 11 (their password is in the repo) and never run supabase/schema.sql or supabase/sample-data.sql on the real database.');
+check.push('Supabase: run supabase/remove-test-accounts.sql once (deletes the test sign-ins 01 to 11, whose password is in the repo), and never run supabase/schema.sql or supabase/sample-data.sql on the real database.');
 check.push('Supabase secrets: payments_mode, EMAIL_TEST_CODES=off, ALLOWED_ORIGINS and EMAIL_FROM on the club\'s domain (docs/before-launch.md).');
 
 // ---- Report -------------------------------------------------------------------------

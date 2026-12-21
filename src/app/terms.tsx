@@ -20,8 +20,7 @@ export default function Terms() {
         <Item>Swimmers should arrive on time and follow pool rules and instructors’ directions.</Item>
       </LegalSection>
 
-      <LegalSection title="Payments and refunds (to be confirmed by the club)">
-        <P>Draft policy, to be confirmed by the club:</P>
+      <LegalSection title="Payments and refunds">
         <Item>Lessons are paid by card through Stripe when booked, or charged to your club member account.</Item>
         <Item>Cancel at least 24 hours before a lesson for a full refund or credit. Later cancellations and no-shows may not be refunded.</Item>
         <Item>If the club cancels (weather, pool closure, instructor unavailable), you get a credit or a full refund.</Item>

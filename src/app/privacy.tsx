@@ -45,11 +45,12 @@ export default function Privacy() {
 
       <LegalSection title="How long we keep it">
         <P>
-          We keep account and lesson information while your family is an active club member, and for up to [to be
-          confirmed by the club] years afterwards for records and accounting. Payment records are kept as long as tax
-          law requires. When you delete your account, your details disappear from the app right away. We keep a locked
-          copy for 30 days, which only a club manager can use, and only to restore your account if you ask; after 30
-          days we erase it, unless we must keep something by law. You can ask us to erase it sooner.
+          We keep account and lesson information while your family is a club member. When your family leaves the
+          club, we delete your account, your children’s details and their lesson notes. Payment records are kept
+          without names for as long as tax law requires. When you delete your account yourself, your details
+          disappear from the app right away. We keep a locked copy for 30 days, which only a club manager can use,
+          and only to restore your account if you ask; after 30 days we erase it, unless we must keep something by
+          law. You can ask us to erase it sooner.
         </P>
       </LegalSection>
 

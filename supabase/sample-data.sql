@@ -12,7 +12,8 @@
 
 -- SAFETY CHECK: refuse to load sample data into a database that looks like
 -- the club's real one (live payments, real card payments, more families than
--- the test data has, or a member list with real membership numbers). To load
+-- the test data has, a member list with real membership numbers, or a
+-- manager sign-in that isn't one of the test accounts). To load
 -- it anyway, on purpose, run this first in the same SQL Editor tab:
 --   set mibc.allow_sample = 'yes';
 do $$
@@ -34,6 +35,10 @@ begin
   if why is null and to_regclass('public.club_members') is not null then
     execute 'select exists (select 1 from public.club_members where member_id not in (''MIBC-1001'', ''MIBC-1002'', ''MIBC-1003'', ''MIBC-1004'', ''MIBC-2001'', ''MIBC-2002'', ''MIBC-2003'', ''MIBC-2004'') and member_id not like ''TEST-%'')' into hit;
     if hit then why := 'its member list has real membership numbers'; end if;
+  end if;
+  if why is null and to_regclass('public.profiles') is not null then
+    execute 'select exists (select 1 from public.profiles where role = ''manager'' and member_id not in (''01'', ''02'', ''03'', ''04'', ''05'', ''06'', ''07'', ''08'', ''09'', ''10'', ''11''))' into hit;
+    if hit then why := 'it has a manager sign-in that is not a test account'; end if;
   end if;
   if why is not null then
     raise exception 'Stopped: sample-data.sql would add fictional families and test sign-ins, and this looks like the real database (%). Nothing was changed. To load sample data anyway, run  set mibc.allow_sample = ''yes'';  then this file again.', why;
