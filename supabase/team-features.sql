@@ -889,18 +889,9 @@ begin
   end loop;
 end $$;
 
--- ---- 9. Sample member list (fictional) ----------------------------------------------------
--- Only added when the list is empty, so a real list is never touched.
--- MIBC-2001 Okafor, MIBC-2002 Patel and MIBC-2003 Garcia can try sign-up.
--- Same list as sampleClubMembers in src/data/sample-data.ts.
-insert into public.club_members (member_id, last_name, first_name, status)
-select * from (values
-  ('MIBC-1001', 'Morgan', 'Pat', 'active'), ('MIBC-1002', 'Rivera', 'Jordan', 'active'),
-  ('MIBC-1003', 'Nguyen', 'Casey', 'active'), ('MIBC-1004', 'Brooks', 'Taylor', 'active'),
-  ('MIBC-2001', 'Okafor', 'Jamie', 'active'), ('MIBC-2002', 'Patel', 'Priya', 'active'),
-  ('MIBC-2003', 'Garcia', 'Diego', 'active'), ('MIBC-2004', 'Lee', 'Robin', 'inactive')
-) v
-where not exists (select 1 from public.club_members);
+-- ---- 9. Sample member list ------------------------------------------------------------
+-- Moved to supabase/sample-data.sql, so a real database (which never runs
+-- that file) can't get the fictional member list. Nothing is added here.
 
 -- ---- 10. Booking and slip guards ---------------------------------------------------------
 -- Same rules as src/data/backends/memory.ts. Triggers, so the functions above

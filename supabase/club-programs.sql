@@ -506,7 +506,10 @@ begin
   return public.point_json(v);
 end $$;
 
--- ---- Sample rows (only where empty, so real data is never touched) ----------------
+-- ---- Sample rows (test database only) ---------------------------------------------
+-- Only where the sample families from sample-data.sql are there, and only
+-- where the table is empty, so the club's real database never gets
+-- the fictional waitlist, programs or points.
 
 update public.club_members set membership_type = t.kind
 from (values ('MIBC-1001', 'Family'), ('MIBC-1002', 'Family'), ('MIBC-1003', 'Individual'), ('MIBC-1004', 'Family'),
@@ -521,7 +524,8 @@ select * from (values
   ('wl-4', '2026-10-28T20:10:00Z', 'Robin Lee', 'robin.lee@example.com', null, 'MIBC-2004', 'Theo Lee', 8, 'Intermediate', 'recurring', null, null),
   ('wl-5', '2026-12-01T19:22:00Z', 'Sam Ortiz', 'sam.ortiz@example.com', null, null, 'Mia Ortiz', 6, 'Beginner', 'recurring', 'Tuesdays or Thursdays', null)
 ) as v(id, submitted_at, parent_name, email, phone, member_id, swimmer_name, swimmer_age, level, wants, preferred_times, notes)
-where not exists (select 1 from public.waitlist_entries);
+where not exists (select 1 from public.waitlist_entries)
+  and exists (select 1 from public.families where id = 'fam-1');
 
 insert into public.group_programs (id, name, season, description, schedule, starts_on, ends_on, min_age, max_age, capacity, price_cents)
 select * from (values
@@ -529,7 +533,8 @@ select * from (values
   ('prg-2', 'Little Waves coaching', 'school-year', 'Pre-team coaching for swimmers who can swim a full length.', 'Tue and Thu, 4:30 to 5:30 PM', '2027-09-14', '2028-05-27', 7, 12, 16, 95000),
   ('prg-3', 'Offseason group lessons', 'offseason', 'Keep skills up over the winter.', 'Saturdays, 9:00 to 9:45 AM', '2027-10-02', '2028-03-25', 4, 10, 2, 42000)
 ) as v(id, name, season, description, schedule, starts_on, ends_on, min_age, max_age, capacity, price_cents)
-where not exists (select 1 from public.group_programs);
+where not exists (select 1 from public.group_programs)
+  and exists (select 1 from public.families where id = 'fam-1');
 
 insert into public.instructor_points (id, instructor_id, points, reason, earned_on)
 select v.* from (values
@@ -539,6 +544,7 @@ select v.* from (values
   ('pt-4', 'ins-2', 4, 'Last year: summer session 2', '2026-05-20')
 ) as v(id, instructor_id, points, reason, earned_on)
 where not exists (select 1 from public.instructor_points)
+  and exists (select 1 from public.families where id = 'fam-1')
   and exists (select 1 from public.instructors i where i.id = v.instructor_id);
 
 -- ---- Who can read what --------------------------------------------------------

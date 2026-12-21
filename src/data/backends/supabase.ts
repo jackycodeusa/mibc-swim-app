@@ -669,6 +669,10 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
       await supabase.auth.signOut({ scope: 'local' });
     },
 
+    async removeFamily(familyId, confirm) {
+      await rpc('remove_family', { p_family_id: familyId, p_confirm: confirm });
+    },
+
     getDeletedAccounts: () => read<DeletedAccount[]>('get_deleted_accounts'),
     restoreDeletedAccount: (id) => write<RestoreResult>('restore_deleted_account', { p_id: id }),
     async eraseDeletedAccount(id) {

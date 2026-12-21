@@ -11,6 +11,7 @@ import { useData } from '@/data/use-data';
 import { describeAvailability, WEEKDAYS } from '@/features/availability/availability';
 import { LEVEL_LABEL } from '@/features/calendar/events';
 import { useProfilePhotos } from '@/features/profile/photo';
+import { RemoveFamily } from '@/features/members/remove-family';
 import { familySetupUnfinished, setupUnfinished } from '@/features/setup/checks';
 import { Tag } from '@/features/vouchers/tag';
 import { useTheme } from '@/hooks/use-theme';
@@ -111,6 +112,8 @@ export function FamilyDirectory({ forManager }: { forManager?: boolean }) {
   const kidsOf = (f: Family) => (swimmers ?? []).filter((s) => s.familyId === f.id);
   const shown = families
     .filter((f) => forManager || !familySetupUnfinished(f))
+    // Deleted or removed families stay in the records without names; they're listed under Deleted accounts.
+    .filter((f) => !f.memberId.startsWith('deleted-'))
     .filter((f) => freeOn(day, f.preferredTimes))
     .filter((f) =>
       matchesSearch(query, f.guardianName, f.memberId, familyName(f), f.email, ...kidsOf(f).map((s) => s.name)),
@@ -170,6 +173,7 @@ export function FamilyDirectory({ forManager }: { forManager?: boolean }) {
                 })}
               </View>
             )}
+            {forManager && <RemoveFamily familyId={f.id} name={familyName(f)} />}
           </Box>
         ))}
       </BoxGrid>

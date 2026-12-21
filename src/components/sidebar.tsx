@@ -302,13 +302,22 @@ function NavGroups({
   );
 }
 
-/** Privacy, Terms and Contact, small and quiet at the bottom of the menu. */
+/** Privacy, Health data, Terms and Contact, small and quiet at the bottom of the menu. */
 function FooterLinks() {
   const theme = useTheme();
   const links = [
     { label: 'Privacy', onPress: () => router.push('/privacy' as Href) },
+    { label: 'Health data', onPress: () => router.push('/health-data' as Href) },
     { label: 'Terms', onPress: () => router.push('/terms' as Href) },
-    { label: 'Contact', onPress: () => Linking.openURL(contactMailto('MIBC Swim question')) },
+    {
+      label: 'Contact',
+      // On the web, open mailto:/tel: in this tab: Linking would open a blank new tab first.
+      onPress: () => {
+        const url = contactMailto('MIBC Swim question');
+        if (Platform.OS === 'web') window.location.assign(url);
+        else Linking.openURL(url);
+      },
+    },
   ];
   return (
     <View style={[styles.footer, { borderTopColor: theme.backgroundSelected }]}>

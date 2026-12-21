@@ -338,6 +338,12 @@ export interface DataBackend {
    * rule 5.1.1(v)). `confirm` must be "DELETE". Signs out when it's done.
    */
   deleteMyAccount(confirm: string): Promise<void>;
+  /**
+   * Manager: remove a family who left the club, the same way as the family
+   * deleting their own account (restorable for 30 days from Deleted accounts).
+   * `confirm` must be "REMOVE".
+   */
+  removeFamily(familyId: string, confirm: string): Promise<void>;
   /** Manager: accounts deleted in the last 30 days, newest first (restored ones too). */
   getDeletedAccounts(): Promise<DeletedAccount[]>;
   /** Manager: bring a deleted account back. */

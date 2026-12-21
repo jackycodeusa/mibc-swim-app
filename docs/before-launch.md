@@ -5,6 +5,18 @@ Tick items off in a pull request when they're done.
 
 ## Must do
 
+### Launch check (December 21)
+
+Run `npm run check:launch`. It fails until every placeholder and draft below is done, and lists them:
+
+- [x] **Club contact email.** `swimlessons@mibeachclub.com` is in `CLUB_CONTACT_EMAIL` (`src/constants/club.ts`), with the club's phone and address from mibeachclub.com. Use the same domain for the Resend `EMAIL_FROM` secret.
+- [x] **Refunds and record keeping.** The club confirmed the 24-hour cancellation rule, and that a family's records are deleted when they leave the club (Terms and Privacy updated).
+- [ ] **Policies approved.** Have the club (ideally its lawyer or board) approve `/privacy`, `/health-data` and `/terms`, then set `POLICIES_APPROVED = true` and `POLICIES_UPDATED` to the approval date in `src/constants/club.ts`. That removes the "Draft for the club to review" notice.
+- [x] **Delete families who leave.** The privacy policy promises this. A manager opens **Families**, taps **Remove family…** on the family's card and confirms. It works like the family deleting their own account: restorable for 30 days under **Deleted accounts**, then erased. (Needs `launch.sql` run again for `remove_family`.)
+- [ ] **No test settings in the build.** `EXPO_PUBLIC_SHOW_TEST_ACCOUNTS` and `EXPO_PUBLIC_ALLOW_SAMPLE_DATA` must be off, and the Supabase URL and key set. A release build with no Supabase keys now shows "MIBC Swim isn't connected yet" instead of quietly running on the made-up sample data.
+- [ ] **Store details.** Before an App Store or Google Play build, add `ios.bundleIdentifier` and `android.package` to `app.json`.
+- [ ] **Sample data stays off the real database.** The fictional member list, waitlist, programs and points are now only added by `supabase/sample-data.sql` (or when it has been run), and that file refuses to run on a database that looks real (live payments, real card payments, more than 50 families, or real membership numbers on the member list). For the club's real database run `schema.sql` (first time only), `team-features.sql`, `club-programs.sql` and `launch.sql`, and skip `sample-data.sql`. The club launches on the Supabase project used for testing, so run `supabase/remove-test-accounts.sql` once before real families sign in: it makes your own manager sign-in, then deletes the test sign-ins 01 to 11 and the sample people. After that, `sample-data.sql` refuses to run there.
+
 ### Bug-fix pass (December 17)
 
 - [ ] **Run the database setup again, in the same order:** `supabase/schema.sql`, `team-features.sql`, `sample-data.sql`, `club-programs.sql`, then `launch.sql`. This adds the database half of the fixes: no booking or opening times in the past, two taps at the same moment can't double-book a swimmer or an instructor, families can withdraw a request that isn't paid for yet, semi-private lessons show the right number of free places, a deleted account no longer leaves times stuck as "pending", and running `team-features.sql` on its own no longer switches off Delete account, programs, waitlist and points.
@@ -39,10 +51,10 @@ These came out of a security review. Do them once, in this order.
 - [ ] **Google Calendar and Sheet.** Add `GOOGLE_SERVICE_ACCOUNT_JSON`, `GOOGLE_CALENDAR_ID` and `GOOGLE_SHEET_ID` if the demo shows them. See [payments-and-google.md](payments-and-google.md), step 4.
 
 - [ ] **Team features in Supabase.** Run `supabase/team-features.sql` (adds tables, wipes nothing), then `supabase/sample-data.sql`, then `npx supabase functions deploy live-excel --no-verify-jwt` and redeploy `google-sync`. See [team-features.md](team-features.md).
-- [ ] **Club contact, privacy and terms.** Replace the placeholder `CLUB_CONTACT_EMAIL` (`swim@yourclub.org`) in `src/constants/club.ts`, and have the club review the draft `/privacy` and `/terms` pages (`src/app/privacy.tsx`, `src/app/terms.tsx`), including the refund policy marked "to be confirmed by the club".
+- [ ] **Club contact, privacy and terms.** The club's phone and address are in `src/constants/club.ts` (from mibeachclub.com); add `CLUB_CONTACT_EMAIL` once the club gives one, and have the club review the draft `/privacy` and `/terms` pages (`src/app/privacy.tsx`, `src/app/terms.tsx`), including the refund policy marked "to be confirmed by the club".
 - [ ] **Web security headers.** Add the full Content-Security-Policy for the production domain. See [web-hosting.md](web-hosting.md).
 - [ ] **Real member list.** Paste the club's member numbers and last names into the manager *Members* tab, so families can sign up.
-- [ ] **Old sample member list (shared test database only).** If the *Members* tab still shows numbers starting `TEST-` (from an older version), the sample families' new `MIBC-` numbers aren't on the list. In the SQL Editor run `delete from public.club_members where member_id like 'TEST-%';`, then run `supabase/team-features.sql` again (it adds the sample list only when the list is empty). Don't do this once the real member list is in.
+- [ ] **Old sample member list (shared test database only).** If the *Members* tab still shows numbers starting `TEST-` (from an older version), the sample families' new `MIBC-` numbers aren't on the list. In the SQL Editor run `delete from public.club_members where member_id like 'TEST-%';`, then run `supabase/sample-data.sql` again (it adds the sample list only when the list is empty). Don't do this once the real member list is in.
 - [ ] **Sign-up identity (decide before launch).** Anyone who knows a member's number and last name can sign up as that member, and charges to the member account go to that member's bill. Tries are limited to 5 per 15 minutes per membership number, not per person. Before real families sign up, decide whether to also check the email they verify against the club's email for that member (a future `club_members.email` column, checked by `register_family` or `complete_setup` before the account is linked). Don't add a global limit on tries without thinking it through: it would let one person block sign-up for everyone.
 
 ### Bills, attacks and backups (from the December 20 review)
