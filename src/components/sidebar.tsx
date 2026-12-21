@@ -18,6 +18,7 @@ import { ThemedText } from '@/components/themed-text';
 import { contactMailto } from '@/constants/club';
 import { deviceStore } from '@/data/device-store';
 import { FloatingShadow, Motion, Radius, Spacing, Type } from '@/constants/theme';
+import { QuoteRotator } from '@/features/quotes/quote-rotator';
 import { useTheme } from '@/hooks/use-theme';
 import { openSection } from '@/features/navigation/go';
 
@@ -323,6 +324,16 @@ function FooterLinks() {
   );
 }
 
+/** The rotating swim or science quote, small and quiet, for the bottom of the menu. */
+function SidebarQuote() {
+  const theme = useTheme();
+  return (
+    <View style={[styles.quote, { borderTopColor: theme.backgroundSelected }]}>
+      <QuoteRotator compact align="left" />
+    </View>
+  );
+}
+
 /**
  * The always-showing sidebar on a wide computer screen. Its menu button folds
  * it to a strip of icons and back.
@@ -369,6 +380,8 @@ function DockedPanel({ home, groups, defaultSection }: { home: string; groups: N
         showsVerticalScrollIndicator={false}>
         <NavGroups groups={groups} isActive={isActive} choose={choose} folded={folded} />
       </ScrollView>
+      {/* A swim or science quote, kept at the bottom of the sidebar. */}
+      {!folded && <SidebarQuote />}
     </Animated.View>
   );
 }
@@ -432,6 +445,7 @@ function SidebarPanel({ home, groups, defaultSection }: { home: string; groups: 
           aria-label="Main"
           contentContainerStyle={[styles.groups, { paddingBottom: insets.bottom + Spacing.four }]}>
           <NavGroups groups={groups} isActive={isActive} choose={(item) => choose(item, 120)} />
+          {ctx.open && <SidebarQuote />}
         </ScrollView>
       </Animated.View>
     </View>
@@ -530,6 +544,8 @@ function SidebarRow({
 }
 
 const styles = StyleSheet.create({
+  // Tall enough for the longest quote, so the menu above doesn't jump as they change.
+  quote: { borderTopWidth: 1, minHeight: 148, justifyContent: 'center', paddingTop: Spacing.two, paddingBottom: Spacing.three, paddingHorizontal: Spacing.three },
   fill: { flex: 1 },
   row2: { flexDirection: 'row' },
   dockedGap: { width: Spacing.four },
