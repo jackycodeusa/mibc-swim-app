@@ -1,6 +1,7 @@
 /**
  * Quotes and science facts that rotate on the loading screen, the login
- * screen and the bottom of the menu. Swimming, water and STEM.
+ * screen and the bottom of the menu: famous Olympic swimmers, plus a few
+ * swimming science facts.
  */
 export interface Quote {
   text: string;
@@ -9,18 +10,32 @@ export interface Quote {
 }
 
 export const QUOTES: Quote[] = [
+  // Olympic swimmers, women and men. Each quote was checked against an interview or article (sources in the pull request that added them).
+  { text: 'Always try to be moving forward, don’t dwell on failures and disappointments.', by: 'Katie Ledecky' },
+  { text: 'It’s my goals that matter, so just reminding myself of that each day is very important.', by: 'Katie Ledecky' },
   { text: 'You can’t put a limit on anything. The more you dream, the farther you get.', by: 'Michael Phelps' },
   {
-    text: 'I think goals should never be easy, they should force you to work, even if they are uncomfortable at the time.',
+    text: 'I think goals should never be easy. They should force you to work, even if they are uncomfortable at the time.',
     by: 'Michael Phelps',
   },
+  { text: 'If you want to be the best, you have to do things that other people aren’t willing to do.', by: 'Michael Phelps' },
   {
-    text: 'Nothing is impossible. With so many people saying it couldn’t be done, all it takes is an imagination.',
-    by: 'Michael Phelps',
+    text: 'I hope I’m an inspiration for others to get out there and try swimming. They might be pretty good at it.',
+    by: 'Simone Manuel',
   },
-  { text: 'If there is magic on this planet, it is contained in water.', by: 'Loren Eiseley' },
-  { text: 'Water is the driving force of all nature.', by: 'Leonardo da Vinci' },
-  { text: 'No water, no life. No blue, no green.', by: 'Sylvia Earle' },
+  { text: 'The gold medal wasn’t just for me, it was for people who have come before me.', by: 'Simone Manuel' },
+  { text: 'I wasn’t afraid to give 100 percent, regardless of the result.', by: 'Mark Spitz' },
+  { text: 'That’s what this is all about: challenging yourself.', by: 'Mark Spitz' },
+  {
+    text: 'Listen to yourself, know what your priorities are and simply just do what’s best and what feels right for you.',
+    by: 'Missy Franklin',
+  },
+  { text: 'I think we’re not meant to go through this life alone.', by: 'Missy Franklin' },
+  { text: 'Sometimes you just have to ditch the game plan.', by: 'Caeleb Dressel' },
+  { text: 'I’m a student of the sport; I’m still trying to figure stuff out.', by: 'Caeleb Dressel' },
+  { text: 'In the water, you simply don’t know your age.', by: 'Dara Torres' },
+  { text: 'Once a competitor, always a competitor.', by: 'Dara Torres' },
+  { text: 'I think you should always question why you are doing something and if there is a better way to do it.', by: 'Natalie Coughlin' },
   {
     text: 'Water is about 800 times denser than air. That’s why every stroke takes so much more push than moving on land.',
     by: 'Science fact',
