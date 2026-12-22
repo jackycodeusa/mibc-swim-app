@@ -12,6 +12,7 @@ import {
   getFamilies,
   getProgramSignups,
   getPrograms,
+  getSettings,
   getSwimmers,
   saveProgram,
   signUpForProgram,
@@ -19,7 +20,7 @@ import {
 } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { DateField } from '@/features/calendar/date-field';
-import { fromKey } from '@/features/calendar/dates';
+import { fromKey, pacificNow } from '@/features/calendar/dates';
 import { ErrorText, Field, Labeled } from '@/features/manager/field';
 import { dollars } from '@/features/payments/price';
 import { Tag } from '@/features/vouchers/tag';
@@ -96,12 +97,18 @@ export function FamilyPrograms({ familyId }: { familyId: string }) {
   const { data: signups } = useData(() => getProgramSignups({ familyId }), [familyId]);
   const unconfirmed = useMembershipWaiting(familyId);
   const { busy, error, run } = useAction();
+  const charged = useData(() => getSettings()).data?.memberBilling !== false;
   /** The signup whose "are you sure?" is showing. */
   const [leaving, setLeaving] = useState<string>();
   const open = (programs ?? []).filter((p) => p.status === 'open' || signups?.some((s) => s.programId === p.id && s.status !== 'cancelled'));
 
   return (
-    <Section hint={open.length ? 'A manager approves each spot. Full programs take a waitlist.' : undefined}>
+    <Section
+      hint={
+        open.length
+          ? `A manager approves each spot. Full programs take a waitlist.${charged ? ' The price goes on your member account once you’re approved.' : ''}`
+          : undefined
+      }>
       {unconfirmed && <MembershipNotice />}
       <ErrorText>{error}</ErrorText>
       {!programs && loadError ? (
@@ -122,8 +129,12 @@ export function FamilyPrograms({ familyId }: { familyId: string }) {
                     const signup = signups?.find((s) => s.programId === p.id && s.swimmerId === sw.id && s.status !== 'cancelled');
                     const tooYoungOrOld = programAgeProblem(p, sw.age);
                     const tag = signup && signup.status !== 'cancelled' ? FAMILY_TAG[signup.status] : undefined;
+                    const price = p.priceCents ? dollars(p.priceCents) : undefined;
+                    const started = p.startsOn <= pacificNow().slice(0, 10);
                     const note =
-                      signup?.status === 'pending'
+                      signup?.status === 'enrolled' && charged && price
+                        ? `${price} is on your member account.${started ? '' : ' Give up the spot before the first day and it comes off.'}`
+                        : signup?.status === 'pending'
                         ? 'A spot is held while a manager reviews it.'
                         : signup?.status === 'waitlisted'
                           ? `Number ${signup.waitlistPosition ?? '?'} in line. When a spot opens, it goes to a manager to approve.`
@@ -159,7 +170,9 @@ export function FamilyPrograms({ familyId }: { familyId: string }) {
                               <ThemedText type="small">
                                 {signup.status === 'waitlisted'
                                   ? 'Leave the line? If you ask again later, you start at the end.'
-                                  : 'Give up this spot? It may go to another family.'}
+                                  : `Give up this spot? It may go to another family.${
+                                      charged && signup.status === 'enrolled' && started ? ' The program has started, so the charge stays on your account.' : ''
+                                    }`}
                               </ThemedText>
                               <View style={styles.buttons}>
                                 <Button
@@ -419,7 +432,7 @@ function ProgramForm({ onClose }: { onClose: () => void }) {
             <Field label="Spots" value={nums.capacity} keyboardType="number-pad" onChangeText={(capacity) => setNums({ ...nums, capacity })} />
           </View>
           <View style={styles.half}>
-            <Field label="Price ($, optional)" value={nums.price} keyboardType="decimal-pad" onChangeText={(price) => setNums({ ...nums, price })} />
+            <Field label="Price ($, charged to member accounts)" value={nums.price} keyboardType="decimal-pad" onChangeText={(price) => setNums({ ...nums, price })} />
           </View>
         </View>
         <Field label="Description (optional)" value={p.description ?? ''} onChangeText={(description) => setP({ ...p, description })} />

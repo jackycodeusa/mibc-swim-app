@@ -24,6 +24,7 @@ import { useData } from '@/data/use-data';
 import { FamilyPrograms } from '@/features/programs/programs';
 import { QuoteCard } from '@/features/quotes/quote-rotator';
 import { useSession } from '@/features/auth/session';
+import { CancelMyLesson } from '@/features/calendar/cancel-lesson';
 import { formatShortTime, pacificNow } from '@/features/calendar/dates';
 import { EventCalendar } from '@/features/calendar/event-calendar';
 import { shortName, type CalendarEvent } from '@/features/calendar/events';
@@ -380,7 +381,22 @@ function FamilyActions({
     );
   }
   if (event.kind === 'booked' && event.mine && event.start >= pacificNow()) {
-    return <Button title="Add to Google Calendar" variant="secondary" onPress={() => openInGoogleCalendar(event)} />;
+    const booked = event.requests.filter((r) => r.status === 'confirmed' && swimmers.some((s) => s.id === r.swimmerId));
+    return (
+      <>
+        <Button title="Add to Google Calendar" variant="secondary" onPress={() => openInGoogleCalendar(event)} />
+        {/* Two of the family's swimmers can share a semi-private lesson: each is cancelled on its own. */}
+        {booked.map((r) => (
+          <CancelMyLesson
+            key={r.id}
+            request={r}
+            slot={event.slot}
+            name={booked.length > 1 ? shortName(swimmers.find((s) => s.id === r.swimmerId)?.name) : undefined}
+            onDone={close}
+          />
+        ))}
+      </>
+    );
   }
   return null;
 }

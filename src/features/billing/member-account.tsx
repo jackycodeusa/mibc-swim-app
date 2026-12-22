@@ -11,7 +11,7 @@ import { LoadError } from '@/features/records/load-error';
 import { Tag } from '@/features/vouchers/tag';
 
 /**
- * Family: lessons charged to their club member account, by statement month.
+ * Family: lessons and group programs charged to their club member account, by statement month.
  * Nothing to pay in the app: they show up on the club's monthly statement.
  */
 export function MemberAccount({ familyId }: { familyId: string }) {
@@ -35,14 +35,14 @@ export function MemberAccount({ familyId }: { familyId: string }) {
       {pending.length > 0 && (
         <StatRow>
           <StatTile value={dollars(totalCents(pending))} label="Not billed yet" />
-          <StatTile value={pending.length} label={pending.length === 1 ? 'Lesson to bill' : 'Lessons to bill'} />
+          <StatTile value={pending.length} label={pending.length === 1 ? 'Charge to bill' : 'Charges to bill'} />
         </StatRow>
       )}
       <ThemedText type="small" themeColor="textSecondary">
         Charges appear on your monthly club statement.
       </ThemedText>
       {!charges && loadError && <LoadError what="Your charges" error={loadError} />}
-      {charges && months.length === 0 && <EmptyState title="No lesson charges yet." hint="Lessons you charge to your account are listed here by month." />}
+      {charges && months.length === 0 && <EmptyState title="No charges yet." hint="Lessons and group programs charged to your account are listed here by month." />}
       {months.map((m) => {
         const rows = list.filter((c) => c.billingMonth === m);
         return (

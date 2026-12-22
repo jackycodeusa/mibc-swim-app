@@ -10,3 +10,8 @@ verify_jwt = false
 # Called by the app and by stripe-webhook. It checks the caller itself.
 [functions.google-sync]
 verify_jwt = false
+
+# "Forgot password?" is used before signing in. It never says whether a member
+# ID exists, and never returns the code.
+[functions.reset-password]
+verify_jwt = false

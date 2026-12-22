@@ -33,6 +33,7 @@ import type {
   GoogleSyncResult,
   LessonRecordFilter,
   LessonSignature,
+  ManagerAccount,
   NewLessonRecord,
   NewInstructorAccount,
   NewOffer,
@@ -68,6 +69,7 @@ export type {
   GoogleSyncResult,
   LessonRecordFilter,
   LessonSignature,
+  ManagerAccount,
   NewLessonRecord,
   NewInstructorAccount,
   NewOffer,
@@ -218,6 +220,38 @@ export function getManagerProfile(id: string): Promise<ManagerProfile | undefine
   return backend.getManagerProfile(id);
 }
 
+/** Manager: everyone with a manager account. */
+export function getManagers(): Promise<ManagerAccount[]> {
+  return backend.getManagers();
+}
+
+/** Manager adds another manager. Returns the member ID they sign in with. */
+export function createManagerAccount(name: string, password: string): Promise<{ memberId: string }> {
+  return once('createManagerAccount', [name, password], () => backend.createManagerAccount(name, password));
+}
+
+// ---- passwords -----------------------------------------------------------------
+
+/** Change my own password. Other devices are signed out. */
+export function changeMyPassword(current: string, next: string): Promise<void> {
+  return once('changeMyPassword', [current, next], () => backend.changeMyPassword(current, next));
+}
+
+/** Manager: give someone else a new password (they forgot theirs). Returns their member ID. */
+export function resetAccountPassword(accountId: string, password: string): Promise<{ memberId: string }> {
+  return once('resetAccountPassword', [accountId, password], () => backend.resetAccountPassword(accountId, password));
+}
+
+/** Signed out: email a reset code, if the member ID has a verified email. The answer is the same either way. */
+export function sendPasswordReset(memberId: string): Promise<void> {
+  return once('sendPasswordReset', [memberId], () => backend.sendPasswordReset(memberId));
+}
+
+/** Signed out: the emailed code and a new password. */
+export function finishPasswordReset(memberId: string, code: string, password: string): Promise<void> {
+  return once('finishPasswordReset', [memberId, code, password], () => backend.finishPasswordReset(memberId, code, password));
+}
+
 // ---- instructors -------------------------------------------------------------
 
 export function getInstructors(): Promise<Instructor[]> {
@@ -295,6 +329,11 @@ export function denyRequest(requestId: string, reason: string): Promise<Request>
 /** Family withdraws its own request that isn't paid for yet, so the time opens up again. */
 export function cancelMyRequest(requestId: string): Promise<Request> {
   return once('cancelMyRequest', [requestId], () => backend.cancelMyRequest(requestId));
+}
+
+/** Cancel a booked lesson (every date still ahead): the family's own, or any family's for a manager. */
+export function cancelBooking(requestId: string): Promise<Request> {
+  return once('cancelBooking', [requestId], () => backend.cancelBooking(requestId));
 }
 
 /**

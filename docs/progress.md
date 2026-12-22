@@ -169,6 +169,19 @@ A stress test of every page and role, with fixes. Re-run the five SQL files in o
 - **Manager tools:** each page keeps its own search; the waitlist import leaves out rows with a missing or impossible timestamp instead of putting them first; program and points forms reject bad dates, ages, prices and amounts.
 - **Database:** races that could double-book a swimmer or an instructor, cancelled lessons left on the trading board, deleted accounts leaving times stuck, and re-running `team-features.sql` are fixed. Live refresh between phones works again (it was cut off at sign-in), and lists read past 1,000 rows.
 
+## Missing launch features (Dec 22)
+
+| What | Where | Status |
+| --- | --- | --- |
+| **Cancel a booked lesson**: families (24-hour rule), instructors and managers | `src/features/calendar/cancel-lesson.tsx`, `cancel_booking()` | In review |
+| **Change, reset and forgotten passwords** | `src/features/auth/change-password.tsx`, `src/features/members/reset-password.tsx`, `src/app/forgot-password.tsx`, `supabase/functions/reset-password/` | In review |
+| **Group programs billed** to the member account on approval | `bill_program_signup()` in `supabase/launch.sql` | In review |
+| **Add a manager**, and a list of managers under *Staff* | `src/app/manager/add-manager.tsx`, `src/features/manager/manager-list.tsx` | In review |
+| **Deleted accounts erased daily** | `erase-deleted-accounts` job in `supabase/launch.sql` | In review |
+
+- **Setup:** see the top of [before-launch.md](before-launch.md).
+- **New data functions:** `cancelBooking()`, `changeMyPassword()`, `resetAccountPassword()`, `sendPasswordReset()`, `finishPasswordReset()`, `getManagers()`, `createManagerAccount()`.
+
 ## Whole-app polish pass (Dec 21)
 
 Every screen for families, instructors and managers, on a phone and on the web. No database changes.

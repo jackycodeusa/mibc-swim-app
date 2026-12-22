@@ -867,12 +867,24 @@ begin
     'public.cancel_program_signup(text)', 'public.approve_program_signup(text)',
     'public.decline_program_signup(text, text)', 'public.get_point_entries(text)',
     'public.add_point_entry(text, numeric, text, date)', 'public.delete_my_account(text)',
+    'public.remove_family(text, text)', 'public.get_deleted_accounts()', 'public.restore_deleted_account(text)',
+    'public.erase_deleted_account(text)', 'public.confirm_family_membership(text)',
+    'public.cancel_booking(text)', 'public.change_my_password(text, text)', 'public.reset_account_password(text, text)',
+    'public.create_manager_account(text, text)', 'public.get_managers()',
+    'public.finish_password_reset(text, text, text)',
     'public.my_instructor_family_ids()' -- scale-200.sql: the read rules use it
   ] loop
     if to_regprocedure(f) is not null then
       execute format('grant execute on function %s to authenticated', f);
     end if;
   end loop;
+  -- "Forgot password?" is used before signing in; the email code is made by the server only.
+  if to_regprocedure('public.finish_password_reset(text, text, text)') is not null then
+    grant execute on function public.finish_password_reset(text, text, text) to anon;
+  end if;
+  if to_regprocedure('public.issue_password_reset(text)') is not null then
+    grant execute on function public.issue_password_reset(text) to service_role;
+  end if;
 end $$;
 
 -- ---- 8. Realtime --------------------------------------------------------------------

@@ -10,6 +10,8 @@
 --   4. Booking and billing fixes (Dec 21 stress test).
 --   5. Launch fixes (Dec 22 stress test).
 --   6. New family sign-ups wait for a manager to confirm the membership.
+--   7. Cancelling a booked lesson, passwords, group program billing, adding a
+--      manager, and erasing deleted accounts on time.
 -- =============================================================================
 
 -- ---- 1. Delete my account, and restoring it ----------------------------------------
@@ -53,7 +55,7 @@ alter table public.deleted_accounts enable row level security;
 revoke all on public.deleted_accounts from public, anon, authenticated;
 
 -- Erase copies whose 30 days are over (and their logins). Called by the
--- functions below, so nothing needs scheduling. Server only.
+-- functions below, and every day by the job in section 7. Server only.
 create or replace function public.purge_deleted_accounts() returns int
 language plpgsql security definer set search_path = public as $$
 declare d public.deleted_accounts; n int := 0;
@@ -1146,7 +1148,10 @@ declare
 begin
   select * into q from public.requests where id = p_request_id;
   if not found then raise exception 'Request % not found', p_request_id using errcode = 'P0002'; end if;
-  if q.status <> 'confirmed' then
+  -- A booking cancelled partway still gets slips for the weeks already taught (section 7).
+  if q.status <> 'confirmed'
+     and not (q.status = 'cancelled' and q.cancelled_at is not null
+              and p_lesson_at < q.cancelled_at at time zone 'America/Los_Angeles') then
     raise exception 'Only booked lessons get a lesson record (this one is %).', q.status using errcode = '22023';
   end if;
   select * into s from public.slots where id = q.slot_id;
@@ -1292,7 +1297,7 @@ begin
     raise exception 'This request was already declined.' using errcode = '22023';
   end if;
   if q.status not in ('pending', 'approved') then
-    raise exception 'Only a request that isn''t paid for yet can be withdrawn. For a booked lesson, contact the club.'
+    raise exception 'Only a request that isn''t paid for yet can be withdrawn. To give up a booked lesson, cancel it from its details on the calendar.'
       using errcode = '22023';
   end if;
   update public.requests set status = 'cancelled', updated_at = now() where id = p_request_id returning * into q;
@@ -1733,3 +1738,372 @@ begin
 end $$;
 revoke all on function public.set_waitlist_status(text, text) from public, anon;
 grant execute on function public.set_waitlist_status(text, text) to authenticated;
+
+-- ---- 7. Cancelling a booking, passwords, program billing, managers (Dec 22) ----------
+-- Re-runnable. The club's rules this follows are in src/constants/club.ts and /terms.
+--   a. A family cancels a lesson it has booked. More than 24 hours ahead the charge
+--      comes off; closer than that it stays. The time opens up for other families.
+--      A manager can do the same for a family, and then no charge stays.
+--   b. Weeks already taught still get their lesson slips after a booking is cancelled.
+--   c. Change my password, a manager resetting someone's password, and
+--      "Forgot password?" with an emailed code.
+--   d. An approved group program signup goes on the family's member account.
+--   e. A manager adds another manager.
+--   f. Deleted accounts are erased every day once their 30 days are over.
+
+-- a and b. When a booked lesson was cancelled. Only bookings get this, not requests
+-- that were never booked. Set by a trigger, so every way of cancelling is covered.
+alter table public.requests add column if not exists cancelled_at timestamptz;
+
+create or replace function public.stamp_cancelled_booking() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if new.status = 'cancelled' and old.status = 'confirmed' then
+    new.cancelled_at := now();
+  elsif new.status <> 'cancelled' then
+    new.cancelled_at := null; -- put back (a restored account)
+  end if;
+  return new;
+end $$;
+revoke all on function public.stamp_cancelled_booking() from public, anon, authenticated;
+create or replace trigger requests_stamp_cancelled
+  before update of status on public.requests
+  for each row execute function public.stamp_cancelled_booking();
+
+create or replace function public.request_json(r public.requests) returns jsonb
+language sql stable as $$
+  select jsonb_strip_nulls(jsonb_build_object(
+    'id', r.id, 'familyId', r.family_id, 'swimmerId', r.swimmer_id,
+    'slotId', r.slot_id, 'instructorId', r.instructor_id, 'path', r.path,
+    'bookingType', r.booking_type, 'lengthMinutes', r.length_minutes,
+    'lessonType', r.lesson_type, 'preferredTimes', r.preferred_times,
+    'pickedUpAt', r.picked_up_at, 'offerId', r.offer_id,
+    'status', r.status, 'denialReason', r.denial_reason, 'paidAt', r.paid_at,
+    'paymentRef', r.payment_ref, 'paymentMethod', r.payment_method, 'amountCents', r.amount_cents,
+    'cancelledAt', r.cancelled_at, 'createdAt', r.created_at, 'updatedAt', r.updated_at))
+$$;
+
+-- Cancel one family's booking (every date still ahead) and open the time again.
+-- cancel_slot is different: that is the club cancelling the time itself.
+-- Same rules as cancelBooking() in src/data/backends/memory.ts.
+create or replace function public.cancel_booking(p_request_id text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  r text := public.require_role('family', 'manager');
+  q public.requests; s public.slots; who text; lesson text;
+  today timestamp := now() at time zone 'America/Los_Angeles';
+  cutoff timestamp; -- dates after this are free to cancel
+  free_dates int; kept int; billed int; refund text;
+begin
+  -- 24 hours: CANCEL_HOURS in src/constants/club.ts. A manager cancelling never leaves a charge.
+  cutoff := case when r = 'family' then (now() + interval '24 hours') at time zone 'America/Los_Angeles' else today end;
+  perform public.lock_request_slot(p_request_id);
+  select * into q from public.requests where id = p_request_id for update;
+  if not found or (r = 'family' and q.family_id is distinct from public.my_family_id()) then
+    raise exception 'That lesson isn''t on the list any more.' using errcode = 'P0002';
+  end if;
+  if q.status = 'cancelled' then return public.request_json(q); end if; -- duplicate tap
+  if q.status <> 'confirmed' then
+    raise exception 'This lesson isn''t booked yet. Withdraw the request instead.' using errcode = '22023';
+  end if;
+  select * into s from public.slots where id = q.slot_id;
+  if s.id is not null and public.lesson_dates_left(s.start_at, s.length_minutes, s.booking_type, s.recurrence) = 0 then
+    raise exception 'This lesson has already happened, so it can''t be cancelled.' using errcode = '22023';
+  end if;
+
+  update public.requests set status = 'cancelled', updated_at = now() where id = q.id returning * into q;
+  delete from public.member_charges
+    where request_id = q.id and status = 'pending' and (lesson_at is null or lesson_at > cutoff);
+  select count(*) into billed from public.member_charges
+    where request_id = q.id and status = 'billed' and (lesson_at is null or lesson_at > cutoff);
+  -- Dates they get back (a booking with no set time has none to count, so it counts as one).
+  free_dates := case when s.id is null then 1 else (
+    select count(*) from public.occurrences_of(s.start_at, s.length_minutes, s.booking_type, s.recurrence) o
+      where o.start_at > cutoff) end;
+  kept := case when s.id is null then 0 else
+    public.lesson_dates_left(s.start_at, s.length_minutes, s.booking_type, s.recurrence) - free_dates end;
+  perform public.refresh_slot_status(q.slot_id);
+
+  select name into who from public.swimmers where id = q.swimmer_id;
+  who := coalesce(who, 'A swimmer');
+  lesson := case when s.id is null then 'a lesson'
+                 when q.booking_type = 'recurring' then 'the weekly lesson that started ' || public.day_text(s.start_at)
+                 else 'the lesson on ' || public.day_text(s.start_at) end;
+  refund := case
+    when free_dates = 0 then null
+    when billed > 0 then 'It was already billed to the member account.'
+    when q.payment_method = 'card' then 'It was paid by card (' || coalesce(q.payment_ref, '') || ').'
+    when q.payment_method = 'desk' then 'It was paid at the front desk.' end;
+
+  if r = 'family' then
+    perform public.push_notification(q.family_id, 'You cancelled ' || who || '''s lesson',
+      'You cancelled ' || lesson || '.'
+        || case when kept > 0 then ' One date was less than 24 hours away, so its charge stays.' else '' end
+        || case when refund is not null then ' The club will sort out your refund.' else '' end, 'request');
+  else
+    perform public.push_notification(q.family_id, 'Cancelled: ' || who || '''s lesson',
+      'The club cancelled ' || lesson || '. You won''t be charged for dates that hadn''t happened yet.', 'request');
+  end if;
+  if s.instructor_id is not null then
+    perform public.push_notification(s.instructor_id, 'Lesson cancelled',
+      who || ' won''t be coming to ' || lesson || '. The time is open for other families again.', 'request');
+  end if;
+  if refund is not null then
+    perform public.push_notification('managers', 'Refund needed',
+      who || ' (request ' || q.id || '): ' || lesson || ' was cancelled. ' || refund
+        || ' Refund the dates that won''t happen.', 'payment');
+  elsif r = 'family' then
+    perform public.push_notification('managers', 'Lesson cancelled by the family',
+      who || ': ' || lesson || '. The time is open again.', 'request');
+  end if;
+  return public.request_json(q);
+end $$;
+revoke all on function public.cancel_booking(text) from public, anon;
+grant execute on function public.cancel_booking(text) to authenticated;
+
+-- A family that cancelled late and then books the same time again pays for that date once.
+create or replace function public.no_double_lesson_charge() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare old_id text; old_status text;
+begin
+  if new.lesson_at is null then return new; end if;
+  select c.id, c.status into old_id, old_status
+    from public.member_charges c
+    join public.requests a on a.id = c.request_id
+    join public.requests b on b.id = new.request_id
+    where c.family_id = new.family_id and c.lesson_at = new.lesson_at and c.request_id <> new.request_id
+      and a.status = 'cancelled' and a.slot_id = b.slot_id and a.swimmer_id = b.swimmer_id
+    order by c.status limit 1; -- 'billed' sorts before 'pending'
+  if old_status = 'billed' then return null; end if; -- already on a statement
+  if old_id is not null then delete from public.member_charges where id = old_id; end if;
+  return new;
+end $$;
+revoke all on function public.no_double_lesson_charge() from public, anon, authenticated;
+create or replace trigger member_charges_once_per_date
+  before insert on public.member_charges
+  for each row execute function public.no_double_lesson_charge();
+
+-- c. Passwords. Login emails are made up (member_email), so Supabase's own reset
+-- emails can't reach anyone. These use the email the person verified instead.
+create table if not exists public.password_tries (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  at timestamptz not null default now()
+);
+create index if not exists password_tries_idx on public.password_tries (user_id, at);
+-- Emailed reset codes, one per login. Only a hash of the code is kept.
+create table if not exists public.password_resets (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  code_hash text not null,
+  expires_at timestamptz not null,
+  tries int not null default 0,
+  sent_at timestamptz not null default now(),
+  day date not null default current_date,
+  sent_that_day int not null default 1
+);
+alter table public.password_tries enable row level security;  -- no policies: server only
+alter table public.password_resets enable row level security; -- no policies: server only
+revoke all on public.password_tries, public.password_resets from public, anon, authenticated;
+
+create or replace function public.check_new_password(p_password text) returns void
+language plpgsql immutable set search_path = public as $$
+begin
+  if length(coalesce(p_password, '')) < 8 then
+    raise exception 'The password needs at least 8 characters.' using errcode = '22023';
+  end if;
+  -- Passwords are stored with bcrypt, which ignores anything past 72 bytes.
+  if octet_length(p_password) > 72 then
+    raise exception 'The password can be at most 72 characters.' using errcode = '22023';
+  end if;
+end $$;
+revoke all on function public.check_new_password(text) from public, anon, authenticated;
+
+-- Save a new password and sign the person out everywhere, except on the session in
+-- p_keep. No checks: server only.
+create or replace function public.set_password_of(p_user uuid, p_password text, p_keep text default null) returns void
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  update auth.users set encrypted_password = extensions.crypt(p_password, extensions.gen_salt('bf')), updated_at = now()
+    where id = p_user;
+  delete from auth.sessions where user_id = p_user and id::text is distinct from p_keep;
+  delete from public.password_resets where user_id = p_user;
+  delete from public.password_tries where user_id = p_user;
+end $$;
+revoke all on function public.set_password_of(uuid, text, text) from public, anon, authenticated;
+
+-- Settings: change my own password. A wrong current password is returned, not
+-- raised, so the try is counted (5 every 15 minutes).
+create or replace function public.change_my_password(p_current text, p_new text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare me uuid := auth.uid(); hash text;
+begin
+  perform public.require_role('family', 'instructor', 'manager');
+  perform public.check_new_password(p_new);
+  select encrypted_password into hash from auth.users where id = me for update; -- one try at a time
+  delete from public.password_tries where at < now() - interval '1 day';
+  if (select count(*) from public.password_tries where user_id = me and at > now() - interval '15 minutes') >= 5 then
+    raise exception 'Too many tries. Wait 15 minutes and try again.' using errcode = '22023';
+  end if;
+  if hash is null or hash <> extensions.crypt(coalesce(p_current, ''), hash) then
+    insert into public.password_tries (user_id) values (me);
+    return jsonb_build_object('error', 'Your current password isn''t right.');
+  end if;
+  if p_current = p_new then
+    raise exception 'Pick a password that''s different from the one you have now.' using errcode = '22023';
+  end if;
+  perform public.set_password_of(me, p_new, auth.jwt() ->> 'session_id');
+  return '{}'::jsonb;
+end $$;
+
+-- Manager: give a family, instructor or another manager a new password (they forgot
+-- theirs). They're signed out and told. Returns the member ID they sign in with.
+create or replace function public.reset_account_password(p_account_id text, p_password text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare p public.profiles;
+begin
+  perform public.require_role('manager');
+  perform public.check_new_password(p_password);
+  select * into p from public.profiles
+    where coalesce(family_id, instructor_id, 'mgr-' || member_id) = p_account_id for update;
+  if not found then raise exception 'That person doesn''t have a sign-in yet.' using errcode = 'P0002'; end if;
+  if p.user_id = auth.uid() then
+    raise exception 'Change your own password in Settings.' using errcode = '22023';
+  end if;
+  perform public.set_password_of(p.user_id, p_password);
+  perform public.push_notification(p_account_id, 'A manager reset your password',
+    'Change it to one only you know, in Settings.', 'note');
+  return jsonb_build_object('memberId', p.member_id);
+end $$;
+
+-- "Forgot password?": makes a code for the reset-password Edge Function to email.
+-- Null when nothing should be sent: no such member, no verified email, a code went
+-- out less than a minute ago, or 5 already went out today. The function answers the
+-- same either way, so nobody can learn which member IDs exist. Server only.
+create or replace function public.issue_password_reset(p_member_id text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare p public.profiles; x public.password_resets; code text;
+begin
+  select * into p from public.profiles
+    where upper(member_id) = upper(trim(coalesce(p_member_id, ''))) and email is not null and email_verified_at is not null
+    for update;
+  if not found then return null; end if;
+  select * into x from public.password_resets where user_id = p.user_id;
+  if found and (x.sent_at > now() - interval '1 minute' or (x.day = current_date and x.sent_that_day >= 5)) then
+    return null;
+  end if;
+  code := lpad(((('x' || encode(extensions.gen_random_bytes(4), 'hex'))::bit(32)::bigint % 1000000))::text, 6, '0');
+  insert into public.password_resets (user_id, code_hash, expires_at)
+  values (p.user_id, extensions.crypt(code, extensions.gen_salt('bf')), now() + interval '10 minutes')
+  on conflict (user_id) do update set code_hash = excluded.code_hash, expires_at = excluded.expires_at,
+    tries = 0, sent_at = now(), day = current_date,
+    sent_that_day = case when password_resets.day = current_date then password_resets.sent_that_day + 1 else 1 end;
+  return jsonb_build_object('email', p.email, 'name', p.display_name, 'code', code);
+end $$;
+revoke all on function public.issue_password_reset(text) from public, anon, authenticated;
+grant execute on function public.issue_password_reset(text) to service_role;
+
+-- Type the emailed code and a new password (not signed in). Every refusal reads the
+-- same, and is returned so the try is counted: 5 tries for each code.
+create or replace function public.finish_password_reset(p_member_id text, p_code text, p_password text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare x public.password_resets; right_code boolean;
+begin
+  perform public.check_new_password(p_password);
+  select r.* into x from public.password_resets r join public.profiles p on p.user_id = r.user_id
+    where upper(p.member_id) = upper(trim(coalesce(p_member_id, ''))) for update of r;
+  -- Hash something even when there's no code, so it takes as long either way.
+  right_code := coalesce(x.code_hash, '') = extensions.crypt(trim(coalesce(p_code, '')), coalesce(x.code_hash, extensions.gen_salt('bf')));
+  if x.user_id is null or x.expires_at < now() or x.tries >= 5 or not right_code then
+    update public.password_resets set tries = tries + 1 where user_id = x.user_id;
+    return jsonb_build_object('error', 'That code isn''t right, or it has expired. Check the email, or send a new code.');
+  end if;
+  perform public.set_password_of(x.user_id, p_password);
+  return '{}'::jsonb;
+end $$;
+revoke all on function public.change_my_password(text, text), public.reset_account_password(text, text),
+  public.finish_password_reset(text, text, text) from public, anon;
+grant execute on function public.change_my_password(text, text), public.reset_account_password(text, text) to authenticated;
+grant execute on function public.finish_password_reset(text, text, text) to anon, authenticated;
+
+-- d. Group programs on the member account: one charge when a manager approves the
+-- signup, on the statement for the month the program starts (this month if it has
+-- started). Leaving before the first day takes it off; after that it stays. A program
+-- with no price, or member billing turned off, adds nothing. The charge's request_id
+-- is the signup's id. Same rules as billProgramSignup() in src/data/backends/memory.ts.
+create or replace function public.bill_program_signup() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare p public.group_programs; who text; today date := (now() at time zone 'America/Los_Angeles')::date;
+begin
+  if new.status is not distinct from old.status then return new; end if;
+  select * into p from public.group_programs where id = new.program_id;
+  select name into who from public.swimmers where id = new.swimmer_id;
+  if new.status = 'enrolled' then
+    if coalesce(p.price_cents, 0) > 0 and coalesce((select member_billing from public.app_settings), true)
+       and not exists (select 1 from public.member_charges where request_id = new.id) then
+      insert into public.member_charges (family_id, member_id, request_id, amount_cents, description, billing_month)
+      select f.id, f.member_id, new.id, p.price_cents, concat_ws(', ', who, p.name),
+             to_char(greatest(p.starts_on, today), 'YYYY-MM')
+        from public.families f where f.id = new.family_id;
+    end if;
+  elsif old.status = 'enrolled' and p.starts_on > today then
+    delete from public.member_charges where request_id = new.id and status = 'pending';
+    if exists (select 1 from public.member_charges where request_id = new.id) then
+      perform public.push_notification('managers', 'Refund needed',
+        coalesce(who, 'A swimmer') || ' left ' || p.name || ' before it started (signup ' || new.id
+          || '), but it was already billed to the member account.', 'payment');
+    end if;
+  end if;
+  return new;
+end $$;
+revoke all on function public.bill_program_signup() from public, anon, authenticated;
+create or replace trigger program_signups_bill
+  after update of status on public.program_signups
+  for each row execute function public.bill_program_signup();
+
+-- e. Managers.
+create or replace function public.create_manager_account(p_name text, p_password text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare member text; uid uuid;
+begin
+  perform public.require_role('manager');
+  if length(trim(coalesce(p_name, ''))) not between 1 and 100 then
+    raise exception 'Enter the manager''s name.' using errcode = '22023';
+  end if;
+  perform public.check_new_password(p_password);
+  perform pg_advisory_xact_lock(hashtext('staff member id')); -- two added at once get two numbers
+  -- Next free two-digit member ID, like create_instructor_account. Deleted staff keep
+  -- theirs while they can be restored.
+  select lpad((coalesce(max(n), 0) + 1)::text, 2, '0') into member from (
+    select member_id::int as n from public.profiles where member_id ~ '^\d{1,6}$'
+    union all select member_id::int from public.deleted_accounts where role <> 'family' and member_id ~ '^\d{1,6}$') m;
+  uid := public.make_login(public.member_email(member), p_password);
+  -- They fill in their own details on first sign-in.
+  insert into public.profiles (user_id, member_id, role, display_name, needs_setup)
+  values (uid, member, 'manager', trim(p_name), true);
+  return jsonb_build_object('memberId', member);
+end $$;
+
+create or replace function public.get_managers() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform public.require_role('manager');
+  return coalesce((select jsonb_agg(jsonb_build_object(
+      'accountId', 'mgr-' || p.member_id, 'memberId', p.member_id, 'name', coalesce(m.name, p.display_name),
+      'title', coalesce(m.title, ''), 'email', coalesce(p.email, m.email, ''), 'needsSetup', p.needs_setup) order by p.member_id)
+    from public.profiles p left join public.manager_profiles m on m.account_id = 'mgr-' || p.member_id
+    where p.role = 'manager'), '[]'::jsonb);
+end $$;
+revoke all on function public.create_manager_account(text, text), public.get_managers() from public, anon;
+grant execute on function public.create_manager_account(text, text), public.get_managers() to authenticated;
+
+-- f. Erase deleted accounts on time, every day at 10:17 UTC (early morning in Seattle).
+-- Before, it only happened when a manager opened the Deleted accounts page. Needs the
+-- pg_cron extension, which every Supabase project has. Without it (a plain test
+-- database) nothing is scheduled and the page still erases them.
+do $$ begin
+  if exists (select 1 from pg_available_extensions where name = 'pg_cron') then
+    create extension if not exists pg_cron;
+    perform cron.schedule('erase-deleted-accounts', '17 10 * * *', 'select public.purge_deleted_accounts()');
+  else
+    raise notice 'pg_cron is not available here: deleted accounts are erased when a manager opens the Deleted accounts page.';
+  end if;
+end $$;

@@ -14,7 +14,7 @@ import { formatLongDate, formatShortTime, lessonStarted } from '@/features/calen
 import { LEVEL_LABEL, useKindColors } from '@/features/calendar/events';
 import { Chips } from '@/features/lesson-records/chips';
 import { defaultLessonDate, lessonDates } from '@/features/lesson-records/occurrences';
-import { bookedSince } from '@/features/lesson-records/slips';
+import { bookedSince, bookingCovers } from '@/features/lesson-records/slips';
 import { occurrences } from '@/features/scheduling/series';
 import { QrCode } from '@/features/lesson-records/qr-code';
 import { SignForm } from '@/features/lesson-records/sign-form';
@@ -85,7 +85,7 @@ export default function LessonRecordScreen() {
     const all = lessonDates(slot);
     if (!request) return all;
     const since = bookedSince(request);
-    const covered = all.filter((d) => d.slice(0, 19) >= since);
+    const covered = all.filter((d) => bookingCovers(request, d));
     if (covered.length) return covered;
     const next = occurrences(slot).find((o) => o.start.slice(0, 19) >= since);
     return next ? [next.start] : all.slice(-1);

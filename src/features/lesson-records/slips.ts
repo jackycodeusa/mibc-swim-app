@@ -27,6 +27,12 @@ export function bookedSince(r: Pick<Request, 'paymentMethod' | 'paidAt' | 'creat
   return pacificNow(new Date(from));
 }
 
+/** Does this booking cover that date? A cancelled one covers only the weeks taught before it was cancelled. */
+export function bookingCovers(r: Pick<Request, 'paymentMethod' | 'paidAt' | 'createdAt' | 'cancelledAt'>, date: string): boolean {
+  const at = date.slice(0, 19);
+  return at >= bookedSince(r) && (!r.cancelledAt || at < pacificNow(new Date(r.cancelledAt)));
+}
+
 /** Paid lessons with no slip yet: ones that already happened (due), and ones coming up. */
 export function slipsToWrite(
   requests: Request[],
@@ -37,7 +43,7 @@ export function slipsToWrite(
   const nowKey = pacificNow(now);
   const bySlot = new Map<string, Request[]>();
   for (const r of requests) {
-    if (r.status !== 'confirmed' || !r.slotId) continue;
+    if ((r.status !== 'confirmed' && !r.cancelledAt) || !r.slotId) continue;
     bySlot.set(r.slotId, [...(bySlot.get(r.slotId) ?? []), r]);
   }
   const due: SlipToWrite[] = [];
@@ -48,7 +54,7 @@ export function slipsToWrite(
     const ids = new Set(group.map((r) => r.id));
     for (const date of lessonDates(slot, now)) {
       // Only the swimmers whose booking covers this date.
-      const booked = group.filter((r) => date.slice(0, 19) >= bookedSince(r));
+      const booked = group.filter((r) => bookingCovers(r, date));
       if (!booked.length) continue;
       const done = records.some((x) => ids.has(x.requestId) && x.lessonAt === date);
       if (!done) (date > nowKey ? upcoming : due).push({ slotId, date, requests: booked });

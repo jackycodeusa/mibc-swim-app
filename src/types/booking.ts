@@ -213,6 +213,8 @@ export interface Request {
   paymentMethod?: PaymentMethod;
   /** What the family paid, in cents. Unset for sample checkout. */
   amountCents?: number;
+  /** When a booked lesson was cancelled. Weeks taught before this still get lesson slips. */
+  cancelledAt?: ISODateTime;
   createdAt: ISODateTime;
   updatedAt: ISODateTime;
 }
@@ -351,12 +353,13 @@ export const LESSON_SKILLS = [
  */
 export type PaymentMethod = 'member-account' | 'card' | 'desk' | 'sample';
 
-/** One lesson charged to a family's club member account, waiting for the monthly statement. */
+/** One lesson or group program charged to a family's club member account, waiting for the monthly statement. */
 export interface MemberCharge {
   id: string;
   familyId: string;
   /** The club membership number the charge goes on. */
   memberId: string;
+  /** The lesson request, or the signup for a group program. */
   requestId: string;
   /** Which lesson this is (one charge per lesson date, so a weekly series is billed month by month). */
   lessonAt?: string;

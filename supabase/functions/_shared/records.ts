@@ -391,7 +391,7 @@ export function buildRecordTables(src: RecordSources): RecordTable[] {
       ? [
           {
             name: 'Member billing',
-            header: ['Statement month', 'Member ID', 'Family', 'Lesson', 'Amount ($)', 'Lesson date', 'Billing', 'Charged on', 'Booking ID'],
+            header: ['Statement month', 'Member ID', 'Family', 'Charge', 'Amount ($)', 'Lesson date', 'Billing', 'Charged on', 'Booking ID'],
             rows: charges,
             widths: [15, 12, 20, 60, 10, 13, 13, 13, 12],
           },

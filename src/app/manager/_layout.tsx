@@ -22,6 +22,7 @@ export default function ManagerLayout() {
           })}
         />
         <Stack.Screen name="add-instructor" options={(p) => ({ title: 'Add an instructor', presentation: 'modal', ...homeWhenNoHistory('/manager?section=staff')(p) })} />
+        <Stack.Screen name="add-manager" options={(p) => ({ title: 'Add a manager', presentation: 'modal', ...homeWhenNoHistory('/manager?section=staff')(p) })} />
       </Stack>
     </SidebarProvider>
   );
