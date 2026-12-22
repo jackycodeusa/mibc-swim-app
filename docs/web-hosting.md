@@ -4,6 +4,20 @@ The web build uses server output (`"web": { "output": "server" }` in `app.json`)
 so pages come from the Expo server (EAS Hosting, or `expo-server` adapters for
 Express, Vercel, Netlify, Cloudflare Workers or Bun).
 
+## Supabase keys: set them on the host too
+
+`EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` must be
+set in **two** places, with the same values:
+
+1. where `npx expo export -p web` runs, so the browser code has them, and
+2. on the web host, as run-time environment variables, because the server draws
+   each page first and reads them again then.
+
+With only the first, the server sends "MIBC Swim isn't connected yet" and the
+browser replaces it with the sign-in page a moment later (React error #418 in
+the console). To check a deployed site, this should print nothing:
+`curl -s https://YOUR-SITE/ | grep "connected yet"`.
+
 ## What the app already sends
 
 `app.json` sets these on every response through the `expo-router` plugin's
@@ -49,6 +63,10 @@ Notes:
 - The server-rendered page includes a small inline script for hydration in some
   Expo versions. If the browser console reports a blocked inline script, either
   add its hash to `script-src` or (if the host supports it) a per-request nonce.
+- The page also has our own small inline script (`MARK_DARK` in
+  `src/app/+html.tsx`) that stops dark mode from flashing white. A plain
+  `script-src 'self'` blocks it, so add its hash too. The browser console
+  prints the exact `'sha256-…'` to copy, and it changes if the script does.
 - Stripe Checkout opens on `checkout.stripe.com` as a full page or popup, so
   only `form-action`/`frame-src` need it. Google Calendar/Sheets and Resend are
   called from Supabase Edge Functions, not the browser, so they don't appear.
