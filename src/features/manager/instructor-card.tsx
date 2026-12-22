@@ -4,10 +4,10 @@ import { StyleSheet, View } from 'react-native';
 import { BoxGrid, Fact } from '@/components/controls';
 import { Avatar } from '@/components/avatar';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, CardShadow, Radius, Spacing, StatusColors } from '@/constants/theme';
+import { BorderWidth, CardShadow, Radius, Spacing, Type } from '@/constants/theme';
 import { describeAvailability } from '@/features/availability/availability';
 import { LEVEL_LABEL } from '@/features/calendar/events';
-import { useTheme } from '@/hooks/use-theme';
+import { useStatusColors, useTheme } from '@/hooks/use-theme';
 import type { Instructor } from '@/types/booking';
 
 /**
@@ -25,6 +25,7 @@ export function InstructorCard({
   children?: ReactNode;
 }) {
   const theme = useTheme();
+  const badge = useStatusColors();
   const name = instructor?.name ?? 'Any instructor';
   const inactive = !!instructor && !instructor.active;
 
@@ -44,16 +45,16 @@ export function InstructorCard({
             style={[
               styles.badge,
               waiting
-                ? { backgroundColor: StatusColors.pending.fill, color: StatusColors.pending.text }
-                : { backgroundColor: StatusColors.neutral.fill, color: StatusColors.neutral.text },
+                ? { backgroundColor: badge.pending.fill, color: badge.pending.text }
+                : { backgroundColor: badge.neutral.fill, color: badge.neutral.text },
             ]}>
             {waiting ? `${waiting} waiting` : 'No requests'}
           </ThemedText>
         </View>
       </View>
       {inactive && (
-        <View style={[styles.notice, { backgroundColor: StatusColors.neutral.fill }]}>
-          <ThemedText type="smallBold" style={{ color: StatusColors.neutral.text }}>
+        <View style={[styles.notice, { backgroundColor: badge.neutral.fill }]}>
+          <ThemedText type="smallBold" style={{ color: badge.neutral.text }}>
             Not taking students
           </ThemedText>
         </View>
@@ -113,10 +114,9 @@ const styles = StyleSheet.create({
   who: { flex: 1, gap: Spacing.one, alignItems: 'flex-start' },
   name: { fontSize: 18, lineHeight: 24, fontWeight: 600, letterSpacing: -0.15 },
   badge: {
-    fontSize: 12,
-    lineHeight: 20,
-    fontWeight: 600,
+    ...Type.badge,
     paddingHorizontal: Spacing.two,
+    paddingVertical: Spacing.half,
     borderRadius: Radius.pill,
     overflow: 'hidden',
   },

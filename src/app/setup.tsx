@@ -1,14 +1,11 @@
 import { router, Stack } from 'expo-router';
-import { StyleSheet } from 'react-native';
 
 import { Screen } from '@/components/basics';
-import { Icon } from '@/components/icons';
-import { PressScale } from '@/components/motion';
+import { HomeLink } from '@/components/home-link';
 import { ThemedText } from '@/components/themed-text';
 import { getFamily, getInstructor, getManagerProfile, getSwimmers, type SignedInAccount } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { updateSession, useSession } from '@/features/auth/session';
-import { useTheme } from '@/hooks/use-theme';
 import { FamilySetup } from '@/features/setup/family-setup';
 import { InstructorSetup } from '@/features/setup/instructor-setup';
 import { ManagerSetup } from '@/features/setup/manager-setup';
@@ -24,7 +21,6 @@ import { LoadError } from '@/features/records/load-error';
  */
 export default function Setup() {
   const session = useSession();
-  const theme = useTheme();
   const role = session?.role;
   const id = session?.accountId ?? '';
   // Load once: the form keeps its own copy while it's being filled in.
@@ -71,12 +67,7 @@ export default function Setup() {
   const homeButton = !firstTime && !router.canGoBack() && (
     <Stack.Screen
       options={{
-        headerLeft: () => (
-          <PressScale accessibilityRole="button" onPress={() => router.replace(`/${session.role}`)} hitSlop={8} style={styles.home}>
-            <Icon name="home" size={20} color={theme.link} />
-            <ThemedText type="linkPrimary">Home</ThemedText>
-          </PressScale>
-        ),
+        headerLeft: () => <HomeLink to={`/${session.role}`} />,
       }}
     />
   );
@@ -111,7 +102,3 @@ export default function Setup() {
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  home: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingVertical: 8 },
-});

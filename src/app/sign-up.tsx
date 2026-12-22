@@ -127,7 +127,7 @@ export default function SignUp() {
 }
 
 const styles = StyleSheet.create({
-  form: { gap: Spacing.two },
+  form: { gap: Spacing.three },
   consent: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, marginTop: Spacing.one },
   consentBox: { padding: Spacing.one },
 });

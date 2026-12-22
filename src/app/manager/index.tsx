@@ -15,7 +15,7 @@ import { Box, BoxGrid, Fact, matchesSearch, SearchBox } from '@/components/contr
 import { TabPanel } from '@/components/motion';
 import { useSection } from '@/components/sidebar';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Spacing, Type } from '@/constants/theme';
 import {
   approveRequest,
   BACKEND,
@@ -102,7 +102,7 @@ export default function ManagerHome() {
   const decidedBox = ({ request: r, when: at, status }: TimedRequest) => (
     <Box key={r.id}>
       <View style={styles.boxTop}>
-        <ThemedText type="smallBold" style={{ flex: 1 }}>
+        <ThemedText style={styles.cardName}>
           {name(swimmers, r.swimmerId)}
         </ThemedText>
         <StatusPill status={status} />
@@ -251,7 +251,7 @@ export default function ManagerHome() {
                 .map((i) => (
                   <Box key={i.id}>
                     <View style={styles.boxTop}>
-                      <ThemedText type="smallBold" style={{ flex: 1 }}>
+                      <ThemedText style={styles.cardName}>
                         {i.name}
                       </ThemedText>
                       {setupUnfinished(i) ? (
@@ -404,6 +404,7 @@ function PendingRow({
 }
 
 const styles = StyleSheet.create({
+  cardName: { flex: 1, ...Type.cardTitle },
   item: { gap: Spacing.one, paddingTop: Spacing.two + Spacing.one },
   actions: { flexDirection: 'row', gap: Spacing.two, justifyContent: 'flex-end', marginTop: Spacing.two },
   boxTop: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },

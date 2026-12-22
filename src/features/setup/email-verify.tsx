@@ -3,11 +3,11 @@ import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing, StatusColors } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { sendEmailCode, verifyEmailCode } from '@/data/api';
 import { CODE_MINUTES, looksLikeEmail, normalizeEmail } from '@/features/auth/email';
 import { updateSession, useSession } from '@/features/auth/session';
-import { useTheme } from '@/hooks/use-theme';
+import { useStatusColors, useTheme } from '@/hooks/use-theme';
 
 import { TextBox } from './wizard';
 
@@ -31,6 +31,7 @@ export function EmailVerify({
   onChangeEmail: (email: string) => void;
 }) {
   const theme = useTheme();
+  const badge = useStatusColors();
   const session = useSession();
   const verified = useEmailVerified(email);
   /** The email the last code went to, and the code itself when no real email was sent. */
@@ -83,7 +84,7 @@ export function EmailVerify({
         autoComplete="email"
       />
       {verified ? (
-        <ThemedText type="smallBold" style={{ color: StatusColors.confirmed.text }} accessibilityLiveRegion="polite">
+        <ThemedText type="smallBold" style={{ color: badge.confirmed.text }} accessibilityLiveRegion="polite">
           Email verified
         </ThemedText>
       ) : waitingForCode ? (

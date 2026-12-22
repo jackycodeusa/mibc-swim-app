@@ -14,14 +14,15 @@ import {
   POLICIES_APPROVED,
   POLICIES_UPDATED,
 } from '@/constants/club';
-import { BorderWidth, Radius, Spacing, StatusColors, Type } from '@/constants/theme';
+import { BorderWidth, Radius, Spacing, Type } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
-import { useTheme } from '@/hooks/use-theme';
+import { useStatusColors, useTheme } from '@/hooks/use-theme';
 
 /** A plain policy page: big heading, the draft notice (until the club approves it), then numbered sections. */
 export function LegalPage({ title, children }: { title: string; children: ReactNode }) {
   const theme = useTheme();
   const session = useSession();
+  const badge = useStatusColors();
   // Opened from a link or a reload there is no back button, so always offer the way out:
   // back to the page they came from (sign-up, checkout…), or home when there's none.
   const home = !session ? '/' : session.needsSetup ? '/setup' : `/${session.role}`;
@@ -39,12 +40,12 @@ export function LegalPage({ title, children }: { title: string; children: ReactN
           {canBack ? 'Back' : session ? 'Back home' : 'Back to sign in'}
         </ThemedText>
       </Link>
-      <ThemedText role="heading" aria-level={1} themeColor="tint" style={styles.title}>
+      <ThemedText role="heading" aria-level={1} themeColor="link" style={styles.title}>
         {title}
       </ThemedText>
       {!POLICIES_APPROVED && (
-        <View style={[styles.draft, { borderColor: theme.backgroundSelected, backgroundColor: StatusColors.pending.fill }]}>
-          <ThemedText role="heading" aria-level={2} type="smallBold" style={{ color: StatusColors.pending.text }}>
+        <View style={[styles.draft, { borderColor: theme.backgroundSelected, backgroundColor: badge.pending.fill }]}>
+          <ThemedText role="heading" aria-level={2} type="smallBold" style={{ color: badge.pending.text }}>
             Draft for the club to review
           </ThemedText>
           <ThemedText type="small">

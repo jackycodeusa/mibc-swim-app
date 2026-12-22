@@ -3,22 +3,31 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Button, Card, Screen, Section } from '@/components/basics';
-import { Fact } from '@/components/controls';
+import { Fact, Segmented, type Option } from '@/components/controls';
 import { HoldToConfirm } from '@/components/hold-button';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { deleteAccount, signOut, useSession } from '@/features/auth/session';
 import { ContactLink } from '@/features/legal/legal-page';
+import { setAppearance, useAppearance, type AppearanceSetting } from '@/features/settings/appearance';
 
 const ROLE_LABEL = { family: 'Family', instructor: 'Instructor', manager: 'Manager' } as const;
 
+const APPEARANCE: Option<AppearanceSetting>[] = [
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+  { value: 'system', label: 'Auto' },
+];
+
 /**
- * Settings, from the profile menu and the sidebar. Account details, and
+ * Settings, from the profile menu and the sidebar. Account details, Appearance
+ * (light, dark, or matching the device), and
  * Delete account (kept here so it isn't in the everyday menu). Deleting
  * happens right inside the app, as the App Store requires.
  */
 export default function Settings() {
   const session = useSession();
+  const appearance = useAppearance();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   if (!session) return null;
@@ -57,6 +66,15 @@ export default function Settings() {
         </Card>
       </Section>
 
+      <Section title="Appearance">
+        <Card>
+          <Segmented options={APPEARANCE} value={appearance} onChange={setAppearance} />
+          <ThemedText type="small" themeColor="textSecondary">
+            Auto matches this device’s light or dark setting. Your choice is saved on this device.
+          </ThemedText>
+        </Card>
+      </Section>
+
       <Section title="Delete account">
         <Card>
           <ThemedText style={styles.text}>
@@ -67,7 +85,7 @@ export default function Settings() {
           </ThemedText>
           <HoldToConfirm title={busy ? 'Deleting…' : 'Delete my account'} onConfirm={removeAccount} />
           {error && (
-            <ThemedText role="alert" type="small" style={styles.error}>
+            <ThemedText role="alert" type="small" themeColor="danger" style={styles.error}>
               {error}
             </ThemedText>
           )}
@@ -85,5 +103,5 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   text: { marginBottom: Spacing.three },
   alt: { marginTop: Spacing.three },
-  error: { color: '#B4483C', marginTop: Spacing.two },
+  error: { marginTop: Spacing.two },
 });

@@ -16,14 +16,14 @@ export function NetworkNotice() {
     <View role="status" aria-live="polite" pointerEvents="box-none" style={[styles.wrap, { top: insets.top + Spacing.two }]}>
       {failing && (
         <View style={[styles.bar, { backgroundColor: theme.text }]}>
-          <ThemedText type="smallBold" style={[styles.text, { color: theme.onTint }]}>
+          <ThemedText type="smallBold" style={[styles.text, { color: theme.background }]}>
             Can’t reach the server. Check your connection.
           </ThemedText>
           <PressScale
             accessibilityRole="button"
             onPress={retryAll}
-            style={({ hovered }) => [styles.retry, { borderColor: theme.onTint }, hovered && { backgroundColor: 'rgba(255,255,255,0.15)' }]}>
-            <ThemedText type="smallBold" style={{ color: theme.onTint }}>
+            style={({ hovered }) => [styles.retry, { borderColor: theme.background }, hovered && { backgroundColor: 'rgba(127, 127, 127, 0.3)' }]}>
+            <ThemedText type="smallBold" style={{ color: theme.background }}>
               Retry
             </ThemedText>
           </PressScale>

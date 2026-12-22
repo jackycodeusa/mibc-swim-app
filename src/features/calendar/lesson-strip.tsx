@@ -11,7 +11,8 @@ import { useTheme } from '@/hooks/use-theme';
 import { formatShortTime, pacificNow } from './dates';
 import { shortName, type CalendarEvent, type EventKind } from './events';
 
-const CARD_W = 168;
+/** Fits "Waiting for review" and "with Coach Rowan Tide" on one line each. */
+const CARD_W = 208;
 const GAP = Spacing.two;
 const PAST_DAYS = 14;
 const AHEAD_DAYS = 60;
@@ -181,6 +182,7 @@ export function LessonStrip({
                 accessibilityRole={onPress ? 'button' : undefined}
                 disabled={!onPress}
                 onPress={() => onPress?.(e)}
+                containerStyle={{ flex: 1 }}
                 style={({ hovered }) => [
                   styles.card,
                   {
@@ -217,6 +219,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   row: { gap: GAP, paddingVertical: Spacing.one },
   card: {
+    flex: 1,
     borderWidth: BorderWidth,
     borderRadius: Radius.card,
     padding: Spacing.three,

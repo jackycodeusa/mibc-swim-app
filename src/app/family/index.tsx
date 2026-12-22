@@ -18,7 +18,7 @@ import { Box, BoxGrid, Fact } from '@/components/controls';
 import { TabPanel } from '@/components/motion';
 import { useSection } from '@/components/sidebar';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Spacing, Type } from '@/constants/theme';
 import { createRequest, getInstructors, getRequests, getSlots, getSwimmers } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { FamilyPrograms } from '@/features/programs/programs';
@@ -26,7 +26,7 @@ import { QuoteCard } from '@/features/quotes/quote-rotator';
 import { useSession } from '@/features/auth/session';
 import { formatShortTime, pacificNow } from '@/features/calendar/dates';
 import { EventCalendar } from '@/features/calendar/event-calendar';
-import { EVENT_KINDS, shortName, type CalendarEvent } from '@/features/calendar/events';
+import { shortName, type CalendarEvent } from '@/features/calendar/events';
 import { useCalendarEvents } from '@/features/calendar/use-calendar-events';
 import { openInGoogleCalendar } from '@/features/google/calendar-link';
 import { InstructorDirectory } from '@/features/directory/directory';
@@ -109,15 +109,14 @@ export default function FamilyHome() {
                     ? `${new Date(nextLesson.start).toLocaleDateString('en-US', {
                         month: 'short',
                         day: 'numeric',
-                      })}, ${formatShortTime(nextLesson.start)}`
+                      })}, ${formatShortTime(nextLesson.start).replace(/\s/g, '\u00a0')}`
                     : '—'
               }
               label={!loaded || nextLesson ? 'Next lesson' : 'No lesson booked yet'}
-              color={EVENT_KINDS.booked.color}
               onPress={() => go(nextLesson ? 'requests' : 'book')}
             />
-            <StatTile value={myRequests ? waiting : '…'} label="Waiting for review" color={EVENT_KINDS.pending.color} onPress={() => go('requests')} />
-            <StatTile value={loaded ? openCount : '…'} label="Open times" color={EVENT_KINDS.open.color} onPress={() => go('book')} />
+            <StatTile value={myRequests ? waiting : '…'} label="Waiting for review" onPress={() => go('requests')} />
+            <StatTile value={loaded ? openCount : '…'} label="Open times" onPress={() => go('book')} />
           </StatRow>
           <QuoteCard />
           <LessonStrip
@@ -224,7 +223,7 @@ export default function FamilyHome() {
     return (
       <Box key={r.id}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.two }}>
-          <ThemedText type="smallBold" style={{ flex: 1 }}>
+          <ThemedText style={{ flex: 1, ...Type.cardTitle }}>
             {when ? formatWhen(when) : 'No set time'}
           </ThemedText>
           <StatusPill status={status} />

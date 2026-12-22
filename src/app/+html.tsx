@@ -2,6 +2,10 @@ import { ScrollViewStyleReset, useServerDocumentContext } from 'expo-router/html
 import type { PropsWithChildren } from 'react';
 
 import { BRAND_NAVY, SITE_DESCRIPTION, SITE_NAME } from '@/constants/club';
+import { APPEARANCE_KEY } from '@/features/settings/appearance';
+
+/** Dark mode: mark the page before it first paints, so it never flashes white. */
+const MARK_DARK = `try{var a=localStorage.getItem('${APPEARANCE_KEY}');if(a==='dark'||(a==='system'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.dataset.theme='dark'}catch(e){}`;
 
 /**
  * The HTML page around the web app (web only, rendered on the server). Each
@@ -28,6 +32,7 @@ export default function Root({ children }: PropsWithChildren) {
         <meta name="twitter:card" content="summary_large_image" />
         <link rel="icon" type="image/png" href="/favicon.png" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+        <script dangerouslySetInnerHTML={{ __html: MARK_DARK }} />
         <ScrollViewStyleReset />
         {headNodes}
       </head>

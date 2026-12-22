@@ -21,12 +21,12 @@ import { getRequests, getSlots, getSwimmers } from '@/data/api';
 import { SAMPLE_INSTRUCTOR_ID } from '@/data/session';
 import { useData } from '@/data/use-data';
 import { InstructorPoints } from '@/features/points/points';
-import { Spacing } from '@/constants/theme';
+import { Spacing, Type } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
 import { CancelOpenTime } from '@/features/calendar/cancel-open-time';
 import { formatLongDate, formatShortTime, lessonStarted, pacificNow } from '@/features/calendar/dates';
 import { EventCalendar } from '@/features/calendar/event-calendar';
-import { EVENT_KINDS, type CalendarEvent } from '@/features/calendar/events';
+import { type CalendarEvent } from '@/features/calendar/events';
 import { useCalendarEvents } from '@/features/calendar/use-calendar-events';
 import { openInGoogleCalendar } from '@/features/google/calendar-link';
 import { FamilyDirectory } from '@/features/directory/directory';
@@ -71,9 +71,9 @@ export default function InstructorHome() {
             action={<Button title="Open a time slot" onPress={() => router.push('/instructor/slot-editor')} />}
           />
           <StatRow>
-            <StatTile value={count('booked')} label="Booked lessons" color={EVENT_KINDS.booked.color} />
-            <StatTile value={count('pending')} label="Waiting for a manager" color={EVENT_KINDS.pending.color} onPress={() => go('requests')} />
-            <StatTile value={count('open')} label="Open times" color={EVENT_KINDS.open.color} />
+            <StatTile value={count('booked')} label="Booked lessons" />
+            <StatTile value={count('pending')} label="Waiting for a manager" onPress={() => go('requests')} />
+            <StatTile value={count('open')} label="Open times" />
           </StatRow>
           <LessonStrip events={events} who="swimmer" />
         </>
@@ -109,15 +109,11 @@ export default function InstructorHome() {
               <EmptyState title="No requests yet." hint="When a family asks for one of your lessons it shows up here." />
             )}
             {!!ahead.length && <BoxGrid min={320}>{ahead.map(requestBox)}</BoxGrid>}
-            <View style={{ marginTop: Spacing.four }}>
-              <OpenRequests instructorId={instructorId} />
-            </View>
+            <OpenRequests instructorId={instructorId} />
             {!!over.length && (
-              <View style={{ marginTop: Spacing.four }}>
-                <Section title="Past and cancelled">
-                  <BoxGrid min={320}>{over.map(requestBox)}</BoxGrid>
-                </Section>
-              </View>
+              <Section title="Past and cancelled">
+                <BoxGrid min={320}>{over.map(requestBox)}</BoxGrid>
+              </Section>
             )}
           </>
         ) : (
@@ -138,7 +134,7 @@ export default function InstructorHome() {
     return (
       <Box key={r.id}>
         <View style={{ flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-start' }}>
-          <ThemedText type="smallBold" style={{ flex: 1 }}>
+          <ThemedText style={{ flex: 1, ...Type.cardTitle }}>
             {swimmer?.name ?? 'Swimmer'}
           </ThemedText>
           <StatusPill status={status} />

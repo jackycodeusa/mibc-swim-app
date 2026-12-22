@@ -190,7 +190,7 @@ const styles = StyleSheet.create({
   paste: { minHeight: 120, borderWidth: BorderWidth, borderRadius: Radius.input, padding: Spacing.three, fontSize: 15, textAlignVertical: 'top', ...font(400) },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   searchRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three },
-  searchCell: { flexGrow: 1, flexShrink: 1, flexBasis: 240, minWidth: 0 },
+  searchCell: { flexGrow: 1, flexShrink: 1, flexBasis: 320, minWidth: 0 },
   boxTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, marginBottom: Spacing.one },
   name: { fontSize: 17, lineHeight: 22 },
   boxFoot: { borderTopWidth: BorderWidth, paddingTop: Spacing.two, marginTop: Spacing.two },

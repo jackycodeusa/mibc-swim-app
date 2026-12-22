@@ -1,14 +1,12 @@
-/**
- * Learn more about light and dark modes:
- * https://docs.expo.dev/guides/color-schemes/
- */
+import { Colors, StatusColors } from '@/constants/theme';
+import { useScheme } from '@/features/settings/appearance';
 
-import { Colors } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-
+/** The app's colours, light or dark, following Settings > Appearance. */
 export function useTheme() {
-  const scheme = useColorScheme();
-  const theme = scheme === 'dark' ? 'dark' : 'light';
+  return Colors[useScheme()];
+}
 
-  return Colors[theme];
+/** Lesson status badge colours for the same look. */
+export function useStatusColors() {
+  return StatusColors[useScheme()];
 }

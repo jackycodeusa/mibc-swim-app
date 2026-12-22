@@ -3,7 +3,7 @@ import { StyleSheet, TextInput } from 'react-native';
 
 import { Button } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
-import { Colors, font, Radius, Spacing } from '@/constants/theme';
+import { font, Radius, Spacing } from '@/constants/theme';
 import { approveRequest, denyRequest } from '@/data/api';
 import { useTheme } from '@/hooks/use-theme';
 import { CancelOpenTime } from '@/features/calendar/cancel-open-time';
@@ -39,7 +39,7 @@ export function ManagerCalendarActions({ event }: { event: CalendarEvent }) {
       <>
         <Button title={busy ? 'Approving…' : 'Approve request'} disabled={busy} onPress={() => run(() => approveRequest(request.id))} />
         <Button title="Deny…" variant="secondary" disabled={busy} onPress={() => setDenying(true)} />
-        {error && <ThemedText type="small" style={styles.error}>{error}</ThemedText>}
+        {error && <ThemedText type="small" themeColor="danger">{error}</ThemedText>}
       </>
     );
   }
@@ -67,12 +67,11 @@ export function ManagerCalendarActions({ event }: { event: CalendarEvent }) {
         }}
       />
       <Button title="Back" variant="secondary" disabled={busy} onPress={() => setDenying(false)} />
-      {error && <ThemedText type="small" style={styles.error}>{error}</ThemedText>}
+      {error && <ThemedText type="small" themeColor="danger">{error}</ThemedText>}
     </>
   );
 }
 
 const styles = StyleSheet.create({
   input: { borderWidth: 1, borderRadius: Radius.input, padding: Spacing.two, minHeight: 64, fontSize: 16, ...font(500) },
-  error: { color: Colors.light.danger },
 });

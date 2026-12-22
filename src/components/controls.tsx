@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View, type LayoutChangeEvent } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 import Animated, {
   FadeIn,
   FadeInUp,
@@ -10,6 +10,9 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
+import { useAnchor } from '@/components/anchor';
+import { CloseButton } from '@/components/close-button';
+import { FOCUS_RING } from '@/components/focus-ring';
 import { Icon } from '@/components/icons';
 import { PressScale, SlidingHighlight, useFrames } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
@@ -51,6 +54,7 @@ export function Segmented<T extends string>({
   stretch?: boolean;
 }) {
   const theme = useTheme();
+  const phone = useWindowDimensions().width < 600;
   const { frames, onLayoutAt } = useFrames(options.length);
   const [width, setWidth] = useState(0);
   const index = options.findIndex((o) => o.value === value);
@@ -77,10 +81,10 @@ export function Segmented<T extends string>({
                 styles.segmentBox,
                 {
                   borderColor: on ? theme.tint : theme.backgroundSelected,
-                  backgroundColor: on ? theme.tint : hovered ? theme.tintSoft : theme.background,
+                  backgroundColor: on ? theme.tintSoft : hovered ? theme.backgroundElement : theme.background,
                 },
               ]}>
-              <ThemedText type="smallBold" style={[styles.segmentText, { color: on ? theme.onTint : theme.text }]}>
+              <ThemedText type="smallBold" style={[styles.segmentText, { color: on ? theme.link : theme.text }]}>
                 {o.label}
               </ThemedText>
             </PressScale>
@@ -96,7 +100,7 @@ export function Segmented<T extends string>({
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       style={[styles.segmented, { backgroundColor: theme.backgroundElement }, !stretch && { alignSelf: 'flex-start' }]}>
       {index >= 0 && (
-        <SlidingHighlight frames={frames} index={index} style={[styles.segmentOn, { backgroundColor: theme.background }]} />
+        <SlidingHighlight frames={frames} index={index} style={[styles.segmentOn, { backgroundColor: theme.raised }]} />
       )}
       {options.map((o, i) => {
         const on = o.value === value;
@@ -108,11 +112,11 @@ export function Segmented<T extends string>({
               aria-checked={on}
               disabled={disabled}
               onPress={() => onChange(o.value)}
-              style={styles.segment}>
+              style={[styles.segment, phone && styles.segmentPhone]}>
               <ThemedText
                 type={on ? 'smallBold' : 'small'}
                 themeColor={on ? 'text' : 'textSecondary'}
-                numberOfLines={1}
+                numberOfLines={2}
                 style={styles.segmentText}>
                 {o.label}
               </ThemedText>
@@ -189,14 +193,13 @@ export function TickBox({ on, size = 20 }: { on: boolean; size?: number }) {
         styles.tick,
         { width: size, height: size, borderColor: on ? theme.tint : theme.textSecondary, backgroundColor: on ? theme.tint : 'transparent' },
       ]}>
-      {on && (
-        <Animated.View entering={FadeIn.duration(120)}>
-          <Icon name="tick" size={size - 4} color={theme.onTint} />
-        </Animated.View>
-      )}
+      {on && <Icon name="tick" size={size - 4} color={theme.onTint} />}
     </View>
   );
 }
+
+/** Narrowest a tick box gets before the row drops to fewer columns. */
+const CHECK_MIN = 160;
 
 /** Square tick boxes for picking several from a short list. */
 export function CheckBoxes<T extends string>({
@@ -211,8 +214,12 @@ export function CheckBoxes<T extends string>({
   disabled?: boolean;
 }) {
   const theme = useTheme();
+  // Whole columns of equal boxes, so a last one on its own line isn't stretched across.
+  const [width, setWidth] = useState(0);
+  const cols = Math.max(1, Math.min(options.length, Math.floor((width + Spacing.two) / (CHECK_MIN + Spacing.two))));
+  const cell = width ? { width: Math.floor((width - Spacing.two * (cols - 1)) / cols) } : styles.checkCell;
   return (
-    <View style={styles.checkGrid}>
+    <View style={styles.checkGrid} onLayout={(e) => setWidth(Math.floor(e.nativeEvent.layout.width))}>
       {options.map((o) => {
         const on = values.includes(o.value);
         return (
@@ -223,12 +230,12 @@ export function CheckBoxes<T extends string>({
             aria-checked={on}
             disabled={disabled}
             onPress={() => onChange(o.value)}
-            containerStyle={styles.checkCell}
+            containerStyle={cell}
             style={({ hovered }) => [
               styles.checkItem,
               {
                 borderColor: on ? theme.tint : theme.backgroundSelected,
-                backgroundColor: on ? theme.tintSoft : hovered ? theme.page : theme.background,
+                backgroundColor: on ? theme.tintSoft : hovered ? theme.backgroundElement : theme.background,
               },
             ]}>
             <TickBox on={on} />
@@ -256,7 +263,7 @@ export function SearchBox({
 }) {
   const theme = useTheme();
   return (
-    <View style={[styles.search, { borderColor: theme.inputBorder, backgroundColor: theme.background }]}>
+    <View {...FOCUS_RING} style={[styles.search, { borderColor: theme.inputBorder, backgroundColor: theme.background }]}>
       <Icon name="search" size={18} color={theme.textSecondary} />
       <TextInput
         value={value}
@@ -269,9 +276,7 @@ export function SearchBox({
         style={[styles.searchInput, { color: theme.text }]}
       />
       {!!value && (
-        <PressScale accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => onChange('')}>
-          <Icon name="close" size={16} color={theme.textSecondary} />
-        </PressScale>
+        <CloseButton label="Clear search" size={16} onPress={() => onChange('')} />
       )}
     </View>
   );
@@ -318,6 +323,7 @@ export function SelectMenu<T extends string>({
   const summary =
     picked.length === 0 ? placeholder : picked.length <= 2 ? picked.map((o) => o.label).join(', ') : `${picked.length} selected`;
 
+  const { ref, measure, style: position } = useAnchor(300);
   const close = () => {
     setOpen(false);
     setQuery('');
@@ -325,25 +331,30 @@ export function SelectMenu<T extends string>({
 
   return (
     <>
-      <PressScale
-        accessibilityRole="button"
-        accessibilityLabel={title ? `${title}: ${summary}` : summary}
-        disabled={disabled}
-        onPress={() => setOpen(true)}
-        scaleTo={0.98}
-        style={({ hovered }) => [
-          styles.field,
-          { borderColor: hovered ? theme.tint : theme.inputBorder, backgroundColor: theme.background },
-          disabled && { opacity: 0.5 },
-        ]}>
-        <ThemedText numberOfLines={1} style={styles.fieldText} themeColor={picked.length ? 'text' : 'textSecondary'}>
-          {summary}
-        </ThemedText>
-        <Icon name="chevron-down" size={18} color={theme.textSecondary} />
-      </PressScale>
+      <View ref={ref}>
+        <PressScale
+          accessibilityRole="button"
+          accessibilityLabel={title ? `${title}: ${summary}` : summary}
+          disabled={disabled}
+          onPress={() => {
+            measure();
+            setOpen(true);
+          }}
+          scaleTo={0.98}
+          style={({ hovered }) => [
+            styles.field,
+            { borderColor: hovered ? theme.tint : theme.inputBorder, backgroundColor: theme.background },
+            disabled && { opacity: 0.5 },
+          ]}>
+          <ThemedText numberOfLines={1} style={styles.fieldText} themeColor={picked.length ? 'text' : 'textSecondary'}>
+            {summary}
+          </ThemedText>
+          <Icon name="chevron-down" size={18} color={theme.textSecondary} />
+        </PressScale>
+      </View>
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
-        <View style={styles.backdrop}>
+        <View style={[styles.backdrop, { backgroundColor: theme.scrim }]}>
           {/* Tapping outside the list closes it. A sibling, not a parent, so taps inside the list (its search box) don't close it. */}
           <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Close list" onPress={close} />
           <Animated.View
@@ -351,14 +362,12 @@ export function SelectMenu<T extends string>({
             role="dialog"
             aria-modal
             aria-label={title ?? placeholder}
-            style={[styles.sheet, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
+            style={[styles.sheet, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }, position]}>
             <View style={styles.sheetHead}>
               <ThemedText type="smallBold" style={{ flex: 1 }}>
                 {title ?? placeholder}
               </ThemedText>
-              <PressScale accessibilityRole="button" accessibilityLabel="Close" onPress={close}>
-                <Icon name="close" size={20} color={theme.textSecondary} />
-              </PressScale>
+              <CloseButton onPress={close} />
             </View>
             {options.length > 5 && (
               <View style={styles.sheetSearch}>
@@ -387,7 +396,7 @@ export function SelectMenu<T extends string>({
                       style={({ hovered }) => [
                         styles.option,
                         { borderTopColor: theme.backgroundSelected },
-                        (hovered || on) && { backgroundColor: on ? theme.tintSoft : theme.page },
+                        (hovered || on) && { backgroundColor: on ? theme.tintSoft : theme.backgroundElement },
                       ]}>
                       {multi && <TickBox on={on} />}
                       <View style={{ flex: 1 }}>
@@ -495,6 +504,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  segmentPhone: { minHeight: 44 },
   segmentText: { textAlign: 'center' },
   segmentGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   segmentBox: {
@@ -511,7 +521,7 @@ const styles = StyleSheet.create({
   knob: { width: 20, height: 20, borderRadius: 10, backgroundColor: '#ffffff', boxShadow: '0px 1px 2px rgba(16, 24, 40, 0.2)' },
   tick: { borderWidth: 1.5, borderRadius: 4, alignItems: 'center', justifyContent: 'center' },
   checkGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  checkCell: { flexGrow: 1, flexBasis: 160 },
+  checkCell: { flexGrow: 1, flexBasis: CHECK_MIN },
   checkItem: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -538,10 +548,10 @@ const styles = StyleSheet.create({
     borderWidth: BorderWidth,
     borderRadius: Radius.input,
     paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two + Spacing.one,
+    paddingVertical: Spacing.two + Spacing.half,
   },
   fieldText: { flex: 1, fontSize: 16 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(31, 42, 68, 0.3)', alignItems: 'center', justifyContent: 'center', padding: Spacing.three },
+  backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.three },
   sheet: {
     width: 440,
     maxWidth: '100%',

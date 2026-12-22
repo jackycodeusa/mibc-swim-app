@@ -5,7 +5,7 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import { Button, Card, Screen } from '@/components/basics';
 import { SelectMenu } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
-import { Colors, font, Radius, Spacing } from '@/constants/theme';
+import { font, Radius, Spacing } from '@/constants/theme';
 import { getSwimmers, updateSwimmer } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { useSession } from '@/features/auth/session';
@@ -145,7 +145,7 @@ function StudentForm({ swimmer }: { swimmer: Swimmer }) {
         {...props}
       />
       {errors[key] && (
-        <ThemedText role="alert" type="small" style={styles.error}>
+        <ThemedText role="alert" type="small" themeColor="danger">
           {errors[key]}
         </ThemedText>
       )}
@@ -213,7 +213,7 @@ function StudentForm({ swimmer }: { swimmer: Swimmer }) {
         </View>
       </Card>
       {saveError && (
-        <ThemedText type="small" style={styles.error}>
+        <ThemedText type="small" themeColor="danger">
           {saveError}
         </ThemedText>
       )}
@@ -234,5 +234,4 @@ const styles = StyleSheet.create({
   },
   multiline: { minHeight: 110, textAlignVertical: 'top' },
   form: { gap: Spacing.three },
-  error: { color: Colors.light.danger },
 });

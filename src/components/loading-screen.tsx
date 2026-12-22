@@ -20,7 +20,7 @@ export function LoadingScreen() {
   return (
     <View style={[StyleSheet.absoluteFill, styles.fill, { backgroundColor: theme.page }]} accessibilityLabel="Loading">
       <ClubLogo height={48} label="Swim lessons" />
-      <View style={styles.track}>
+      <View style={[styles.track, { backgroundColor: theme.backgroundSelected }]}>
         <Animated.View style={[styles.wave, { backgroundColor: theme.tint }, waveStyle]} />
       </View>
     </View>
@@ -29,6 +29,6 @@ export function LoadingScreen() {
 
 const styles = StyleSheet.create({
   fill: { alignItems: 'center', justifyContent: 'center', padding: Spacing.four, gap: Spacing.four },
-  track: { width: 120, height: 2, alignItems: 'center', overflow: 'hidden', borderRadius: 1, backgroundColor: 'rgba(40, 43, 115, 0.12)' },
+  track: { width: 120, height: 2, alignItems: 'center', overflow: 'hidden', borderRadius: 1 },
   wave: { width: 40, height: 2, borderRadius: 1 },
 });

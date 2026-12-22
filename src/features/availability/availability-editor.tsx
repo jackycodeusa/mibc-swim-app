@@ -58,32 +58,37 @@ export function AvailabilityEditor({
             </PressScale>
             {windows.map((w, i) => (
               <View key={`${w.from}-${i}`} style={styles.window}>
-                <TimeStepper
-                  label={`${d.long} from`}
-                  value={w.from}
-                  onChange={(from) => replace(d.value, windows.map((x, j) => (j === i ? { ...x, from } : x)))}
-                />
-                <ThemedText type="small" themeColor="textSecondary">
-                  to
-                </ThemedText>
-                <TimeStepper
-                  label={`${d.long} to`}
-                  value={w.to}
-                  onChange={(to) => replace(d.value, windows.map((x, j) => (j === i ? { ...x, to } : x)))}
-                />
-                <PressScale
-                  accessibilityRole="button"
-                  accessibilityLabel={`Remove ${d.long} ${formatTime(w.from)} to ${formatTime(w.to)}`}
-                  onPress={() => replace(d.value, windows.filter((_, j) => j !== i))}
-                  style={({ hovered }) => [
-                    styles.remove,
-                    { borderColor: theme.backgroundSelected, backgroundColor: hovered ? theme.backgroundElement : theme.background },
-                  ]}>
-                  <Icon name="close" size={16} color={theme.danger} />
-                  <ThemedText type="smallBold" style={{ color: theme.danger }}>
-                    Remove
+                <View style={styles.pair}>
+                  <TimeStepper
+                    label={`${d.long} from`}
+                    value={w.from}
+                    onChange={(from) => replace(d.value, windows.map((x, j) => (j === i ? { ...x, from } : x)))}
+                  />
+                  <ThemedText type="small" themeColor="textSecondary">
+                    to
                   </ThemedText>
-                </PressScale>
+                </View>
+                <View style={[styles.pair, styles.grow]}>
+                  <TimeStepper
+                    label={`${d.long} to`}
+                    value={w.to}
+                    onChange={(to) => replace(d.value, windows.map((x, j) => (j === i ? { ...x, to } : x)))}
+                  />
+                  <PressScale
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remove ${d.long} ${formatTime(w.from)} to ${formatTime(w.to)}`}
+                    containerStyle={styles.atEnd}
+                    onPress={() => replace(d.value, windows.filter((_, j) => j !== i))}
+                    style={({ hovered }) => [
+                      styles.remove,
+                      { borderColor: theme.backgroundSelected, backgroundColor: hovered ? theme.backgroundElement : theme.background },
+                    ]}>
+                    <Icon name="close" size={16} color={theme.danger} />
+                    <ThemedText type="smallBold" style={{ color: theme.danger }}>
+                      Remove
+                    </ThemedText>
+                  </PressScale>
+                </View>
               </View>
             ))}
             {on && (
@@ -131,10 +136,13 @@ const styles = StyleSheet.create({
   days: { gap: Spacing.two },
   day: { borderWidth: BorderWidth, borderRadius: Radius.card, padding: Spacing.three, gap: Spacing.two },
   dayHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
-  // The times on the left, a Remove button at the end of the same row (wraps under on a narrow phone).
+  // On one row with Remove at the end. A phone puts "from, to" on one line and the end time with Remove under it.
   window: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
+  pair: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
+  grow: { flexGrow: 1 },
+  atEnd: { marginLeft: 'auto' },
   stepper: { flexDirection: 'row', alignItems: 'center', borderWidth: BorderWidth, borderRadius: Radius.input, padding: 2, gap: Spacing.one },
-  stepButton: { width: 40, height: 40, borderRadius: Radius.small, alignItems: 'center', justifyContent: 'center' },
+  stepButton: { width: 44, height: 44, borderRadius: Radius.small, alignItems: 'center', justifyContent: 'center' },
   stepSign: { fontSize: 20, lineHeight: 24, fontWeight: 600 },
   time: { minWidth: 64, textAlign: 'center', fontVariant: ['tabular-nums'] },
   remove: {
@@ -143,7 +151,6 @@ const styles = StyleSheet.create({
     gap: Spacing.one,
     minHeight: 44,
     minWidth: 44,
-    marginLeft: 'auto',
     paddingHorizontal: Spacing.two + Spacing.half,
     borderWidth: BorderWidth,
     borderRadius: Radius.small,

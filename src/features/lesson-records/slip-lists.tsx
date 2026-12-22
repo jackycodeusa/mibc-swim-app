@@ -49,7 +49,7 @@ export function NewSlips({ instructorId }: { instructorId: string }) {
       key={`${t.slotId}-${t.date}`}
       first={i === 0}
       title={t.requests.map((r) => name(r.swimmerId)).join(' & ')}
-      detail={`${shortDate(t.date)}, ${formatShortTime(t.date)}, ${t.requests[0].lengthMinutes} min${
+      detail={`${shortDate(t.date)}, ${formatShortTime(t.date)}, ${t.requests[0].lengthMinutes}\u00a0min${
         t.requests.length > 1 ? ', semi-private' : ''
       }`}
       right={
@@ -86,7 +86,7 @@ function SlipRow({ x, first, name, voucherApproved }: { x: LessonRecord; first: 
     <ListRow
       first={first}
       title={name}
-      detail={`${shortDate(x.lessonAt)}, ${formatShortTime(x.lessonAt)}, ${x.lengthMinutes} min${x.attendance === 'no-show' ? ', didn’t come' : ''}${
+      detail={`${shortDate(x.lessonAt)}, ${formatShortTime(x.lessonAt)}, ${x.lengthMinutes}\u00a0min${x.attendance === 'no-show' ? ', didn’t come' : ''}${
         x.signedName ? `, signed by ${x.signedName}` : ''
       }`}
       right={<Tag label={status.label} tone={status.tone} />}>

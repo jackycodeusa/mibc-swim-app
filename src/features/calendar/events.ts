@@ -1,4 +1,5 @@
-import { StatusColors, Tint } from '@/constants/theme';
+import { Colors, StatusColors, type ColorScheme, type StatusColor } from '@/constants/theme';
+import { useScheme } from '@/features/settings/appearance';
 import { capacity, occurrences, type Occurrence } from '@/features/scheduling/series';
 import type { Family, Instructor, Request, Slot, Swimmer, Weekday } from '@/types/booking';
 
@@ -8,38 +9,34 @@ import type { Family, Instructor, Request, Slot, Swimmer, Weekday } from '@/type
  */
 export type EventKind = 'open' | 'pending' | 'approved' | 'booked' | 'cancelled' | 'trade';
 
-interface KindStyle {
-  label: string;
-  /** The strong status colour: only for a thin edge bar or a dot, never for text. */
-  color: string;
-  /** Badge text, paired with `fill` (at least 4.5:1). */
-  text: string;
-  /** Badge fill, paired with `text`. */
-  fill: string;
-  help: string;
-}
-
-const kindStyle = (c: { text: string; fill: string; bar: string }, label: string, help: string): KindStyle => ({
-  label,
-  color: c.bar,
-  text: c.text,
-  fill: c.fill,
-  help,
-});
-
-export const EVENT_KINDS: Record<EventKind, KindStyle> = {
-  open: kindStyle(StatusColors.open, 'Open', 'Families can request this time.'),
-  pending: kindStyle(StatusColors.pending, 'Waiting for review', 'A family asked for this time. A manager reviews it next.'),
-  approved: kindStyle(StatusColors.approved, 'Approved', 'Approved. The family finishes forms and payment next.'),
-  booked: kindStyle(StatusColors.confirmed, 'Booked', 'The lesson is confirmed.'),
-  cancelled: kindStyle(StatusColors.cancelled, 'Cancelled', 'This time was withdrawn.'),
-  // Neutral badge with a club-navy bar, so it reads apart from the lighter "Open" bar.
-  trade: kindStyle(
-    { ...StatusColors.neutral, bar: Tint },
-    'Up for grabs',
-    'Another instructor can’t teach this lesson. Take it, and a manager approves the trade.',
-  ),
+export const EVENT_KINDS: Record<EventKind, { label: string; help: string }> = {
+  open: { label: 'Open', help: 'Families can request this time.' },
+  pending: { label: 'Waiting for review', help: 'A family asked for this time. A manager reviews it next.' },
+  approved: { label: 'Approved', help: 'Approved. The family finishes forms and payment next.' },
+  booked: { label: 'Booked', help: 'The lesson is confirmed.' },
+  cancelled: { label: 'Cancelled', help: 'This time was withdrawn.' },
+  trade: {
+    label: 'Up for grabs',
+    help: 'Another instructor can’t teach this lesson. Take it, and a manager approves the trade.',
+  },
 };
+
+const kindColors = (scheme: ColorScheme): Record<EventKind, StatusColor> => {
+  const c = StatusColors[scheme];
+  return {
+    open: c.open,
+    pending: c.pending,
+    approved: c.approved,
+    booked: c.confirmed,
+    cancelled: c.cancelled,
+    // Neutral badge with an accent bar, so it reads apart from the lighter "Open" bar.
+    trade: { ...c.neutral, bar: scheme === 'dark' ? Colors.dark.link : Colors.light.tint },
+  };
+};
+const KIND_COLORS = { light: kindColors('light'), dark: kindColors('dark') };
+
+/** Each kind's badge `text` on `fill`, and its stronger `bar` for a thin edge or a dot, never for text. */
+export const useKindColors = () => KIND_COLORS[useScheme()];
 
 /** The same line for the family whose lesson it is. */
 const MY_HELP: Partial<Record<EventKind, string>> = {

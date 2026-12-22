@@ -1,7 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import { DefaultTheme, router, Stack, ThemeProvider, usePathname, type Href, type Theme } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { Text, useColorScheme, View } from 'react-native';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Platform, Text, View } from 'react-native';
 
 import { AuthWave } from '@/components/auth-wave';
 import { DocumentTitle } from '@/components/document-title';
@@ -11,6 +11,8 @@ import { Colors, font } from '@/constants/theme';
 import { LoadingScreen } from '@/components/loading-screen';
 import { SAMPLE_DATA_BLOCKED } from '@/data/api';
 import { startRestore, useRestoring, useSession } from '@/features/auth/session';
+import { currentScheme, useScheme } from '@/features/settings/appearance';
+import { useTheme } from '@/hooks/use-theme';
 import { initialAddress, landingFor, takeOpenedAddress } from '@/features/navigation/landing';
 
 function navTheme(scheme: 'light' | 'dark'): Theme {
@@ -38,14 +40,28 @@ function navTheme(scheme: 'light' | 'dark'): Theme {
  * that, setup stays reachable from the profile menu to edit those details.
  */
 export default function RootLayout() {
+  usePageScheme();
   if (SAMPLE_DATA_BLOCKED) return <NotConnected />;
   return <App />;
 }
 
+/**
+ * Web: the page behind the app matches it. In the same commit as the dark
+ * colours, before they paint, so src/global.css stops darkening the page from
+ * the server exactly when it's no longer needed.
+ */
+function usePageScheme() {
+  const scheme = useScheme();
+  useLayoutEffect(() => {
+    if (Platform.OS !== 'web' || scheme !== currentScheme()) return;
+    document.documentElement.dataset.theme = scheme;
+    document.documentElement.dataset.ready = 'true';
+  }, [scheme]);
+}
+
 /** A release build without the club's database keys: say so instead of showing made-up data. */
 function NotConnected() {
-  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
-  const c = Colors[scheme];
+  const c = useTheme();
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12, backgroundColor: c.page }}>
       <Text role="heading" aria-level={1} style={{ color: c.text, fontSize: 22, fontWeight: '700', textAlign: 'center' }}>
@@ -59,7 +75,7 @@ function NotConnected() {
 }
 
 function App() {
-  const colorScheme = useColorScheme() === 'dark' ? 'dark' : 'light';
+  const colorScheme = useScheme();
   const session = useSession();
   const restoring = useRestoring();
   const role = session?.needsSetup ? undefined : session?.role;
@@ -95,8 +111,8 @@ function App() {
   const stackOptions = useStackOptions();
   return (
     <ThemeProvider value={navTheme(colorScheme)}>
-      {/* Dark clock and battery over the pale top bar. */}
-      <StatusBar style="dark" />
+      {/* The clock and battery stand out from the top bar. */}
+      <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
       <Stack screenOptions={stackOptions}>
         <Stack.Protected guard={!session}>
           <Stack.Screen name="index" options={{ title: 'MIBC Swim Lessons', headerShown: false }} />

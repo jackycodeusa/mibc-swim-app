@@ -3,8 +3,8 @@ import { Pressable, StyleSheet, View, type GestureResponderEvent, type LayoutCha
 import Svg, { Path } from 'react-native-svg';
 
 import { ThemedText } from '@/components/themed-text';
-import { Radius, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { Colors, Radius, Spacing } from '@/constants/theme';
+
 
 /** Signatures are stored in a 300 x 120 box, whatever the screen size. */
 const BOX_W = 300;
@@ -15,7 +15,8 @@ const BOX_H = 120;
  * drawing as SVG path data, or '' when cleared.
  */
 export function SignaturePad({ onChange }: { onChange: (path: string) => void }) {
-  const theme = useTheme();
+  // Paper and ink, in dark mode too.
+  const theme = Colors.light;
   const [path, setPath] = useState('');
   const width = useRef(BOX_W);
   const current = useRef('');
@@ -68,7 +69,7 @@ export function SignaturePad({ onChange }: { onChange: (path: string) => void })
             ) : null}
           </Svg>
           {!path && (
-            <ThemedText type="small" themeColor="textSecondary" style={styles.hint}>
+            <ThemedText type="small" style={[styles.hint, { color: theme.textSecondary }]}>
               Sign here
             </ThemedText>
           )}
@@ -85,7 +86,8 @@ export function SignaturePad({ onChange }: { onChange: (path: string) => void })
 
 /** Shows a saved signature. */
 export function SignatureView({ path }: { path: string }) {
-  const theme = useTheme();
+  // Paper and ink, in dark mode too.
+  const theme = Colors.light;
   return (
     <View style={[styles.box, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
       <Svg width="100%" height="100%" viewBox={`0 0 ${BOX_W} ${BOX_H}`}>

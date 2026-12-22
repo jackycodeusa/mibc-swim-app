@@ -1,5 +1,5 @@
 import { router, type Href } from 'expo-router';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, useWindowDimensions } from 'react-native';
 
 import { Icon } from '@/components/icons';
 import { PressScale } from '@/components/motion';
@@ -12,10 +12,12 @@ import { useTheme } from '@/hooks/use-theme';
  */
 export function HomeLink({ to }: { to: Href }) {
   const theme = useTheme();
+  // The logo beside it goes home too, so a narrow phone gives the room to the page's title.
+  const narrow = useWindowDimensions().width < 480;
   return (
-    <PressScale accessibilityRole="link" accessibilityLabel="Home" onPress={() => router.replace(to)} hitSlop={8} style={styles.home}>
+    <PressScale accessibilityRole="link" accessibilityLabel="Home" onPress={() => router.replace(to)} hitSlop={8} style={[styles.home, narrow && styles.icon]}>
       <Icon name="home" size={20} color={theme.link} />
-      <ThemedText type="linkPrimary">Home</ThemedText>
+      {!narrow && <ThemedText type="linkPrimary">Home</ThemedText>}
     </PressScale>
   );
 }
@@ -27,5 +29,6 @@ export function homeWhenNoHistory(to: Href) {
 }
 
 const styles = StyleSheet.create({
+  icon: { width: 44, height: 44, paddingHorizontal: 0, justifyContent: 'center' },
   home: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingVertical: 8 },
 });

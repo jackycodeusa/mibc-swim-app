@@ -8,8 +8,8 @@ import { useDisplayFont } from '@/components/display-font';
 import { Chevron, FadeInSoft, FadeOutSoft, PressScale, SlidingHighlight, useFrames } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { BorderWidth, CardShadow, MaxContentWidth, Radius, Spacing, StatusColors, Type, type StatusKey } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { BorderWidth, CardShadow, MaxContentWidth, Radius, Spacing, Type, type StatusKey } from '@/constants/theme';
+import { useStatusColors, useTheme } from '@/hooks/use-theme';
 
 /** Scrollable page with consistent padding. `wide` gives calendars more room on a computer; `narrow` suits a sign-in form. */
 export function Screen({ children, wide, narrow }: { children: ReactNode; wide?: boolean; narrow?: boolean }) {
@@ -77,7 +77,7 @@ export function Button({
 }) {
   const theme = useTheme();
   const secondary = variant === 'secondary';
-  const fill = variant === 'danger' ? theme.danger : theme.tint;
+  const fill = variant === 'danger' ? theme.dangerFill : theme.tint;
   return (
     <PressScale
       accessibilityRole="button"
@@ -132,8 +132,7 @@ export function PageHeader({ title, subtitle, display }: { title: string; subtit
 /**
  * One figure in a StatRow: a small label above the value, e.g. "Waiting for
  * review / 2". Figures wrap rather than cut off, so money and dates are
- * always shown in full. `color` is kept for older callers and shows as a
- * small dot beside the label.
+ * always shown in full.
  */
 export function StatTile({
   value,
@@ -142,7 +141,6 @@ export function StatTile({
 }: {
   value: string | number;
   label: string;
-  color?: string;
   /** Opens the page behind the figure. The label then shows a small arrow. */
   onPress?: () => void;
 }) {
@@ -154,7 +152,7 @@ export function StatTile({
       <View style={styles.statLabelRow}>
         <ThemedText type="small" themeColor="textSecondary" style={styles.statLabel}>
           {label}
-          {onPress ? ' ›' : ''}
+          {onPress ? '\u00a0›' : ''}
         </ThemedText>
       </View>
       {value === '…' ? (
@@ -270,7 +268,7 @@ export function Tabs<T extends string>({
       <SlidingHighlight
         frames={frames}
         index={index}
-        style={[styles.tabSelected, { backgroundColor: theme.background }]}
+        style={[styles.tabSelected, { backgroundColor: theme.raised }]}
       />
       {tabs.map((t, i) => {
         const selected = t.value === value;
@@ -337,16 +335,16 @@ export function ListRow({
   return (
     <Box>
       <View style={styles.boxTop}>
-        <ThemedText type="smallBold" style={styles.boxTitle}>
-          {title}
-        </ThemedText>
+        <View style={styles.boxText}>
+          <ThemedText style={Type.cardTitle}>{title}</ThemedText>
+          {detail && (
+            <ThemedText type="small" themeColor="textSecondary">
+              {detail}
+            </ThemedText>
+          )}
+        </View>
         {right}
       </View>
-      {detail && (
-        <ThemedText type="small" themeColor="textSecondary">
-          {detail}
-        </ThemedText>
-      )}
       {children && (
         <>
           <View style={{ flex: 1 }} />
@@ -403,9 +401,10 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 export function StatusPill({ status }: { status: string }) {
-  const c = StatusColors[(status in StatusColors ? status : 'neutral') as StatusKey];
+  const colors = useStatusColors();
+  const c = colors[(status in colors ? status : 'neutral') as StatusKey];
   return (
-    <ThemedText type="smallBold" style={[styles.pill, { backgroundColor: c.fill, color: c.text }]}>
+    <ThemedText style={[styles.pill, { backgroundColor: c.fill, color: c.text }]}>
       {STATUS_LABEL[status] ?? status}
     </ThemedText>
   );
@@ -423,7 +422,8 @@ export function formatWhen(iso: string) {
     hour: 'numeric',
     minute: '2-digit',
   });
-  return `${date} at ${time}`;
+  // The time never splits from its AM or PM.
+  return `${date} at ${time.replace(/\s/g, '\u00a0')}`;
 }
 
 const styles = StyleSheet.create({
@@ -535,7 +535,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   boxTop: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
-  boxTitle: { flex: 1, fontSize: 16, lineHeight: 22, letterSpacing: -0.1 },
+  boxText: { flex: 1, minWidth: 0, gap: Spacing.half },
   row: {
     paddingVertical: Spacing.three,
     paddingHorizontal: Spacing.four,
@@ -569,11 +569,10 @@ const styles = StyleSheet.create({
   buttonText: { textAlign: 'center', fontWeight: 600, fontSize: 15, lineHeight: 20, letterSpacing: -0.1 },
   pill: {
     alignSelf: 'flex-start',
-    paddingHorizontal: Spacing.two + Spacing.one,
+    paddingHorizontal: Spacing.two,
     paddingVertical: Spacing.half,
-    borderRadius: Radius.small,
+    borderRadius: Radius.pill,
     overflow: 'hidden',
-    fontSize: 13,
-    lineHeight: 20,
+    ...Type.badge,
   },
 });

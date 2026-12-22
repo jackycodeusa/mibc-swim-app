@@ -78,7 +78,7 @@ export default function Login() {
 
   const inputStyle = [styles.input, { color: theme.text, borderColor: error ? theme.danger : theme.inputBorder, backgroundColor: theme.background }];
   const label = (text: string) => (
-    <ThemedText style={[styles.label, { color: theme.textSecondary }]}>{text}</ThemedText>
+    <ThemedText type="smallBold">{text}</ThemedText>
   );
 
   return (
@@ -245,7 +245,6 @@ const styles = StyleSheet.create({
   center: { textAlign: 'center' },
   form: { gap: Spacing.three, marginTop: Spacing.four + Spacing.two },
   field: { gap: Spacing.one + Spacing.half },
-  label: { fontSize: 13, lineHeight: 18, fontWeight: 500 },
   input: {
     borderWidth: 1,
     borderRadius: Radius.input,

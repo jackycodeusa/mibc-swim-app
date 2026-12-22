@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { Button, EmptyState, formatWhen, Section } from '@/components/basics';
 import { Box, BoxGrid, Fact } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Spacing, Type } from '@/constants/theme';
 import { decideTrade, getInstructors, getRequests, getSlots, getSwimmers, getTrades, withdrawTrade } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { ErrorText, Field } from '@/features/manager/field';
@@ -61,40 +61,46 @@ export function ManagerTrades() {
         )}
       </Section>
       <Section title="On the board">
-        {open.length === 0 && <EmptyState title="Nothing on the board." />}
-        <BoxGrid min={260}>
-          {open.map((t) => {
-            const slot = slots.find((s) => s.id === t.slotId);
-            return (
-              <Box key={t.id}>
-                <Tag label={TRADE_KIND[t.kind]} tone="waiting" />
-                <ThemedText type="smallBold">{name(t.fromInstructorId)}</ThemedText>
-                <Fact label="Lesson" value={slot ? formatWhen(slot.start) : 'Removed'} />
-                <Fact label="Swimmer" value={swimmerNames(slot, ctx.requests, ctx.swimmers)} />
-                <Fact label="Note" value={t.note ? `“${t.note}”` : ''} />
-                <View style={{ flex: 1 }} />
-                <SosButton trade={t} />
-                <TakeDown id={t.id} />
-              </Box>
-            );
-          })}
-        </BoxGrid>
+        {open.length === 0 ? (
+          <EmptyState title="Nothing on the board." />
+        ) : (
+          <BoxGrid min={260}>
+            {open.map((t) => {
+              const slot = slots.find((s) => s.id === t.slotId);
+              return (
+                <Box key={t.id}>
+                  <Tag label={TRADE_KIND[t.kind]} tone="waiting" />
+                  <ThemedText style={Type.cardTitle}>{name(t.fromInstructorId)}</ThemedText>
+                  <Fact label="Lesson" value={slot ? formatWhen(slot.start) : 'Removed'} />
+                  <Fact label="Swimmer" value={swimmerNames(slot, ctx.requests, ctx.swimmers)} />
+                  <Fact label="Note" value={t.note ? `“${t.note}”` : ''} />
+                  <View style={{ flex: 1 }} />
+                  <SosButton trade={t} />
+                  <TakeDown id={t.id} />
+                </Box>
+              );
+            })}
+          </BoxGrid>
+        )}
       </Section>
       <Section title="Recently decided">
-        {done.length === 0 && <EmptyState title="Nothing decided yet." />}
-        <BoxGrid min={260}>
-          {done.map((t) => {
-            const slot = slots.find((s) => s.id === t.slotId);
-            return (
-              <Box key={t.id}>
-                <Tag label={TRADE_STATUS[t.status].label} tone={TRADE_STATUS[t.status].tone} />
-                <Fact label="From" value={name(t.fromInstructorId)} />
-                <Fact label="To" value={name(t.takenByInstructorId)} />
-                <Fact label="Lesson" value={slot ? formatWhen(slot.start) : 'Removed'} />
-              </Box>
-            );
-          })}
-        </BoxGrid>
+        {done.length === 0 ? (
+          <EmptyState title="Nothing decided yet." />
+        ) : (
+          <BoxGrid min={260}>
+            {done.map((t) => {
+              const slot = slots.find((s) => s.id === t.slotId);
+              return (
+                <Box key={t.id}>
+                  <Tag label={TRADE_STATUS[t.status].label} tone={TRADE_STATUS[t.status].tone} />
+                  <Fact label="From" value={name(t.fromInstructorId)} />
+                  <Fact label="To" value={name(t.takenByInstructorId)} />
+                  <Fact label="Lesson" value={slot ? formatWhen(slot.start) : 'Removed'} />
+                </Box>
+              );
+            })}
+          </BoxGrid>
+        )}
       </Section>
     </View>
   );

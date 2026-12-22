@@ -5,7 +5,7 @@ import { Button, EmptyState, Section } from '@/components/basics';
 import { Box, BoxGrid, Fact } from '@/components/controls';
 import { Avatar } from '@/components/avatar';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Spacing, Type } from '@/constants/theme';
 import { getInstructors, getLessonRecords, getRequests, getSlots, getSwimmers } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { formatLongDate, pacificNow } from '@/features/calendar/dates';
@@ -57,7 +57,7 @@ export function MySwimmers({ familyId }: { familyId: string }) {
               <View style={styles.top}>
                 <Avatar photo={s.photoUrl} size={48} name={s.name} label={`${s.name}'s picture`} />
                 <View style={{ flex: 1 }}>
-                  <ThemedText type="smallBold">{s.name}</ThemedText>
+                  <ThemedText style={Type.cardTitle}>{s.name}</ThemedText>
                   <View style={styles.tags}>
                     <Tag label={LEVEL_LABEL[level] ?? level} tone="neutral" />
                     {s.onWaitlist && <Tag label="On the waitlist" tone="waiting" />}
@@ -104,7 +104,7 @@ export function PastLessons({ familyId }: { familyId: string }) {
       <BoxGrid min={260}>
         {list.map((x) => (
           <Box key={x.id}>
-            <ThemedText type="smallBold">{name(x.swimmerId)}</ThemedText>
+            <ThemedText style={Type.cardTitle}>{name(x.swimmerId)}</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
               {formatLongDate(x.lessonAt)}
             </ThemedText>

@@ -197,8 +197,8 @@ const styles = StyleSheet.create({
   monthRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, maxWidth: 480 },
   monthPick: { flex: 1 },
   arrow: {
-    width: 44,
-    height: 44,
+    width: 46,
+    height: 46,
     borderWidth: BorderWidth,
     borderRadius: Radius.button,
     alignItems: 'center',
