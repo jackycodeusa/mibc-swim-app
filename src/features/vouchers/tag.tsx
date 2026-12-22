@@ -1,18 +1,19 @@
 import { ThemedText } from '@/components/themed-text';
-import { Radius, Spacing, StatusColors } from '@/constants/theme';
+import { Radius, Spacing, type StatusKey } from '@/constants/theme';
+import { useStatusColors } from '@/hooks/use-theme';
 
-/** Each tone is a StatusColors text-on-fill pair, so every tag reads at 4.5:1 or better. */
-const COLORS = {
-  waiting: StatusColors.pending,
-  done: StatusColors.confirmed,
-  problem: StatusColors.denied,
-  neutral: StatusColors.neutral,
-  info: StatusColors.open,
-} as const;
+/** Each tone is a status colour's text-on-fill pair, so every tag reads at 4.5:1 or better. */
+const TONES = {
+  waiting: 'pending',
+  done: 'confirmed',
+  problem: 'denied',
+  neutral: 'neutral',
+  info: 'open',
+} as const satisfies Record<string, StatusKey>;
 
 /** A small colored label, e.g. "Not signed" or "Approved". */
-export function Tag({ label, tone }: { label: string; tone: keyof typeof COLORS }) {
-  const c = COLORS[tone];
+export function Tag({ label, tone }: { label: string; tone: keyof typeof TONES }) {
+  const c = useStatusColors()[TONES[tone]];
   return (
     <ThemedText
       type="smallBold"

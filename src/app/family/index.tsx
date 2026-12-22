@@ -26,7 +26,7 @@ import { QuoteCard } from '@/features/quotes/quote-rotator';
 import { useSession } from '@/features/auth/session';
 import { formatShortTime, pacificNow } from '@/features/calendar/dates';
 import { EventCalendar } from '@/features/calendar/event-calendar';
-import { EVENT_KINDS, shortName, type CalendarEvent } from '@/features/calendar/events';
+import { shortName, type CalendarEvent } from '@/features/calendar/events';
 import { useCalendarEvents } from '@/features/calendar/use-calendar-events';
 import { openInGoogleCalendar } from '@/features/google/calendar-link';
 import { InstructorDirectory } from '@/features/directory/directory';
@@ -113,11 +113,10 @@ export default function FamilyHome() {
                     : '—'
               }
               label={!loaded || nextLesson ? 'Next lesson' : 'No lesson booked yet'}
-              color={EVENT_KINDS.booked.color}
               onPress={() => go(nextLesson ? 'requests' : 'book')}
             />
-            <StatTile value={myRequests ? waiting : '…'} label="Waiting for review" color={EVENT_KINDS.pending.color} onPress={() => go('requests')} />
-            <StatTile value={loaded ? openCount : '…'} label="Open times" color={EVENT_KINDS.open.color} onPress={() => go('book')} />
+            <StatTile value={myRequests ? waiting : '…'} label="Waiting for review" onPress={() => go('requests')} />
+            <StatTile value={loaded ? openCount : '…'} label="Open times" onPress={() => go('book')} />
           </StatRow>
           <QuoteCard />
           <LessonStrip

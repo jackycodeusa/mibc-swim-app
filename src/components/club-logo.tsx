@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { useScheme } from '@/features/settings/appearance';
 import { useTheme } from '@/hooks/use-theme';
 
 /** The logo from mibeachclub.com: 558 × 122 px, one navy colour on transparent. */
@@ -12,7 +13,7 @@ const RATIO = 558 / 122;
 /**
  * The Mercer Island Beach Club logo, as the club shows it on its website.
  * `height` sets the size; the width follows. `onDark` gives the white version
- * for navy backgrounds. `label` adds a small spaced caption under it, such as
+ * for navy backgrounds (dark mode always uses it). `label` adds a small spaced caption under it, such as
  * "SWIM LESSONS", lined up with the logo's text.
  */
 export function ClubLogo({
@@ -27,20 +28,21 @@ export function ClubLogo({
   align?: 'center' | 'flex-start';
 }) {
   const theme = useTheme();
+  const white = useScheme() === 'dark' || onDark;
   return (
     <View style={[styles.wrap, { alignItems: align }]} accessibilityRole="image" accessibilityLabel={`Mercer Island Beach Club${label ? ` ${label}` : ''}`}>
       <Image
-        source={onDark ? LOGO_WHITE : LOGO}
+        source={white ? LOGO_WHITE : LOGO}
         style={{ height, width: Math.round(height * RATIO) }}
         contentFit="contain"
         accessible={false}
       />
       {label && (
-        <View style={[styles.rule, { width: Math.round(height * RATIO), borderTopColor: onDark ? '#FFFFFF' : theme.tint }]}>
+        <View style={[styles.rule, { width: Math.round(height * RATIO), borderTopColor: white ? '#FFFFFF' : theme.tint }]}>
           <ThemedText
             style={[
               styles.label,
-              { color: onDark ? '#FFFFFF' : theme.tint, fontSize: Math.max(10, Math.min(12, Math.round(height * 0.28))) },
+              { color: white ? '#FFFFFF' : theme.tint, fontSize: Math.max(10, Math.min(12, Math.round(height * 0.28))) },
             ]}>
             {label.toUpperCase()}
           </ThemedText>

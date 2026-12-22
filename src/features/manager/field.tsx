@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Colors, font, Radius, Spacing } from '@/constants/theme';
+import { font, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 /** One question on a form: its label, the control under it, then a quiet hint. Every form uses this, so they all line up. */
@@ -43,7 +43,7 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
 export function ErrorText({ children }: { children?: string }) {
   if (!children) return null;
   return (
-    <ThemedText role="alert" aria-live="assertive" type="small" style={styles.error}>
+    <ThemedText role="alert" aria-live="assertive" type="small" themeColor="danger">
       {children}
     </ThemedText>
   );
@@ -60,5 +60,4 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two,
     fontSize: 16, ...font(500),
   },
-  error: { color: Colors.light.danger },
 });

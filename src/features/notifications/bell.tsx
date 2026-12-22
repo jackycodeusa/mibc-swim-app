@@ -6,7 +6,7 @@ import Animated from 'react-native-reanimated';
 import { Icon } from '@/components/icons';
 import { FadeInSoft, PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, Colors, FloatingShadow, Radius, Spacing } from '@/constants/theme';
+import { BorderWidth, FloatingShadow, Radius, Spacing } from '@/constants/theme';
 import { getNotifications, markNotificationsRead } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { useSession } from '@/features/auth/session';
@@ -60,8 +60,8 @@ export function NotificationBell() {
         style={styles.button}>
         <Icon name="bell" size={24} color={theme.link} />
         {unread > 0 && (
-          <Animated.View key={unread} entering={FadeInSoft} style={styles.badge}>
-            <ThemedText style={styles.badgeText}>{unread > 9 ? '9+' : unread}</ThemedText>
+          <Animated.View key={unread} entering={FadeInSoft} style={[styles.badge, { backgroundColor: theme.dangerFill }]}>
+            <ThemedText themeColor="onTint" style={styles.badgeText}>{unread > 9 ? '9+' : unread}</ThemedText>
           </Animated.View>
         )}
       </PressScale>
@@ -131,11 +131,10 @@ const styles = StyleSheet.create({
     height: 18,
     borderRadius: 4,
     paddingHorizontal: 4,
-    backgroundColor: Colors.light.danger,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badgeText: { color: Colors.light.onTint, fontSize: 11, lineHeight: 14, fontWeight: 600 },
+  badgeText: { fontSize: 11, lineHeight: 14, fontWeight: 600 },
   backdrop: { flex: 1, backgroundColor: 'rgba(31, 42, 68, 0.25)', alignItems: 'flex-end' },
   panel: {
     marginTop: 96,

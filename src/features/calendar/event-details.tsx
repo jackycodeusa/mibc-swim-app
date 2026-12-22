@@ -5,18 +5,20 @@ import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
 import { Avatar } from '@/components/avatar';
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, FloatingShadow, Motion, Radius, Spacing, StatusColors, Type } from '@/constants/theme';
+import { BorderWidth, FloatingShadow, Motion, Radius, Spacing, Type } from '@/constants/theme';
 import { dollars, LESSON_TYPE_LABEL, lessonPrice } from '@/features/payments/price';
 import { useProfilePhotos } from '@/features/profile/photo';
-import { useTheme } from '@/hooks/use-theme';
+import { useStatusColors, useTheme } from '@/hooks/use-theme';
 
 import { formatLongDate, formatTimeRange, pacificNow } from './dates';
-import { EVENT_KINDS, isDone, kindHelp, LEVEL_LABEL, PATH_LABEL, repeatText, type CalendarEvent } from './events';
+import { EVENT_KINDS, isDone, kindHelp, LEVEL_LABEL, PATH_LABEL, repeatText, useKindColors, type CalendarEvent } from './events';
 
 /** Quiet status badge, e.g. "Booked": the status text/fill pair from the theme (at least 4.5:1). */
 export function KindBadge({ event }: { event: CalendarEvent }) {
   const done = isDone(event, pacificNow());
-  const { text, fill } = done ? StatusColors.neutral : EVENT_KINDS[event.kind];
+  const neutral = useStatusColors().neutral;
+  const kind = useKindColors()[event.kind];
+  const { text, fill } = done ? neutral : kind;
   const label = done ? 'Done' : EVENT_KINDS[event.kind].label;
   return (
     <View style={[styles.badge, { backgroundColor: fill }]}>

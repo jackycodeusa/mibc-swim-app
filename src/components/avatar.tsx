@@ -4,10 +4,12 @@ import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { font } from '@/constants/theme';
+import { useScheme } from '@/features/settings/appearance';
+import { useTheme } from '@/hooks/use-theme';
 
 /**
  * Muted tile colors for people without a photo: a pale fill with a dark text
- * of the same hue (every pair is at least 7:1). Each person always gets the
+ * of the same hue (every pair is at least 7:1). Dark mode swaps the two. Each person always gets the
  * same one, so a list of names is easy to scan without looking like a rainbow.
  */
 const TONES = [
@@ -57,12 +59,15 @@ export function avatarRadius(size: number) {
  */
 export function Avatar({ photo, size = 32, label, name }: { photo?: string; size?: number; label?: string; name?: string }) {
   const [failed, setFailed] = useState<string>();
+  const theme = useTheme();
+  const dark = useScheme() === 'dark';
+  const edge = dark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(20, 22, 28, 0.12)';
   const box = { width: size, height: size, borderRadius: avatarRadius(size) };
   const a11y = { accessibilityLabel: label ?? (name ? `${name}'s picture` : 'Profile picture'), role: 'img' as const };
 
   if (photo && failed !== photo) {
     return (
-      <View style={[styles.frame, box]} {...a11y}>
+      <View style={[styles.frame, box, { backgroundColor: theme.backgroundElement }]} {...a11y}>
         <Image
           source={photo}
           contentFit="cover"
@@ -72,13 +77,14 @@ export function Avatar({ photo, size = 32, label, name }: { photo?: string; size
           accessible={false}
         />
         {/* A hairline inside the edge, so a pale photo doesn't melt into a white card. */}
-        <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.edge, { borderRadius: box.borderRadius }]} />
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.edge, { borderRadius: box.borderRadius, borderColor: edge }]} />
       </View>
     );
   }
 
   const letters = initialsOf(name);
-  const tone = toneFor(name ?? '');
+  const pair = toneFor(name ?? '');
+  const tone = dark ? { fill: pair.ink, ink: pair.fill } : pair;
   return (
     <View style={[styles.tile, box, { backgroundColor: tone.fill }]} {...a11y}>
       {letters ? (
@@ -115,8 +121,8 @@ function Silhouette({ size, color }: { size: number; color: string }) {
 }
 
 const styles = StyleSheet.create({
-  frame: { overflow: 'hidden', backgroundColor: '#ECEDF4' },
-  edge: { borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(20, 22, 28, 0.12)' },
+  frame: { overflow: 'hidden' },
+  edge: { borderWidth: StyleSheet.hairlineWidth },
   tile: {
     alignItems: 'center',
     justifyContent: 'center',

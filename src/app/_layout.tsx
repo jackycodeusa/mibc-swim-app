@@ -1,7 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import { DefaultTheme, router, Stack, ThemeProvider, usePathname, type Href, type Theme } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Text, useColorScheme, View } from 'react-native';
+import { Platform, Text, View } from 'react-native';
 
 import { AuthWave } from '@/components/auth-wave';
 import { DocumentTitle } from '@/components/document-title';
@@ -11,6 +11,8 @@ import { Colors, font } from '@/constants/theme';
 import { LoadingScreen } from '@/components/loading-screen';
 import { SAMPLE_DATA_BLOCKED } from '@/data/api';
 import { startRestore, useRestoring, useSession } from '@/features/auth/session';
+import { currentScheme, useScheme } from '@/features/settings/appearance';
+import { useTheme } from '@/hooks/use-theme';
 import { initialAddress, landingFor, takeOpenedAddress } from '@/features/navigation/landing';
 
 function navTheme(scheme: 'light' | 'dark'): Theme {
@@ -44,8 +46,7 @@ export default function RootLayout() {
 
 /** A release build without the club's database keys: say so instead of showing made-up data. */
 function NotConnected() {
-  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
-  const c = Colors[scheme];
+  const c = useTheme();
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12, backgroundColor: c.page }}>
       <Text role="heading" aria-level={1} style={{ color: c.text, fontSize: 22, fontWeight: '700', textAlign: 'center' }}>
@@ -59,7 +60,7 @@ function NotConnected() {
 }
 
 function App() {
-  const colorScheme = useColorScheme() === 'dark' ? 'dark' : 'light';
+  const colorScheme = useScheme();
   const session = useSession();
   const restoring = useRestoring();
   const role = session?.needsSetup ? undefined : session?.role;
@@ -93,10 +94,16 @@ function App() {
   if (landing && trim(pathname) === landing) setLanding(null);
   const covered = restoring || landing === undefined || !!landing;
   const stackOptions = useStackOptions();
+  // Web: the page behind the app matches, and src/global.css shows it once the dark colours are in.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || colorScheme !== currentScheme()) return;
+    document.documentElement.dataset.theme = colorScheme;
+    document.documentElement.dataset.ready = 'true';
+  }, [colorScheme]);
   return (
     <ThemeProvider value={navTheme(colorScheme)}>
-      {/* Dark clock and battery over the pale top bar. */}
-      <StatusBar style="dark" />
+      {/* The clock and battery stand out from the top bar. */}
+      <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
       <Stack screenOptions={stackOptions}>
         <Stack.Protected guard={!session}>
           <Stack.Screen name="index" options={{ title: 'MIBC Swim Lessons', headerShown: false }} />

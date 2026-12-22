@@ -4,6 +4,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 import { BorderWidth, CardShadow, Spacing } from '@/constants/theme';
 import { dollars } from '@/features/payments/price';
+import { FixedScheme } from '@/features/settings/appearance';
 import {
   lessonPriceCents,
   type Family,
@@ -108,67 +109,69 @@ export function LessonSlip({
   const dateText = `${m}/${d}/${String(y).slice(2)}`;
 
   return (
-    <View
-      style={[styles.paper, { backgroundColor: colors.paper, borderColor: colors.edge }]}
-      accessibilityLabel={`${colors.label}: MIBC Private Swimming Lesson, Billing and Timecard`}>
-      <View style={styles.head}>
-        <Logo />
-        <View style={styles.headText}>
-          <Text style={styles.title}>MIBC Private Swimming Lesson</Text>
-          <Text style={styles.subtitle}>
-            {staff ? 'Aquatics Director & Coordinator' : 'Junior Instructor'} - Billing & Timecard
-          </Text>
+    <FixedScheme value="light">
+      <View
+        style={[styles.paper, { backgroundColor: colors.paper, borderColor: colors.edge }]}
+        accessibilityLabel={`${colors.label}: MIBC Private Swimming Lesson, Billing and Timecard`}>
+        <View style={styles.head}>
+          <Logo />
+          <View style={styles.headText}>
+            <Text style={styles.title}>MIBC Private Swimming Lesson</Text>
+            <Text style={styles.subtitle}>
+              {staff ? 'Aquatics Director & Coordinator' : 'Junior Instructor'} - Billing & Timecard
+            </Text>
+          </View>
+          <Blank label="Date" value={dateText} width={110} />
         </View>
-        <Blank label="Date" value={dateText} width={110} />
-      </View>
 
-      {rows.map((row, i) => (
-        <View key={i} style={styles.memberRow}>
-          <Blank label="Member #" value={row?.memberId} grow basis={150} />
-          <Blank label="Last Name" value={row?.lastName} grow />
-          <Blank label="Student First Name" value={row?.studentFirstName} grow />
-        </View>
-      ))}
-
-      <View style={styles.prices}>
-        {(['private', 'semi-private'] as const).map((type) => (
-          <View key={type} style={styles.priceRow}>
-            <Box checked={lessonType === type} />
-            <Text style={[styles.ink, styles.priceName]}>{type === 'private' ? 'Private Lesson' : 'Semi-Private Lesson'}</Text>
-            <Text style={[styles.ink, styles.priceLen]}>{length}</Text>
-            <Text style={styles.ink}>{dollars(lessonPriceCents(tier, type, lengthMinutes))}/person</Text>
+        {rows.map((row, i) => (
+          <View key={i} style={styles.memberRow}>
+            <Blank label="Member #" value={row?.memberId} grow basis={150} />
+            <Blank label="Last Name" value={row?.lastName} grow />
+            <Blank label="Student First Name" value={row?.studentFirstName} grow />
           </View>
         ))}
-      </View>
 
-      {staff ? (
-        <View style={styles.staff}>
-          <Text style={[styles.ink, styles.bold]}>Instructor</Text>
-          {STAFF.map((p) => (
-            <View key={p.name} style={styles.priceRow}>
-              <Box checked={p.name === instructorName || (!STAFF.some((x) => x.name === instructorName) && p.tier === tier)} />
-              <Text style={styles.ink}>
-                {p.name}, {p.title}
-              </Text>
+        <View style={styles.prices}>
+          {(['private', 'semi-private'] as const).map((type) => (
+            <View key={type} style={styles.priceRow}>
+              <Box checked={lessonType === type} />
+              <Text style={[styles.ink, styles.priceName]}>{type === 'private' ? 'Private Lesson' : 'Semi-Private Lesson'}</Text>
+              <Text style={[styles.ink, styles.priceLen]}>{length}</Text>
+              <Text style={styles.ink}>{dollars(lessonPriceCents(tier, type, lengthMinutes))}/person</Text>
             </View>
           ))}
         </View>
-      ) : (
-        <Blank label="Instructor Name" value={instructorName} />
-      )}
 
-      <Blank label="Notes / Comments" value={notes} multiline />
+        {staff ? (
+          <View style={styles.staff}>
+            <Text style={[styles.ink, styles.bold]}>Instructor</Text>
+            {STAFF.map((p) => (
+              <View key={p.name} style={styles.priceRow}>
+                <Box checked={p.name === instructorName || (!STAFF.some((x) => x.name === instructorName) && p.tier === tier)} />
+                <Text style={styles.ink}>
+                  {p.name}, {p.title}
+                </Text>
+              </View>
+            ))}
+          </View>
+        ) : (
+          <Blank label="Instructor Name" value={instructorName} />
+        )}
 
-      <Text style={[styles.ink, styles.policy]}>
-        <Text style={styles.bold}>Cancellation Policy: </Text>
-        {CANCELLATION_POLICY}
-      </Text>
+        <Blank label="Notes / Comments" value={notes} multiline />
 
-      <View style={styles.signatures}>
-        <SignatureLine label="Instructor Signature" signature={instructorSignature} signHere={instructorSignHere} />
-        <SignatureLine label="Member Signature" signature={memberSignature} signHere={memberSignHere} />
+        <Text style={[styles.ink, styles.policy]}>
+          <Text style={styles.bold}>Cancellation Policy: </Text>
+          {CANCELLATION_POLICY}
+        </Text>
+
+        <View style={styles.signatures}>
+          <SignatureLine label="Instructor Signature" signature={instructorSignature} signHere={instructorSignHere} />
+          <SignatureLine label="Member Signature" signature={memberSignature} signHere={memberSignHere} />
+        </View>
       </View>
-    </View>
+    </FixedScheme>
   );
 }
 

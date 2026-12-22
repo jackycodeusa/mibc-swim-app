@@ -14,7 +14,7 @@ import { SelectMenu } from '@/components/controls';
 import { PressScale, SlidingHighlight, useFrames } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { BorderWidth, FloatingShadow, Radius, Spacing, Tint, TintText, Type } from '@/constants/theme';
+import { BorderWidth, FloatingShadow, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import {
@@ -34,10 +34,8 @@ import {
   pacificToday,
 } from './dates';
 import { EventDetails, KindBadge, type EventDetailsProps } from './event-details';
-import { daySummary, EVENT_KINDS, shortName, type CalendarEvent, type EventKind } from './events';
+import { daySummary, EVENT_KINDS, shortName, useKindColors, type CalendarEvent, type EventKind } from './events';
 
-const BLUE = Tint;
-const LINK = TintText;
 /** Tap targets are 44px on a phone, in the app or its browser; a wide calendar on web gets a tighter row. */
 const tapHeight = (wide: boolean) => (Platform.OS === 'web' && wide ? 36 : 44);
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -91,6 +89,7 @@ export function EventCalendar({
   ...details
 }: EventCalendarProps) {
   const theme = useTheme();
+  const kindColors = useKindColors();
   const [mode, setMode] = useState<CalendarMode>(initialMode);
   const [pickedDate, setPickedDate] = useState<Date>();
   const [openId, setOpenId] = useState<string>();
@@ -204,7 +203,7 @@ export function EventCalendar({
         <View style={[styles.legend, !wide && styles.legendNarrow]}>
           {legendKinds.map((kind) => {
             const off = hidden.has(kind);
-            const { color } = EVENT_KINDS[kind];
+            const color = kindColors[kind].bar;
             const label = legendLabel(kind);
             return (
               <PressScale
@@ -358,7 +357,7 @@ function ModeSwitch({ mode, onChange, tap }: { mode: CalendarMode; onChange: (m:
       <SlidingHighlight
         frames={frames}
         index={modes.findIndex((m) => m.value === mode)}
-        style={[styles.segmentItemSelected, { backgroundColor: theme.background }]}
+        style={[styles.segmentItemSelected, { backgroundColor: theme.raised }]}
       />
       {modes.map(({ value, label }, i) => {
         const selected = value === mode;
@@ -414,7 +413,7 @@ function EventChip({
 }: ChipHandlers & { event: CalendarEvent; tall?: boolean }) {
   const theme = useTheme();
   const [hovered, setHovered] = useState(false);
-  const { color } = EVENT_KINDS[event.kind];
+  const color = useKindColors()[event.kind].bar;
   const time = formatShortTime(event.start);
 
   function hoverIn(e: MouseEvent) {
@@ -502,7 +501,7 @@ function EventSummary({
             “{event.slot.note}”
           </ThemedText>
         )}
-        <ThemedText type="small" style={{ color: LINK }}>
+        <ThemedText type="small" style={{ color: theme.link }}>
           {hint}
         </ThemedText>
       </View>
@@ -552,6 +551,7 @@ function MonthGrid({
   onOpenDay: (d: Date) => void;
 }) {
   const theme = useTheme();
+  const kindColors = useKindColors();
   const today = fromKey(pacificToday());
   return (
     <View style={[styles.month, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
@@ -603,7 +603,7 @@ function MonthGrid({
                   pointerEvents="none"
                   style={[
                     styles.dateNumber,
-                    isToday && { backgroundColor: BLUE },
+                    isToday && { backgroundColor: theme.tint },
                     !wide && { alignSelf: 'center' },
                   ]}>
                   <ThemedText
@@ -611,7 +611,7 @@ function MonthGrid({
                     style={[
                       styles.dateText,
                       (isToday || isSelected) && styles.dateTextStrong,
-                      isSelected && !isToday && { color: theme.tint },
+                      isSelected && !isToday && { color: theme.link },
                       isToday && { color: theme.onTint },
                     ]}>
                     {day.getDate()}
@@ -624,7 +624,7 @@ function MonthGrid({
                     ))}
                     {extra > 0 && (
                       <PressScale accessibilityRole="button" onPress={() => onOpenDay(day)} style={styles.moreButton}>
-                        <ThemedText style={styles.more}>
+                        <ThemedText themeColor="link" style={styles.more}>
                           +{extra} more
                         </ThemedText>
                       </PressScale>
@@ -635,7 +635,7 @@ function MonthGrid({
                     // One colour bar per lesson (up to four) along the bottom of the cell; the day's list sits below the grid.
                     <View style={styles.bars} pointerEvents="none">
                       {dayEvents.slice(0, 4).map((event) => (
-                        <View key={event.id} style={[styles.bar, { backgroundColor: EVENT_KINDS[event.kind].color }]} />
+                        <View key={event.id} style={[styles.bar, { backgroundColor: kindColors[event.kind].bar }]} />
                       ))}
                     </View>
                   )
@@ -674,7 +674,7 @@ function WeekColumns({
               <ThemedText themeColor="textSecondary" style={Type.label}>
                 {WEEKDAYS[day.getDay()]}
               </ThemedText>
-              <View style={[styles.dateNumber, isToday && { backgroundColor: BLUE }]}>
+              <View style={[styles.dateNumber, isToday && { backgroundColor: theme.tint }]}>
                 <ThemedText style={[styles.dateText, styles.dateTextStrong, isToday && { color: theme.onTint }]}>
                   {day.getDate()}
                 </ThemedText>
@@ -741,7 +741,7 @@ function DayAgenda({
 function EventRow({ event, onOpen, own }: { event: CalendarEvent; onOpen: (e: CalendarEvent) => void; own: boolean }) {
   const theme = useTheme();
   const [hovered, setHovered] = useState(false);
-  const { color } = EVENT_KINDS[event.kind];
+  const color = useKindColors()[event.kind].bar;
   const split = event.title.indexOf(' with ');
   const who = split > 0 ? event.title.slice(0, split) : event.title;
   const withWhom = split > 0 && !own ? event.title.slice(split + 1) : '';
@@ -861,7 +861,7 @@ const styles = StyleSheet.create({
   dateTextStrong: { fontWeight: 600 },
   cellChips: { gap: 3 },
   moreButton: { alignSelf: 'flex-start', borderRadius: Radius.small },
-  more: { color: LINK, fontSize: 12, lineHeight: 16, fontWeight: 500, paddingHorizontal: Spacing.one },
+  more: { fontSize: 12, lineHeight: 16, fontWeight: 500, paddingHorizontal: Spacing.one },
   bars: { position: 'absolute', left: 4, right: 4, bottom: 4, flexDirection: 'row', gap: 2 },
   bar: { flex: 1, height: 3, borderRadius: 1.5 },
   chip: {

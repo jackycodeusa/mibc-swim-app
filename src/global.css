@@ -16,8 +16,32 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+html[data-theme='dark'],
+html[data-theme='dark'] body {
+  background-color: #10121b;
+  color-scheme: dark;
+}
+
+/*
+ * The server sends the page in light colours. In dark mode, hold it back until
+ * the app has switched it (or 4 seconds, if the app never starts).
+ */
+html[data-theme='dark']:not([data-ready]) body {
+  visibility: hidden;
+  animation: show-anyway 0s 4s forwards;
+}
+@keyframes show-anyway {
+  to {
+    visibility: visible;
+  }
+}
+
 /* Keyboard focus: a clear navy ring on whatever has focus (mouse clicks don't show it). */
 :focus-visible {
   outline: 2px solid #282b73 !important;
   outline-offset: 2px !important;
+}
+
+html[data-theme='dark'] :focus-visible {
+  outline-color: #b4b9f8 !important;
 }

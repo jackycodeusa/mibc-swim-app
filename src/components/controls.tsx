@@ -96,7 +96,7 @@ export function Segmented<T extends string>({
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       style={[styles.segmented, { backgroundColor: theme.backgroundElement }, !stretch && { alignSelf: 'flex-start' }]}>
       {index >= 0 && (
-        <SlidingHighlight frames={frames} index={index} style={[styles.segmentOn, { backgroundColor: theme.background }]} />
+        <SlidingHighlight frames={frames} index={index} style={[styles.segmentOn, { backgroundColor: theme.raised }]} />
       )}
       {options.map((o, i) => {
         const on = o.value === value;

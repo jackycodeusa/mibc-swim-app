@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
 import { getHeaderTitle, Header, HeaderBackButton } from 'expo-router/react-navigation';
+import type { ReactNode } from 'react';
 import { Platform, View } from 'react-native';
 
 import { HeaderTitle } from '@/components/home-logo';
-import { Colors, font } from '@/constants/theme';
+import { font } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useTheme } from '@/hooks/use-theme';
 
 type HeaderOptions = { headerLeft?: unknown; headerBackVisible?: boolean };
 type HeaderProps = { options: object; route: { name: string }; back?: { title: string | undefined; href: string | undefined } };
@@ -13,9 +14,19 @@ type HeaderProps = { options: object; route: { name: string }; back?: { title: s
 /** Opened straight from a link or a reload, a screen has no history and so no back arrow: go home instead. */
 function HomeBack() {
   const session = useSession();
-  const tintColor = Colors[useColorScheme() === 'dark' ? 'dark' : 'light'].link;
+  const tintColor = useTheme().link;
   const home = !session ? '/' : session.needsSetup ? '/setup' : (`/${session.role}` as const);
   return <HeaderBackButton tintColor={tintColor} displayMode="minimal" accessibilityLabel="Back" onPress={() => router.replace(home)} />;
+}
+
+/** The header's landmark, with a hairline under it. */
+function Banner({ children }: { children: ReactNode }) {
+  const theme = useTheme();
+  return (
+    <View role="banner" style={{ borderBottomWidth: 1, borderBottomColor: theme.backgroundSelected }}>
+      {children}
+    </View>
+  );
 }
 
 /**
@@ -26,20 +37,20 @@ function webHeader({ options, route, back }: HeaderProps) {
   const o = options as HeaderOptions;
   const fallback = !back && !o.headerLeft && o.headerBackVisible !== false && route.name !== 'index';
   return (
-    <View role="banner" style={{ borderBottomWidth: 1, borderBottomColor: Colors.light.backgroundSelected }}>
+    <Banner>
       <Header
         {...options}
         {...(fallback ? { headerLeft: () => <HomeBack /> } : {})}
         back={back}
         title={getHeaderTitle(options, route.name)}
       />
-    </View>
+    </Banner>
   );
 }
 
 /** Header and background styling shared by every stack, so all views match. */
 export function useStackOptions() {
-  const c = Colors[useColorScheme() === 'dark' ? 'dark' : 'light'];
+  const c = useTheme();
   return {
     headerShadowVisible: false,
     headerStyle: { backgroundColor: c.header },

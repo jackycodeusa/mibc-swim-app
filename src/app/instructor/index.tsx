@@ -26,7 +26,7 @@ import { useSession } from '@/features/auth/session';
 import { CancelOpenTime } from '@/features/calendar/cancel-open-time';
 import { formatLongDate, formatShortTime, lessonStarted, pacificNow } from '@/features/calendar/dates';
 import { EventCalendar } from '@/features/calendar/event-calendar';
-import { EVENT_KINDS, type CalendarEvent } from '@/features/calendar/events';
+import { type CalendarEvent } from '@/features/calendar/events';
 import { useCalendarEvents } from '@/features/calendar/use-calendar-events';
 import { openInGoogleCalendar } from '@/features/google/calendar-link';
 import { FamilyDirectory } from '@/features/directory/directory';
@@ -71,9 +71,9 @@ export default function InstructorHome() {
             action={<Button title="Open a time slot" onPress={() => router.push('/instructor/slot-editor')} />}
           />
           <StatRow>
-            <StatTile value={count('booked')} label="Booked lessons" color={EVENT_KINDS.booked.color} />
-            <StatTile value={count('pending')} label="Waiting for a manager" color={EVENT_KINDS.pending.color} onPress={() => go('requests')} />
-            <StatTile value={count('open')} label="Open times" color={EVENT_KINDS.open.color} />
+            <StatTile value={count('booked')} label="Booked lessons" />
+            <StatTile value={count('pending')} label="Waiting for a manager" onPress={() => go('requests')} />
+            <StatTile value={count('open')} label="Open times" />
           </StatRow>
           <LessonStrip events={events} who="swimmer" />
         </>

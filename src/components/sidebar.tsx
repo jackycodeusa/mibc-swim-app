@@ -524,7 +524,7 @@ function SidebarRow({
   onPress: () => void;
 }) {
   const theme = useTheme();
-  const color = active ? theme.tint : theme.text;
+  const color = active ? theme.link : theme.text;
   return (
     <PressScale
       accessibilityRole={item.onPress ? 'button' : 'link'}
@@ -540,7 +540,7 @@ function SidebarRow({
       ]}>
       {active && <View style={[styles.activeBar, { backgroundColor: theme.tint }]} />}
       <View>
-        <Icon name={item.icon} color={active ? theme.tint : theme.textSecondary} />
+        <Icon name={item.icon} color={active ? theme.link : theme.textSecondary} />
         {folded && !!item.count && (
           <ThemedText style={[styles.badge, { backgroundColor: theme.tint, color: theme.onTint }]}>
             {item.count > 9 ? '9+' : item.count}

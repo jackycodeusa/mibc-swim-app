@@ -40,7 +40,7 @@ export function NeedsAttention() {
               styles.item,
               { backgroundColor: theme.background, borderColor: hovered ? theme.tint : theme.backgroundSelected, boxShadow: CardShadow },
             ]}>
-            <Icon name={i.icon} color={theme.tint} />
+            <Icon name={i.icon} color={theme.link} />
             <ThemedText type="small" style={styles.label}>
               <ThemedText type="smallBold">{i.count} </ThemedText>
               {TODO[i.section!][i.count === 1 ? 0 : 1]}

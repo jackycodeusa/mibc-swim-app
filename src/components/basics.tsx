@@ -8,8 +8,8 @@ import { useDisplayFont } from '@/components/display-font';
 import { Chevron, FadeInSoft, FadeOutSoft, PressScale, SlidingHighlight, useFrames } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { BorderWidth, CardShadow, MaxContentWidth, Radius, Spacing, StatusColors, Type, type StatusKey } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { BorderWidth, CardShadow, MaxContentWidth, Radius, Spacing, Type, type StatusKey } from '@/constants/theme';
+import { useStatusColors, useTheme } from '@/hooks/use-theme';
 
 /** Scrollable page with consistent padding. `wide` gives calendars more room on a computer; `narrow` suits a sign-in form. */
 export function Screen({ children, wide, narrow }: { children: ReactNode; wide?: boolean; narrow?: boolean }) {
@@ -77,7 +77,7 @@ export function Button({
 }) {
   const theme = useTheme();
   const secondary = variant === 'secondary';
-  const fill = variant === 'danger' ? theme.danger : theme.tint;
+  const fill = variant === 'danger' ? theme.dangerFill : theme.tint;
   return (
     <PressScale
       accessibilityRole="button"
@@ -132,8 +132,7 @@ export function PageHeader({ title, subtitle, display }: { title: string; subtit
 /**
  * One figure in a StatRow: a small label above the value, e.g. "Waiting for
  * review / 2". Figures wrap rather than cut off, so money and dates are
- * always shown in full. `color` is kept for older callers and shows as a
- * small dot beside the label.
+ * always shown in full.
  */
 export function StatTile({
   value,
@@ -142,7 +141,6 @@ export function StatTile({
 }: {
   value: string | number;
   label: string;
-  color?: string;
   /** Opens the page behind the figure. The label then shows a small arrow. */
   onPress?: () => void;
 }) {
@@ -270,7 +268,7 @@ export function Tabs<T extends string>({
       <SlidingHighlight
         frames={frames}
         index={index}
-        style={[styles.tabSelected, { backgroundColor: theme.background }]}
+        style={[styles.tabSelected, { backgroundColor: theme.raised }]}
       />
       {tabs.map((t, i) => {
         const selected = t.value === value;
@@ -403,7 +401,8 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 export function StatusPill({ status }: { status: string }) {
-  const c = StatusColors[(status in StatusColors ? status : 'neutral') as StatusKey];
+  const colors = useStatusColors();
+  const c = colors[(status in colors ? status : 'neutral') as StatusKey];
   return (
     <ThemedText type="smallBold" style={[styles.pill, { backgroundColor: c.fill, color: c.text }]}>
       {STATUS_LABEL[status] ?? status}

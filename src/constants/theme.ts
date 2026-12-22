@@ -3,7 +3,8 @@
  *
  * Quiet and professional: white cards with hairline borders on a cool off-white
  * page, ink text, and the Mercer Island Beach Club navy (#282B73, from the
- * club's logo) as the only accent. Sentence-case headings no heavier than 600,
+ * club's logo) as the only accent. Dark mode is the same design on deep
+ * navy-grey, with a brighter club blue. Sentence-case headings no heavier than 600,
  * soft status badges, and short, calm motion. Change a value here and every
  * screen follows.
  */
@@ -12,7 +13,7 @@ import '@/global.css';
 
 import { Platform, type TextStyle } from 'react-native';
 
-const milk = {
+const light = {
   /** Ink body text. */
   text: '#16182B',
   /** Quiet text. At least 4.5:1 on every fill below (page, element, tintSoft). */
@@ -40,14 +41,45 @@ const milk = {
   /** Top bar. */
   header: '#FFFFFF',
   onHeader: '#16182B',
+  /** Error text, and the outline of a destructive button. */
   danger: '#B42318',
+  /** Fill of a destructive button or a count badge, under white text. */
+  dangerFill: '#B42318',
+  /** The selected choice in a segmented control: lifted off its `backgroundElement` track. */
+  raised: '#FFFFFF',
 } as const;
+
+/**
+ * The same roles for dark mode. Text pairs are at least 4.5:1 on every fill
+ * they sit on, and input borders 3:1 on cards. `tint` is only for fills under
+ * white text and for edges; as text or an icon, the accent is `link`.
+ */
+const dark: Record<keyof typeof light, string> = {
+  text: '#ECEEF5',
+  textSecondary: '#B3B8C8',
+  textTertiary: '#9DA3B5',
+  background: '#191C28',
+  page: '#10121B',
+  backgroundElement: '#232735',
+  backgroundSelected: '#2F3447',
+  inputBorder: '#737A90',
+  tint: '#6167CE',
+  tintHover: '#5358BA',
+  link: '#B4B9F8',
+  tintSoft: '#282D4A',
+  onTint: '#FFFFFF',
+  header: '#191C28',
+  onHeader: '#ECEEF5',
+  danger: '#FF9D92',
+  dangerFill: '#C73A2E',
+  raised: '#3A4058',
+};
 
 /**
  * Lesson status colours as quiet badges: dark text on a pale fill, every pair
  * at least 4.5:1. `bar` is the stronger colour for a thin edge or a dot.
  */
-export const StatusColors = {
+const lightStatus = {
   open: { text: '#282B73', fill: '#EDEEF5', bar: '#4A4FA8' },
   pending: { text: '#8A5A00', fill: '#FBF3E0', bar: '#C98A12' },
   approved: { text: '#4E4585', fill: '#EFEDF6', bar: '#7A6FC0' },
@@ -56,19 +88,30 @@ export const StatusColors = {
   denied: { text: '#9E3A2F', fill: '#FBECE9', bar: '#C4594B' },
   neutral: { text: '#4F5466', fill: '#F0F1F5', bar: '#9AA0AC' },
 } as const;
-export type StatusKey = keyof typeof StatusColors;
+export type StatusKey = keyof typeof lightStatus;
+export interface StatusColor {
+  text: string;
+  fill: string;
+  bar: string;
+}
 
-/**
- * One soft, warm palette everywhere, so iPhone and web look the same whatever
- * the device's light or dark setting is.
- */
-export const Colors = { light: milk, dark: milk } as const;
+/** The same badges for dark mode: pale text on a deep fill of the same hue. */
+const darkStatus: Record<StatusKey, StatusColor> = {
+  open: { text: '#BDC1FA', fill: '#282D4A', bar: '#8088EC' },
+  pending: { text: '#F2C56B', fill: '#3A2F18', bar: '#D99A24' },
+  approved: { text: '#CDC3F5', fill: '#332D4B', bar: '#9A8DE0' },
+  confirmed: { text: '#8FD6B2', fill: '#1B3529', bar: '#4FAE80' },
+  cancelled: { text: '#B4B8C5', fill: '#2A2D38', bar: '#7E8494' },
+  denied: { text: '#F7A99E', fill: '#432420', bar: '#DB7061' },
+  neutral: { text: '#B3B8C8', fill: '#282C3A', bar: '#7E8494' },
+};
 
-export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
+/** Read these with useTheme() and useStatusColors(), so a screen follows the Appearance setting. */
+export const Colors: Record<ColorScheme, Record<keyof typeof light, string>> = { light, dark };
+export const StatusColors: Record<ColorScheme, Record<StatusKey, StatusColor>> = { light: lightStatus, dark: darkStatus };
 
-/** Club blue fill, and its lighter text version, for places that can't read the theme. */
-export const Tint = milk.tint;
-export const TintText = milk.link;
+export type ColorScheme = 'light' | 'dark';
+export type ThemeColor = keyof typeof light;
 
 /**
  * The system font: San Francisco on iPhone and Mac, Segoe UI on Windows,
