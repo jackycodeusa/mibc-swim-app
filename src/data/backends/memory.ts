@@ -59,6 +59,9 @@ import { TEST_ACCOUNTS, TEST_PASSWORD } from '../test-accounts';
 
 const LIVE: RequestStatus[] = ['pending', 'approved', 'confirmed'];
 
+/** Same words as require_confirmed_membership() in supabase/launch.sql. */
+const MEMBERSHIP_WAITING = 'The club is confirming your membership. You can book once a manager approves it.';
+
 /** A deleted account can be restored for this many days (as in supabase/launch.sql). */
 const RESTORE_DAYS = 30;
 
@@ -335,6 +338,18 @@ export function createMemoryBackend(notify: () => void): DataBackend {
     if (!me) throw new Error('Please sign in first.');
     if (!roles.includes(me.role)) throw new Error(`Your account (${me.role}) is not allowed to do that.`);
     return me;
+  }
+
+  /**
+   * A family that signed up in the app books once a manager confirms the
+   * membership (the database checks this on the rows: launch.sql section 6).
+   * Managers can still book for the family.
+   */
+  function requireConfirmedMembership(familyId: string) {
+    if (me?.role !== 'family') return;
+    if (db.families.find((f) => f.id === familyId)?.membershipConfirmed === false) {
+      throw new Error(MEMBERSHIP_WAITING);
+    }
   }
 
   function findRequest(id: string) {
@@ -711,6 +726,17 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       notify();
     },
 
+    async confirmFamilyMembership(familyId) {
+      requireRole('manager');
+      const family = db.families.find((f) => f.id === familyId);
+      if (!family || family.memberId.startsWith('deleted-')) throw new Error('That family is gone.');
+      if (family.membershipConfirmed) return reply(undefined); // duplicate tap
+      family.membershipConfirmed = true;
+      pushNotification(familyId, 'Membership confirmed', 'The club confirmed your membership. You can book lessons now.', 'request');
+      notify();
+      return reply(undefined);
+    },
+
     async removeFamily(familyId, confirm) {
       requireRole('manager');
       if (confirm.trim().toUpperCase() !== 'REMOVE') throw new Error('Confirm the removal first.');
@@ -1056,6 +1082,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         );
         if (existing) return reply(existing);
       }
+      requireConfirmedMembership(input.familyId);
       const slot = db.slots.find((s) => s.id === input.slotId);
       const request: Request = {
         ...input,
@@ -1118,6 +1145,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         throw new Error(`Checkout opens after a manager approves the request (this one is ${r.status}).`);
       }
       requireTime(r, 'booked');
+      requireConfirmedMembership(r.familyId);
       return setStatus(r, 'confirmed');
     },
 
@@ -1125,6 +1153,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       // Sample mode: the card button books it straight away (no money moves).
       const who = requireRole('family', 'manager');
       const r = findRequest(requestId);
+      if (r.status === 'approved' && r.familyId === who.accountId) requireConfirmedMembership(r.familyId);
       if (r.status === 'approved' && (who.role === 'manager' || r.familyId === who.accountId) && r.slotId) {
         const slot = db.slots.find((s) => s.id === r.slotId);
         const instructor = db.instructors.find((i) => i.id === (r.instructorId ?? slot?.instructorId));
@@ -1465,6 +1494,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         }
         if (!hasDatesAhead(slot)) throw new Error('That time has already passed.');
         checkSwimmerFree(swimmerId, slot);
+        requireConfirmedMembership(swimmer.familyId);
         const r: Request = {
           id: newId('req'),
           familyId: swimmer.familyId,
@@ -1597,7 +1627,14 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       if (password.length < 8) throw new Error('The password needs at least 8 characters.');
       const familyId = newId('fam');
       const guardianName = [member.firstName, member.lastName].filter(Boolean).join(' ');
-      db.families.push({ id: familyId, memberId: member.memberId, guardianName, email: member.email ?? '', phone: '', swimmerIds: [] });
+      // Waits for a manager to confirm the membership before it can book (as register_family()).
+      db.families.push({ id: familyId, memberId: member.memberId, guardianName, email: member.email ?? '', phone: '', swimmerIds: [], membershipConfirmed: false });
+      pushNotification(
+        'managers',
+        `New family to confirm: ${guardianName}`,
+        `Membership ${member.memberId} just signed up. Check it’s a current member, then confirm it under Families.`,
+        'request',
+      );
       logins.push({ memberId: member.memberId, role: 'family', accountId: familyId, displayName: guardianName, password, needsSetup: true });
       member.registered = true;
       notify();
@@ -1622,6 +1659,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       const instructor = db.instructors.find((i) => i.id === (r.instructorId ?? slot?.instructorId));
       const amount = lessonPriceCents(instructor?.tier, r.lessonType, r.lengthMinutes);
       const swimmer = db.swimmers.find((s) => s.id === r.swimmerId);
+      requireConfirmedMembership(r.familyId);
       // One charge per lesson date still ahead, on the statement for the month it happens.
       const dates = slot
         ? occurrences(slot).map((o) => o.start).filter((start) => start > pacificNow())
@@ -1969,6 +2007,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
 
     async setWaitlistStatus(entryId, status) {
       requireRole('manager');
+      if (!['waiting', 'offered', 'placed', 'removed'].includes(status)) throw new Error('That isn’t a waitlist status.');
       const e = db.waitlist.find((x) => x.id === entryId);
       if (!e) throw new Error('That waitlist entry is gone.');
       Object.assign(e, { status, updatedAt: now() });
@@ -2029,6 +2068,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       const already = db.programSignups.find((x) => x.programId === programId && x.swimmerId === swimmerId && x.status !== 'cancelled');
       if (already?.status === 'declined') throw new Error(`A manager didn’t approve ${swimmer.name} for this program. Ask the club if anything changed.`);
       if (already) return reply(already);
+      requireConfirmedMembership(who.accountId);
       const signup: ProgramSignup = {
         id: newId('psu'),
         programId,

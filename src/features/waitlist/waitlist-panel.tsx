@@ -43,6 +43,8 @@ export function WaitlistPanel() {
   const { data: rules } = useData(() => getMembershipRules());
   const { busy, error, run } = useAction();
   const [message, setMessage] = useState<string>();
+  /** The entry just removed, and its status before, so Undo can put it back. */
+  const [removed, setRemoved] = useState<{ id: string; name: string; status: WaitlistEntry['status'] }>();
 
   const ranked = rankWaitlist(entries ?? [], members ?? [], rules ?? []);
   const inLine = ranked.filter((r) => r.canJoin);
@@ -106,6 +108,22 @@ export function WaitlistPanel() {
       </DisclosureGroup>
 
       <Section title="In line" hint={inLine.length ? 'Ordered by the club’s rules, then by when they filled in the form.' : undefined}>
+        {removed && (
+          <View style={styles.undo} role="status" aria-live="polite">
+            <ThemedText type="small" style={{ flex: 1 }}>
+              Removed {removed.name} from the waitlist.
+            </ThemedText>
+            <Button
+              title={busy === 'undo' ? 'Undoing…' : 'Undo'}
+              variant="secondary"
+              disabled={!!busy}
+              accessibilityLabel={`Undo: put ${removed.name} back on the waitlist`}
+              onPress={async () => {
+                if (await run('undo', () => setWaitlistStatus(removed.id, removed.status))) setRemoved(undefined);
+              }}
+            />
+          </View>
+        )}
         {!entries ? (
           loadError ? (
             <LoadError what="The waitlist" error={loadError} />
@@ -119,7 +137,7 @@ export function WaitlistPanel() {
         ) : (
           <BoxGrid min={340} minHeight={230}>
             {inLine.map((r) => (
-              <EntryBox key={r.entry.id} item={r} busy={!!busy} run={run} />
+              <EntryBox key={r.entry.id} item={r} busy={!!busy} run={run} onRemoved={setRemoved} />
             ))}
           </BoxGrid>
         )}
@@ -129,7 +147,7 @@ export function WaitlistPanel() {
         <Disclosure title="Can’t join under the rules">
           <BoxGrid min={340}>
             {cantJoin.map((r) => (
-              <EntryBox key={r.entry.id} item={r} busy={!!busy} run={run} />
+              <EntryBox key={r.entry.id} item={r} busy={!!busy} run={run} onRemoved={setRemoved} />
             ))}
           </BoxGrid>
         </Disclosure>
@@ -138,7 +156,17 @@ export function WaitlistPanel() {
   );
 }
 
-function EntryBox({ item, busy, run }: { item: RankedEntry; busy: boolean; run: (key: string, action: () => Promise<unknown>) => Promise<boolean> }) {
+function EntryBox({
+  item,
+  busy,
+  run,
+  onRemoved,
+}: {
+  item: RankedEntry;
+  busy: boolean;
+  run: (key: string, action: () => Promise<unknown>) => Promise<boolean>;
+  onRemoved: (removed: { id: string; name: string; status: WaitlistEntry['status'] }) => void;
+}) {
   const { entry: e, place, canJoin, type, reason } = item;
   const next = e.status === 'waiting' ? { label: 'Mark offered', status: 'offered' as const } : { label: 'Mark placed', status: 'placed' as const };
   return (
@@ -185,7 +213,9 @@ function EntryBox({ item, busy, run }: { item: RankedEntry; busy: boolean; run: 
             variant="secondary"
             disabled={busy}
             accessibilityLabel={`Remove ${e.swimmerName} from the waitlist`}
-            onPress={() => void run(e.id, () => setWaitlistStatus(e.id, 'removed'))}
+            onPress={async () => {
+              if (await run(e.id, () => setWaitlistStatus(e.id, 'removed'))) onRemoved({ id: e.id, name: e.swimmerName, status: e.status });
+            }}
           />
         </View>
       </View>
@@ -310,6 +340,7 @@ const styles = StyleSheet.create({
   place: { fontSize: 20, lineHeight: 24, minWidth: 34 },
   name: { fontSize: 17, lineHeight: 22 },
   buttons: { flexDirection: 'row', gap: Spacing.two, marginTop: Spacing.two },
+  undo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two },
   paste: { minHeight: 120, borderWidth: 1, borderRadius: Radius.input, padding: Spacing.three, fontSize: 15, textAlignVertical: 'top', ...font(400) },
   ruleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   cell: { borderWidth: 1, borderRadius: Radius.input, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, fontSize: 15, ...font(500) },

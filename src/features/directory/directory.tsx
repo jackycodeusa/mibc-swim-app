@@ -11,6 +11,7 @@ import { useData } from '@/data/use-data';
 import { describeAvailability, WEEKDAYS } from '@/features/availability/availability';
 import { LEVEL_LABEL } from '@/features/calendar/events';
 import { useProfilePhotos } from '@/features/profile/photo';
+import { ConfirmMembership } from '@/features/members/confirm-membership';
 import { RemoveFamily } from '@/features/members/remove-family';
 import { familySetupUnfinished, setupUnfinished } from '@/features/setup/checks';
 import { Tag } from '@/features/vouchers/tag';
@@ -119,7 +120,12 @@ export function FamilyDirectory({ forManager }: { forManager?: boolean }) {
     .filter((f) =>
       matchesSearch(query, f.guardianName, f.memberId, familyName(f), f.email, ...kidsOf(f).map((s) => s.name)),
     )
-    .sort((a, b) => familyName(a).localeCompare(familyName(b)));
+    // Managers: new sign-ups waiting for a confirmed membership come first.
+    .sort(
+      (a, b) =>
+        (forManager ? Number(a.membershipConfirmed) - Number(b.membershipConfirmed) : 0) ||
+        familyName(a).localeCompare(familyName(b)),
+    );
   const coach = (s: Swimmer) => instructors?.find((i) => i.id === s.assignedInstructorId)?.name;
 
   return (
@@ -147,7 +153,12 @@ export function FamilyDirectory({ forManager }: { forManager?: boolean }) {
                 </ThemedText>
               </View>
             </View>
-            {familySetupUnfinished(f) && <Tag label="Setup not finished" tone="waiting" />}
+            {(familySetupUnfinished(f) || (forManager && !f.membershipConfirmed)) && (
+              <View style={styles.tags}>
+                {forManager && !f.membershipConfirmed && <Tag label="Membership not confirmed" tone="waiting" />}
+                {familySetupUnfinished(f) && <Tag label="Setup not finished" tone="waiting" />}
+              </View>
+            )}
             <Fact label="Parent" value={f.guardianName} />
             {forManager && <Fact label="Phone" value={f.phone} />}
             {forManager && <Fact label="Email" value={f.email} />}
@@ -175,6 +186,9 @@ export function FamilyDirectory({ forManager }: { forManager?: boolean }) {
               </View>
             )}
             <View style={{ flex: 1 }} />
+            {forManager && !f.membershipConfirmed && (
+              <ConfirmMembership familyId={f.id} name={familyName(f)} memberId={f.memberId} />
+            )}
             {forManager && <RemoveFamily familyId={f.id} name={familyName(f)} />}
           </Box>
         ))}
@@ -263,6 +277,7 @@ const styles = StyleSheet.create({
   name: { fontSize: 18, lineHeight: 24, fontWeight: 600 },
   times: { borderRadius: Radius.small + 4, padding: Spacing.two + 2, gap: 2 },
   kids: { gap: Spacing.two },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   kid: { borderWidth: BorderWidth, borderRadius: Radius.small + 4, padding: Spacing.two + 2, gap: 2 },
   kidTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, marginBottom: 2 },
 });
