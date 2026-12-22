@@ -15,7 +15,8 @@ import type { AvailabilityWindow, Family, SwimLevel, Swimmer } from '@/types/boo
 
 import { checkPhone, checkSwimmerAge, NAME_MAX, PRONOUNS_MAX, SWIMMER_AGES } from './checks';
 import { EmailVerify, useEmailVerified } from './email-verify';
-import { Labelled, PhotoPicker, ReviewLine, TextBox, wholeNumber, Wizard } from './wizard';
+import { Field, Labeled } from '@/features/manager/field';
+import { PhotoPicker, ReviewLine, wholeNumber, Wizard } from './wizard';
 
 const LEVELS: SwimLevel[] = ['beginner', 'intermediate', 'advanced', 'swim-team'];
 const LEVEL_HINT: Record<SwimLevel, string> = {
@@ -122,11 +123,11 @@ export function FamilySetup({ family, swimmers, onDone }: { family: Family; swim
           },
           content: (
             <>
-              <TextBox label="Your name" value={guardianName} onChangeText={setGuardianName} placeholder="First and last name" autoCapitalize="words" maxLength={NAME_MAX} />
+              <Field label="Your name" value={guardianName} onChangeText={setGuardianName} placeholder="First and last name" autoCapitalize="words" maxLength={NAME_MAX} />
               <EmailVerify label="Email" email={email} onChangeEmail={setEmail} />
-              <TextBox label="Phone" value={phone} onChangeText={setPhone} placeholder="206-555-0100" keyboardType="phone-pad" maxLength={25} />
+              <Field label="Phone" value={phone} onChangeText={setPhone} placeholder="206-555-0100" keyboardType="phone-pad" maxLength={25} />
               {memberId ? (
-                <TextBox
+                <Field
                   label="Club membership number"
                   value={memberId}
                   editable={false}
@@ -231,8 +232,8 @@ function SwimmerCard({
         )}
       </View>
       <View style={styles.fields}>
-        <TextBox label="Name" value={draft.name} onChangeText={(name) => onChange({ name })} placeholder="First and last name" autoCapitalize="words" maxLength={NAME_MAX} />
-        <TextBox
+        <Field label="Name" value={draft.name} onChangeText={(name) => onChange({ name })} placeholder="First and last name" autoCapitalize="words" maxLength={NAME_MAX} />
+        <Field
           label="Age"
           value={draft.age}
           onChangeText={(age) => onChange({ age })}
@@ -241,7 +242,7 @@ function SwimmerCard({
           maxLength={2}
           hint={`Lessons are for swimmers aged ${SWIMMER_AGES.min} to ${SWIMMER_AGES.max}.`}
         />
-        <Labelled label="Pronouns (optional)">
+        <Labeled label="Pronouns (optional)">
           <Chips
             options={[...PRONOUNS.map((p) => ({ value: p as string, label: p })), { value: 'other', label: 'Other' }]}
             value={pronounChoice}
@@ -255,11 +256,11 @@ function SwimmerCard({
               }
             }}
           />
-        </Labelled>
+        </Labeled>
         {otherPronouns && (
-          <TextBox label="Other pronouns" value={draft.pronouns} onChangeText={(pronouns) => onChange({ pronouns })} placeholder="xe/xem" autoCapitalize="none" maxLength={PRONOUNS_MAX} />
+          <Field label="Other pronouns" value={draft.pronouns} onChangeText={(pronouns) => onChange({ pronouns })} placeholder="xe/xem" autoCapitalize="none" maxLength={PRONOUNS_MAX} />
         )}
-        <Labelled label="Swim level (your best guess)">
+        <Labeled label="Swim level (your best guess)">
           <Chips
             options={LEVELS.map((l) => ({ value: l, label: LEVEL_LABEL[l] }))}
             value={draft.parentEstimatedLevel}
@@ -268,8 +269,8 @@ function SwimmerCard({
           <ThemedText type="small" themeColor="textSecondary">
             {LEVEL_HINT[draft.parentEstimatedLevel]} The instructor checks it at the first lesson.
           </ThemedText>
-        </Labelled>
-        <TextBox
+        </Labeled>
+        <Field
           label="Swimming experience (optional)"
           value={draft.experience}
           onChangeText={(experience) => onChange({ experience })}
@@ -277,7 +278,7 @@ function SwimmerCard({
           multiline
           maxLength={500}
         />
-        <TextBox
+        <Field
           label="Goals (optional)"
           value={draft.goals}
           onChangeText={(goals) => onChange({ goals })}
@@ -285,7 +286,7 @@ function SwimmerCard({
           multiline
           maxLength={300}
         />
-        <TextBox
+        <Field
           label="Notes for the instructor (optional)"
           value={draft.notes}
           onChangeText={(notes) => onChange({ notes })}

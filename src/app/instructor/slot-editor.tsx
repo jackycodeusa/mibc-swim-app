@@ -1,15 +1,14 @@
 import { useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, { LinearTransition } from 'react-native-reanimated';
 
-import { Button, Card, formatWhen, Screen } from '@/components/basics';
+import { Button, ButtonRow, Card, formatWhen, Screen } from '@/components/basics';
 import { Fact, Segmented, SelectMenu } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
 import { FadeInSoft } from '@/components/motion';
-import { font, Motion, Radius, Spacing } from '@/constants/theme';
+import { Motion, Spacing } from '@/constants/theme';
 import { createSlot, getInstructor, getSlots } from '@/data/api';
 import { useData } from '@/data/use-data';
-import { SAMPLE_INSTRUCTOR_ID } from '@/data/session';
 import { useSession } from '@/features/auth/session';
 import {
   firstOverlap,
@@ -22,10 +21,9 @@ import {
   type SlotFormErrors,
   type SlotFormValues,
 } from '@/features/instructor/slot-form';
-import { ErrorText, Labeled } from '@/features/manager/field';
+import { ErrorText, Labeled, TextBox } from '@/features/manager/field';
 import { DateField } from '@/features/calendar/date-field';
 import { pacificToday } from '@/features/calendar/dates';
-import { useTheme } from '@/hooks/use-theme';
 import { dollars, lessonPrice } from '@/features/payments/price';
 import { occurrences, shortDay } from '@/features/scheduling/series';
 import type { BookingType, LessonLength, LessonType } from '@/types/booking';
@@ -37,9 +35,8 @@ import { goBack } from '@/features/navigation/go';
  * Every week of a series is checked against the instructor's other lessons.
  */
 export default function SlotEditor() {
-  const theme = useTheme();
   const session = useSession();
-  const instructorId = session?.role === 'instructor' ? session.accountId : SAMPLE_INSTRUCTOR_ID;
+  const instructorId = session?.accountId ?? '';
   const [values, setValues] = useState<SlotFormValues>({
     date: '',
     time: '',
@@ -185,12 +182,10 @@ export default function SlotEditor() {
             </Labeled>
 
             <Labeled label="Note for families (optional)">
-              <TextInput
-                style={[styles.input, { color: theme.text, borderColor: theme.inputBorder, backgroundColor: theme.background }]}
+              <TextBox
                 value={values.note}
                 onChangeText={(t) => set('note', t)}
                 placeholder="Good for beginners"
-                placeholderTextColor={theme.textSecondary}
                 accessibilityLabel="Note for families, optional"
                 maxLength={120}
               />
@@ -226,21 +221,15 @@ export default function SlotEditor() {
       )}
 
       <ErrorText>{saveError}</ErrorText>
-      <Button title={saving ? 'Saving…' : weekly ? 'Open this weekly time' : 'Open this time'} onPress={save} disabled={saving} />
-      <Button title="Cancel" variant="secondary" onPress={() => goBack('/instructor')} />
+      <ButtonRow>
+        <Button title={saving ? 'Saving…' : weekly ? 'Open this weekly time' : 'Open this time'} onPress={save} disabled={saving} />
+        <Button title="Cancel" variant="secondary" onPress={() => goBack('/instructor')} />
+      </ButtonRow>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  input: {
-    borderWidth: 1,
-    borderRadius: Radius.input,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two + Spacing.one,
-    fontSize: 16,
-    ...font(500),
-  },
   pair: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
   form: { gap: Spacing.three },
   half: { flexGrow: 1, flexBasis: 220, gap: Spacing.one },

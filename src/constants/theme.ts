@@ -30,6 +30,8 @@ const light = {
   backgroundSelected: '#E2E4EA',
   /** Borders of things you type into or tick: 3:1 against white, as WCAG asks of controls. */
   inputBorder: '#8A8F9C',
+  /** Outline of a secondary button. Lighter than an input's, since the label already says it's a button. */
+  controlBorder: '#CBCFD9',
   /** Club navy (mibeachclub.com), for button fills, headings and highlights. */
   tint: '#282B73',
   /** Hovered or pressed button fill. */
@@ -65,6 +67,7 @@ const dark: Record<keyof typeof light, string> = {
   backgroundElement: '#232735',
   backgroundSelected: '#2F3447',
   inputBorder: '#737A90',
+  controlBorder: '#434960',
   tint: '#6167CE',
   tintHover: '#5358BA',
   link: '#B4B9F8',
@@ -181,9 +184,6 @@ export const BorderWidth = 1;
 /** Menus, popups and sheets that float above the page. */
 export const FloatingShadow = '0px 12px 32px rgba(16, 24, 40, 0.12), 0px 2px 6px rgba(16, 24, 40, 0.06)';
 
-/** Cards: a hairline border does the work; this only lifts them a touch off the page. */
-export const CardShadow = '0px 1px 2px rgba(16, 24, 40, 0.05)';
-
 /** Animation timings (ms). Quick and calm: no springs, nothing that reads as lag. */
 export const Motion = {
   /** Hover and press feedback. */
@@ -195,23 +195,21 @@ export const Motion = {
 } as const;
 
 /**
- * The type scale. Headings are sentence case, weight 600 at most, in club navy
- * or ink. `display` is the serif used only for the home greeting and sign-in.
+ * The type scale. Headings are sentence case, weight 600 at most.
  */
 export const Type = {
-  display: { fontSize: 34, lineHeight: 40, letterSpacing: -0.3 },
-  h1: { fontSize: 26, lineHeight: 32, fontWeight: 600, letterSpacing: -0.4 },
-  h2: { fontSize: 18, lineHeight: 26, fontWeight: 600, letterSpacing: -0.15 },
+  h1: { fontSize: 24, lineHeight: 32, fontWeight: 600, letterSpacing: -0.4 },
+  h2: { fontSize: 16, lineHeight: 24, fontWeight: 600, letterSpacing: -0.15 },
   /** The name at the top of a card. */
-  cardTitle: { fontSize: 16, lineHeight: 22, fontWeight: 600, letterSpacing: -0.1 },
+  cardTitle: { fontSize: 15, lineHeight: 22, fontWeight: 600, letterSpacing: -0.1 },
   /** Status and tag badges. */
-  badge: { fontSize: 13, lineHeight: 20, fontWeight: 600 },
-  stat: { fontSize: 24, lineHeight: 30, fontWeight: 600, letterSpacing: -0.3 },
-  label: { fontSize: 12, lineHeight: 16, fontWeight: 600, letterSpacing: 0.6, textTransform: 'uppercase' },
+  badge: { fontSize: 12, lineHeight: 18, fontWeight: 500 },
+  stat: { fontSize: 20, lineHeight: 28, fontWeight: 600, letterSpacing: -0.3 },
+  /** Small headings: a group in the menu, a table column, a weekday. */
+  label: { fontSize: 12, lineHeight: 16, fontWeight: 500 },
 } as const;
 
 /** How far below the top of the window the bell and account menus open: just under the header. */
 export const HEADER_MENU_TOP = Platform.OS === 'web' ? 68 : 96;
 
-export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;

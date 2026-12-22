@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import {
   Button,
+  ButtonRow,
   Disclosure,
   EmptyState,
   formatWhen,
@@ -14,15 +15,16 @@ import {
   StatTile,
   StatusPill,
 } from '@/components/basics';
-import { Box, BoxGrid, Fact } from '@/components/controls';
+import { DataTable } from '@/components/data-table';
+import { Segmented } from '@/components/controls';
 import { TabPanel } from '@/components/motion';
 import { useSection } from '@/components/sidebar';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing, Type } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { createRequest, getInstructors, getRequests, getSlots, getSwimmers } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { FamilyPrograms } from '@/features/programs/programs';
-import { QuoteCard } from '@/features/quotes/quote-rotator';
+import { QuoteRotator } from '@/features/quotes/quote-rotator';
 import { useSession } from '@/features/auth/session';
 import { CancelMyLesson } from '@/features/calendar/cancel-lesson';
 import { formatShortTime, pacificNow } from '@/features/calendar/dates';
@@ -46,6 +48,7 @@ import { MemberAccount } from '@/features/billing/member-account';
 import { ErrorText } from '@/features/manager/field';
 import { splitRequests, type TimedRequest } from '@/features/scheduling/request-timing';
 import { useAction } from '@/hooks/use-action';
+import { useDense } from '@/hooks/use-dense';
 import { useTheme } from '@/hooks/use-theme';
 import { LessonStrip } from '@/features/calendar/lesson-strip';
 import { FamilyFeedback } from '@/features/notes/notes';
@@ -61,6 +64,7 @@ import { openSection } from '@/features/navigation/go';
 export default function FamilyHome() {
   // The root layout only shows this screen to a signed-in family.
   const theme = useTheme();
+  const docked = useDense();
   const session = useSession();
   /** Set when they came from an instructor's card: Book a lesson opens on that instructor. */
   const { instructor: chosenInstructor } = useLocalSearchParams<{ instructor?: string }>();
@@ -100,7 +104,6 @@ export default function FamilyHome() {
       {tab === 'home' && (
         <>
           <PageTop
-            display
             title={swimmer ? `Lessons for ${swimmers?.map((s) => s.name.split(' ')[0]).join(' and ')}` : 'Your lessons'}
             action={unconfirmed ? undefined : <Button title="Book a lesson" onPress={() => go('book')} />}
           />
@@ -123,7 +126,8 @@ export default function FamilyHome() {
             <StatTile value={myRequests ? waiting : '…'} label="Waiting for review" onPress={() => go('requests')} />
             <StatTile value={loaded ? openCount : '…'} label="Open times" onPress={() => go('book')} />
           </StatRow>
-          <QuoteCard />
+          {/* The docked sidebar already shows one. */}
+          {!docked && <QuoteRotator compact align="left" />}
           <LessonStrip
             events={events.filter((e) => e.mine)}
             who="both"
@@ -175,7 +179,8 @@ export default function FamilyHome() {
           <>
             {unconfirmed && <MembershipNotice />}
             {swimmers && swimmers.length > 1 && (
-              <Chips
+              <Segmented
+                stretch={!docked}
                 options={swimmers.map((s) => ({ value: s.id, label: `Booking for ${s.name.split(' ')[0]}` }))}
                 value={swimmer?.id}
                 onChange={setSwimmerId}
@@ -214,10 +219,10 @@ export default function FamilyHome() {
                 action={unconfirmed ? undefined : { label: 'Book a lesson', onPress: () => go('book') }}
               />
             )}
-            {!!ahead.length && <BoxGrid min={260}>{ahead.map(requestBox)}</BoxGrid>}
+            {!!ahead.length && requestTable('Requests', ahead)}
             {!!over.length && (
               <Section title="Past and cancelled">
-                <BoxGrid min={260}>{over.map(requestBox)}</BoxGrid>
+                {requestTable('Past and cancelled requests', over)}
               </Section>
             )}
           </>
@@ -226,36 +231,47 @@ export default function FamilyHome() {
     </Screen>
   );
 
-  function requestBox({ request: r, when, status, over: isOver }: TimedRequest) {
-    const waits = !isOver && (r.status === 'pending' || r.status === 'approved');
+  function requestTable(label: string, rows: TimedRequest[]) {
+    const waits = ({ request: r, over: isOver }: TimedRequest) => !isOver && (r.status === 'pending' || r.status === 'approved');
+    const note = (r: TimedRequest['request']) => {
+      if (r.denialReason) return r.denialReason;
+      if (r.pickedUpAt) return 'An instructor picked this up';
+      if (!r.preferredTimes || r.slotId) return '';
+      return r.status === 'pending' ? `Waiting for an instructor (${r.preferredTimes})` : r.preferredTimes;
+    };
     return (
-      <Box key={r.id}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.two }}>
-          <ThemedText style={{ flex: 1, ...Type.cardTitle }}>
-            {when ? formatWhen(when) : 'No set time'}
-          </ThemedText>
-          <StatusPill status={status} />
-        </View>
-        <Fact label="Swimmer" value={swimmers?.find((s) => s.id === r.swimmerId)?.name.split(' ')[0]} />
-        <Fact label="Instructor" value={instructorName(r.instructorId)} />
-        <Fact label="Lesson" value={`${r.lengthMinutes} min, ${LESSON_TYPE_LABEL[r.lessonType ?? 'private'].toLowerCase()}`} />
-        <Fact label="Repeats" value={r.bookingType === 'recurring' ? 'Every week' : 'One time'} />
-        <Fact
-          label="Times"
-          value={
-            r.preferredTimes && !r.slotId
-              ? r.status === 'pending'
-                ? `Waiting for an instructor (${r.preferredTimes})`
-                : r.preferredTimes
-              : ''
-          }
-        />
-        <Fact label="Update" value={r.pickedUpAt ? 'An instructor picked this up' : ''} />
-        <Fact label="Reason" value={r.denialReason} />
-        <View style={{ flex: 1 }} />
-        {waits && r.status === 'approved' && !unconfirmed && <Button title="Book it" onPress={() => goToCheckout(r.id)} />}
-        {waits && <WithdrawRequest requestId={r.id} />}
-      </Box>
+      <DataTable
+        label={label}
+        rows={rows}
+        rowKey={(t) => t.request.id}
+        rowName={(t) => (t.when ? formatWhen(t.when) : 'the request with no set time')}
+        columns={[
+          { title: 'When', flex: 1.5, cell: (t) => (t.when ? formatWhen(t.when) : 'No set time') },
+          { title: 'Swimmer', cell: (t) => swimmers?.find((s) => s.id === t.request.swimmerId)?.name.split(' ')[0] },
+          { title: 'Instructor', flex: 1.3, cell: (t) => instructorName(t.request.instructorId) },
+          {
+            title: 'Lesson',
+            flex: 1.5,
+            cell: ({ request: r }) =>
+              `${r.lengthMinutes} min ${LESSON_TYPE_LABEL[r.lessonType ?? 'private'].toLowerCase()}, ${r.bookingType === 'recurring' ? 'every week' : 'one time'}`,
+          },
+          ...(rows.some((t) => note(t.request)) ? [{ title: 'Note', flex: 1.5, cell: (t: TimedRequest) => note(t.request) }] : []),
+          { title: 'Status', width: 130, corner: true, cell: (t) => <StatusPill status={t.status} /> },
+        ]}
+        // An approved lesson opens on its own: it's waiting for the family to book it.
+        startOpen={(t) => waits(t) && t.request.status === 'approved'}
+        detail={
+          rows.some(waits)
+            ? (t) =>
+                waits(t) && (
+                  <ButtonRow>
+                    {t.request.status === 'approved' && !unconfirmed && <Button title="Book it" onPress={() => goToCheckout(t.request.id)} />}
+                    <WithdrawRequest requestId={t.request.id} />
+                  </ButtonRow>
+                )
+            : undefined
+        }
+      />
     );
   }
 

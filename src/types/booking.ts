@@ -223,7 +223,7 @@ export interface Request {
  * Lesson prices, from the club's paper slips. One price list is shared with
  * the Stripe Edge Function, so the app and the server always agree.
  */
-export { HALF_HOUR_PRICE_CENTS, lessonPriceCents, priceList } from '../../supabase/functions/_shared/prices';
+export { lessonPriceCents } from '../../supabase/functions/_shared/prices';
 
 /** Did the swimmer come to the lesson? */
 export type Attendance = 'attended' | 'no-show';

@@ -13,7 +13,8 @@ import type { AvailabilityWindow, Gender, Instructor, SwimLevel } from '@/types/
 
 import { NAME_MAX, SWIMMER_AGES, YEARS_MAX } from './checks';
 import { EmailVerify, useEmailVerified } from './email-verify';
-import { Labelled, PhotoPicker, ReviewLine, TextBox, wholeNumber, Wizard } from './wizard';
+import { Field, Labeled } from '@/features/manager/field';
+import { PhotoPicker, ReviewLine, wholeNumber, Wizard } from './wizard';
 
 const LEVELS: SwimLevel[] = ['beginner', 'intermediate', 'advanced', 'swim-team'];
 const GENDERS: { value: Gender; label: string }[] = [
@@ -87,10 +88,10 @@ export function InstructorSetup({ instructor, onDone }: { instructor: Instructor
           },
           content: (
             <>
-              <TextBox label="Name families see" value={name} onChangeText={setName} placeholder="First and last name" autoCapitalize="words" maxLength={NAME_MAX} />
+              <Field label="Name families see" value={name} onChangeText={setName} placeholder="First and last name" autoCapitalize="words" maxLength={NAME_MAX} />
               <EmailVerify label="Email (managers use it to reach you)" email={email} onChangeEmail={setEmail} />
               <PhotoPicker hint="Optional. Families like to see who’s teaching." />
-              <TextBox
+              <Field
                 label="Short bio"
                 value={bio}
                 onChangeText={setBio}
@@ -98,10 +99,10 @@ export function InstructorSetup({ instructor, onDone }: { instructor: Instructor
                 multiline
                 maxLength={400}
               />
-              <TextBox label={`Years teaching swimming (0 to ${YEARS_MAX})`} value={years} onChangeText={setYears} keyboardType="number-pad" maxLength={2} />
-              <Labelled label="Gender (some families ask for one)">
+              <Field label={`Years teaching swimming (0 to ${YEARS_MAX})`} value={years} onChangeText={setYears} keyboardType="number-pad" maxLength={2} />
+              <Labeled label="Gender (some families ask for one)">
                 <Chips options={GENDERS} value={gender} onChange={setGender} />
-              </Labelled>
+              </Labeled>
             </>
           ),
         },
@@ -111,11 +112,11 @@ export function InstructorSetup({ instructor, onDone }: { instructor: Instructor
           check: () => checkAges(minAge, maxAge) ?? (levels.length ? undefined : 'Pick at least one level you teach.'),
           content: (
             <>
-              <Labelled label="Levels you teach (pick all that apply)">
+              <Labeled label="Levels you teach (pick all that apply)">
                 <Chips options={LEVELS.map((l) => ({ value: l, label: LEVEL_LABEL[l] }))} values={levels} onChange={toggleLevel} />
-              </Labelled>
-              <TextBox label="Youngest age" value={minAge} onChangeText={setMinAge} keyboardType="number-pad" maxLength={2} />
-              <TextBox label="Oldest age" value={maxAge} onChangeText={setMaxAge} keyboardType="number-pad" maxLength={2} />
+              </Labeled>
+              <Field label="Youngest age" value={minAge} onChangeText={setMinAge} keyboardType="number-pad" maxLength={2} />
+              <Field label="Oldest age" value={maxAge} onChangeText={setMaxAge} keyboardType="number-pad" maxLength={2} />
             </>
           ),
         },

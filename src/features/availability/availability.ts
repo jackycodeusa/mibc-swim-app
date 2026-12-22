@@ -74,25 +74,3 @@ export function describeAvailability(windows: AvailabilityWindow[] | undefined):
     return `${day} ${formatTime(w.from)} to ${formatTime(w.to)}`;
   });
 }
-
-/**
- * The times two weekly schedules have in common, at least 30 minutes long
- * (enough for a lesson). Used to match families' preferred times with
- * instructors' availability.
- */
-export function sharedTimes(a: AvailabilityWindow[] | undefined, b: AvailabilityWindow[] | undefined): AvailabilityWindow[] {
-  const shared: AvailabilityWindow[] = [];
-  for (const x of a ?? []) {
-    for (const y of b ?? []) {
-      if (x.weekday !== y.weekday) continue;
-      const from = Math.max(toMinutes(x.from), toMinutes(y.from));
-      const to = Math.min(toMinutes(x.to), toMinutes(y.to));
-      if (to - from >= 30) shared.push({ weekday: x.weekday, from: fromMinutes(from), to: fromMinutes(to) });
-    }
-  }
-  return sortWindows(shared);
-}
-
-/** Total shared minutes a week, for sorting the best matches first. */
-export const sharedMinutes = (windows: AvailabilityWindow[]) =>
-  windows.reduce((sum, w) => sum + toMinutes(w.to) - toMinutes(w.from), 0);

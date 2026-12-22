@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 
 import { SelectMenu } from '@/components/controls';
+import { Icon } from '@/components/icons';
 import { PressScale, SlidingHighlight, useFrames } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -144,6 +145,22 @@ export function EventCalendar({
     });
   }
 
+  const coachPicker = coaches.length > 1 && (
+    <View style={wide && styles.coachWide}>
+      <SelectMenu
+        title="Instructor"
+        searchPlaceholder="Search instructors"
+        options={[{ value: EVERYONE, label: 'All instructors' }, ...coaches.map(([value, label]) => ({ value, label }))]}
+        value={coach?.[0] ?? EVERYONE}
+        onChange={(id) => {
+          setCoachId(id);
+          // Jump to that instructor's next lesson.
+          setPickedDate(undefined);
+        }}
+      />
+    </View>
+  );
+
   const chipHandlers = {
     ownInstructorId,
     onOpen: open,
@@ -162,42 +179,30 @@ export function EventCalendar({
           </ThemedText>
         )}
         <View style={styles.navRow}>
-          <IconButton label="‹" accessibilityLabel="Previous" onPress={() => setPickedDate((cur) => step(cur ?? anchor, mode, -1))} />
+          <IconButton icon="chevron-left" tap={tapHeight(wide)} accessibilityLabel="Previous" onPress={() => setPickedDate((cur) => step(cur ?? anchor, mode, -1))} />
           <PressScale
             accessibilityRole="button"
             onPress={() => setPickedDate(fromKey(pacificToday()))}
             style={({ hovered }) => [
               styles.todayButton,
-              { borderColor: theme.inputBorder, backgroundColor: theme.background },
+              { height: tapHeight(wide), borderColor: theme.controlBorder, backgroundColor: theme.background },
               hovered && { backgroundColor: theme.backgroundElement },
             ]}>
             <ThemedText type="smallBold">Today</ThemedText>
           </PressScale>
-          <IconButton label="›" accessibilityLabel="Next" onPress={() => setPickedDate((cur) => step(cur ?? anchor, mode, 1))} />
+          <IconButton icon="chevron-right" tap={tapHeight(wide)} accessibilityLabel="Next" onPress={() => setPickedDate((cur) => step(cur ?? anchor, mode, 1))} />
           {wide && (
             <ThemedText accessibilityRole="header" style={[styles.rangeLabel, styles.rangeLabelWide]}>
               {rangeLabel(anchor, mode)}
             </ThemedText>
           )}
         </View>
-        <ModeSwitch mode={mode} onChange={setMode} tap={tapHeight(wide)} />
-      </View>
-
-      {coaches.length > 1 && (
-        <View style={wide && styles.coachWide}>
-          <SelectMenu
-            title="Instructor"
-            searchPlaceholder="Search instructors"
-            options={[{ value: EVERYONE, label: 'All instructors' }, ...coaches.map(([value, label]) => ({ value, label }))]}
-            value={coach?.[0] ?? EVERYONE}
-            onChange={(id) => {
-              setCoachId(id);
-              // Jump to that instructor's next lesson.
-              setPickedDate(undefined);
-            }}
-          />
+        <View style={wide && styles.toolbarEnd}>
+          {wide && coachPicker}
+          <ModeSwitch mode={mode} onChange={setMode} tap={tapHeight(wide)} />
         </View>
-      )}
+      </View>
+      {!wide && coachPicker}
 
       {legendKinds.length > 1 && (
         <View style={[styles.legend, !wide && styles.legendNarrow]}>
@@ -318,11 +323,13 @@ function balancedColumns(labels: string[], width: number, wide: boolean): number
 // ---- toolbar pieces ----------------------------------------------------------
 
 function IconButton({
-  label,
+  icon,
+  tap,
   accessibilityLabel,
   onPress,
 }: {
-  label: string;
+  icon: 'chevron-left' | 'chevron-right';
+  tap: number;
   accessibilityLabel: string;
   onPress: () => void;
 }) {
@@ -335,10 +342,10 @@ function IconButton({
       hitSlop={6}
       style={({ hovered }) => [
         styles.iconButton,
-        { borderColor: theme.inputBorder, backgroundColor: theme.background },
+        { width: tap, height: tap, borderColor: theme.controlBorder, backgroundColor: theme.background },
         hovered && { backgroundColor: theme.backgroundElement },
       ]}>
-      <ThemedText style={[styles.iconButtonText, { color: theme.text }]}>{label}</ThemedText>
+      <Icon name={icon} color={theme.text} />
     </PressScale>
   );
 }
@@ -411,9 +418,8 @@ function EventChip({
   onPreview,
   ownInstructorId,
 }: ChipHandlers & { event: CalendarEvent; tall?: boolean }) {
-  const theme = useTheme();
   const [hovered, setHovered] = useState(false);
-  const color = useKindColors()[event.kind].bar;
+  const color = useKindColors()[event.kind];
   const time = formatShortTime(event.start);
 
   function hoverIn(e: MouseEvent) {
@@ -443,19 +449,17 @@ function EventChip({
         styles.chip,
         tall && styles.chipTall,
         {
-          // Neutral chip with ink text; the status shows only as the thin left bar.
-          backgroundColor: hovered ? theme.backgroundElement : theme.background,
-          borderColor: theme.backgroundSelected,
-          borderLeftColor: color,
+          backgroundColor: color.fill,
+          borderColor: hovered ? color.bar : color.fill,
         },
         Platform.OS === 'web' && ({ cursor: 'pointer' } as ViewStyle),
       ]}>
-      <ThemedText numberOfLines={1} style={[styles.chipText, { color: theme.text }]}>
-        <ThemedText style={[styles.chipTime, { color: theme.textSecondary }]}>{time} </ThemedText>
+      <ThemedText numberOfLines={1} style={[styles.chipText, { color: color.text }]}>
+        <ThemedText style={[styles.chipTime, { color: color.text }]}>{time} </ThemedText>
         {chipLabel(event, ownInstructorId)}
       </ThemedText>
       {tall && (
-        <ThemedText numberOfLines={1} style={[styles.chipSub, { color: theme.textSecondary }]}>
+        <ThemedText numberOfLines={1} style={[styles.chipSub, { color: color.text }]}>
           {event.lengthMinutes} min{chipCoach(event, ownInstructorId)}
         </ThemedText>
       )}
@@ -594,9 +598,10 @@ function MonthGrid({
                   onPress={() => onPickDay(day)}
                   style={({ hovered }) => [
                     StyleSheet.absoluteFill,
-                    isSelected
-                      ? { backgroundColor: theme.tintSoft }
-                      : hovered && { backgroundColor: theme.backgroundElement },
+                    !wide && isSelected && { backgroundColor: theme.tintSoft },
+                    hovered && !isSelected && { backgroundColor: theme.page },
+                    // An edge, not a fill: the lesson chips on top are pale fills themselves.
+                    wide && isSelected && [styles.selectedCell, { borderColor: theme.tint }],
                   ]}
                 />
                 <View
@@ -715,6 +720,7 @@ function DayAgenda({
   compact?: boolean;
   ownInstructorId?: string;
 }) {
+  const theme = useTheme();
   return (
     <View style={styles.agenda}>
       {heading && (
@@ -731,17 +737,30 @@ function DayAgenda({
           Nothing on this day. Use the arrows or pick another date.
         </ThemedText>
       )}
-      {events.map((event) => (
-        <EventRow key={event.id} event={event} onOpen={onOpen} own={event.slot.instructorId === ownInstructorId} />
-      ))}
+      {events.length > 0 && (
+        <View style={[styles.rows, { borderColor: theme.backgroundSelected }]}>
+          {events.map((event, i) => (
+            <EventRow key={event.id} event={event} first={i === 0} onOpen={onOpen} own={event.slot.instructorId === ownInstructorId} />
+          ))}
+        </View>
+      )}
     </View>
   );
 }
 
-function EventRow({ event, onOpen, own }: { event: CalendarEvent; onOpen: (e: CalendarEvent) => void; own: boolean }) {
+function EventRow({
+  event,
+  first,
+  onOpen,
+  own,
+}: {
+  event: CalendarEvent;
+  first: boolean;
+  onOpen: (e: CalendarEvent) => void;
+  own: boolean;
+}) {
   const theme = useTheme();
   const [hovered, setHovered] = useState(false);
-  const color = useKindColors()[event.kind].bar;
   const split = event.title.indexOf(' with ');
   const who = split > 0 ? event.title.slice(0, split) : event.title;
   const withWhom = split > 0 && !own ? event.title.slice(split + 1) : '';
@@ -756,8 +775,8 @@ function EventRow({ event, onOpen, own }: { event: CalendarEvent; onOpen: (e: Ca
         styles.row,
         {
           backgroundColor: hovered ? theme.backgroundElement : theme.background,
-          borderColor: theme.backgroundSelected,
-          borderLeftColor: color,
+          borderTopColor: theme.backgroundSelected,
+          borderTopWidth: first ? 0 : BorderWidth,
         },
       ]}>
       <View style={styles.rowTime}>
@@ -774,16 +793,16 @@ function EventRow({ event, onOpen, own }: { event: CalendarEvent; onOpen: (e: Ca
             {withWhom}
           </ThemedText>
         )}
-        <View style={styles.rowMeta}>
-          <KindBadge event={event} />
-          {event.slot.bookingType === 'recurring' && (
-            <ThemedText type="small" themeColor="textSecondary">
-              Weekly
-            </ThemedText>
-          )}
-        </View>
       </View>
-      <ThemedText style={[styles.chevron, { color: theme.textSecondary }]}>›</ThemedText>
+      <View style={styles.rowMeta}>
+        {event.slot.bookingType === 'recurring' && (
+          <ThemedText type="small" themeColor="textSecondary">
+            Weekly
+          </ThemedText>
+        )}
+        <KindBadge event={event} />
+      </View>
+      <Icon name="chevron-right" size={16} color={theme.textTertiary} />
     </PressScale>
   );
 }
@@ -791,23 +810,20 @@ function EventRow({ event, onOpen, own }: { event: CalendarEvent; onOpen: (e: Ca
 const styles = StyleSheet.create({
   root: { gap: Spacing.three },
   toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
-  coachWide: { width: 260 },
+  toolbarEnd: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  coachWide: { width: 190 },
   toolbarNarrow: { flexDirection: 'column', alignItems: 'stretch' },
   navRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexShrink: 1 },
   iconButton: {
-    width: 44,
-    height: 44,
     borderRadius: Radius.button,
     borderWidth: BorderWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  iconButtonText: { fontSize: 22, lineHeight: 24, fontWeight: 400 },
   todayButton: {
     borderWidth: BorderWidth,
     borderRadius: Radius.button,
     paddingHorizontal: Spacing.three,
-    height: 44,
     justifyContent: 'center',
   },
   rangeLabel: { fontSize: 20, lineHeight: 28, fontWeight: 600, letterSpacing: -0.3 },
@@ -848,6 +864,7 @@ const styles = StyleSheet.create({
     padding: Spacing.one,
     gap: Spacing.half,
   },
+  selectedCell: { borderWidth: 1.5 },
   monthCellWide: { minHeight: 104 },
   monthCellNarrow: { minHeight: 56, alignItems: 'center', paddingBottom: 10 },
   dateNumber: {
@@ -865,9 +882,8 @@ const styles = StyleSheet.create({
   bars: { position: 'absolute', left: 4, right: 4, bottom: 4, flexDirection: 'row', gap: 2 },
   bar: { flex: 1, height: 3, borderRadius: 1.5 },
   chip: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderLeftWidth: 3,
-    borderRadius: Radius.small,
+    borderWidth: BorderWidth,
+    borderRadius: 4,
     paddingHorizontal: Spacing.one + Spacing.half,
     paddingVertical: 2,
   },
@@ -887,14 +903,11 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
     paddingVertical: Spacing.two + Spacing.half,
     paddingHorizontal: Spacing.three,
-    borderRadius: Radius.input,
-    borderWidth: BorderWidth,
-    borderLeftWidth: 3,
   },
+  rows: { borderWidth: BorderWidth, borderRadius: Radius.card, overflow: 'hidden' },
   rowTime: { width: 64 },
-  rowBody: { flex: 1, gap: Spacing.one },
+  rowBody: { flex: 1, minWidth: 0 },
   rowMeta: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  chevron: { fontSize: 22, lineHeight: 24 },
   previewBackdrop: {
     flex: 1,
     justifyContent: 'center',

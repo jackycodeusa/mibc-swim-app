@@ -1,5 +1,4 @@
 import { router } from 'expo-router';
-import { View } from 'react-native';
 
 import {
   Button,
@@ -13,15 +12,13 @@ import {
   StatTile,
   StatusPill,
 } from '@/components/basics';
-import { Box, BoxGrid, Fact } from '@/components/controls';
+import { DataTable } from '@/components/data-table';
 import { TabPanel } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { useSection } from '@/components/sidebar';
 import { getRequests, getSlots, getSwimmers } from '@/data/api';
-import { SAMPLE_INSTRUCTOR_ID } from '@/data/session';
 import { useData } from '@/data/use-data';
 import { InstructorPoints } from '@/features/points/points';
-import { Spacing, Type } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
 import { CancelLessonForEveryone } from '@/features/calendar/cancel-lesson';
 import { CancelOpenTime } from '@/features/calendar/cancel-open-time';
@@ -50,7 +47,7 @@ import { TradeBoard } from '@/features/trades/trade-board';
  */
 export default function InstructorHome() {
   const session = useSession();
-  const instructorId = session?.role === 'instructor' ? session.accountId : SAMPLE_INSTRUCTOR_ID;
+  const instructorId = session?.accountId ?? '';
   const { events, loading, loaded } = useCalendarEvents('instructor', instructorId);
   const { data: myRequests } = useData(() => getRequests({ instructorId }), [instructorId]);
   const { data: mySlots } = useData(() => getSlots({ instructorId }), [instructorId]);
@@ -109,11 +106,11 @@ export default function InstructorHome() {
             {requests.length === 0 && (
               <EmptyState title="No requests yet." hint="When a family asks for one of your lessons it shows up here." />
             )}
-            {!!ahead.length && <BoxGrid min={320}>{ahead.map(requestBox)}</BoxGrid>}
+            {!!ahead.length && requestTable('Requests', ahead)}
             <OpenRequests instructorId={instructorId} />
             {!!over.length && (
               <Section title="Past and cancelled">
-                <BoxGrid min={320}>{over.map(requestBox)}</BoxGrid>
+                {requestTable('Past and cancelled requests', over)}
               </Section>
             )}
           </>
@@ -130,22 +127,28 @@ export default function InstructorHome() {
     </Screen>
   );
 
-  function requestBox({ request: r, when, status }: TimedRequest) {
-    const swimmer = swimmers?.find((s) => s.id === r.swimmerId);
+  function requestTable(label: string, rows: TimedRequest[]) {
+    const swimmer = (t: TimedRequest) => swimmers?.find((s) => s.id === t.request.swimmerId);
     return (
-      <Box key={r.id}>
-        <View style={{ flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-start' }}>
-          <ThemedText style={{ flex: 1, ...Type.cardTitle }}>
-            {swimmer?.name ?? 'Swimmer'}
-          </ThemedText>
-          <StatusPill status={status} />
-        </View>
-        <Fact label="When" value={when ? formatWhen(when) : 'No set time'} />
-        <Fact label="Lesson" value={`${r.lengthMinutes} min, ${r.lessonType === 'semi-private' ? 'semi-private' : 'private'}`} />
-        <Fact label="Repeats" value={r.bookingType === 'recurring' ? 'Every week' : 'One time'} />
-        <Fact label="From" value={r.offerId ? 'A manager’s offer' : r.pickedUpAt ? 'You picked this up' : ''} />
-        <Fact label="Notes" value={swimmer?.notes} />
-      </Box>
+      <DataTable
+        label={label}
+        rows={rows}
+        rowKey={(t) => t.request.id}
+        rowName={(t) => swimmer(t)?.name ?? 'Swimmer'}
+        columns={[
+          { title: 'Swimmer', flex: 1.2, cell: (t) => swimmer(t)?.name ?? 'Swimmer' },
+          { title: 'When', flex: 1.4, cell: (t) => (t.when ? formatWhen(t.when) : 'No set time') },
+          { title: 'Lesson', flex: 1.2, cell: (t) => `${t.request.lengthMinutes} min, ${t.request.lessonType === 'semi-private' ? 'semi-private' : 'private'}` },
+          { title: 'Repeats', width: 90, cell: (t) => (t.request.bookingType === 'recurring' ? 'Every week' : 'One time') },
+          {
+            title: 'Notes',
+            flex: 1.8,
+            cell: ({ request: r, ...t }) =>
+              [r.offerId ? 'From a manager’s offer' : r.pickedUpAt && 'You picked this up', swimmer({ request: r, ...t })?.notes].filter(Boolean).join('\n'),
+          },
+          { title: 'Status', width: 130, corner: true, cell: (t) => <StatusPill status={t.status} /> },
+        ]}
+      />
     );
   }
 }

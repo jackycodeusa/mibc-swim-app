@@ -11,7 +11,8 @@ import type { AvailabilityWindow, ManagerProfile } from '@/types/booking';
 
 import { checkPhone, NAME_MAX } from './checks';
 import { EmailVerify, useEmailVerified } from './email-verify';
-import { Labelled, PhotoPicker, ReviewLine, TextBox, Wizard } from './wizard';
+import { Field, Labeled } from '@/features/manager/field';
+import { PhotoPicker, ReviewLine, Wizard } from './wizard';
 
 /**
  * A manager's first-time setup: their profile and photo, and whether they
@@ -58,10 +59,10 @@ export function ManagerSetup({
           },
           content: (
             <>
-              <TextBox label="Your name" value={name} onChangeText={setName} placeholder="First and last name" autoCapitalize="words" maxLength={NAME_MAX} />
-              <TextBox label="Job title" value={title} onChangeText={setTitle} placeholder="Aquatics Director" autoCapitalize="words" />
+              <Field label="Your name" value={name} onChangeText={setName} placeholder="First and last name" autoCapitalize="words" maxLength={NAME_MAX} />
+              <Field label="Job title" value={title} onChangeText={setTitle} placeholder="Aquatics Director" autoCapitalize="words" />
               <EmailVerify label="Work email" email={email} onChangeEmail={setEmail} />
-              <TextBox label="Work phone (optional)" value={phone} onChangeText={setPhone} placeholder="206-555-0100" keyboardType="phone-pad" maxLength={25} />
+              <Field label="Work phone (optional)" value={phone} onChangeText={setPhone} placeholder="206-555-0100" keyboardType="phone-pad" maxLength={25} />
               <PhotoPicker hint="Optional." />
             </>
           ),
@@ -76,7 +77,7 @@ export function ManagerSetup({
           },
           content: (
             <>
-              <Labelled label="I teach lessons">
+              <Labeled label="I teach lessons">
                 <Chips
                   options={[
                     { value: 'yes', label: 'Yes, I teach too' },
@@ -85,7 +86,7 @@ export function ManagerSetup({
                   value={teaches ? 'yes' : 'no'}
                   onChange={(v) => setTeaches(v === 'yes')}
                 />
-              </Labelled>
+              </Labeled>
               {teaches && <AvailabilityEditor value={availability} onChange={setAvailability} />}
             </>
           ),

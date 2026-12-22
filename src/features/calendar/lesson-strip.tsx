@@ -5,7 +5,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { StatusPill } from '@/components/basics';
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, CardShadow, Motion, Radius, Spacing } from '@/constants/theme';
+import { BorderWidth, Motion, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { formatShortTime, pacificNow } from './dates';
@@ -109,21 +109,24 @@ export function LessonStrip({
     const inline = boxW >= 520;
     return (
       <View style={styles.wrap} onLayout={(e) => setBoxW(e.nativeEvent.layout.width)}>
-        <ThemedText type="smallBold">{title}</ThemedText>
-        {items.map((e, i) => {
-          const past = e.start < nowKey;
-          return (
-            <Animated.View key={e.id} entering={FadeIn.duration(Motion.menu)}>
+        <ThemedText role="heading" aria-level={2} style={Type.h2}>
+          {title}
+        </ThemedText>
+        <Animated.View
+          entering={FadeIn.duration(Motion.menu)}
+          style={[styles.rows, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
+          {items.map((e, i) => {
+            const past = e.start < nowKey;
+            return (
               <PressScale
+                key={e.id}
                 accessibilityRole={onPress ? 'button' : undefined}
                 disabled={!onPress}
                 onPress={() => onPress?.(e)}
                 style={({ hovered }) => [
                   styles.rowCard,
-                  {
-                    borderColor: theme.backgroundSelected,
-                    backgroundColor: hovered && onPress ? theme.backgroundElement : past ? theme.page : theme.background,
-                  },
+                  i > 0 && { borderTopWidth: BorderWidth, borderTopColor: theme.backgroundSelected },
+                  hovered && !!onPress && { backgroundColor: theme.page },
                 ]}>
                 <View style={styles.rowWhen}>
                   <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
@@ -146,9 +149,9 @@ export function LessonStrip({
                   </View>
                 </View>
               </PressScale>
-            </Animated.View>
-          );
-        })}
+            );
+          })}
+        </Animated.View>
       </View>
     );
   }
@@ -159,7 +162,9 @@ export function LessonStrip({
   return (
     <View style={styles.wrap} onLayout={(e) => setBoxW(e.nativeEvent.layout.width)}>
       <View style={styles.head}>
-        <ThemedText type="smallBold">{title}</ThemedText>
+        <ThemedText role="heading" aria-level={2} style={Type.h2}>
+          {title}
+        </ThemedText>
         {overflows && (
           <ThemedText type="small" themeColor="textSecondary">
             {Platform.OS === 'web' ? 'Scroll sideways' : 'Swipe sideways'}
@@ -225,19 +230,16 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
     gap: 2,
     overflow: 'hidden',
-    boxShadow: CardShadow,
   },
   time: { fontSize: 20, lineHeight: 28, fontWeight: 600, fontVariant: ['tabular-nums'] },
   cardMeta: { flexDirection: 'row', marginVertical: Spacing.one },
+  rows: { borderWidth: BorderWidth, borderRadius: Radius.card, overflow: 'hidden' },
   rowCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.three,
-    borderWidth: BorderWidth,
-    borderRadius: Radius.card,
-    paddingVertical: Spacing.two + Spacing.one,
+    paddingVertical: Spacing.two + Spacing.half,
     paddingHorizontal: Spacing.three,
-    boxShadow: CardShadow,
   },
   rowWhen: { width: 132, flexShrink: 0 },
   rowTime: { fontSize: 16, lineHeight: 22, fontWeight: 600, fontVariant: ['tabular-nums'] },

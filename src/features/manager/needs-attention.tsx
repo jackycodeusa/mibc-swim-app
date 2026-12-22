@@ -4,7 +4,7 @@ import { Icon } from '@/components/icons';
 import { PressScale } from '@/components/motion';
 import { useNavItems } from '@/components/sidebar';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, CardShadow, Radius, Spacing } from '@/constants/theme';
+import { BorderWidth, Radius, Spacing } from '@/constants/theme';
 import { openSection } from '@/features/navigation/go';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -39,14 +39,14 @@ export function NeedsAttention() {
             containerStyle={styles.cell}
             style={({ hovered }) => [
               styles.item,
-              { backgroundColor: theme.background, borderColor: hovered ? theme.tint : theme.backgroundSelected, boxShadow: CardShadow },
+              { backgroundColor: theme.background, borderColor: hovered ? theme.tint : theme.backgroundSelected },
             ]}>
             <Icon name={i.icon} color={theme.link} />
             <ThemedText type="small" style={styles.label}>
               <ThemedText type="smallBold">{i.count} </ThemedText>
               {TODO[i.section!][i.count === 1 ? 0 : 1]}
             </ThemedText>
-            <ThemedText themeColor="textSecondary">›</ThemedText>
+            <Icon name="chevron-right" size={16} color={theme.textTertiary} />
           </PressScale>
         ))}
       </View>

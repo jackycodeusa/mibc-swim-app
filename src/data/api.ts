@@ -82,7 +82,6 @@ export type {
   SwimmerDetails,
   SwimmerSetup,
 } from './api-types';
-export { TEST_ACCOUNTS, TEST_PASSWORD } from './test-accounts';
 
 // ---- change notifications ----------------------------------------------------
 

@@ -5,7 +5,7 @@ import Animated from 'react-native-reanimated';
 import { Avatar } from '@/components/avatar';
 import { FadeInSoft, PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, CardShadow, Radius, Spacing } from '@/constants/theme';
+import { BorderWidth, Radius, Spacing } from '@/constants/theme';
 import { fromKey, pacificToday } from '@/features/calendar/dates';
 import { useTheme } from '@/hooks/use-theme';
 import type { AvailabilityWindow, Weekday } from '@/types/booking';
@@ -156,7 +156,7 @@ export function PersonCard({
   return (
     <Animated.View
       entering={FadeInSoft}
-      style={[styles.card, { backgroundColor: theme.background, borderColor: theme.backgroundSelected, boxShadow: CardShadow }]}>
+      style={[styles.card, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
       <View style={styles.cardTop}>
         <Avatar photo={photo} size={44} name={name} label={name} />
         <View style={styles.cardText}>

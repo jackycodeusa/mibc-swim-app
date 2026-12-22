@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View, type LayoutChangeEvent } from 'react-native';
 import Animated, {
   FadeIn,
   FadeInUp,
@@ -16,7 +16,8 @@ import { FOCUS_RING } from '@/components/focus-ring';
 import { Icon } from '@/components/icons';
 import { PressScale, SlidingHighlight, useFrames } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, CardShadow, FloatingShadow, font, Motion, Radius, Spacing } from '@/constants/theme';
+import { BorderWidth, FloatingShadow, font, Motion, Radius, Spacing } from '@/constants/theme';
+import { useControlHeight, useDense } from '@/hooks/use-dense';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
@@ -54,7 +55,7 @@ export function Segmented<T extends string>({
   stretch?: boolean;
 }) {
   const theme = useTheme();
-  const phone = useWindowDimensions().width < 600;
+  const minHeight = useControlHeight() - 6;
   const { frames, onLayoutAt } = useFrames(options.length);
   const [width, setWidth] = useState(0);
   const index = options.findIndex((o) => o.value === value);
@@ -112,7 +113,7 @@ export function Segmented<T extends string>({
               aria-checked={on}
               disabled={disabled}
               onPress={() => onChange(o.value)}
-              style={[styles.segment, phone && styles.segmentPhone]}>
+              style={[styles.segment, { minHeight }]}>
               <ThemedText
                 type={on ? 'smallBold' : 'small'}
                 themeColor={on ? 'text' : 'textSecondary'}
@@ -193,7 +194,7 @@ export function TickBox({ on, size = 20 }: { on: boolean; size?: number }) {
         styles.tick,
         { width: size, height: size, borderColor: on ? theme.tint : theme.textSecondary, backgroundColor: on ? theme.tint : 'transparent' },
       ]}>
-      {on && <Icon name="tick" size={size - 4} color={theme.onTint} />}
+      {on && <Icon name="check" size={size - 5} strokeWidth={3} color={theme.onTint} />}
     </View>
   );
 }
@@ -249,6 +250,9 @@ export function CheckBoxes<T extends string>({
   );
 }
 
+/** Widest a search box gets. */
+export const SEARCH_WIDTH = 480;
+
 /** A search box with a magnifier icon. */
 export function SearchBox({
   value,
@@ -262,8 +266,10 @@ export function SearchBox({
   autoFocus?: boolean;
 }) {
   const theme = useTheme();
+  const dense = useDense();
+  const minHeight = useControlHeight();
   return (
-    <View {...FOCUS_RING} style={[styles.search, { borderColor: theme.inputBorder, backgroundColor: theme.background }]}>
+    <View {...FOCUS_RING} style={[styles.search, { minHeight }, { borderColor: theme.inputBorder, backgroundColor: theme.background }]}>
       <Icon name="search" size={18} color={theme.textSecondary} />
       <TextInput
         value={value}
@@ -273,7 +279,7 @@ export function SearchBox({
         accessibilityLabel={placeholder}
         autoFocus={autoFocus}
         autoCorrect={false}
-        style={[styles.searchInput, { color: theme.text }]}
+        style={[styles.searchInput, dense && styles.dense, { color: theme.text }]}
       />
       {!!value && (
         <CloseButton label="Clear search" size={16} onPress={() => onChange('')} />
@@ -317,6 +323,8 @@ export function SelectMenu<T extends string>({
   const theme = useTheme();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const dense = useDense();
+  const minHeight = useControlHeight();
   const multi = !!values;
   const picked = multi ? options.filter((o) => values.includes(o.value)) : options.filter((o) => o.value === value);
   const shown = options.filter((o) => matchesSearch(query, o.label, o.detail));
@@ -343,10 +351,11 @@ export function SelectMenu<T extends string>({
           scaleTo={0.98}
           style={({ hovered }) => [
             styles.field,
+            { minHeight },
             { borderColor: hovered ? theme.tint : theme.inputBorder, backgroundColor: theme.background },
             disabled && { opacity: 0.5 },
           ]}>
-          <ThemedText numberOfLines={1} style={styles.fieldText} themeColor={picked.length ? 'text' : 'textSecondary'}>
+          <ThemedText numberOfLines={1} style={[styles.fieldText, dense && styles.dense]} themeColor={picked.length ? 'text' : 'textSecondary'}>
             {summary}
           </ThemedText>
           <Icon name="chevron-down" size={18} color={theme.textSecondary} />
@@ -407,7 +416,7 @@ export function SelectMenu<T extends string>({
                           </ThemedText>
                         )}
                       </View>
-                      {!multi && on && <Icon name="tick" size={18} color={theme.link} />}
+                      {!multi && on && <Icon name="check" color={theme.link} />}
                     </PressScale>
                   </Animated.View>
                 );
@@ -461,7 +470,7 @@ export function Box({ children, onPress, highlight }: { children: ReactNode; onP
   const theme = useTheme();
   const base = [
     styles.box,
-    { backgroundColor: theme.background, borderColor: highlight ?? theme.backgroundSelected, boxShadow: CardShadow },
+    { backgroundColor: theme.background, borderColor: highlight ?? theme.backgroundSelected },
     highlight && { borderWidth: 2 },
   ];
   if (!onPress) return <View style={base}>{children}</View>;
@@ -497,14 +506,12 @@ const styles = StyleSheet.create({
   segmentCell: { flex: 1 },
   segmentOn: { borderRadius: Radius.button - 2, boxShadow: '0px 1px 2px rgba(16, 24, 40, 0.1), 0px 0px 0px 1px rgba(16, 24, 40, 0.04)' },
   segment: {
-    minHeight: 38,
-    paddingVertical: Spacing.two,
+    paddingVertical: Spacing.one,
     paddingHorizontal: Spacing.three,
     borderRadius: Radius.button - 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  segmentPhone: { minHeight: 44 },
   segmentText: { textAlign: 'center' },
   segmentGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   segmentBox: {
@@ -533,12 +540,14 @@ const styles = StyleSheet.create({
   },
   checkLabel: { flexShrink: 1 },
   search: {
+    width: '100%',
+    maxWidth: SEARCH_WIDTH,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
     borderWidth: BorderWidth,
     borderRadius: Radius.input,
-    paddingHorizontal: Spacing.three,
+    paddingHorizontal: Spacing.three - Spacing.one,
   },
   searchInput: { flex: 1, minWidth: 0, paddingVertical: Spacing.two + Spacing.one, fontSize: 16, ...font(400), outlineStyle: 'none' } as object,
   field: {
@@ -547,10 +556,11 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
     borderWidth: BorderWidth,
     borderRadius: Radius.input,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two + Spacing.half,
+    paddingHorizontal: Spacing.three - Spacing.one,
   },
   fieldText: { flex: 1, fontSize: 16 },
+  /** 16px stops iPhone Safari zooming in on a focused input; a computer doesn't need it. */
+  dense: { fontSize: 14, lineHeight: 20, paddingVertical: 0 },
   backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.three },
   sheet: {
     width: 440,

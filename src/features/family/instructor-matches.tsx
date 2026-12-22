@@ -196,6 +196,7 @@ export function InstructorMatches({
                   {openBy &&
                     (openBy.get(ins.id) ? (
                       <Button
+                        variant="secondary"
                         title={`See ${openBy.get(ins.id)} open time${openBy.get(ins.id) === 1 ? '' : 's'}`}
                         accessibilityLabel={`See open times with ${coachName(ins.name)}`}
                         onPress={() => onSeeTimes(ins.id)}

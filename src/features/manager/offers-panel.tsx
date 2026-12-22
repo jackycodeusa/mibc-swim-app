@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { Button, EmptyState, formatWhen, Section } from '@/components/basics';
 import { Box, BoxGrid, Fact } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
-import { Radius, Spacing } from '@/constants/theme';
+import { BorderWidth, Spacing, Type } from '@/constants/theme';
 import {
   getFamilies,
   getInstructors,
@@ -95,7 +95,7 @@ function WaitlistMatches({
       {waitlist.length === 0 ? (
         <EmptyState title="No waitlist swimmers need a weekly time." hint="New families who join the waitlist are matched here." />
       ) : (
-        <BoxGrid min={320}>
+        <BoxGrid min={440}>
         {waitlist.map((swimmer) => {
           const busy = (slot: Slot) =>
             requests.some((r) => {
@@ -121,7 +121,7 @@ function WaitlistMatches({
                   No open weekly time fits yet.
                 </ThemedText>
               ) : (
-                matches.map((m) => <MatchOption key={m.slot.id} title={m.instructor.name} when={`${repeatText(m.slot)}, ${formatShortTime(m.slot.start)}`} why={m.reasons.join('\n')} input={{ kind: 'recurring-match', slotIds: [m.slot.id], swimmerIds: [swimmer.id] }} />)
+                matches.map((m) => <MatchOption key={m.slot.id} title={m.instructor.name} when={`${repeatText(m.slot)}, ${formatShortTime(m.slot.start)}`} why={m.reasons.join('. ')} input={{ kind: 'recurring-match', slotIds: [m.slot.id], swimmerIds: [swimmer.id] }} />)
               )}
             </Box>
           );
@@ -141,7 +141,7 @@ function BackToBack({ slots, swimmers, instructors }: { slots: Slot[]; swimmers:
       {runs.length === 0 ? (
         <EmptyState title="No back-to-back open times." hint="They show here when an instructor opens two or more times in a row." />
       ) : (
-        <BoxGrid min={340}>
+        <BoxGrid min={440}>
         {runs.map((run) => (
           <RunCard
             key={run[0].id}
@@ -159,7 +159,7 @@ function BackToBack({ slots, swimmers, instructors }: { slots: Slot[]; swimmers:
 function MatchOption({ title, when, why, input }: { title: string; when: string; why: string; input: Parameters<typeof sendOffer>[0] }) {
   const theme = useTheme();
   return (
-    <View style={[styles.option, { backgroundColor: theme.backgroundElement }]}>
+    <View style={[styles.option, { borderTopColor: theme.backgroundSelected }]}>
       <ThemedText type="smallBold">{title}</ThemedText>
       <ThemedText type="small">{when}</ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
@@ -323,7 +323,7 @@ function SentOffers({ offers, slots, swimmers, instructors }: { offers: Offer[];
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.four },
   head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  title: { fontSize: 17, lineHeight: 22 },
-  option: { borderRadius: Radius.small, padding: Spacing.three, gap: Spacing.one },
+  title: Type.cardTitle,
+  option: { borderTopWidth: BorderWidth, paddingTop: Spacing.three, marginTop: Spacing.two, gap: Spacing.one },
   row: { flexDirection: 'row', gap: Spacing.two, flexWrap: 'wrap', marginTop: Spacing.two },
 });

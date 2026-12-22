@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { Button, EmptyState, Section } from '@/components/basics';
+import { DataTable } from '@/components/data-table';
 import { Box, BoxGrid, Fact } from '@/components/controls';
 import { Avatar } from '@/components/avatar';
 import { ThemedText } from '@/components/themed-text';
@@ -50,7 +51,7 @@ export function MySwimmers({ familyId }: { familyId: string }) {
           hint="Add your swimmer to start booking."
           action={{ label: 'Add a swimmer', onPress: () => router.push('/setup') }}
         />}
-      <BoxGrid min={260}>
+      <BoxGrid min={320}>
         {swimmers?.map((s) => {
           const level = s.assessedLevel ?? s.parentEstimatedLevel;
           const coach = instructors?.find((i) => i.id === s.assignedInstructorId)?.name;
@@ -104,29 +105,32 @@ export function PastLessons({ familyId }: { familyId: string }) {
       {records && list.length === 0 && (
         <EmptyState title="No lessons yet." hint="After each lesson your instructor writes up the skills and notes, and they show here." />
       )}
-      <BoxGrid min={260}>
-        {list.map((x) => (
-          <Box key={x.id}>
-            <ThemedText style={Type.cardTitle}>{name(x.swimmerId)}</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              {formatLongDate(x.lessonAt)}
-            </ThemedText>
-            <View style={styles.facts}>
-              <Fact label="Instructor" value={coach(x.instructorId)} />
-              <Fact label="Length" value={`${x.lengthMinutes} minutes`} />
-              <Fact label="Level" value={x.attendance === 'no-show' ? 'Didn’t come' : LEVEL_LABEL[x.levelWorkedOn]} />
-              <Fact label="Skills" value={x.skills.join(', ')} />
-              <Fact label="Notes" value={x.notes ? `“${x.notes}”` : ''} />
-            </View>
-            <View style={{ flex: 1 }} />
-            {x.signedAt ? (
-              <Tag label="Signed" tone="done" />
-            ) : (
-              <Button title="Sign" onPress={() => router.push({ pathname: '/family/sign-lesson', params: { recordId: x.id } })} />
-            )}
-          </Box>
-        ))}
-      </BoxGrid>
+      {list.length > 0 && (
+        <DataTable
+          label="Previous lessons"
+          rows={list}
+          rowKey={(x) => x.id}
+          rowName={(x) => `${name(x.swimmerId)}, ${formatLongDate(x.lessonAt)}`}
+          columns={[
+            { title: 'Swimmer', width: 110, cell: (x) => name(x.swimmerId) },
+            { title: 'Date', flex: 1.2, cell: (x) => `${formatLongDate(x.lessonAt)}\n${x.lengthMinutes} minutes` },
+            { title: 'Instructor', cell: (x) => coach(x.instructorId) },
+            { title: 'Level', cell: (x) => (x.attendance === 'no-show' ? 'Didn’t come' : LEVEL_LABEL[x.levelWorkedOn]) },
+            { title: 'Skills and notes', flex: 2, cell: (x) => [x.skills.join(', '), x.notes && `“${x.notes}”`].filter(Boolean).join('\n') },
+            {
+              title: 'Status',
+              width: 80,
+              corner: true,
+              cell: (x) =>
+                x.signedAt ? (
+                  <Tag label="Signed" tone="done" />
+                ) : (
+                  <Button title="Sign" onPress={() => router.push({ pathname: '/family/sign-lesson', params: { recordId: x.id } })} />
+                ),
+            },
+          ]}
+        />
+      )}
     </Section>
   );
 }

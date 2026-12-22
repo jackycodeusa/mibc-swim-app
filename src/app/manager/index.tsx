@@ -11,11 +11,12 @@ import {
   Section,
   StatusPill,
 } from '@/components/basics';
-import { Box, BoxGrid, Fact, matchesSearch, SearchBox } from '@/components/controls';
+import { DataTable } from '@/components/data-table';
+import { matchesSearch, SearchBox } from '@/components/controls';
 import { TabPanel } from '@/components/motion';
 import { useSection } from '@/components/sidebar';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing, Type } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import {
   approveRequest,
   BACKEND,
@@ -101,19 +102,21 @@ export default function ManagerHome() {
     slots,
     pacificNow(),
   );
-  const decidedBox = ({ request: r, when: at, status }: TimedRequest) => (
-    <Box key={r.id}>
-      <View style={styles.boxTop}>
-        <ThemedText style={styles.cardName}>
-          {name(swimmers, r.swimmerId)}
-        </ThemedText>
-        <StatusPill status={status} />
-      </View>
-      <Fact label="Instructor" value={name(instructors, r.instructorId)} />
-      <Fact label="When" value={at ? formatWhen(at) : 'No set time'} />
-      <Fact label="Lesson" value={extra(r)} />
-      <Fact label="Reason" value={r.denialReason} />
-    </Box>
+  const decidedTable = (label: string, rows: TimedRequest[]) => (
+    <DataTable
+      label={label}
+      rows={rows}
+      rowKey={(t) => t.request.id}
+      rowName={(t) => name(swimmers, t.request.swimmerId)}
+      columns={[
+        { title: 'Swimmer', cell: (t) => name(swimmers, t.request.swimmerId) },
+        { title: 'Instructor', cell: (t) => name(instructors, t.request.instructorId) },
+        { title: 'When', flex: 1.2, cell: (t) => (t.when ? formatWhen(t.when) : 'No set time') },
+        { title: 'Lesson', flex: 1.6, cell: (t) => extra(t.request) },
+        { title: 'Reason', flex: 1.2, cell: (t) => t.request.denialReason ?? '' },
+        { title: 'Status', width: 130, corner: true, cell: (t) => <StatusPill status={t.status} /> },
+      ]}
+    />
   );
 
   // One card per instructor with their waiting requests, busiest first, then
@@ -211,10 +214,10 @@ export default function ManagerHome() {
                   Nothing matches “{query}”.
                 </ThemedText>
               )}
-            {!!found.ahead.length && <BoxGrid min={320}>{found.ahead.map(decidedBox)}</BoxGrid>}
+            {!!found.ahead.length && decidedTable('Decided requests', found.ahead)}
             {!!found.over.length && (
               <Section title="Past and cancelled">
-                <BoxGrid min={320}>{found.over.map(decidedBox)}</BoxGrid>
+                {decidedTable('Past and cancelled requests', found.over)}
               </Section>
             )}
           </Section>
@@ -245,32 +248,35 @@ export default function ManagerHome() {
               <View style={{ flex: 1, minWidth: 220 }}>
                 <SearchBox value={query} onChange={setQuery} placeholder="Search staff by name or level" />
               </View>
-              <Button title="Add an instructor" variant="secondary" onPress={() => router.push('/manager/add-instructor')} />
-              <Button title="Add a manager" variant="secondary" onPress={() => router.push('/manager/add-manager')} />
+              <View style={styles.addButtons}>
+                <Button title="Add an instructor" variant="secondary" onPress={() => router.push('/manager/add-instructor')} />
+                <Button title="Add a manager" variant="secondary" onPress={() => router.push('/manager/add-manager')} />
+              </View>
             </View>
-            <BoxGrid min={320}>
-              {instructors
-                ?.filter((i) => matchesSearch(query, i.name, i.title, ...i.levelsTaught.map((l) => LEVEL_LABEL[l])))
-                .map((i) => (
-                  <Box key={i.id}>
-                    <View style={styles.boxTop}>
-                      <ThemedText style={styles.cardName}>
-                        {i.name}
-                      </ThemedText>
-                      {setupUnfinished(i) ? (
-                        <Tag label="Setup not finished" tone="waiting" />
-                      ) : (
-                        <Tag label={i.active ? 'Active' : 'Inactive'} tone={i.active ? 'done' : 'neutral'} />
-                      )}
-                    </View>
-                    <Fact label="Levels" value={i.levelsTaught.map((l) => LEVEL_LABEL[l]).join(', ')} />
-                    <Fact label="Ages" value={`${i.preferredAges.min} to ${i.preferredAges.max}`} />
-                    <Fact label="Experience" value={`${i.yearsExperience} year${i.yearsExperience === 1 ? '' : 's'}`} />
-                    <View style={{ flex: 1 }} />
-                    <ResetPassword accountId={i.id} name={i.name} />
-                  </Box>
-                ))}
-            </BoxGrid>
+            <DataTable
+              label="Instructors"
+              rows={(instructors ?? []).filter((i) => matchesSearch(query, i.name, i.title, ...i.levelsTaught.map((l) => LEVEL_LABEL[l])))}
+              rowKey={(i) => i.id}
+              rowName={(i) => i.name}
+              columns={[
+                { title: 'Instructor', flex: 1.5, cell: (i) => i.name },
+                { title: 'Levels', flex: 2.5, cell: (i) => i.levelsTaught.map((l) => LEVEL_LABEL[l]).join(', ') },
+                { title: 'Ages', width: 80, cell: (i) => `${i.preferredAges.min} to ${i.preferredAges.max}` },
+                { title: 'Experience', width: 90, cell: (i) => `${i.yearsExperience} year${i.yearsExperience === 1 ? '' : 's'}` },
+                {
+                  title: 'Status',
+                  width: 140,
+                  corner: true,
+                  cell: (i) =>
+                    setupUnfinished(i) ? (
+                      <Tag label="Setup not finished" tone="waiting" />
+                    ) : (
+                      <Tag label={i.active ? 'Active' : 'Inactive'} tone={i.active ? 'done' : 'neutral'} />
+                    ),
+                },
+              ]}
+              detail={(i) => <ResetPassword accountId={i.id} name={i.name} />}
+            />
           </Section>
         )}
         {tab === 'staff' && <ManagerList />}
@@ -411,11 +417,10 @@ function PendingRow({
 }
 
 const styles = StyleSheet.create({
-  cardName: { flex: 1, ...Type.cardTitle },
   item: { gap: Spacing.one, paddingTop: Spacing.two + Spacing.one },
   actions: { flexDirection: 'row', gap: Spacing.two, justifyContent: 'flex-end', marginTop: Spacing.two },
-  boxTop: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
   searchRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three, alignItems: 'center' },
+  addButtons: { flexDirection: 'row', gap: Spacing.two, marginLeft: 'auto' },
   narrowButton: { alignSelf: 'flex-start', minWidth: 220 },
   resetRow: { flexDirection: 'row', gap: Spacing.two, alignSelf: 'flex-start' },
   waiting: { flex: 1, alignSelf: 'center' },

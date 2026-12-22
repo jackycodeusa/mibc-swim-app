@@ -1,11 +1,11 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Button, Card, Disclosure, PageHeader, Screen, Section } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
 import { CANCEL_HOURS } from '@/constants/club';
-import { Radius, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { getFamily, getInstructors, getLessonRecords, getRequests, getSlots, getSwimmers, saveLessonRecord } from '@/data/api';
 import { LessonSlip, slipMembers, slipNotes, slipSignatures, type SlipMember } from '@/features/lesson-records/lesson-slip';
 import { useData } from '@/data/use-data';
@@ -20,6 +20,7 @@ import { QrCode } from '@/features/lesson-records/qr-code';
 import { SignForm } from '@/features/lesson-records/sign-form';
 import { LoadError } from '@/features/records/load-error';
 import { signLink } from '@/features/lesson-records/sign-link';
+import { TextBox } from '@/features/manager/field';
 import { useTheme } from '@/hooks/use-theme';
 import {
   LESSON_SKILLS,
@@ -331,15 +332,13 @@ function RecordForDate({
       )}
 
       <Section title="Notes for the family" hint="Optional">
-        <TextInput
+        <TextBox
           value={notes}
           onChangeText={setNotes}
           multiline
           placeholder="Floated on her own for 5 seconds!"
-          placeholderTextColor={theme.textSecondary}
           maxLength={2000}
           accessibilityLabel="Notes for the family"
-          style={[styles.notes, { color: theme.text, borderColor: theme.inputBorder, backgroundColor: theme.background }]}
         />
       </Section>
 
@@ -354,14 +353,6 @@ function RecordForDate({
 }
 
 const styles = StyleSheet.create({
-  notes: {
-    borderWidth: 1,
-    borderRadius: Radius.input,
-    padding: Spacing.three,
-    minHeight: 80,
-    fontSize: 16,
-    textAlignVertical: 'top',
-  },
   or: { gap: Spacing.two },
   qr: { alignItems: 'center', gap: Spacing.two },
   center: { textAlign: 'center' },

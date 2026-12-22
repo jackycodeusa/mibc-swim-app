@@ -1,15 +1,18 @@
-import { useState, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { Children, createContext, useContext, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import Animated from 'react-native-reanimated';
 
-import { Box, BoxGrid } from '@/components/controls';
-import { useDisplayFont } from '@/components/display-font';
-import { Chevron, FadeInSoft, FadeOutSoft, PressScale, SlidingHighlight, useFrames } from '@/components/motion';
+import { Icon } from '@/components/icons';
+import { Chevron, FadeInSoft, FadeOutSoft, PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { BorderWidth, CardShadow, MaxContentWidth, Radius, Spacing, Type, type StatusKey } from '@/constants/theme';
+import { BorderWidth, MaxContentWidth, Radius, Spacing, Type, type StatusKey } from '@/constants/theme';
+import { useControlHeight, useDense } from '@/hooks/use-dense';
 import { useStatusColors, useTheme } from '@/hooks/use-theme';
+
+/** On a sign-in style page, buttons fill the form's width. Elsewhere on a computer they're as wide as their label. */
+const FillButtons = createContext(false);
 
 /** Scrollable page with consistent padding. `wide` gives calendars more room on a computer; `narrow` suits a sign-in form. */
 export function Screen({
@@ -24,16 +27,17 @@ export function Screen({
   /** For a page that opens scrolled to one part. */
   scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
 }) {
+  const dense = useDense();
   return (
     <ThemedView type="page" role="main" style={styles.fill}>
       <ScrollView
         ref={scrollRef}
-        contentContainerStyle={[styles.content, wide && styles.contentWide, narrow && styles.contentNarrow]}
+        contentContainerStyle={[styles.content, wide && styles.contentWide, !narrow && dense && styles.contentDocked, narrow && styles.contentNarrow]}
         contentInsetAdjustmentBehavior="automatic"
         // iPhone: scroll the field being typed in above the keyboard, and let one tap press a button while it's open.
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled">
-        {children}
+        <FillButtons value={!!narrow}>{children}</FillButtons>
       </ScrollView>
     </ThemedView>
   );
@@ -67,7 +71,7 @@ export function Section({ title, hint, children }: { title?: string; hint?: stri
 
 export function Card({ children }: { children: ReactNode }) {
   return (
-    <ThemedView style={[styles.card, { borderColor: useTheme().backgroundSelected, boxShadow: CardShadow }]}>
+    <ThemedView style={[styles.card, { borderColor: useTheme().backgroundSelected }]}>
       {children}
     </ThemedView>
   );
@@ -88,6 +92,8 @@ export function Button({
   accessibilityLabel?: string;
 }) {
   const theme = useTheme();
+  const height = useControlHeight();
+  const fills = useContext(FillButtons);
   const secondary = variant === 'secondary';
   const fill = variant === 'danger' ? theme.dangerFill : theme.tint;
   return (
@@ -96,12 +102,15 @@ export function Button({
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
       disabled={disabled}
+      containerStyle={height < 44 && !fills ? styles.buttonHug : undefined}
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
         styles.button,
+        { minHeight: height },
+        height < 44 && styles.buttonDense,
         secondary
           ? {
-              backgroundColor: hovered || pressed ? theme.tintSoft : 'transparent',
-              borderColor: theme.inputBorder,
+              backgroundColor: hovered || pressed ? theme.backgroundElement : theme.background,
+              borderColor: theme.controlBorder,
             }
           : {
               backgroundColor: variant === 'danger' ? fill : hovered || pressed ? theme.tintHover : theme.tint,
@@ -110,30 +119,28 @@ export function Button({
             },
         disabled && { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected, opacity: 1 },
       ]}>
-      <ThemedText style={[styles.buttonText, { color: disabled ? theme.textTertiary : secondary ? theme.link : theme.onTint }]}>
+      <ThemedText
+        style={[
+          styles.buttonText,
+          height < 44 && styles.buttonTextDense,
+          { color: disabled ? theme.textTertiary : secondary ? theme.text : theme.onTint },
+        ]}>
         {title}
       </ThemedText>
     </PressScale>
   );
 }
 
-/** "Good morning, Pat", by the time of day on this device. */
-export function greeting(name: string | undefined) {
-  const h = new Date().getHours();
-  const part = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
-  return name ? `${part}, ${name}` : part;
+/** Buttons side by side at their own width, instead of stretched across the page. */
+export function ButtonRow({ children }: { children: ReactNode }) {
+  return <View style={styles.buttonRow}>{children}</View>;
 }
 
-/** Page heading with an optional line under it. `display` sets it in the club serif (home greetings only). */
-export function PageHeader({ title, subtitle, display }: { title: string; subtitle?: string; display?: boolean }) {
-  const serif = useDisplayFont();
+/** Page heading with an optional line under it. */
+export function PageHeader({ title, subtitle }: { title: string; subtitle?: string }) {
   return (
     <View style={styles.header}>
-      <ThemedText
-        role="heading"
-        aria-level={1}
-        themeColor="text"
-        style={display ? [styles.displayTitle, serif] : styles.headerTitle}>
+      <ThemedText role="heading" aria-level={1} style={Type.h1}>
         {title}
       </ThemedText>
       {subtitle && <ThemedText themeColor="textSecondary">{subtitle}</ThemedText>}
@@ -164,8 +171,8 @@ export function StatTile({
       <View style={styles.statLabelRow}>
         <ThemedText type="small" themeColor="textSecondary" style={styles.statLabel}>
           {label}
-          {onPress ? '\u00a0›' : ''}
         </ThemedText>
+        {onPress && <Icon name="chevron-right" size={14} color={theme.textTertiary} />}
       </View>
       {value === '…' ? (
         // Still loading: a quiet placeholder the size of a figure, not a row of dots.
@@ -229,7 +236,7 @@ export function StatRow({ children }: { children: ReactNode }) {
   const theme = useTheme();
   const phone = useWindowDimensions().width < 600;
   return (
-    <ThemedView style={[styles.statRow, phone && styles.statRowPhone, { borderColor: theme.backgroundSelected, boxShadow: CardShadow }]}>
+    <ThemedView style={[styles.statRow, phone && styles.statRowPhone, { borderColor: theme.backgroundSelected }]}>
       {children}
     </ThemedView>
   );
@@ -240,13 +247,11 @@ export function PageTop({
   title,
   subtitle,
   action,
-  display,
 }: {
   /** Leave out when the top bar already names the page; then only the action shows. */
   title?: string;
   subtitle?: string;
   action?: ReactNode;
-  display?: boolean;
 }) {
   const phone = useWindowDimensions().width < 600;
   return (
@@ -254,7 +259,7 @@ export function PageTop({
       {/* With no title on a phone, the empty text column would wrap onto its own line and leave a gap above the action. */}
       {(title || !phone) && (
         <View style={styles.pageTopText}>
-          {title && <PageHeader title={title} subtitle={subtitle} display={display} />}
+          {title && <PageHeader title={title} subtitle={subtitle} />}
         </View>
       )}
       {action && <View style={styles.pageTopAction}>{action}</View>}
@@ -262,108 +267,48 @@ export function PageTop({
   );
 }
 
-/** Underlined tabs, so a screen shows one area at a time. */
-export function Tabs<T extends string>({
-  tabs,
-  value,
-  onChange,
-}: {
-  tabs: { value: T; label: string; count?: number }[];
-  value: T;
-  onChange: (value: T) => void;
-}) {
-  const theme = useTheme();
-  const { frames, onLayoutAt } = useFrames(tabs.length);
-  const index = tabs.findIndex((t) => t.value === value);
-  return (
-    <View style={[styles.tabs, { backgroundColor: theme.backgroundElement }]} accessibilityRole="tablist">
-      <SlidingHighlight
-        frames={frames}
-        index={index}
-        style={[styles.tabSelected, { backgroundColor: theme.raised }]}
-      />
-      {tabs.map((t, i) => {
-        const selected = t.value === value;
-        return (
-          <View key={t.value} onLayout={onLayoutAt(i)}>
-            <PressScale
-              accessibilityRole="tab"
-              accessibilityState={{ selected }}
-              aria-selected={selected}
-              onPress={() => onChange(t.value)}
-              style={styles.tab}>
-              <ThemedText
-                style={[styles.tabText, selected && styles.tabTextSelected]}
-                themeColor={selected ? 'text' : 'textSecondary'}>
-                {t.label}
-              </ThemedText>
-              {!!t.count && (
-                <ThemedText style={[styles.tabCount, { backgroundColor: theme.tint, color: theme.onTint }]}>
-                  {t.count}
-                </ThemedText>
-              )}
-            </PressScale>
-          </View>
-        );
-      })}
-    </View>
-  );
-}
-
-/** A grid of same-size boxes; each child is a ListRow. The app's standard way to show people, lessons and records. */
+/** Short records in one bordered list, a line between each. Children are ListRows. For records with several facts, use DataTable. */
 export function List({
   children,
   empty,
   emptyHint,
-  min = 260,
 }: {
   children?: ReactNode;
   empty?: string;
   /** One line of guidance under the empty message. */
   emptyHint?: string;
-  min?: number;
 }) {
-  const items = Array.isArray(children) ? children.flat().filter(Boolean) : children ? [children] : [];
+  const theme = useTheme();
+  const items = Children.toArray(children);
   if (items.length === 0) {
     return empty ? <EmptyState title={empty} hint={emptyHint} /> : null;
   }
-  return <BoxGrid min={min}>{items}</BoxGrid>;
+  return (
+    <View role="list" style={[styles.list, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
+      {items.map((item, i) => (
+        <View key={i} role="listitem" style={i > 0 && { borderTopWidth: BorderWidth, borderTopColor: theme.backgroundSelected }}>
+          {item}
+        </View>
+      ))}
+    </View>
+  );
 }
 
-/** One box in a List: title with a status or switch on the right, details underneath, then any buttons. */
-export function ListRow({
-  title,
-  detail,
-  right,
-  children,
-}: {
-  title: string;
-  detail?: string;
-  right?: ReactNode;
-  children?: ReactNode;
-  /** Kept for older callers; boxes don't need it. */
-  first?: boolean;
-}) {
+/** One line of a List: title and details, with a status or a button on the right. */
+export function ListRow({ title, detail, right }: { title: string; detail?: string; right?: ReactNode }) {
+  const phone = useWindowDimensions().width < 600;
   return (
-    <Box>
-      <View style={styles.boxTop}>
-        <View style={styles.boxText}>
-          <ThemedText style={Type.cardTitle}>{title}</ThemedText>
-          {detail && (
-            <ThemedText type="small" themeColor="textSecondary">
-              {detail}
-            </ThemedText>
-          )}
-        </View>
-        {right}
+    <View style={styles.listRow}>
+      <View style={styles.listText}>
+        <ThemedText type="smallBold">{title}</ThemedText>
+        {detail && (
+          <ThemedText type="small" themeColor="textSecondary">
+            {detail}
+          </ThemedText>
+        )}
       </View>
-      {children && (
-        <>
-          <View style={{ flex: 1 }} />
-          {children}
-        </>
-      )}
-    </Box>
+      {right && <View style={[styles.listRight, phone && styles.listRightPhone]}>{right}</View>}
+    </View>
   );
 }
 
@@ -449,12 +394,11 @@ const styles = StyleSheet.create({
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
   },
-  contentWide: { maxWidth: 1100 },
+  contentWide: { maxWidth: 1160 },
+  /** Beside the docked sidebar, content starts under the page title instead of floating in the middle. */
+  contentDocked: { alignSelf: 'flex-start', paddingHorizontal: Spacing.four, paddingTop: Spacing.four },
   contentNarrow: { maxWidth: 440, paddingTop: Spacing.five },
   header: { gap: Spacing.one },
-  /** Sentence case, semibold, in club navy. */
-  headerTitle: { ...Type.h1 },
-  displayTitle: { ...Type.display },
   stat: {
     flexGrow: 1,
     flexBasis: 140,
@@ -471,7 +415,7 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
     minHeight: 30,
   },
-  statLabelRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexShrink: 1 },
+  statLabelRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.half, flexShrink: 1 },
   statLabel: { flexShrink: 1 },
   statValue: { ...Type.stat, fontVariant: ['tabular-nums'] },
   statValuePhone: { fontSize: 20, lineHeight: 26, textAlign: 'right' },
@@ -479,14 +423,13 @@ const styles = StyleSheet.create({
   empty: {
     borderWidth: BorderWidth,
     borderRadius: Radius.card,
-    paddingVertical: Spacing.four + Spacing.two,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.one,
-    alignItems: 'center',
+    padding: Spacing.three + Spacing.one,
+    gap: Spacing.half,
+    alignItems: 'flex-start',
   },
-  emptyTitle: { fontSize: 15, lineHeight: 22, fontWeight: 500, textAlign: 'center' },
+  emptyTitle: { fontSize: 14, lineHeight: 20, fontWeight: 500 },
   emptyAction: { marginTop: Spacing.two + Spacing.one },
-  emptyHint: { textAlign: 'center', maxWidth: 420 },
+  emptyHint: { maxWidth: 560 },
   statRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -506,23 +449,7 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
   },
   pageTopText: { flexGrow: 1, flexShrink: 1, flexBasis: 260 },
-  pageTopAction: { flexGrow: 0, minWidth: 180 },
-  tabs: {
-    flexDirection: 'row',
-    alignSelf: 'flex-start',
-    maxWidth: '100%',
-    padding: 3,
-    borderRadius: Radius.pill,
-  },
-  tab: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.two,
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.three + Spacing.half,
-    borderRadius: Radius.pill,
-  },
+  pageTopAction: { flexGrow: 0 },
   disclosure: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -530,36 +457,12 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     minHeight: 44,
   },
-  tabSelected: {
-    borderRadius: Radius.pill,
-    boxShadow: '0px 1px 2px rgba(16, 24, 40, 0.1)',
-  },
-  tabText: { fontSize: 15, lineHeight: 20, fontWeight: 500 },
-  tabTextSelected: { fontWeight: 600 },
-  tabCount: {
-    fontSize: 12,
-    lineHeight: 18,
-    fontWeight: 600,
-    minWidth: 20,
-    textAlign: 'center',
-    paddingHorizontal: 6,
-    borderRadius: Radius.pill,
-    overflow: 'hidden',
-  },
-  boxTop: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
-  boxText: { flex: 1, minWidth: 0, gap: Spacing.half },
-  row: {
-    paddingVertical: Spacing.three,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.two + Spacing.one,
-  },
-  rowMain: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: Spacing.three,
-  },
-  rowText: { flexGrow: 1, flexShrink: 1, flexBasis: 220, gap: Spacing.half },
+  list: { borderWidth: BorderWidth, borderRadius: Radius.card, overflow: 'hidden' },
+  listRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, minHeight: 56, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2 },
+  listText: { flex: 1, minWidth: 0 },
+  // A badge and a button side by side would squeeze the title on a phone.
+  listRightPhone: { flexDirection: 'column', alignItems: 'flex-end', gap: Spacing.two },
+  listRight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   section: { gap: Spacing.three },
   sectionHead: { gap: Spacing.half },
   sectionTitle: { ...Type.h2 },
@@ -568,9 +471,11 @@ const styles = StyleSheet.create({
     padding: Spacing.four,
     borderRadius: Radius.card,
     gap: Spacing.two,
+    width: '100%',
+    // Forms and notes read badly stretched across a computer screen.
+    maxWidth: 640,
   },
   button: {
-    minHeight: 44,
     paddingVertical: Spacing.three - Spacing.one,
     paddingHorizontal: Spacing.four,
     borderRadius: Radius.button,
@@ -578,7 +483,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  buttonText: { textAlign: 'center', fontWeight: 600, fontSize: 15, lineHeight: 20, letterSpacing: -0.1 },
+  buttonHug: { alignItems: 'flex-start' },
+  buttonRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  buttonDense: { paddingVertical: Spacing.one, paddingHorizontal: Spacing.three - Spacing.half },
+  buttonTextDense: { fontSize: 14 },
+  buttonText: { textAlign: 'center', fontWeight: 500, fontSize: 15, lineHeight: 20, letterSpacing: -0.1 },
   pill: {
     alignSelf: 'flex-start',
     paddingHorizontal: Spacing.two,

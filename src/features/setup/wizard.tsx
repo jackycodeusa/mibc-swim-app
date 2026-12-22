@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { Platform, ScrollView, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Button, Card, Screen } from '@/components/basics';
 import Animated from 'react-native-reanimated';
@@ -8,7 +8,7 @@ import Animated from 'react-native-reanimated';
 import { FadeInSoft, TabPanel } from '@/components/motion';
 import { Avatar } from '@/components/avatar';
 import { ThemedText } from '@/components/themed-text';
-import { font, Radius, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { signOut, useSession } from '@/features/auth/session';
 import { pickAndSaveProfilePhoto, useProfilePhotos } from '@/features/profile/photo';
 import { useTheme } from '@/hooks/use-theme';
@@ -190,42 +190,6 @@ export function Wizard({
   );
 }
 
-/** A labelled text box. */
-export function TextBox({ label, hint, ...props }: TextInputProps & { label: string; hint?: string }) {
-  const theme = useTheme();
-  return (
-    <View style={styles.field}>
-      <ThemedText type="smallBold">{label}</ThemedText>
-      <TextInput
-        placeholderTextColor={theme.textSecondary}
-        accessibilityLabel={label}
-        {...props}
-        style={[
-          styles.input,
-          props.multiline && styles.multiline,
-          { color: theme.text, borderColor: theme.inputBorder, backgroundColor: theme.background },
-          props.style,
-        ]}
-      />
-      {hint && (
-        <ThemedText type="small" themeColor="textSecondary">
-          {hint}
-        </ThemedText>
-      )}
-    </View>
-  );
-}
-
-/** A label above any control (chips, steppers). */
-export function Labelled({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <View style={styles.field}>
-      <ThemedText type="smallBold">{label}</ThemedText>
-      {children}
-    </View>
-  );
-}
-
 /** The signed-in person's profile picture with a button to add or change it. Saves right away. */
 export function PhotoPicker({ hint }: { hint: string }) {
   const theme = useTheme();
@@ -298,15 +262,6 @@ const styles = StyleSheet.create({
   navButton: { flex: 1 },
   signOut: { textAlign: 'center', fontSize: 14 },
   field: { gap: Spacing.one + Spacing.half },
-  input: {
-    borderWidth: 1,
-    borderRadius: Radius.input,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two + Spacing.one,
-    fontSize: 16,
-    ...font(500),
-  },
-  multiline: { minHeight: 90, textAlignVertical: 'top' },
   photoRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   photoText: { flex: 1, gap: Spacing.half },
   reviewLine: { flexDirection: 'row', gap: Spacing.two },

@@ -58,11 +58,6 @@ export function occurrences(slot: Pick<Slot, 'start' | 'bookingType' | 'recurren
   return out;
 }
 
-/** Number of lessons in a series (1 for a one-time slot). */
-export function lessonCount(slot: Pick<Slot, 'start' | 'bookingType' | 'recurrence'>): number {
-  return occurrences(slot).length;
-}
-
 /**
  * The lessons of a slot that start after `since` (Pacific time): the dates a
  * booking made then covers. Matches public.lesson_dates_left() in the database,

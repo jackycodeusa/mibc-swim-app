@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, CardShadow, Radius, Spacing } from '@/constants/theme';
+import { BorderWidth, Radius, Spacing } from '@/constants/theme';
 import { retryAll } from '@/data/network-status';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -45,7 +45,7 @@ export function LoadError({ what, error }: { what: string; error: unknown }) {
   return (
     <View
       role="alert"
-      style={[styles.box, { borderColor: theme.backgroundSelected, backgroundColor: theme.background, boxShadow: CardShadow }]}>
+      style={[styles.box, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
       <ThemedText type="smallBold">{`${what} couldn’t load.`}</ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
         {detail || 'Check your connection.'}

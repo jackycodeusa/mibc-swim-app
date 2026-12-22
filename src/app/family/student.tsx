@@ -2,19 +2,18 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState, type ComponentProps } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
-import { Button, Card, Screen } from '@/components/basics';
+import { Button, ButtonRow, Card, Screen } from '@/components/basics';
 import { SelectMenu } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
-import { font, Radius, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { getSwimmers, updateSwimmer } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { useSession } from '@/features/auth/session';
-import { Labeled } from '@/features/manager/field';
+import { Labeled, TextBox } from '@/features/manager/field';
 import { LoadError } from '@/features/records/load-error';
 import { LEVEL_LABEL } from '@/features/calendar/events';
 import { Chips } from '@/features/lesson-records/chips';
 import { checkSwimmerAge, NAME_MAX, PRONOUNS_MAX, SWIMMER_AGES } from '@/features/setup/checks';
-import { useTheme } from '@/hooks/use-theme';
 import type { SwimLevel, Swimmer } from '@/types/booking';
 import { goBack } from '@/features/navigation/go';
 
@@ -92,7 +91,6 @@ export default function StudentDetails() {
 }
 
 function StudentForm({ swimmer }: { swimmer: Swimmer }) {
-  const theme = useTheme();
   const [form, setForm] = useState<Form>({
     name: swimmer.name,
     ...initialChoice(swimmer.pronouns),
@@ -134,14 +132,11 @@ function StudentForm({ swimmer }: { swimmer: Swimmer }) {
     }
   }
 
-  const inputStyle = [styles.input, { color: theme.text, borderColor: theme.inputBorder, backgroundColor: theme.background }];
   const field = (key: TextField, title: string, props: Partial<ComponentProps<typeof TextInput>>) => (
     <Labeled label={title}>
-      <TextInput
-        style={[inputStyle, props.multiline && styles.multiline]}
+      <TextBox
         value={form[key]}
         onChangeText={(t) => set(key, t)}
-        placeholderTextColor={theme.textSecondary}
         accessibilityLabel={title}
         {...props}
       />
@@ -220,21 +215,14 @@ function StudentForm({ swimmer }: { swimmer: Swimmer }) {
           {saveError}
         </ThemedText>
       )}
-      <Button title={saving ? 'Saving…' : 'Save details'} onPress={save} disabled={saving} />
-      <Button title="Cancel" variant="secondary" onPress={() => goBack('/family?section=swimmers')} />
+      <ButtonRow>
+        <Button title={saving ? 'Saving…' : 'Save details'} onPress={save} disabled={saving} />
+        <Button title="Cancel" variant="secondary" onPress={() => goBack('/family?section=swimmers')} />
+      </ButtonRow>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  input: {
-    borderWidth: 1,
-    borderRadius: Radius.input,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two + Spacing.one,
-    fontSize: 16,
-    ...font(500),
-  },
-  multiline: { minHeight: 110, textAlignVertical: 'top' },
   form: { gap: Spacing.three },
 });

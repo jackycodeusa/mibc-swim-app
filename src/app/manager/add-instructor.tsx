@@ -2,7 +2,7 @@ import * as Linking from 'expo-linking';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Button, Card, Screen, Section } from '@/components/basics';
+import { Button, ButtonRow, Card, Screen, Section } from '@/components/basics';
 import { CheckBoxes, SelectMenu } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
@@ -177,8 +177,10 @@ export default function AddInstructor() {
       </Section>
 
       <ErrorText>{error}</ErrorText>
-      <Button title={busy ? 'Adding…' : 'Add instructor'} disabled={busy} onPress={save} />
-      <Button title="Cancel" variant="secondary" disabled={busy} onPress={() => goBack('/manager?section=staff')} />
+      <ButtonRow>
+        <Button title={busy ? 'Adding…' : 'Add instructor'} disabled={busy} onPress={save} />
+        <Button title="Cancel" variant="secondary" disabled={busy} onPress={() => goBack('/manager?section=staff')} />
+      </ButtonRow>
     </Screen>
   );
 }

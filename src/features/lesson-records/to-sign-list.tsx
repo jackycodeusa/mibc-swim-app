@@ -1,13 +1,14 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Button, Card, EmptyState, Section } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
-import { Radius, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { disputeLessonRecord, getInstructors, getLessonRecords, getSwimmers } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { formatLongDate } from '@/features/calendar/dates';
+import { TextBox } from '@/features/manager/field';
 import { useTheme } from '@/hooks/use-theme';
 import type { LessonRecord } from '@/types/booking';
 
@@ -115,14 +116,12 @@ function SignedAtPool({ record, swimmerName, coachName }: { record: LessonRecord
         </ThemedText>
       ) : reporting ? (
         <View style={styles.report}>
-          <TextInput
+          <TextBox
             value={reason}
             onChangeText={setReason}
             placeholder="What happened? (optional)"
-            placeholderTextColor={theme.textSecondary}
             maxLength={500}
             accessibilityLabel="What happened"
-            style={[styles.input, { color: theme.text, borderColor: theme.inputBorder, backgroundColor: theme.background }]}
           />
           <Button title={busy ? 'Sending…' : 'Report: this wasn’t me'} disabled={busy} onPress={report} />
           <Button
@@ -150,11 +149,4 @@ function SignedAtPool({ record, swimmerName, coachName }: { record: LessonRecord
 
 const styles = StyleSheet.create({
   report: { gap: Spacing.two },
-  input: {
-    borderWidth: 1,
-    borderRadius: Radius.input,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    fontSize: 16,
-  },
 });

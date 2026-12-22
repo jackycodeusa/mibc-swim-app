@@ -1,21 +1,8 @@
-import { formatWhen } from '@/components/basics';
-import { LEVEL_LABEL, repeatText } from '@/features/calendar/events';
+import { LEVEL_LABEL } from '@/features/calendar/events';
 import { matchLevel } from '@/features/scheduling/matching';
 import type { Instructor, Request, ShiftTrade, Slot, Swimmer, SwimLevel } from '@/types/booking';
 
 const LIVE = ['pending', 'approved', 'confirmed'];
-
-/** "Tue, Jan 12 · 4:00 PM · 30 min · One-time lesson · Ellie Morgan" */
-export function slotText(slot: Slot | undefined, requests: Request[] = [], swimmers: Swimmer[] = []) {
-  if (!slot) return 'A lesson that was removed';
-  const who = requests
-    .filter((r) => r.slotId === slot.id && LIVE.includes(r.status))
-    .map((r) => swimmers.find((s) => s.id === r.swimmerId)?.name)
-    .filter(Boolean);
-  return [formatWhen(slot.start), `${slot.lengthMinutes} min`, repeatText(slot), who.length ? who.join(' and ') : 'No swimmer booked yet']
-    .filter(Boolean)
-    .join(', ');
-}
 
 /** The swimmers booked into a slot, by name. */
 export function swimmerNames(slot: Slot | undefined, requests: Request[] = [], swimmers: Swimmer[] = []) {

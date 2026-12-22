@@ -7,9 +7,8 @@ import { Spacing } from '@/constants/theme';
 import { sendEmailCode, verifyEmailCode } from '@/data/api';
 import { CODE_MINUTES, looksLikeEmail, normalizeEmail } from '@/features/auth/email';
 import { updateSession, useSession } from '@/features/auth/session';
+import { Field } from '@/features/manager/field';
 import { useStatusColors, useTheme } from '@/hooks/use-theme';
-
-import { TextBox } from './wizard';
 
 /** True when this email is the one the signed-in person already verified. */
 export function useEmailVerified(email: string) {
@@ -73,7 +72,7 @@ export function EmailVerify({
 
   return (
     <View style={styles.wrap}>
-      <TextBox
+      <Field
         label={label}
         value={email}
         onChangeText={onChangeEmail}
@@ -95,7 +94,7 @@ export function EmailVerify({
               ? `We emailed a 6-digit code to ${sentTo.email}. It works for ${CODE_MINUTES} minutes. Check your spam folder if it isn’t there.`
               : `Test mode: no email was sent. Your code is ${sentTo?.testCode}.`}
           </ThemedText>
-          <TextBox
+          <Field
             label="6-digit code"
             value={code}
             onChangeText={(t) => setCode(t.replace(/\D/g, ''))}

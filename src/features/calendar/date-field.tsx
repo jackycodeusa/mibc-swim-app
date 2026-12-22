@@ -3,6 +3,7 @@ import { Modal, Pressable, StyleSheet, TextInput, View, type ViewStyle } from 'r
 import Animated, { FadeInUp } from 'react-native-reanimated';
 
 import { useAnchor } from '@/components/anchor';
+import { ArrowButton } from '@/components/arrow-button';
 import { CloseButton } from '@/components/close-button';
 import { FOCUS_RING } from '@/components/focus-ring';
 import { Icon } from '@/components/icons';
@@ -10,6 +11,7 @@ import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { BorderWidth, FloatingShadow, font, Radius, Spacing } from '@/constants/theme';
 import { isoFromUsDate, isRealDate, typeUsDate, usFromIsoDate } from '@/features/instructor/slot-form';
+import { useControlHeight } from '@/hooks/use-dense';
 import { useTheme } from '@/hooks/use-theme';
 
 import { addMonths, dateKey, formatLongDate, fromKey, monthGrid, pacificToday, rangeLabel, step } from './dates';
@@ -39,6 +41,7 @@ export function DateField({
   const [open, setOpen] = useState(false);
   const real = isRealDate(value);
 
+  const height = useControlHeight();
   function type(text: string) {
     const typed = typeUsDate(text);
     const iso = isoFromUsDate(typed);
@@ -50,7 +53,7 @@ export function DateField({
       <ThemedText type="smallBold">{label}</ThemedText>
       <View ref={ref} {...FOCUS_RING} style={[styles.box, { borderColor: theme.inputBorder, backgroundColor: theme.background }]}>
         <TextInput
-          style={[styles.input, { color: theme.text }]}
+          style={[styles.input, { color: theme.text, minHeight: height - 2 }, height < 44 && styles.dense]}
           value={real ? usFromIsoDate(value) : value}
           onChangeText={type}
           placeholder="MM/DD/YYYY"
@@ -67,8 +70,8 @@ export function DateField({
             measure();
             setOpen(true);
           }}
-          style={({ hovered }) => [styles.open, hovered && { backgroundColor: theme.tintSoft }]}>
-          <Icon name="calendar" size={20} color={theme.link} />
+          style={({ hovered }) => [styles.open, { height: height - 2 }, hovered && { backgroundColor: theme.tintSoft }]}>
+          <Icon name="calendar" size={18} color={theme.textSecondary} />
         </PressScale>
       </View>
       {real && (
@@ -123,20 +126,6 @@ function DaySheet({
   const lastOfPrevious = dateKey(new Date(month.getFullYear(), month.getMonth(), 0));
   const atStart = !!min && lastOfPrevious < min;
 
-  const arrow = (dir: -1 | 1) => {
-    const off = dir < 0 && atStart;
-    return (
-      <PressScale
-        accessibilityRole="button"
-        accessibilityLabel={dir < 0 ? 'Previous month' : 'Next month'}
-        disabled={off}
-        onPress={() => setMonth((m) => step(m, 'month', dir))}
-        style={({ hovered }) => [styles.arrow, hovered && !off && { backgroundColor: theme.backgroundElement }, off && styles.off]}>
-        <ThemedText style={styles.arrowText}>{dir < 0 ? '‹' : '›'}</ThemedText>
-      </PressScale>
-    );
-  };
-
   return (
     <Animated.View
       entering={FadeInUp.duration(180)}
@@ -151,11 +140,11 @@ function DaySheet({
         <CloseButton onPress={onClose} />
       </View>
       <View style={styles.head}>
-        {arrow(-1)}
+        <ArrowButton bare dir={-1} label="Previous month" disabled={atStart} onPress={() => setMonth((m) => step(m, 'month', -1))} />
         <ThemedText style={styles.month} aria-live="polite">
           {rangeLabel(month, 'month')}
         </ThemedText>
-        {arrow(1)}
+        <ArrowButton bare dir={1} label="Next month" onPress={() => setMonth((m) => step(m, 'month', 1))} />
       </View>
       <View style={styles.week}>
         {WEEKDAYS.map((d) => (
@@ -200,8 +189,9 @@ function DaySheet({
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.one },
   box: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: Radius.input, overflow: 'hidden' },
-  input: { flex: 1, minWidth: 0, minHeight: 44, paddingHorizontal: Spacing.three, fontSize: 16, ...font(500) },
-  open: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  input: { flex: 1, minWidth: 0, paddingHorizontal: Spacing.three, fontSize: 16, ...font(400) },
+  dense: { fontSize: 14 },
+  open: { width: 44, alignItems: 'center', justifyContent: 'center' },
   backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.three },
   sheet: {
     width: 352,
@@ -216,8 +206,6 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center' },
   headLabel: { flex: 1 },
   month: { flex: 1, textAlign: 'center', fontSize: 17, lineHeight: 24, fontWeight: 600 },
-  arrow: { width: 44, height: 44, borderRadius: Radius.button, alignItems: 'center', justifyContent: 'center' },
-  arrowText: { fontSize: 24, lineHeight: 28 },
   off: { opacity: 0.3 },
   week: { flexDirection: 'row' },
   weekday: { flex: 1, textAlign: 'center', fontSize: 12 },

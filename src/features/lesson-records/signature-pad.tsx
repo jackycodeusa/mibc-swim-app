@@ -84,19 +84,6 @@ export function SignaturePad({ onChange }: { onChange: (path: string) => void })
   );
 }
 
-/** Shows a saved signature. */
-export function SignatureView({ path }: { path: string }) {
-  // Paper and ink, in dark mode too.
-  const theme = Colors.light;
-  return (
-    <View style={[styles.box, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
-      <Svg width="100%" height="100%" viewBox={`0 0 ${BOX_W} ${BOX_H}`}>
-        <Path d={path} stroke={theme.text} strokeWidth={2.4} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-      </Svg>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.one },
   box: {

@@ -68,7 +68,7 @@ export function HeaderTitle({ children }: { children?: ReactNode }) {
         role="heading"
         aria-level={1}
         numberOfLines={1}
-        style={[styles.title, { color: theme.link, fontSize: width < 380 ? 14 : width < 420 ? 15 : 17 }]}>
+        style={[styles.title, { color: theme.text, fontSize: width < 380 ? 14 : width < 420 ? 15 : 16 }]}>
         {children}
       </ThemedText>
     </View>

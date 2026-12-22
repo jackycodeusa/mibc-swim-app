@@ -48,10 +48,9 @@ export function MemberAccount({ familyId }: { familyId: string }) {
         return (
           <Section key={m} title={`${monthName(m)} statement, ${dollars(totalCents(rows))}`}>
             <List>
-              {rows.map((c, i) => (
+              {rows.map((c) => (
                 <ListRow
                   key={c.id}
-                  first={i === 0}
                   title={dollars(c.amountCents)}
                   detail={c.description}
                   right={<Tag label={c.status === 'billed' ? 'On statement' : 'Not billed yet'} tone={c.status === 'billed' ? 'done' : 'waiting'} />}
