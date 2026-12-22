@@ -921,7 +921,7 @@ begin
       raise exception 'Pick a time in the future.' using errcode = '22023';
     end if;
   end if;
-  perform 1 from public.instructors where id = s.instructor_id for update;
+  perform 1 from public.instructors where id = s.instructor_id for no key update; -- not "for update": that would block bookings, which reference the instructor
 
   if p_new_start is null then
     ex := ex || jsonb_build_object(p_date, null);
@@ -1053,7 +1053,7 @@ begin
        or (t.swap_slot_id is not null and not public.can_teach_slot(t.from_instructor_id, t.swap_slot_id)) then
       raise exception 'One of the instructors no longer teaches the swimmer''s level, or isn''t active. Deny this one.' using errcode = '22023';
     end if;
-    perform 1 from public.instructors where id = taker for update;
+    perform 1 from public.instructors where id = taker for no key update; -- not "for update": that would block bookings, which reference the instructor
     clash := public.trade_clash(taker, s.id, array[coalesce(t.swap_slot_id, '')]);
     if clash is null and t.swap_slot_id is not null then
       clash := public.trade_clash(t.from_instructor_id, t.swap_slot_id, array[s.id]);
@@ -1239,7 +1239,7 @@ begin
   if length(coalesce(p_note, '')) > 120 then
     raise exception 'Keep the note under 120 characters.' using errcode = '22023';
   end if;
-  perform 1 from public.instructors where id = p_instructor_id for update;
+  perform 1 from public.instructors where id = p_instructor_id for no key update; -- not "for update": that would block bookings, which reference the instructor
   if p_booking_type = 'recurring' then
     begin
       last_day := (p_recurrence ->> 'endDate')::date;
@@ -1476,6 +1476,8 @@ begin
     minutes := s.length_minutes;
   else
     -- "Any instructor" request: block an identical open one from a double tap.
+    -- Lock the swimmer first, so taps at the same moment line up one after the other.
+    perform 1 from public.swimmers where id = p_swimmer_id for update;
     select * into existing from public.requests
       where slot_id is null and swimmer_id = p_swimmer_id and status = 'pending'
         and path = p_path and booking_type = p_booking_type
