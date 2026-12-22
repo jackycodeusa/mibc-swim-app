@@ -167,3 +167,11 @@ A stress test of every page and role, with fixes. Re-run the five SQL files in o
 - **Manager tools:** each page keeps its own search; the waitlist import leaves out rows with a missing or impossible timestamp instead of putting them first; program and points forms reject bad dates, ages, prices and amounts.
 - **Database:** races that could double-book a swimmer or an instructor, cancelled lessons left on the trading board, deleted accounts leaving times stuck, and re-running `team-features.sql` are fixed. Live refresh between phones works again (it was cut off at sign-in), and lists read past 1,000 rows.
 
+## Whole-app polish pass (Dec 21)
+
+Every screen for families, instructors and managers, on a phone and on the web. No database changes.
+
+- **Families:** pick which child a time is for right in the lesson window (two for semi-private). Each instructor card has a *See open times* button that opens Book a lesson on that instructor. Past and cancelled requests sit apart from the ones ahead. Giving up a program spot asks first.
+- **Instructors:** *Sign* on a lesson slip opens the right lesson again. Dates can be typed or picked from a small calendar (`DateField` in `src/features/calendar/date-field.tsx`). Cancelling an open time asks first and says when it takes off a whole series.
+- **Managers:** the first page links to everything else that is waiting (pay, trades, program signups). All lessons can be filtered by instructor.
+- **Shared pieces:** `Labeled` wraps any control with a label and hint (`src/features/manager/field.tsx`), and `splitRequests()` in `src/features/scheduling/request-timing.ts` decides what counts as past.

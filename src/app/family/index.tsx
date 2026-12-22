@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -18,6 +18,7 @@ import { Box, BoxGrid, Fact } from '@/components/controls';
 import { TabPanel } from '@/components/motion';
 import { useSection } from '@/components/sidebar';
 import { ThemedText } from '@/components/themed-text';
+import { Spacing } from '@/constants/theme';
 import { createRequest, getInstructors, getRequests, getSlots, getSwimmers } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { FamilyPrograms } from '@/features/programs/programs';
@@ -37,10 +38,13 @@ import { FAMILY_SECTIONS, type FamilySection } from '@/features/navigation/role-
 import { OffersForYou } from '@/features/family/offers-for-you';
 import { Chips } from '@/features/lesson-records/chips';
 import { LessonsToSign } from '@/features/lesson-records/to-sign-list';
-import { dollars, LESSON_TYPE_LABEL, lessonPrice } from '@/features/payments/price';
+import { LESSON_TYPE_LABEL } from '@/features/payments/price';
 import { occurrences, shortDay } from '@/features/scheduling/series';
 import { MemberAccount } from '@/features/billing/member-account';
 import { ErrorText } from '@/features/manager/field';
+import { splitRequests, type TimedRequest } from '@/features/scheduling/request-timing';
+import { useAction } from '@/hooks/use-action';
+import { useTheme } from '@/hooks/use-theme';
 import { LessonStrip } from '@/features/calendar/lesson-strip';
 import { FamilyFeedback } from '@/features/notes/notes';
 import type { Swimmer } from '@/types/booking';
@@ -54,7 +58,10 @@ import { openSection } from '@/features/navigation/go';
  */
 export default function FamilyHome() {
   // The root layout only shows this screen to a signed-in family.
+  const theme = useTheme();
   const session = useSession();
+  /** Set when they came from an instructor's card: Book a lesson opens on that instructor. */
+  const { instructor: chosenInstructor } = useLocalSearchParams<{ instructor?: string }>();
   const familyId = session?.accountId ?? '';
   const { data: swimmers } = useData(() => getSwimmers({ familyId }), [familyId]);
   const { data: allSlots } = useData(() => getSlots());
@@ -68,17 +75,21 @@ export default function FamilyHome() {
   const [partial, setPartial] = useState<string>();
 
   const swimmer = swimmers?.find((s) => s.id === swimmerId) ?? swimmers?.[0];
-  const sibling = swimmers?.find((s) => s.id !== swimmer?.id);
   const instructorName = (id?: string) => instructors?.find((i) => i.id === id)?.name ?? 'Any instructor';
-  const slotTime = (slotId?: string) => allSlots?.find((s) => s.id === slotId)?.start;
 
   // Lesson starts are Pacific wall-clock times.
   const nowKey = pacificNow().slice(0, 16);
   const nextLesson = events
     .filter((e) => e.mine && e.kind === 'booked' && e.start >= nowKey)
     .sort((a, b) => a.start.localeCompare(b.start))[0];
-  const waiting = myRequests?.filter((r) => r.status === 'pending').length ?? 0;
-  const openCount = new Set(events.filter((e) => e.kind === 'open').map((e) => e.slot.id)).size;
+  const { ahead, over } = splitRequests(myRequests ?? [], allSlots, nowKey);
+  const waiting = ahead.filter((t) => t.request.status === 'pending').length;
+  const openTimes = new Map(events.filter((e) => e.kind === 'open').map((e) => [e.slot.id, e.slot.instructorId]));
+  const openCount = openTimes.size;
+  /** Each instructor's open times, for the Instructors page. */
+  const openBy = new Map<string, number>();
+  for (const id of openTimes.values()) openBy.set(id, (openBy.get(id) ?? 0) + 1);
+  const go = (section: FamilySection, instructor?: string) => openSection('/family', section, '/family', instructor);
 
   return (
     <Screen wide>
@@ -87,7 +98,7 @@ export default function FamilyHome() {
           <PageTop
             display
             title={swimmer ? `Lessons for ${swimmers?.map((s) => s.name.split(' ')[0]).join(' and ')}` : 'Your lessons'}
-            action={<Button title="Book a lesson" onPress={() => openSection('/family', 'book', '/family')} />}
+            action={<Button title="Book a lesson" onPress={() => go('book')} />}
           />
           <StatRow>
             <StatTile
@@ -103,17 +114,18 @@ export default function FamilyHome() {
               }
               label={!loaded || nextLesson ? 'Next lesson' : 'No lesson booked yet'}
               color={EVENT_KINDS.booked.color}
+              onPress={() => go(nextLesson ? 'requests' : 'book')}
             />
-            <StatTile value={myRequests ? waiting : '…'} label="Waiting for review" color={EVENT_KINDS.pending.color} />
-            <StatTile value={loaded ? openCount : '…'} label="Open times" color={EVENT_KINDS.open.color} />
+            <StatTile value={myRequests ? waiting : '…'} label="Waiting for review" color={EVENT_KINDS.pending.color} onPress={() => go('requests')} />
+            <StatTile value={loaded ? openCount : '…'} label="Open times" color={EVENT_KINDS.open.color} onPress={() => go('book')} />
           </StatRow>
           <QuoteCard />
           <LessonStrip
             events={events.filter((e) => e.mine)}
-            who="instructor"
+            who="both"
             // An approved lesson goes straight to checkout; the others open My requests.
             onPress={(e) =>
-              e.kind === 'approved' && e.request ? goToCheckout(e.request.id) : openSection('/family', 'requests', '/family')
+              e.kind === 'approved' && e.request && e.start >= nowKey ? goToCheckout(e.request.id) : go('requests')
             }
           />
         </>
@@ -131,7 +143,7 @@ export default function FamilyHome() {
                 kinds={['open', 'pending', 'approved', 'booked']}
                 showPeople={(e) => !!e.mine}
                 actions={(e, close) => (
-                  <FamilyActions event={e} swimmer={swimmer} sibling={sibling} onRequest={request} close={close} />
+                  <FamilyActions event={e} swimmers={swimmers ?? []} swimmerId={swimmer?.id} onRequest={request} close={close} />
                 )}
               />
             </Section>
@@ -144,7 +156,7 @@ export default function FamilyHome() {
           <FamilyFeedback familyId={familyId} />
         ) : tab === 'instructors' || tab === 'search-instructors' ? (
           <>
-            <InstructorMatches familyId={familyId} />
+            <InstructorMatches familyId={familyId} openBy={loaded ? openBy : undefined} onSeeTimes={(id) => go('book', id)} />
             <Disclosure title="Search all instructors">
               <InstructorDirectory />
             </Disclosure>
@@ -165,17 +177,20 @@ export default function FamilyHome() {
               />
             )}
             {partial && (
-              <ThemedText type="small" accessibilityRole="alert" style={{ color: '#B4483C' }}>
+              <ThemedText type="small" accessibilityRole="alert" style={{ color: theme.danger }}>
                 {partial}
               </ThemedText>
             )}
             <EventCalendar
+              key={chosenInstructor}
+              pickInstructor
+              initialInstructorId={chosenInstructor}
               events={events}
               loading={loading}
               kinds={['open', 'pending', 'approved', 'booked']}
               showPeople={(e) => !!e.mine}
               actions={(e, close) => (
-                <FamilyActions event={e} swimmer={swimmer} sibling={sibling} onRequest={request} close={close} />
+                <FamilyActions event={e} swimmers={swimmers ?? []} swimmerId={swimmer?.id} onRequest={request} close={close} />
               )}
             />
             <Disclosure title="No time that works? Ask any eligible instructor">
@@ -186,41 +201,47 @@ export default function FamilyHome() {
           <>
             <OffersForYou familyId={familyId} />
             {myRequests && myRequests.length === 0 && (
-              <EmptyState title="No requests yet." hint="Pick an open time under Book a lesson." />
+              <EmptyState
+                title="No requests yet."
+                hint="Pick an open time and ask for it. You’ll follow it here."
+                action={{ label: 'Book a lesson', onPress: () => go('book') }}
+              />
             )}
-            <BoxGrid min={260}>
-              {[...(myRequests ?? [])]
-                // Soonest lesson first; requests with no set time go last.
-                .sort((a, b) => (slotTime(a.slotId) ?? '~').localeCompare(slotTime(b.slotId) ?? '~'))
-                .map((r) => {
-                  const when = slotTime(r.slotId);
-                  return (
-                    <Box key={r.id}>
-                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-                        <ThemedText type="smallBold" style={{ flex: 1 }}>
-                          {when ? formatWhen(when) : 'No set time'}
-                        </ThemedText>
-                        <StatusPill status={r.status} />
-                      </View>
-                      <Fact label="Swimmer" value={swimmers?.find((s) => s.id === r.swimmerId)?.name.split(' ')[0]} />
-                      <Fact label="Instructor" value={instructorName(r.instructorId)} />
-                      <Fact label="Lesson" value={`${r.lengthMinutes} min, ${LESSON_TYPE_LABEL[r.lessonType ?? 'private'].toLowerCase()}`} />
-                      <Fact label="Repeats" value={r.bookingType === 'recurring' ? 'Every week' : 'One time'} />
-                      <Fact label="Times" value={r.preferredTimes && !r.slotId ? `Waiting for an instructor (${r.preferredTimes})` : ''} />
-                      <Fact label="Update" value={r.pickedUpAt ? 'An instructor picked this up' : ''} />
-                      <Fact label="Reason" value={r.denialReason} />
-                      <View style={{ flex: 1 }} />
-                      {r.status === 'approved' && <Button title="Book it" onPress={() => goToCheckout(r.id)} />}
-                      {(r.status === 'pending' || r.status === 'approved') && <WithdrawRequest requestId={r.id} />}
-                    </Box>
-                  );
-                })}
-            </BoxGrid>
+            {!!ahead.length && <BoxGrid min={260}>{ahead.map(requestBox)}</BoxGrid>}
+            {!!over.length && (
+              <Section title="Past and cancelled">
+                <BoxGrid min={260}>{over.map(requestBox)}</BoxGrid>
+              </Section>
+            )}
           </>
         )}
       </TabPanel>
     </Screen>
   );
+
+  function requestBox({ request: r, when, status, over: isOver }: TimedRequest) {
+    const waits = !isOver && (r.status === 'pending' || r.status === 'approved');
+    return (
+      <Box key={r.id}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.two }}>
+          <ThemedText type="smallBold" style={{ flex: 1 }}>
+            {when ? formatWhen(when) : 'No set time'}
+          </ThemedText>
+          <StatusPill status={status} />
+        </View>
+        <Fact label="Swimmer" value={swimmers?.find((s) => s.id === r.swimmerId)?.name.split(' ')[0]} />
+        <Fact label="Instructor" value={instructorName(r.instructorId)} />
+        <Fact label="Lesson" value={`${r.lengthMinutes} min, ${LESSON_TYPE_LABEL[r.lessonType ?? 'private'].toLowerCase()}`} />
+        <Fact label="Repeats" value={r.bookingType === 'recurring' ? 'Every week' : 'One time'} />
+        <Fact label="Times" value={r.preferredTimes && !r.slotId ? `Waiting for an instructor (${r.preferredTimes})` : ''} />
+        <Fact label="Update" value={r.pickedUpAt ? 'An instructor picked this up' : ''} />
+        <Fact label="Reason" value={r.denialReason} />
+        <View style={{ flex: 1 }} />
+        {waits && r.status === 'approved' && <Button title="Book it" onPress={() => goToCheckout(r.id)} />}
+        {waits && <WithdrawRequest requestId={r.id} />}
+      </Box>
+    );
+  }
 
   async function request(event: CalendarEvent, who: Swimmer[]) {
     setPartial(undefined);
@@ -254,73 +275,65 @@ export default function FamilyHome() {
 
 function FamilyActions({
   event,
-  swimmer,
-  sibling,
+  swimmers,
+  swimmerId,
   onRequest,
   close,
 }: {
   event: CalendarEvent;
-  swimmer?: Swimmer;
-  sibling?: Swimmer;
+  swimmers: Swimmer[];
+  /** Who is picked to start with. */
+  swimmerId?: string;
   onRequest: (e: CalendarEvent, who: Swimmer[]) => Promise<unknown>;
   close: () => void;
 }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-
-  async function go(who: Swimmer[]) {
-    setError(undefined);
-    setBusy(true);
-    try {
-      await onRequest(event, who);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
+  const [picked, setPicked] = useState<string[]>(swimmerId ? [swimmerId] : []);
+  const { busy, error, run, setError } = useAction();
+  const who = swimmers.filter((s) => picked.includes(s.id));
 
   if (event.kind === 'open') {
-    const price = lessonPrice(event.instructor, event.slot.lessonType, event.slot.lengthMinutes).cents;
     const weeks = event.slot.bookingType === 'recurring' ? occurrences(event.slot) : [];
+    // Two of the family's swimmers can share a semi-private lesson that still has both places.
+    const together = event.slot.lessonType === 'semi-private' && event.spotsLeft >= 2;
+    const options = swimmers.map((s) => ({ value: s.id, label: s.name.split(' ')[0] }));
     // A waitlist family claims a one-time opening; a manager approves the claim.
-    const verb = swimmer?.onWaitlist && event.slot.bookingType === 'one-time' ? 'Claim this opening' : 'Request this time';
-    const both = event.slot.lessonType === 'semi-private' && sibling && event.spotsLeft >= 2;
+    const verb = who.some((s) => s.onWaitlist) && event.slot.bookingType === 'one-time' ? 'Claim this opening' : 'Request this time';
+    const choose = (id: string) => {
+      setError(undefined);
+      if (!together) return setPicked([id]);
+      setPicked((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id].slice(-event.spotsLeft)));
+    };
     return (
       <>
-        <ThemedText type="small">
-          {LESSON_TYPE_LABEL[event.slot.lessonType ?? 'private']} lesson, {dollars(price)} per person
-          {weeks.length ? `, per lesson, ${weeks.length} weekly lessons` : ''}
-        </ThemedText>
         {weeks.length > 0 && (
           <ThemedText type="small" themeColor="textSecondary">
-            Dates: {weeks.map((w) => `${shortDay(w.start)}${w.moved ? ' (moved)' : ''}`).join(', ')}
+            {weeks.length} lessons, priced per lesson: {weeks.map((w) => `${shortDay(w.start)}${w.moved ? ' (moved)' : ''}`).join(', ')}
           </ThemedText>
         )}
-        <Button
-          title={busy ? 'Sending…' : `${verb}${swimmer ? ` for ${shortName(swimmer.name)}` : ''}`}
-          disabled={busy || !swimmer}
-          onPress={() => swimmer && go([swimmer])}
-        />
-        {both && swimmer && (
-          <Button
-            title={`Request for ${shortName(swimmer.name)} and ${shortName(sibling.name)} (semi-private)`}
-            variant="secondary"
-            disabled={busy}
-            onPress={() => go([swimmer, sibling])}
-          />
+        {swimmers.length > 1 && (
+          <View style={{ gap: Spacing.one }}>
+            <ThemedText type="smallBold">{together ? 'Who is it for? Pick one or two' : 'Who is it for?'}</ThemedText>
+            {together ? (
+              <Chips options={options} values={picked} onChange={choose} disabled={!!busy} />
+            ) : (
+              <Chips options={options} value={picked[0]} onChange={choose} disabled={!!busy} />
+            )}
+          </View>
         )}
+        <Button
+          title={busy ? 'Sending…' : `${verb}${who.length ? ` for ${who.map((s) => shortName(s.name)).join(' and ')}` : ''}`}
+          disabled={!!busy || !who.length}
+          onPress={() => void run('request', () => onRequest(event, who))}
+        />
+        <ThemedText type="small" themeColor="textSecondary">
+          Nothing to pay yet. A manager approves it first, then you book it.
+        </ThemedText>
         <ErrorText>{error}</ErrorText>
       </>
     );
   }
   if (event.kind === 'pending') {
-    return (
-      <>
-        <ThemedText type="small">You asked for this time. A manager will review it soon.</ThemedText>
-        {event.request && <WithdrawRequest requestId={event.request.id} onDone={close} />}
-      </>
-    );
+    return event.request ? <WithdrawRequest requestId={event.request.id} onDone={close} /> : null;
   }
   if (event.kind === 'approved' && event.request) {
     const id = event.request.id;
@@ -338,7 +351,7 @@ function FamilyActions({
       </>
     );
   }
-  if (event.kind === 'booked' && event.mine) {
+  if (event.kind === 'booked' && event.mine && event.start >= pacificNow()) {
     return <Button title="Add to Google Calendar" variant="secondary" onPress={() => openInGoogleCalendar(event)} />;
   }
   return null;

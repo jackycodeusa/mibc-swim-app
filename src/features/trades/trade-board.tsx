@@ -76,6 +76,7 @@ export function TradeBoard({ instructorId }: { instructorId: string }) {
         events={events}
         kinds={['trade', 'open', 'booked']}
         showPeople={() => true}
+        ownInstructorId={instructorId}
         actions={(e) => {
           const trade = tradeFor(e.slot.id);
           if (trade && trade.fromInstructorId !== instructorId && trade.status === 'open') {
@@ -169,7 +170,7 @@ function PostTrade({ slotId }: { slotId: string }) {
       <Segmented
         options={[
           { value: 'giveaway', label: 'Anyone can take it' },
-          { value: 'swap', label: 'Swap for one of theirs' },
+          { value: 'swap', label: 'Swap lessons' },
         ]}
         value={kind}
         onChange={setKind}

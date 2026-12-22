@@ -15,6 +15,7 @@ export type IconName =
   | 'wallet'
   | 'inbox'
   | 'check'
+  | 'tick'
   | 'people'
   | 'person'
   | 'swimmer'
@@ -79,6 +80,7 @@ const PATHS: Record<IconName, (s: Stroke) => React.ReactNode> = {
       <Path {...s} d="m8.5 12.2 2.4 2.4 4.6-5" />
     </>
   ),
+  tick: (s) => <Path {...s} strokeWidth={2.6} d="m5.5 12.5 4.2 4.2 8.8-9.4" />,
   people: (s) => (
     <>
       <Circle {...s} cx={9} cy={8.5} r={3} />

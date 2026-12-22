@@ -9,8 +9,9 @@ import { ThemedText } from '@/components/themed-text';
 import { BorderWidth, Radius, Spacing } from '@/constants/theme';
 import { addPointEntry, getInstructors, getPointEntries } from '@/data/api';
 import { useData } from '@/data/use-data';
+import { DateField } from '@/features/calendar/date-field';
 import { fromKey, pacificNow } from '@/features/calendar/dates';
-import { ErrorText, Field } from '@/features/manager/field';
+import { ErrorText, Field, Labeled } from '@/features/manager/field';
 import { LoadError } from '@/features/records/load-error';
 import { useAction } from '@/hooks/use-action';
 import { useTheme } from '@/hooks/use-theme';
@@ -87,7 +88,7 @@ export function InstructorPoints({ instructorId }: { instructorId: string }) {
           ))}
         </Card>
       ) : (
-        <EmptyState title="No points this year yet." />
+        <EmptyState title="No points this year yet." hint="A manager adds them, for example for teaching a group session." />
       )}
     </Section>
   );
@@ -158,18 +159,19 @@ function AddPoints() {
   return (
     <Disclosure title="Add points">
       <Card>
-        <ThemedText type="small">Instructor</ThemedText>
-        <SelectMenu
-          options={(instructors ?? []).filter((i) => i.active).map((i) => ({ value: i.id, label: i.name }))}
-          value={who}
-          onChange={setWho}
-          placeholder="Choose an instructor"
-          searchPlaceholder="Search instructors"
-        />
+        <Labeled label="Instructor">
+          <SelectMenu
+            options={(instructors ?? []).filter((i) => i.active).map((i) => ({ value: i.id, label: i.name }))}
+            value={who}
+            onChange={setWho}
+            placeholder="Choose an instructor"
+            searchPlaceholder="Search instructors"
+          />
+        </Labeled>
         <Field label="Points (a minus sign takes points away)" value={points} keyboardType="numbers-and-punctuation" onChangeText={setPoints} />
         <Field label="What for" value={reason} placeholder="Taught summer session 1" maxLength={POINTS_REASON_MAX} onChangeText={setReason} />
-        <Field label="Date earned" value={date} placeholder="2027-01-15" onChangeText={setDate} />
-        <Fact label="Counts toward" value={/^\d{4}-\d{2}-\d{2}$/.test(date) ? pointPeriod(date).label : undefined} />
+        <DateField label="Date earned" value={date} onChange={setDate} />
+        <Fact label="Counts in" value={/^\d{4}-\d{2}-\d{2}$/.test(date) ? pointPeriod(date).label : undefined} />
         <Button
           title={busy ? 'Saving…' : 'Add points'}
           disabled={!!busy || !who || !points.trim() || !reason.trim()}

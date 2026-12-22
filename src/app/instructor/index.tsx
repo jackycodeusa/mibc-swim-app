@@ -1,5 +1,4 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
 import { View } from 'react-native';
 
 import {
@@ -9,6 +8,7 @@ import {
   formatWhen,
   PageTop,
   Screen,
+  Section,
   StatRow,
   StatTile,
   StatusPill,
@@ -17,13 +17,14 @@ import { Box, BoxGrid, Fact } from '@/components/controls';
 import { TabPanel } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { useSection } from '@/components/sidebar';
-import { cancelSlot, getRequests, getSlots, getSwimmers } from '@/data/api';
+import { getRequests, getSlots, getSwimmers } from '@/data/api';
 import { SAMPLE_INSTRUCTOR_ID } from '@/data/session';
 import { useData } from '@/data/use-data';
 import { InstructorPoints } from '@/features/points/points';
 import { Spacing } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
-import { formatLongDate, formatShortTime, lessonStarted } from '@/features/calendar/dates';
+import { CancelOpenTime } from '@/features/calendar/cancel-open-time';
+import { formatLongDate, formatShortTime, lessonStarted, pacificNow } from '@/features/calendar/dates';
 import { EventCalendar } from '@/features/calendar/event-calendar';
 import { EVENT_KINDS, type CalendarEvent } from '@/features/calendar/events';
 import { useCalendarEvents } from '@/features/calendar/use-calendar-events';
@@ -31,6 +32,8 @@ import { openInGoogleCalendar } from '@/features/google/calendar-link';
 import { FamilyDirectory } from '@/features/directory/directory';
 import { FamilyMatches } from '@/features/instructor/family-matches';
 import { NewSlips, SavedSlips, SubmittedSlips } from '@/features/lesson-records/slip-lists';
+import { openSection } from '@/features/navigation/go';
+import { splitRequests, type TimedRequest } from '@/features/scheduling/request-timing';
 import { INSTRUCTOR_SECTIONS, type InstructorSection } from '@/features/navigation/role-nav';
 import { OpenRequests } from '@/features/instructor/open-requests';
 import { WeeklySeries } from '@/features/instructor/weekly-series';
@@ -57,7 +60,8 @@ export default function InstructorHome() {
   const count = (kind: CalendarEvent['kind']) =>
     loaded ? new Set(events.filter((e) => e.kind === kind).map((e) => e.slot.id)).size : '…';
   const requests = myRequests ?? [];
-  const slotOf = (id?: string) => mySlots?.find((s) => s.id === id);
+  const { ahead, over } = splitRequests(requests, mySlots, pacificNow());
+  const go = (section: InstructorSection) => openSection('/instructor', section, '/instructor');
 
   return (
     <Screen wide>
@@ -68,7 +72,7 @@ export default function InstructorHome() {
           />
           <StatRow>
             <StatTile value={count('booked')} label="Booked lessons" color={EVENT_KINDS.booked.color} />
-            <StatTile value={count('pending')} label="Waiting for a manager" color={EVENT_KINDS.pending.color} />
+            <StatTile value={count('pending')} label="Waiting for a manager" color={EVENT_KINDS.pending.color} onPress={() => go('requests')} />
             <StatTile value={count('open')} label="Open times" color={EVENT_KINDS.open.color} />
           </StatRow>
           <LessonStrip events={events} who="swimmer" />
@@ -104,47 +108,52 @@ export default function InstructorHome() {
             {requests.length === 0 && (
               <EmptyState title="No requests yet." hint="When a family asks for one of your lessons it shows up here." />
             )}
-            <BoxGrid min={320}>
-              {[...requests]
-                .sort((a, b) => (slotOf(a.slotId)?.start ?? '~').localeCompare(slotOf(b.slotId)?.start ?? '~'))
-                .map((r) => {
-                  const slot = slotOf(r.slotId);
-                  return (
-                    <Box key={r.id}>
-                      <View style={{ flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-start' }}>
-                        <ThemedText type="smallBold" style={{ flex: 1 }}>
-                          {swimmers?.find((s) => s.id === r.swimmerId)?.name ?? 'Swimmer'}
-                        </ThemedText>
-                        <StatusPill status={r.status} />
-                      </View>
-                      <Fact label="When" value={slot ? formatWhen(slot.start) : 'No set time'} />
-                      <Fact label="Lesson" value={`${r.lengthMinutes} min, ${r.lessonType === 'semi-private' ? 'semi-private' : 'private'}`} />
-                      <Fact label="Repeats" value={r.bookingType === 'recurring' ? 'Every week' : 'One time'} />
-                      <Fact label="From" value={r.offerId ? 'A manager’s offer' : r.pickedUpAt ? 'You picked this up' : ''} />
-                      <Fact label="Notes" value={swimmers?.find((s) => s.id === r.swimmerId)?.notes} />
-                    </Box>
-                  );
-                })}
-            </BoxGrid>
+            {!!ahead.length && <BoxGrid min={320}>{ahead.map(requestBox)}</BoxGrid>}
             <View style={{ marginTop: Spacing.four }}>
               <OpenRequests instructorId={instructorId} />
             </View>
+            {!!over.length && (
+              <View style={{ marginTop: Spacing.four }}>
+                <Section title="Past and cancelled">
+                  <BoxGrid min={320}>{over.map(requestBox)}</BoxGrid>
+                </Section>
+              </View>
+            )}
           </>
         ) : (
           <EventCalendar
             events={events}
             loading={loading}
             showPeople={() => true}
+            ownInstructorId={instructorId}
             actions={(e, close) => <InstructorActions event={e} close={close} />}
           />
         )}
       </TabPanel>
     </Screen>
   );
+
+  function requestBox({ request: r, when, status }: TimedRequest) {
+    const swimmer = swimmers?.find((s) => s.id === r.swimmerId);
+    return (
+      <Box key={r.id}>
+        <View style={{ flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-start' }}>
+          <ThemedText type="smallBold" style={{ flex: 1 }}>
+            {swimmer?.name ?? 'Swimmer'}
+          </ThemedText>
+          <StatusPill status={status} />
+        </View>
+        <Fact label="When" value={when ? formatWhen(when) : 'No set time'} />
+        <Fact label="Lesson" value={`${r.lengthMinutes} min, ${r.lessonType === 'semi-private' ? 'semi-private' : 'private'}`} />
+        <Fact label="Repeats" value={r.bookingType === 'recurring' ? 'Every week' : 'One time'} />
+        <Fact label="From" value={r.offerId ? 'A manager’s offer' : r.pickedUpAt ? 'You picked this up' : ''} />
+        <Fact label="Notes" value={swimmer?.notes} />
+      </Box>
+    );
+  }
 }
 
 function InstructorActions({ event, close }: { event: CalendarEvent; close: () => void }) {
-  const [busy, setBusy] = useState(false);
   const { data: swimmers } = useData(() => getSwimmers());
   const paid = event.requests.filter((r) => r.status === 'confirmed');
   const nameOf = (id: string) => swimmers?.find((s) => s.id === id)?.name.split(' ')[0] ?? 'swimmer';
@@ -178,19 +187,5 @@ function InstructorActions({ event, close }: { event: CalendarEvent; close: () =
     );
   }
   if (event.kind !== 'open') return null;
-  return (
-    <Button
-      title={busy ? 'Cancelling…' : 'Cancel this open time'}
-      variant="secondary"
-      disabled={busy}
-      onPress={async () => {
-        setBusy(true);
-        try {
-          await cancelSlot(event.slot.id);
-        } finally {
-          setBusy(false);
-        }
-      }}
-    />
-  );
+  return <CancelOpenTime event={event} />;
 }

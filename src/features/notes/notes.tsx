@@ -151,7 +151,7 @@ export function FamilyFeedback({ familyId }: { familyId: string }) {
         </Card>
       </Section>
       <Section title="What you’ve sent">
-        <NoteList notes={(sent ?? []).filter((n) => n.kind === 'praise' || n.kind === 'feedback')} empty="Nothing yet." names={(n) => `To ${name(n.instructorId)}`} />
+        <NoteList notes={(sent ?? []).filter((n) => n.kind === 'praise' || n.kind === 'feedback')} empty="Nothing sent yet." names={(n) => `To ${name(n.instructorId)}`} />
       </Section>
     </View>
   );

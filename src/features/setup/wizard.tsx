@@ -222,7 +222,7 @@ export function PhotoPicker({ hint }: { hint: string }) {
       <View style={styles.photoRow}>
         <Avatar photo={photo} size={64} name={session?.displayName} label="Your profile picture" />
         <View style={styles.photoText}>
-          <ThemedText type="smallBold">Profile picture (optional)</ThemedText>
+          <ThemedText type="smallBold">Profile picture</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
             {hint}
           </ThemedText>

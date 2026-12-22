@@ -105,7 +105,7 @@ export function FamilySetup({ family, swimmers, onDone }: { family: Family; swim
   return (
     <Wizard
       intro="Welcome to MIBC swim lessons. A few details about you and your swimmers help the club match each swimmer with the right instructor. It takes about two minutes."
-      finishLabel="Save and continue"
+      finishLabel="Finish"
       onFinish={save}
       steps={[
         {
@@ -140,7 +140,7 @@ export function FamilySetup({ family, swimmers, onDone }: { family: Family; swim
                   </ThemedText>
                 </View>
               )}
-              <PhotoPicker hint="Optional" />
+              <PhotoPicker hint="Optional. It helps people recognize you." />
             </>
           ),
         },

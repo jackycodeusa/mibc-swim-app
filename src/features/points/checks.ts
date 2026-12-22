@@ -20,7 +20,7 @@ export function checkPointEntry(input: { points: number; reason: string; earnedO
   if (input.reason.trim().length > POINTS_REASON_MAX) return `Keep the reason under ${POINTS_REASON_MAX} characters.`;
   const d = new Date(`${input.earnedOn}T00:00:00Z`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.earnedOn) || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== input.earnedOn) {
-    return 'Enter the date the points were earned as YYYY-MM-DD.';
+    return 'Pick the date the points were earned.';
   }
   return undefined;
 }

@@ -1,12 +1,15 @@
 import * as Linking from 'expo-linking';
 import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import { Button, Card, Screen, Section } from '@/components/basics';
+import { CheckBoxes, SelectMenu } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
+import { Spacing } from '@/constants/theme';
 import { createInstructorAccount, type CreatedInstructorAccount } from '@/data/api';
 import { looksLikeEmail } from '@/features/auth/email';
 import { LEVEL_LABEL } from '@/features/calendar/events';
-import { ErrorText, Field } from '@/features/manager/field';
+import { ErrorText, Field, Labeled } from '@/features/manager/field';
 import { NAME_MAX, SWIMMER_AGES, YEARS_MAX } from '@/features/setup/checks';
 import type { Gender, InstructorTier, SwimLevel } from '@/types/booking';
 import { goBack } from '@/features/navigation/go';
@@ -21,10 +24,10 @@ const LEVELS: SwimLevel[] = ['beginner', 'intermediate', 'advanced', 'swim-team'
 const BIO_MAX = 500;
 /** A whole number as typed, or NaN. */
 const whole = (text: string) => (/^\d+$/.test(text.trim()) ? Number(text.trim()) : Number.NaN);
-const TIERS: { value: InstructorTier; label: string }[] = [
-  { value: 'junior', label: 'Junior Instructor (blue slip, $40 / $25)' },
-  { value: 'director', label: 'Aquatics Director (white slip, $50 / $32.50)' },
-  { value: 'coordinator', label: 'Aquatics Coordinator (white slip, $50 / $32.50)' },
+const TIERS: { value: InstructorTier; label: string; detail: string }[] = [
+  { value: 'junior', label: 'Junior Instructor', detail: 'Blue slip, $40 private or $25 semi-private' },
+  { value: 'director', label: 'Aquatics Director', detail: 'White slip, $50 private or $32.50 semi-private' },
+  { value: 'coordinator', label: 'Aquatics Coordinator', detail: 'White slip, $50 private or $32.50 semi-private' },
 ];
 
 /** Manager adds an instructor account. The app gives back a member ID to sign in with. */
@@ -142,32 +145,24 @@ export default function AddInstructor() {
         />
       </Section>
 
-      <Section title="Ages they teach" hint={`The club teaches ages ${SWIMMER_AGES.min} to ${SWIMMER_AGES.max}.`}>
-        <Field label="Youngest" value={minAge} onChangeText={setMinAge} keyboardType="number-pad" maxLength={2} />
-        <Field label="Oldest" value={maxAge} onChangeText={setMaxAge} keyboardType="number-pad" maxLength={2} />
-      </Section>
-
-      <Section title="Role and prices" hint="Sets which slip they fill out and their half-hour price.">
-        {TIERS.map((t) => (
-          <Button key={t.value} title={t.label} variant={t.value === tier ? 'primary' : 'secondary'} onPress={() => setTier(t.value)} />
-        ))}
-      </Section>
-
-      <Section title="Gender">
-        {GENDERS.map((g) => (
-          <Button key={g.value} title={g.label} variant={g.value === gender ? 'primary' : 'secondary'} onPress={() => setGender(g.value)} />
-        ))}
-      </Section>
-
-      <Section title="Levels they teach">
-        {LEVELS.map((l) => (
-          <Button
-            key={l}
-            title={LEVEL_LABEL[l]}
-            variant={levels.includes(l) ? 'primary' : 'secondary'}
-            onPress={() => toggleLevel(l)}
-          />
-        ))}
+      <Section title="Teaching">
+        <Labeled label="Levels they teach">
+          <CheckBoxes options={LEVELS.map((l) => ({ value: l, label: LEVEL_LABEL[l] }))} values={levels} onChange={toggleLevel} />
+        </Labeled>
+        <View style={styles.pair}>
+          <View style={styles.half}>
+            <Field label={`Youngest age (from ${SWIMMER_AGES.min})`} value={minAge} onChangeText={setMinAge} keyboardType="number-pad" maxLength={2} />
+          </View>
+          <View style={styles.half}>
+            <Field label={`Oldest age (to ${SWIMMER_AGES.max})`} value={maxAge} onChangeText={setMaxAge} keyboardType="number-pad" maxLength={2} />
+          </View>
+        </View>
+        <Labeled label="Role" hint={`${TIERS.find((t) => t.value === tier)!.detail}, per person for 30 minutes.`}>
+          <SelectMenu title="Role" options={TIERS} value={tier} onChange={setTier} />
+        </Labeled>
+        <Labeled label="Gender">
+          <SelectMenu title="Gender" options={GENDERS} value={gender} onChange={setGender} />
+        </Labeled>
       </Section>
 
       <Section title="Sign-in">
@@ -182,6 +177,12 @@ export default function AddInstructor() {
 
       <ErrorText>{error}</ErrorText>
       <Button title={busy ? 'Adding…' : 'Add instructor'} disabled={busy} onPress={save} />
+      <Button title="Cancel" variant="secondary" disabled={busy} onPress={() => goBack('/manager?section=staff')} />
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  pair: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
+  half: { flexGrow: 1, flexBasis: 130, gap: Spacing.one },
+});
