@@ -818,7 +818,6 @@ begin
     minutes := s.length_minutes;
   else
     -- "Any instructor" request: block an identical open one from a double tap.
-    perform 1 from public.swimmers where id = p_swimmer_id for update;
     select * into existing from public.requests
       where slot_id is null and swimmer_id = p_swimmer_id and status = 'pending'
         and path = p_path and booking_type = p_booking_type
@@ -1456,7 +1455,7 @@ begin
       raise exception 'Pick a time in the future.' using errcode = '22023';
     end if;
   end if;
-  perform 1 from public.instructors where id = s.instructor_id for no key update; -- "no key": a booking being saved may still point at them
+  perform 1 from public.instructors where id = s.instructor_id for update;
 
   if p_new_start is null then
     ex := ex || jsonb_build_object(p_date, null);
@@ -1472,8 +1471,7 @@ begin
          s.booking_type, jsonb_set(s.recurrence, '{exceptions}', ex || jsonb_build_object(p_date, null))) is not null then
       raise exception 'That time overlaps another week of this series.' using errcode = '23P01';
     end if;
-    for q in select * from public.requests where slot_id = s.id and status in ('pending', 'approved', 'confirmed') order by swimmer_id loop
-      perform 1 from public.swimmers where id = q.swimmer_id for update; -- a booking for them may be going in right now
+    for q in select * from public.requests where slot_id = s.id and status in ('pending', 'approved', 'confirmed') loop
       if public.swimmer_clash(q.swimmer_id, p_new_start, s.length_minutes, 'one-time', null, s.id) is not null then
         raise exception 'A swimmer in this lesson already has another lesson then.' using errcode = '23P01';
       end if;

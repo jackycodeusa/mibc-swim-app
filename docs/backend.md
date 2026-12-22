@@ -60,9 +60,6 @@ database:
   not `public.my_role()`. The first runs once per read, the second once per row.
   `supabase/scale-200.sql` does this for every table; run it last, and again
   after re-running `schema.sql`, `team-features.sql` or `launch.sql`.
-- **Lock order** in functions that book, cancel or trade: trade, request, slot,
-  instructor, swimmer. Two functions that lock in a different order can block
-  each other, and one person gets an error.
 
 ### Load test (Dec 22)
 
@@ -74,17 +71,20 @@ approve, deny and open times, far faster than real people would.
 
 | People | Everyone got in | First screen, 95% within | Tap answered, 95% within | Others see a booking, 95% within |
 | --- | --- | --- | --- | --- |
-| 200 over 20 s | yes | 2.4 s | 0.08 s | 1.4 s |
-| 200 over 20 s, 4 times the bookings | yes | 3.8 s | 0.13 s | 2.0 s |
-| 200 all in 5 s | yes, 58 sign-ins had to try again | 19 s | 0.1 s | 1.5 s |
+| 200 over 20 s | yes | 2.4 s | 0.07 s | 1.4 s |
+| 200 over 20 s, 4 times the bookings | yes | 4.8 s | 0.17 s | 2.5 s |
+| 200 all in 5 s | yes, 24 sign-ins had to try again | 15 s | 0.13 s | 1.4 s |
 | 200 for 5 minutes, live server restarted halfway | yes | 2.6 s | 0.09 s | 1.6 s |
-| 200 on the free plan's limits | yes | 2.1 s | 0.09 s | 45 s |
+| 200 on the free plan's limits | yes | 1.4 s | 0.04 s | 46 s |
 | 300 over 30 s | yes | 3.5 s | 0.14 s | 2.0 s |
-| 400 over 20 s | yes, slowly | 35 s | 0.16 s | 4.9 s |
-| 600 over 40 s | no, 75 never got in | 51 s | 0.2 s | 12 s |
+| 400 over 60 s | yes | 2.4 s | 0.2 s | 6 s, some up to a minute |
+| 400 over 20 s | yes, slowly | 27 s | 0.32 s | 3 s |
+| 600 over 40 s | no, 72 never got in | 46 s | 0.32 s | 12 s, some up to a minute |
 
 What gives way first is signing in: checking a password is slow on purpose, and 2
-cores manage about 20 a second. People already in keep a fast app. No run had a
+cores manage about 20 a second. People already in keep a fast app. Next is the
+paid plan's limit of 2,500 live messages a second, reached at 400 people with
+about 9 bookings a second; screens then catch up within a minute. No run had a
 double booking, a wrong charge or a wrong number of places.
 
 **Not covered:** Supabase's own computers and network, more than 5 minutes,

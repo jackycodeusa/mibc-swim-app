@@ -10,7 +10,6 @@
 --   3. One change per booking instead of two or three.
 --   4. When each time slot last changed, so an app that missed a live message
 --      asks only for what's new.
---   5. Fixes for two people doing something at the very same moment.
 -- =============================================================================
 
 begin;
@@ -197,39 +196,5 @@ update public.slots set updated_at = default
     and not exists (select 1 from public.slots where updated_at > '2026-01-01');
 create index if not exists slots_updated_idx on public.slots (updated_at);
 create index if not exists requests_updated_idx on public.requests (updated_at);
-
--- ---- 5. Two things at the same moment --------------------------------------------------
--- Small fixes inside functions from schema.sql (which can't be run again on
--- a database with real bookings). Skipped when they're already in.
-
-do $$
-declare fix record; def text;
-begin
-  -- Moving a week must not wait for a booking that waits for it.
-  def := replace(pg_get_functiondef('public.move_occurrence(text, text, timestamp without time zone)'::regprocedure),
-    'from public.instructors where id = s.instructor_id for update;',
-    'from public.instructors where id = s.instructor_id for no key update;');
-  execute def;
-  for fix in select * from (values
-    -- A double tap on "any instructor" made two requests.
-    ('public.create_request(text, text, text, text, text, text, integer, text, text)',
-     '    select * into existing from public.requests
-      where slot_id is null and swimmer_id',
-     '    perform 1 from public.swimmers where id = p_swimmer_id for update;
-'),
-    -- Moving one week of a series while the same swimmer books something else at that time.
-    ('public.move_occurrence(text, text, timestamp without time zone)',
-     '      if public.swimmer_clash(q.swimmer_id',
-     '      perform 1 from public.swimmers where id = q.swimmer_id for update; -- a booking for them may be going in right now
-')) as f(fn, before, extra) loop
-    def := replace(pg_get_functiondef(fix.fn::regprocedure), E'\r', '');
-    if position(fix.extra || fix.before in def) > 0 then continue; end if;
-    if position(fix.before in def) = 0 then
-      raise notice '% looks different from what this file expects, so it was left as it is.', fix.fn;
-      continue;
-    end if;
-    execute replace(def, fix.before, fix.extra || fix.before);
-  end loop;
-end $$;
 
 commit;
