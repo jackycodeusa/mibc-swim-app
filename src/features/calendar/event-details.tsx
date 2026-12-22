@@ -85,7 +85,7 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
 
   return (
     <Modal visible={!!event} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={[styles.backdrop, wide ? styles.backdropCenter : styles.backdropBottom]}>
+      <View style={[styles.backdrop, { backgroundColor: theme.scrim }, wide ? styles.backdropCenter : styles.backdropBottom]}>
         <Pressable style={StyleSheet.absoluteFill} aria-hidden focusable={false} onPress={onClose} />
         {event && (
           <Animated.View
@@ -237,7 +237,7 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(16, 24, 40, 0.4)' },
+  backdrop: { flex: 1 },
   backdropCenter: { alignItems: 'center', justifyContent: 'center', padding: Spacing.four },
   backdropBottom: { justifyContent: 'flex-end' },
   sheet: { overflow: 'hidden', maxHeight: '90%', borderWidth: BorderWidth, boxShadow: FloatingShadow },

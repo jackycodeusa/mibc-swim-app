@@ -1,5 +1,5 @@
 import { ThemedText } from '@/components/themed-text';
-import { Radius, Spacing, type StatusKey } from '@/constants/theme';
+import { Radius, Spacing, Type, type StatusKey } from '@/constants/theme';
 import { useStatusColors } from '@/hooks/use-theme';
 
 /** Each tone is a status colour's text-on-fill pair, so every tag reads at 4.5:1 or better. */
@@ -16,8 +16,8 @@ export function Tag({ label, tone }: { label: string; tone: keyof typeof TONES }
   const c = useStatusColors()[TONES[tone]];
   return (
     <ThemedText
-      type="smallBold"
       style={{
+        ...Type.badge,
         alignSelf: 'flex-start',
         backgroundColor: c.fill,
         color: c.text,

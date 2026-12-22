@@ -21,7 +21,7 @@ import { getRequests, getSlots, getSwimmers } from '@/data/api';
 import { SAMPLE_INSTRUCTOR_ID } from '@/data/session';
 import { useData } from '@/data/use-data';
 import { InstructorPoints } from '@/features/points/points';
-import { Spacing } from '@/constants/theme';
+import { Spacing, Type } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
 import { CancelOpenTime } from '@/features/calendar/cancel-open-time';
 import { formatLongDate, formatShortTime, lessonStarted, pacificNow } from '@/features/calendar/dates';
@@ -109,15 +109,11 @@ export default function InstructorHome() {
               <EmptyState title="No requests yet." hint="When a family asks for one of your lessons it shows up here." />
             )}
             {!!ahead.length && <BoxGrid min={320}>{ahead.map(requestBox)}</BoxGrid>}
-            <View style={{ marginTop: Spacing.four }}>
-              <OpenRequests instructorId={instructorId} />
-            </View>
+            <OpenRequests instructorId={instructorId} />
             {!!over.length && (
-              <View style={{ marginTop: Spacing.four }}>
-                <Section title="Past and cancelled">
-                  <BoxGrid min={320}>{over.map(requestBox)}</BoxGrid>
-                </Section>
-              </View>
+              <Section title="Past and cancelled">
+                <BoxGrid min={320}>{over.map(requestBox)}</BoxGrid>
+              </Section>
             )}
           </>
         ) : (
@@ -138,7 +134,7 @@ export default function InstructorHome() {
     return (
       <Box key={r.id}>
         <View style={{ flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-start' }}>
-          <ThemedText type="smallBold" style={{ flex: 1 }}>
+          <ThemedText style={{ flex: 1, ...Type.cardTitle }}>
             {swimmer?.name ?? 'Swimmer'}
           </ThemedText>
           <StatusPill status={status} />

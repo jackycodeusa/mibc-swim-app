@@ -52,19 +52,23 @@ export function HomeLogo() {
   );
 }
 
+/** What a phone's header needs beside the title: the menu or back button, the bell and the account picture. */
+const HEADER_ROOM = 146;
+
 /** Header title for every stack: the home logo, then the page's name. */
 export function HeaderTitle({ children }: { children?: ReactNode }) {
   const theme = useTheme();
   const { width } = useWindowDimensions();
+  const signedIn = !!useSession();
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, signedIn && width < 600 && { maxWidth: width - HEADER_ROOM }]}>
       <HomeLogo />
       {/* On a narrow phone the logo and a long title won't both fit: the title gives way. */}
       <ThemedText
         role="heading"
         aria-level={1}
         numberOfLines={1}
-        style={[styles.title, { color: theme.link, fontSize: width < 420 ? 15 : 17 }]}>
+        style={[styles.title, { color: theme.link, fontSize: width < 380 ? 14 : width < 420 ? 15 : 17 }]}>
         {children}
       </ThemedText>
     </View>
@@ -74,5 +78,5 @@ export function HeaderTitle({ children }: { children?: ReactNode }) {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexShrink: 1 },
   logo: { paddingHorizontal: Spacing.one, paddingVertical: Spacing.one, borderRadius: Radius.small },
-  title: { ...font(800), flexShrink: 1 },
+  title: { ...font(600), flexShrink: 1 },
 });

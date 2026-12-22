@@ -9,18 +9,19 @@ import { useTheme } from '@/hooks/use-theme';
 
 /**
  * Muted tile colors for people without a photo: a pale fill with a dark text
- * of the same hue (every pair is at least 7:1). Dark mode swaps the two. Each person always gets the
+ * of the same hue (every pair is at least 7:1). Dark mode puts
+ * the pale colour on a deep, quiet tile (`dark`). Each person always gets the
  * same one, so a list of names is easy to scan without looking like a rainbow.
  */
 const TONES = [
-  { fill: '#E4E6F3', ink: '#282B73' }, // club navy
-  { fill: '#DCE9F5', ink: '#1B4A73' }, // lake blue
-  { fill: '#D8ECE9', ink: '#1A534E' }, // teal
-  { fill: '#E0ECDA', ink: '#2C5326' }, // green
-  { fill: '#F1E8D6', ink: '#5E4116' }, // sand
-  { fill: '#F3E0D8', ink: '#6E3020' }, // clay
-  { fill: '#F1DEE6', ink: '#692543' }, // rose
-  { fill: '#E7E0F1', ink: '#46306B' }, // plum
+  { fill: '#E4E6F3', ink: '#282B73', dark: '#222555' }, // club navy
+  { fill: '#DCE9F5', ink: '#1B4A73', dark: '#1A3855' }, // lake blue
+  { fill: '#D8ECE9', ink: '#1A534E', dark: '#1A3D3F' }, // teal
+  { fill: '#E0ECDA', ink: '#2C5326', dark: '#243D27' }, // green
+  { fill: '#F1E8D6', ink: '#5E4116', dark: '#42321D' }, // sand
+  { fill: '#F3E0D8', ink: '#6E3020', dark: '#4C2823' }, // clay
+  { fill: '#F1DEE6', ink: '#692543', dark: '#492138' }, // rose
+  { fill: '#E7E0F1', ink: '#46306B', dark: '#342850' }, // plum
 ] as const;
 
 /** Words that aren't part of anyone's initials. */
@@ -84,7 +85,7 @@ export function Avatar({ photo, size = 32, label, name }: { photo?: string; size
 
   const letters = initialsOf(name);
   const pair = toneFor(name ?? '');
-  const tone = dark ? { fill: pair.ink, ink: pair.fill } : pair;
+  const tone = dark ? { fill: pair.dark, ink: pair.fill } : pair;
   return (
     <View style={[styles.tile, box, { backgroundColor: tone.fill }]} {...a11y}>
       {letters ? (

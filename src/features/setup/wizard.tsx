@@ -164,7 +164,7 @@ export function TextBox({ label, hint, ...props }: TextInputProps & { label: str
   const theme = useTheme();
   return (
     <View style={styles.field}>
-      <ThemedText style={[styles.label, { color: theme.textSecondary }]}>{label}</ThemedText>
+      <ThemedText type="smallBold">{label}</ThemedText>
       <TextInput
         placeholderTextColor={theme.textSecondary}
         accessibilityLabel={label}
@@ -187,10 +187,9 @@ export function TextBox({ label, hint, ...props }: TextInputProps & { label: str
 
 /** A label above any control (chips, steppers). */
 export function Labelled({ label, children }: { label: string; children: ReactNode }) {
-  const theme = useTheme();
   return (
     <View style={styles.field}>
-      <ThemedText style={[styles.label, { color: theme.textSecondary }]}>{label}</ThemedText>
+      <ThemedText type="smallBold">{label}</ThemedText>
       {children}
     </View>
   );
@@ -268,7 +267,6 @@ const styles = StyleSheet.create({
   navButton: { flex: 1 },
   signOut: { textAlign: 'center', fontSize: 14 },
   field: { gap: Spacing.one + Spacing.half },
-  label: { fontSize: 13, lineHeight: 18, fontWeight: 500 },
   input: {
     borderWidth: 1,
     borderRadius: Radius.input,

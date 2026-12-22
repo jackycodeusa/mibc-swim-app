@@ -47,6 +47,8 @@ const light = {
   dangerFill: '#B42318',
   /** The selected choice in a segmented control: lifted off its `backgroundElement` track. */
   raised: '#FFFFFF',
+  /** Dims the page behind a menu, pop-up or drawer. */
+  scrim: 'rgba(16, 24, 40, 0.35)',
 } as const;
 
 /**
@@ -73,6 +75,7 @@ const dark: Record<keyof typeof light, string> = {
   danger: '#FF9D92',
   dangerFill: '#C73A2E',
   raised: '#3A4058',
+  scrim: 'rgba(0, 0, 0, 0.55)',
 };
 
 /**
@@ -82,7 +85,8 @@ const dark: Record<keyof typeof light, string> = {
 const lightStatus = {
   open: { text: '#282B73', fill: '#EDEEF5', bar: '#4A4FA8' },
   pending: { text: '#8A5A00', fill: '#FBF3E0', bar: '#C98A12' },
-  approved: { text: '#4E4585', fill: '#EFEDF6', bar: '#7A6FC0' },
+  // Teal, so it reads apart from navy Open and green Booked, for colour-blind eyes too.
+  approved: { text: '#1B5B63', fill: '#E0F1F4', bar: '#247272' },
   confirmed: { text: '#2F6B4F', fill: '#E7F2EC', bar: '#3F8F67' },
   cancelled: { text: '#5B5F6B', fill: '#F0F1F3', bar: '#9AA0AC' },
   denied: { text: '#9E3A2F', fill: '#FBECE9', bar: '#C4594B' },
@@ -99,7 +103,7 @@ export interface StatusColor {
 const darkStatus: Record<StatusKey, StatusColor> = {
   open: { text: '#BDC1FA', fill: '#282D4A', bar: '#8088EC' },
   pending: { text: '#F2C56B', fill: '#3A2F18', bar: '#D99A24' },
-  approved: { text: '#CDC3F5', fill: '#332D4B', bar: '#9A8DE0' },
+  approved: { text: '#A5F3E6', fill: '#16383A', bar: '#A5F3E6' },
   confirmed: { text: '#8FD6B2', fill: '#1B3529', bar: '#4FAE80' },
   cancelled: { text: '#B4B8C5', fill: '#2A2D38', bar: '#7E8494' },
   denied: { text: '#F7A99E', fill: '#432420', bar: '#DB7061' },
@@ -198,9 +202,16 @@ export const Type = {
   display: { fontSize: 34, lineHeight: 40, letterSpacing: -0.3 },
   h1: { fontSize: 26, lineHeight: 32, fontWeight: 600, letterSpacing: -0.4 },
   h2: { fontSize: 18, lineHeight: 26, fontWeight: 600, letterSpacing: -0.15 },
+  /** The name at the top of a card. */
+  cardTitle: { fontSize: 16, lineHeight: 22, fontWeight: 600, letterSpacing: -0.1 },
+  /** Status and tag badges. */
+  badge: { fontSize: 13, lineHeight: 20, fontWeight: 600 },
   stat: { fontSize: 24, lineHeight: 30, fontWeight: 600, letterSpacing: -0.3 },
   label: { fontSize: 12, lineHeight: 16, fontWeight: 600, letterSpacing: 0.6, textTransform: 'uppercase' },
 } as const;
+
+/** How far below the top of the window the bell and account menus open: just under the header. */
+export const HEADER_MENU_TOP = Platform.OS === 'web' ? 68 : 96;
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;

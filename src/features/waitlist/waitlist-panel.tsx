@@ -117,7 +117,7 @@ export function WaitlistPanel() {
         ) : inLine.length === 0 ? (
           <EmptyState title="Nobody is waiting." />
         ) : (
-          <BoxGrid min={300} minHeight={230}>
+          <BoxGrid min={340} minHeight={230}>
             {inLine.map((r) => (
               <EntryBox key={r.entry.id} item={r} busy={!!busy} run={run} />
             ))}
@@ -127,7 +127,7 @@ export function WaitlistPanel() {
 
       {cantJoin.length > 0 && (
         <Disclosure title="Can’t join under the rules">
-          <BoxGrid min={300}>
+          <BoxGrid min={340}>
             {cantJoin.map((r) => (
               <EntryBox key={r.entry.id} item={r} busy={!!busy} run={run} />
             ))}
@@ -150,7 +150,7 @@ function EntryBox({ item, busy, run }: { item: RankedEntry; busy: boolean; run: 
           </ThemedText>
         )}
         <View style={{ flex: 1 }}>
-          <ThemedText type="smallBold" style={styles.name} numberOfLines={1}>
+          <ThemedText type="smallBold" style={styles.name} numberOfLines={2}>
             {e.swimmerName}
             {e.swimmerAge !== undefined ? `, ${e.swimmerAge}` : ''}
           </ThemedText>
@@ -165,7 +165,7 @@ function EntryBox({ item, busy, run }: { item: RankedEntry; busy: boolean; run: 
       <Fact label="Wants" value={WANTS[e.wants]} />
       <Fact label="Times" value={e.preferredTimes} />
       <Fact label="Parent says" value={e.level} />
-      <Fact label="Contact" value={[e.email, e.phone].filter(Boolean).join(' · ')} />
+      <Fact label="Contact" value={[e.email, e.phone].filter(Boolean).join('\n')} />
       <Fact label="Notes" value={e.notes} />
       <View style={{ flex: 1 }} />
       <View style={styles.buttons}>

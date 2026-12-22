@@ -275,7 +275,7 @@ export function EventCalendar({
 
       {/* Press-and-hold preview on phones. */}
       <Modal visible={!!preview} transparent animationType="fade" onRequestClose={() => setPreview(undefined)}>
-        <Pressable style={styles.previewBackdrop} onPress={() => setPreview(undefined)}>
+        <Pressable style={[styles.previewBackdrop, { backgroundColor: theme.scrim }]} onPress={() => setPreview(undefined)}>
           {preview && (
             <PressScale onPress={() => open(preview)}>
               <EventSummary event={preview} showPeople={details.showPeople} hint="Tap for full details" />
@@ -897,7 +897,6 @@ const styles = StyleSheet.create({
   chevron: { fontSize: 22, lineHeight: 24 },
   previewBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(16, 24, 40, 0.4)',
     justifyContent: 'center',
     padding: Spacing.four,
   },

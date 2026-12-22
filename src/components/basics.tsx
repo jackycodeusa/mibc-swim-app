@@ -335,16 +335,16 @@ export function ListRow({
   return (
     <Box>
       <View style={styles.boxTop}>
-        <ThemedText type="smallBold" style={styles.boxTitle}>
-          {title}
-        </ThemedText>
+        <View style={styles.boxText}>
+          <ThemedText style={Type.cardTitle}>{title}</ThemedText>
+          {detail && (
+            <ThemedText type="small" themeColor="textSecondary">
+              {detail}
+            </ThemedText>
+          )}
+        </View>
         {right}
       </View>
-      {detail && (
-        <ThemedText type="small" themeColor="textSecondary">
-          {detail}
-        </ThemedText>
-      )}
       {children && (
         <>
           <View style={{ flex: 1 }} />
@@ -404,7 +404,7 @@ export function StatusPill({ status }: { status: string }) {
   const colors = useStatusColors();
   const c = colors[(status in colors ? status : 'neutral') as StatusKey];
   return (
-    <ThemedText type="smallBold" style={[styles.pill, { backgroundColor: c.fill, color: c.text }]}>
+    <ThemedText style={[styles.pill, { backgroundColor: c.fill, color: c.text }]}>
       {STATUS_LABEL[status] ?? status}
     </ThemedText>
   );
@@ -422,7 +422,8 @@ export function formatWhen(iso: string) {
     hour: 'numeric',
     minute: '2-digit',
   });
-  return `${date} at ${time}`;
+  // The time never splits from its AM or PM.
+  return `${date} at ${time.replace(/\s/g, '\u00a0')}`;
 }
 
 const styles = StyleSheet.create({
@@ -534,7 +535,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   boxTop: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
-  boxTitle: { flex: 1, fontSize: 16, lineHeight: 22, letterSpacing: -0.1 },
+  boxText: { flex: 1, minWidth: 0, gap: Spacing.half },
   row: {
     paddingVertical: Spacing.three,
     paddingHorizontal: Spacing.four,
@@ -568,11 +569,10 @@ const styles = StyleSheet.create({
   buttonText: { textAlign: 'center', fontWeight: 600, fontSize: 15, lineHeight: 20, letterSpacing: -0.1 },
   pill: {
     alignSelf: 'flex-start',
-    paddingHorizontal: Spacing.two + Spacing.one,
+    paddingHorizontal: Spacing.two,
     paddingVertical: Spacing.half,
-    borderRadius: Radius.small,
+    borderRadius: Radius.pill,
     overflow: 'hidden',
-    fontSize: 13,
-    lineHeight: 20,
+    ...Type.badge,
   },
 });

@@ -340,10 +340,12 @@ function FooterLinks() {
 }
 
 /** The rotating swim or science quote, small and quiet, for the bottom of the menu. */
+const DOCKED_PAD = Spacing.two + Spacing.one;
+
 function SidebarQuote({ width }: { width?: number }) {
   const theme = useTheme();
   return (
-    <View style={[styles.quote, width ? { width, flexShrink: 0 } : null, { borderTopColor: theme.backgroundSelected }]}>
+    <View style={[styles.quote, width ? { width, flexShrink: 0, marginTop: 'auto', marginHorizontal: -DOCKED_PAD } : null, { borderTopColor: theme.backgroundSelected }]}>
       <QuoteRotator compact align="left" />
     </View>
   );
@@ -395,11 +397,11 @@ function DockedPanel({ home, groups, defaultSection }: { home: string; groups: N
         contentContainerStyle={[styles.dockedScroll, folded && styles.dockedScrollFolded]}
         showsVerticalScrollIndicator={false}>
         <NavGroups groups={groups} isActive={isActive} choose={choose} folded={folded} />
+        {/* A swim or science quote: at the bottom of the sidebar, or after the last link when they need the room. */}
+        {/* Laid out at the open width at once, so it doesn't squeeze tall while the sidebar unfolds.
+            Left out on short windows. */}
+        {!folded && windowHeight >= 640 && <SidebarQuote width={DOCKED_PANEL} />}
       </ScrollView>
-      {/* A swim or science quote, kept at the bottom of the sidebar. */}
-      {/* Laid out at the open width at once, so it doesn't squeeze tall while the sidebar unfolds.
-          Left out on short windows, where the menu needs the room. */}
-      {!folded && windowHeight >= 640 && <SidebarQuote width={DOCKED_PANEL} />}
     </Animated.View>
   );
 }
@@ -423,7 +425,7 @@ function SidebarPanel({ home, groups, defaultSection }: { home: string; groups: 
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents={ctx.open ? 'auto' : 'none'}>
-      <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, backdrop]}>
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: theme.scrim }, backdrop]}>
         {/* Clicking outside closes; keyboard and screen reader users have the close button instead. */}
         <Pressable style={styles.fill} aria-hidden focusable={false} onPress={() => setOpen(false)} />
       </Animated.View>
@@ -575,7 +577,6 @@ const styles = StyleSheet.create({
   dockedTop: { height: 64, flexDirection: 'row', alignItems: 'center', gap: Spacing.one, paddingHorizontal: Spacing.two, borderBottomWidth: 1 },
   dockedTopFolded: { justifyContent: 'center', paddingHorizontal: 0 },
   dockedLogo: { flexShrink: 1, minWidth: 0 },
-  backdrop: { backgroundColor: 'rgba(16, 24, 40, 0.4)' },
   panel: {
     position: 'absolute',
     top: 0,
@@ -613,7 +614,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.card,
     borderWidth: 1,
   },
-  dockedScroll: { paddingHorizontal: Spacing.two + Spacing.one, paddingBottom: Spacing.five },
+  dockedScroll: { flexGrow: 1, paddingHorizontal: DOCKED_PAD },
   dockedScrollFolded: { paddingHorizontal: Spacing.two },
   rule: { height: 1, marginHorizontal: Spacing.one, marginBottom: Spacing.two },
   whoText: { flex: 1 },

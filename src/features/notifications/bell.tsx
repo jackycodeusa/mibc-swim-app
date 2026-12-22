@@ -3,10 +3,11 @@ import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
+import { CloseButton } from '@/components/close-button';
 import { Icon } from '@/components/icons';
 import { FadeInSoft, PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, FloatingShadow, Radius, Spacing } from '@/constants/theme';
+import { BorderWidth, FloatingShadow, HEADER_MENU_TOP, Radius, Spacing } from '@/constants/theme';
 import { getNotifications, markNotificationsRead } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { useSession } from '@/features/auth/session';
@@ -67,7 +68,7 @@ export function NotificationBell() {
       </PressScale>
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <View style={styles.backdrop}>
+        <View style={[styles.backdrop, { backgroundColor: theme.scrim }]}>
           {/* Tapping outside closes. A sibling, not a parent, so taps and scrolls inside the panel don't close it. */}
           <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Close notifications" onPress={() => setOpen(false)} />
           <Animated.View
@@ -79,9 +80,7 @@ export function NotificationBell() {
               <ThemedText type="smallBold" style={{ flex: 1 }}>
                 Notifications
               </ThemedText>
-              <PressScale accessibilityRole="button" accessibilityLabel="Close notifications" onPress={() => setOpen(false)} hitSlop={8}>
-                <Icon name="close" size={20} color={theme.textSecondary} />
-              </PressScale>
+              <CloseButton label="Close notifications" onPress={() => setOpen(false)} />
             </View>
             <ScrollView style={{ maxHeight: 420 }}>
               {list.length === 0 && (
@@ -122,11 +121,11 @@ export function NotificationBell() {
 }
 
 const styles = StyleSheet.create({
-  button: { marginRight: Spacing.three, width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  button: { marginRight: Spacing.one, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   badge: {
     position: 'absolute',
-    top: -2,
-    right: -4,
+    top: 4,
+    right: 2,
     minWidth: 18,
     height: 18,
     borderRadius: 4,
@@ -135,9 +134,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   badgeText: { fontSize: 11, lineHeight: 14, fontWeight: 600 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(31, 42, 68, 0.25)', alignItems: 'flex-end' },
+  backdrop: { flex: 1, alignItems: 'flex-end' },
   panel: {
-    marginTop: 96,
+    marginTop: HEADER_MENU_TOP,
     marginRight: Spacing.three,
     width: 340,
     maxWidth: '92%',

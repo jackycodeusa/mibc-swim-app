@@ -90,6 +90,6 @@ const styles = StyleSheet.create({
   },
   // Light enough that the red label stays readable over it.
   fill: { position: 'absolute', left: 0, top: 0, bottom: 0, opacity: 0.18 },
-  label: { fontWeight: 700, fontSize: 16 },
+  label: { fontWeight: 600, fontSize: 16 },
   hint: { paddingLeft: Spacing.one },
 });

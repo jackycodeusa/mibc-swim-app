@@ -278,10 +278,10 @@ const styles = StyleSheet.create({
   blank: { flexDirection: 'row', alignItems: 'flex-end', gap: 4 },
   grow: { flexGrow: 1, flexBasis: 160 },
   fill: { flex: 1, borderBottomWidth: 1, borderBottomColor: LINE, minHeight: 22, justifyContent: 'flex-end' },
-  prices: { gap: Spacing.one, paddingLeft: Spacing.four },
+  prices: { gap: Spacing.one, paddingLeft: Spacing.two },
   priceRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  priceName: { width: 150 },
-  priceLen: { width: 56 },
+  priceName: { width: 130, flexShrink: 1 },
+  priceLen: { width: 44 },
   box: {
     width: 18,
     height: 18,

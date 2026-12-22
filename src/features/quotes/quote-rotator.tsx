@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
@@ -69,13 +69,16 @@ const styles = StyleSheet.create({
  */
 export function QuoteCard() {
   const theme = useTheme();
+  // Room for the longest quote on a phone, so the page below stays put as quotes change.
+  const { width } = useWindowDimensions();
+  const minHeight = width < 360 ? 168 : width < 600 ? 128 : undefined;
   return (
     <View
       style={[cardStyles.card, { backgroundColor: theme.background, borderColor: theme.backgroundSelected, borderLeftColor: theme.tint }]}>
       <ThemedText aria-hidden style={[cardStyles.mark, { color: theme.tintSoft }]}>
         “
       </ThemedText>
-      <View style={cardStyles.body}>
+      <View style={[cardStyles.body, { minHeight }]}>
         <QuoteRotator compact align="left" />
       </View>
     </View>
@@ -95,5 +98,5 @@ const cardStyles = StyleSheet.create({
     overflow: 'hidden',
   },
   mark: { fontSize: 64, lineHeight: 64, fontWeight: 800, marginTop: Spacing.three },
-  body: { flex: 1 },
+  body: { flex: 1, justifyContent: 'center' },
 });

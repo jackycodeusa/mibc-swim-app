@@ -23,17 +23,17 @@ html[data-theme='dark'] body {
 }
 
 /*
- * The server sends the page in light colours. In dark mode, hold it back until
- * the app has switched it (or 4 seconds, if the app never starts).
+ * The server sends its loading screen in light colours. In dark mode, turn them
+ * dark until the app has started and drawn its own.
  */
-html[data-theme='dark']:not([data-ready]) body {
-  visibility: hidden;
-  animation: show-anyway 0s 4s forwards;
+html[data-theme='dark']:not([data-ready]) #root {
+  filter: invert(1) hue-rotate(180deg);
 }
-@keyframes show-anyway {
-  to {
-    visibility: visible;
-  }
+
+/* Headings that wrap split evenly, so no word is left alone on the last line. */
+h1,
+h2 {
+  text-wrap-style: balance;
 }
 
 /* Keyboard focus: a clear navy ring on whatever has focus (mouse clicks don't show it). */

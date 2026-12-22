@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { BoxGrid, Fact } from '@/components/controls';
 import { Avatar } from '@/components/avatar';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, CardShadow, Radius, Spacing } from '@/constants/theme';
+import { BorderWidth, CardShadow, Radius, Spacing, Type } from '@/constants/theme';
 import { describeAvailability } from '@/features/availability/availability';
 import { LEVEL_LABEL } from '@/features/calendar/events';
 import { useStatusColors, useTheme } from '@/hooks/use-theme';
@@ -114,10 +114,9 @@ const styles = StyleSheet.create({
   who: { flex: 1, gap: Spacing.one, alignItems: 'flex-start' },
   name: { fontSize: 18, lineHeight: 24, fontWeight: 600, letterSpacing: -0.15 },
   badge: {
-    fontSize: 12,
-    lineHeight: 20,
-    fontWeight: 600,
+    ...Type.badge,
     paddingHorizontal: Spacing.two,
+    paddingVertical: Spacing.half,
     borderRadius: Radius.pill,
     overflow: 'hidden',
   },

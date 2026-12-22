@@ -6,7 +6,7 @@ import Animated, { Keyframe } from 'react-native-reanimated';
 import { Avatar } from '@/components/avatar';
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, FloatingShadow, font, Radius, Spacing } from '@/constants/theme';
+import { BorderWidth, FloatingShadow, font, HEADER_MENU_TOP, Radius, Spacing } from '@/constants/theme';
 import { signOut, useSession } from '@/features/auth/session';
 import { pickAndSaveProfilePhoto, removeProfilePhoto, useProfilePhotos } from '@/features/profile/photo';
 import { useTheme } from '@/hooks/use-theme';
@@ -61,7 +61,7 @@ export function ProfileMenu() {
       </PressScale>
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <View style={styles.backdrop}>
+        <View style={[styles.backdrop, { backgroundColor: theme.scrim }]}>
           {/* Clicking outside closes; Escape does the same from the keyboard. */}
           <Pressable style={StyleSheet.absoluteFill} aria-hidden focusable={false} onPress={() => setOpen(false)} />
           <Animated.View
@@ -122,11 +122,11 @@ function MenuItem({ label, onPress, danger, centered }: { label: string; onPress
 }
 
 const styles = StyleSheet.create({
-  iconButton: { marginRight: Spacing.two },
-  backdrop: { flex: 1, backgroundColor: 'rgba(31, 42, 68, 0.25)', alignItems: 'flex-end' },
+  iconButton: { width: 44, height: 44, marginRight: Spacing.half, alignItems: 'center', justifyContent: 'center' },
+  backdrop: { flex: 1, alignItems: 'flex-end' },
   menu: {
     transformOrigin: 'top right',
-    marginTop: 96,
+    marginTop: HEADER_MENU_TOP,
     marginRight: Spacing.three,
     width: 260,
     borderRadius: Radius.card,

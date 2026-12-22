@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import { DefaultTheme, router, Stack, ThemeProvider, usePathname, type Href, type Theme } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 
 import { AuthWave } from '@/components/auth-wave';
@@ -40,8 +40,23 @@ function navTheme(scheme: 'light' | 'dark'): Theme {
  * that, setup stays reachable from the profile menu to edit those details.
  */
 export default function RootLayout() {
+  usePageScheme();
   if (SAMPLE_DATA_BLOCKED) return <NotConnected />;
   return <App />;
+}
+
+/**
+ * Web: the page behind the app matches it. In the same commit as the dark
+ * colours, before they paint, so src/global.css stops darkening the page from
+ * the server exactly when it's no longer needed.
+ */
+function usePageScheme() {
+  const scheme = useScheme();
+  useLayoutEffect(() => {
+    if (Platform.OS !== 'web' || scheme !== currentScheme()) return;
+    document.documentElement.dataset.theme = scheme;
+    document.documentElement.dataset.ready = 'true';
+  }, [scheme]);
 }
 
 /** A release build without the club's database keys: say so instead of showing made-up data. */
@@ -94,12 +109,6 @@ function App() {
   if (landing && trim(pathname) === landing) setLanding(null);
   const covered = restoring || landing === undefined || !!landing;
   const stackOptions = useStackOptions();
-  // Web: the page behind the app matches, and src/global.css shows it once the dark colours are in.
-  useEffect(() => {
-    if (Platform.OS !== 'web' || colorScheme !== currentScheme()) return;
-    document.documentElement.dataset.theme = colorScheme;
-    document.documentElement.dataset.ready = 'true';
-  }, [colorScheme]);
   return (
     <ThemeProvider value={navTheme(colorScheme)}>
       {/* The clock and battery stand out from the top bar. */}

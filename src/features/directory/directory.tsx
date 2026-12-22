@@ -133,7 +133,7 @@ export function FamilyDirectory({ forManager }: { forManager?: boolean }) {
         count={shown.length}
         noun={['family', 'families']}
       />
-      <BoxGrid min={forManager ? 300 : 270}>
+      <BoxGrid min={forManager ? 340 : 270}>
         {shown.map((f) => (
           <Box key={f.id}>
             <View style={styles.head}>
@@ -174,6 +174,7 @@ export function FamilyDirectory({ forManager }: { forManager?: boolean }) {
                 })}
               </View>
             )}
+            <View style={{ flex: 1 }} />
             {forManager && <RemoveFamily familyId={f.id} name={familyName(f)} />}
           </Box>
         ))}

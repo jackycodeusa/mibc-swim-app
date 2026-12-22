@@ -64,8 +64,20 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
   });
 }
 
+/** Web: paper is white, so a page prints in the light colours. */
+let printing = false;
+if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  const print = (on: boolean) => () => {
+    printing = on;
+    notify();
+  };
+  window.addEventListener('beforeprint', print(true));
+  window.addEventListener('afterprint', print(false));
+}
+
 /** The colours in use right now. */
 export function currentScheme(): ColorScheme {
+  if (printing) return 'light';
   if (setting !== 'system') return setting;
   return Appearance.getColorScheme() === 'dark' ? 'dark' : 'light';
 }

@@ -18,7 +18,7 @@ import { Box, BoxGrid, Fact } from '@/components/controls';
 import { TabPanel } from '@/components/motion';
 import { useSection } from '@/components/sidebar';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Spacing, Type } from '@/constants/theme';
 import { createRequest, getInstructors, getRequests, getSlots, getSwimmers } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { FamilyPrograms } from '@/features/programs/programs';
@@ -223,7 +223,7 @@ export default function FamilyHome() {
     return (
       <Box key={r.id}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.two }}>
-          <ThemedText type="smallBold" style={{ flex: 1 }}>
+          <ThemedText style={{ flex: 1, ...Type.cardTitle }}>
             {when ? formatWhen(when) : 'No set time'}
           </ThemedText>
           <StatusPill status={status} />

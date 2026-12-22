@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, TextInput, View, type ViewStyle } from 'react-native';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 
+import { useAnchor } from '@/components/anchor';
+import { CloseButton } from '@/components/close-button';
 import { Icon } from '@/components/icons';
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
@@ -32,6 +34,7 @@ export function DateField({
   min?: string;
 }) {
   const theme = useTheme();
+  const { ref, measure, style: position } = useAnchor(352);
   const [open, setOpen] = useState(false);
   const real = isRealDate(value);
 
@@ -44,7 +47,7 @@ export function DateField({
   return (
     <View style={styles.wrap}>
       <ThemedText type="smallBold">{label}</ThemedText>
-      <View style={[styles.box, { borderColor: theme.inputBorder, backgroundColor: theme.background }]}>
+      <View ref={ref} style={[styles.box, { borderColor: theme.inputBorder, backgroundColor: theme.background }]}>
         <TextInput
           style={[styles.input, { color: theme.text }]}
           value={real ? usFromIsoDate(value) : value}
@@ -59,7 +62,10 @@ export function DateField({
         <PressScale
           accessibilityRole="button"
           accessibilityLabel={`${label}: pick from a calendar`}
-          onPress={() => setOpen(true)}
+          onPress={() => {
+            measure();
+            setOpen(true);
+          }}
           style={({ hovered }) => [styles.open, hovered && { backgroundColor: theme.tintSoft }]}>
           <Icon name="calendar" size={20} color={theme.link} />
         </PressScale>
@@ -70,7 +76,7 @@ export function DateField({
         </ThemedText>
       )}
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <View style={styles.backdrop}>
+        <View style={[styles.backdrop, { backgroundColor: theme.scrim }]}>
           <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Close calendar" onPress={() => setOpen(false)} />
           {open && (
             <DaySheet
@@ -82,6 +88,7 @@ export function DateField({
                 setOpen(false);
               }}
               onClose={() => setOpen(false)}
+              position={position}
             />
           )}
         </View>
@@ -96,12 +103,15 @@ function DaySheet({
   min,
   onPick,
   onClose,
+  position,
 }: {
   label: string;
   value?: string;
   min?: string;
   onPick: (key: string) => void;
   onClose: () => void;
+  /** Under the date box on a computer; centred otherwise. */
+  position?: ViewStyle;
 }) {
   const theme = useTheme();
   const today = pacificToday();
@@ -129,14 +139,12 @@ function DaySheet({
       role="dialog"
       aria-modal
       aria-label={label}
-      style={[styles.sheet, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
+      style={[styles.sheet, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }, position, position && styles.anchored]}>
       <View style={styles.head}>
         <ThemedText type="smallBold" style={styles.headLabel}>
           {label}
         </ThemedText>
-        <PressScale accessibilityRole="button" accessibilityLabel="Close" hitSlop={10} onPress={onClose} style={styles.close}>
-          <Icon name="close" size={20} color={theme.textSecondary} />
-        </PressScale>
+        <CloseButton onPress={onClose} />
       </View>
       <View style={styles.head}>
         {arrow(-1)}
@@ -190,7 +198,7 @@ const styles = StyleSheet.create({
   box: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: Radius.input, overflow: 'hidden' },
   input: { flex: 1, minWidth: 0, minHeight: 44, paddingHorizontal: Spacing.three, fontSize: 16, ...font(500) },
   open: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  backdrop: { flex: 1, backgroundColor: 'rgba(31, 42, 68, 0.3)', alignItems: 'center', justifyContent: 'center', padding: Spacing.three },
+  backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.three },
   sheet: {
     width: 352,
     maxWidth: '100%',
@@ -200,9 +208,10 @@ const styles = StyleSheet.create({
     borderWidth: BorderWidth,
     boxShadow: FloatingShadow,
   },
+  // A month is always shown whole, never cut to the room under the box.
+  anchored: { width: 352, maxHeight: undefined },
   head: { flexDirection: 'row', alignItems: 'center' },
   headLabel: { flex: 1 },
-  close: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   month: { flex: 1, textAlign: 'center', fontSize: 17, lineHeight: 24, fontWeight: 600 },
   arrow: { width: 44, height: 44, borderRadius: Radius.button, alignItems: 'center', justifyContent: 'center' },
   arrowText: { fontSize: 24, lineHeight: 28 },
