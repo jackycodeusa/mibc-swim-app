@@ -7,6 +7,7 @@ import { Fact, Segmented, type Option } from '@/components/controls';
 import { HoldToConfirm } from '@/components/hold-button';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
+import { ChangePassword } from '@/features/auth/change-password';
 import { deleteAccount, signOut, useSession } from '@/features/auth/session';
 import { ContactLink } from '@/features/legal/legal-page';
 import { setAppearance, useAppearance, type AppearanceSetting } from '@/features/settings/appearance';
@@ -20,7 +21,7 @@ const APPEARANCE: Option<AppearanceSetting>[] = [
 ];
 
 /**
- * Settings, from the profile menu and the sidebar. Account details, Appearance
+ * Settings, from the profile menu and the sidebar. Account details, Password, Appearance
  * (light, dark, or matching the device), and
  * Delete account (kept here so it isn't in the everyday menu). Deleting
  * happens right inside the app, as the App Store requires.
@@ -63,6 +64,12 @@ export default function Settings() {
             />
             <Button title="Sign out" variant="secondary" onPress={signOut} />
           </View>
+        </Card>
+      </Section>
+
+      <Section title="Password">
+        <Card>
+          <ChangePassword />
         </Card>
       </Section>
 

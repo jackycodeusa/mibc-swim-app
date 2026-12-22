@@ -117,6 +117,7 @@ function App() {
         <Stack.Protected guard={!session}>
           <Stack.Screen name="index" options={{ title: 'MIBC Swim Lessons', headerShown: false }} />
           <Stack.Screen name="sign-up" options={{ title: 'Create your account' }} />
+          <Stack.Screen name="forgot-password" options={{ title: 'Reset your password' }} />
         </Stack.Protected>
         <Stack.Protected guard={role === 'family'}>
           <Stack.Screen name="family" options={{ headerShown: false }} />

@@ -888,7 +888,7 @@ begin
   end if;
   if q.status = 'cancelled' then return public.request_json(q); end if; -- duplicate tap
   if q.status not in ('pending', 'approved') then
-    raise exception 'Only a request that isn''t paid for yet can be withdrawn. For a booked lesson, contact the club.'
+    raise exception 'Only a request that isn''t paid for yet can be withdrawn. To give up a booked lesson, cancel it from its details on the calendar.'
       using errcode = '22023';
   end if;
   update public.requests set status = 'cancelled', updated_at = now() where id = p_request_id returning * into q;

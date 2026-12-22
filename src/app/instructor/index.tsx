@@ -23,6 +23,7 @@ import { useData } from '@/data/use-data';
 import { InstructorPoints } from '@/features/points/points';
 import { Spacing, Type } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
+import { CancelLessonForEveryone } from '@/features/calendar/cancel-lesson';
 import { CancelOpenTime } from '@/features/calendar/cancel-open-time';
 import { formatLongDate, formatShortTime, lessonStarted, pacificNow } from '@/features/calendar/dates';
 import { EventCalendar } from '@/features/calendar/event-calendar';
@@ -179,6 +180,7 @@ function InstructorActions({ event, close }: { event: CalendarEvent; close: () =
           />
         ))}
         <Button title="Add to Google Calendar" variant="secondary" onPress={() => openInGoogleCalendar(event, true)} />
+        {!started && <CancelLessonForEveryone slot={event.slot} onDone={close} />}
       </>
     );
   }

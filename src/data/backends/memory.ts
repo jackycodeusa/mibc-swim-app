@@ -9,11 +9,12 @@
 import { addDaysTo, capacity, firstClash, lessonsAhead, MAX_SERIES_WEEKS, occurrences, shortDay } from '@/features/scheduling/series';
 import { isEligible, matchLevel } from '@/features/scheduling/matching';
 import { checkAvailability, sortWindows } from '@/features/availability/availability';
-import { CODE_MINUTES, CODE_TRIES, looksLikeEmail, normalizeEmail } from '@/features/auth/email';
+import { CODE_MINUTES, CODE_TRIES, looksLikeEmail, NO_RESET_EMAIL, normalizeEmail } from '@/features/auth/email';
 import { describeChargeLesson, billingMonthOf } from '@/features/payments/member-billing';
 import { lessonStarted, pacificNow } from '@/features/calendar/dates';
 import { checkMove, fitsPoolHours, POOL_CLOSE, POOL_OPEN, twelveHour } from '@/features/instructor/slot-form';
 import { bookedSince } from '@/features/lesson-records/slips';
+import { freeCancelAfter } from '@/features/calendar/cancel-rules';
 import { checkPhone, checkSwimmerAge, NAME_MAX, PRONOUNS_MAX, YEARS_MAX } from '@/features/setup/checks';
 import { checkProgram, programAgeProblem } from '@/features/programs/checks';
 import { checkPointEntry } from '@/features/points/checks';
@@ -254,7 +255,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         if (r.familyId !== id || r.status !== 'confirmed') continue;
         const slot = db.slots.find((s) => s.id === r.slotId);
         if (!slot || !hasDatesAhead(slot)) continue;
-        Object.assign(r, { status: 'cancelled', updatedAt: now() });
+        Object.assign(r, { status: 'cancelled', cancelledAt: now(), updatedAt: now() });
         afterBookingCancelled(r, slot, false);
         refreshSlot(r.slotId);
       }
@@ -269,7 +270,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       for (const p of db.programSignups) {
         if (p.familyId !== id || p.status === 'cancelled' || p.status === 'declined') continue;
         snapshot.signups.push({ id: p.id, status: p.status });
-        p.status = 'cancelled';
+        setSignupStatus(p, 'cancelled');
         freed.add(p.programId);
       }
       for (const programId of freed) moveWaitlistUp(programId);
@@ -352,6 +353,15 @@ export function createMemoryBackend(notify: () => void): DataBackend {
     }
   }
 
+  /** Same rules as check_new_password() in supabase/launch.sql. */
+  function checkNewPassword(password: string) {
+    if (password.length < 8) throw new Error('The password needs at least 8 characters.');
+    if (new TextEncoder().encode(password).length > 72) throw new Error('The password can be at most 72 characters.');
+  }
+
+  /** The next free two-digit member ID for staff (06, 07, ...). */
+  const nextStaffNumber = () => String(Math.max(...logins.map((l) => Number(l.memberId) || 0)) + 1).padStart(2, '0');
+
   function findRequest(id: string) {
     const r = db.requests.find((x) => x.id === id);
     if (!r) throw new Error(`Request ${id} not found`);
@@ -362,6 +372,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
     r.status = status;
     r.denialReason = denialReason;
     r.updatedAt = now();
+    r.cancelledAt = undefined;
     if (status === 'confirmed') {
       r.paidAt = now();
       r.paymentRef ??= me?.role === 'manager' ? 'manager' : 'sample';
@@ -443,6 +454,47 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       const swimmer = db.swimmers.find((x) => x.id === next.swimmerId)?.name ?? 'Your swimmer';
       pushNotification(next.familyId, `A spot opened in ${program.name}`, `${swimmer} is off the waitlist and waiting for a manager to approve the spot.`, 'request');
       pushNotification('managers', 'Group program signup to approve', `A spot opened in ${program.name}. ${swimmer} was next on the waitlist. Approve it under Group programs.`, 'request');
+    }
+  }
+
+  /**
+   * Change a program signup, and bill it (same as bill_program_signup() in
+   * supabase/launch.sql): one charge once a manager approves it, on the
+   * statement for the month the program starts. Leaving before the first day
+   * takes it off; after that it stays.
+   */
+  function setSignupStatus(s: ProgramSignup, status: ProgramSignup['status']) {
+    const was = s.status;
+    s.status = status;
+    if (status === was) return;
+    const program = db.programs.find((p) => p.id === s.programId);
+    if (!program) return;
+    const who = db.swimmers.find((x) => x.id === s.swimmerId)?.name;
+    const today = pacificNow().slice(0, 10);
+    const charged = () => db.charges.some((c) => c.requestId === s.id);
+    if (status === 'enrolled') {
+      if (!program.priceCents || charged()) return;
+      db.charges.push({
+        id: newId('chg'),
+        familyId: s.familyId,
+        memberId: db.families.find((f) => f.id === s.familyId)?.memberId ?? '',
+        requestId: s.id,
+        amountCents: program.priceCents,
+        description: [who, program.name].filter(Boolean).join(', '),
+        billingMonth: (program.startsOn > today ? program.startsOn : today).slice(0, 7),
+        status: 'pending',
+        createdAt: now(),
+      });
+    } else if (was === 'enrolled' && program.startsOn > today) {
+      db.charges = db.charges.filter((c) => !(c.requestId === s.id && c.status === 'pending'));
+      if (charged()) {
+        pushNotification(
+          'managers',
+          'Refund needed',
+          `${who ?? 'A swimmer'} left ${program.name} before it started (signup ${s.id}), but it was already billed to the member account.`,
+          'payment',
+        );
+      }
     }
   }
 
@@ -544,7 +596,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
   /** Cancel a slot and everything booked in it (same as cancel_slot_now()). */
   function cancelSlotNow(slot: Slot) {
     for (const r of liveOn(slot.id)) {
-      Object.assign(r, { status: 'cancelled', updatedAt: now() });
+      Object.assign(r, { status: 'cancelled', cancelledAt: r.status === 'confirmed' ? now() : undefined, updatedAt: now() });
       afterBookingCancelled(r, slot);
     }
     slot.status = 'cancelled';
@@ -709,6 +761,65 @@ export function createMemoryBackend(notify: () => void): DataBackend {
 
     getManagerProfile: async (id) => reply(managers[id]),
 
+    async getManagers() {
+      requireRole('manager');
+      return reply(
+        logins
+          .filter((l) => l.role === 'manager')
+          .map((l) => ({
+            accountId: l.accountId,
+            memberId: l.memberId,
+            name: managers[l.accountId]?.name ?? l.displayName,
+            title: managers[l.accountId]?.title ?? '',
+            email: l.email ?? managers[l.accountId]?.email ?? '',
+            needsSetup: !!l.needsSetup,
+          }))
+          .sort((a, b) => a.memberId.localeCompare(b.memberId)),
+      );
+    },
+
+    async createManagerAccount(name, password) {
+      requireRole('manager');
+      if (!name.trim()) throw new Error('Enter the manager’s name.');
+      if (name.trim().length > NAME_MAX) throw new Error(`Keep the name under ${NAME_MAX} characters.`);
+      checkNewPassword(password);
+      const memberId = nextStaffNumber();
+      // They fill in their own details on first sign-in.
+      logins.push({ memberId, role: 'manager', accountId: `mgr-${memberId}`, displayName: name.trim(), password, needsSetup: true });
+      notify();
+      return reply({ memberId });
+    },
+
+    async changeMyPassword(current, next) {
+      const who = requireRole('family', 'instructor', 'manager');
+      checkNewPassword(next);
+      const login = logins.find((l) => l.accountId === who.accountId);
+      if (!login || login.password !== current) throw new Error('Your current password isn’t right.');
+      if (current === next) throw new Error('Pick a password that’s different from the one you have now.');
+      login.password = next;
+      return reply(undefined);
+    },
+
+    async resetAccountPassword(accountId, password) {
+      const who = requireRole('manager');
+      checkNewPassword(password);
+      const login = logins.find((l) => l.accountId === accountId);
+      if (!login) throw new Error('That person doesn’t have a sign-in yet.');
+      if (accountId === who.accountId) throw new Error('Change your own password in Settings.');
+      login.password = password;
+      pushNotification(accountId, 'A manager reset your password', 'Change it to one only you know, in Settings.', 'note');
+      notify();
+      return reply({ memberId: login.memberId });
+    },
+
+    // Sample data never sends real email, and showing a code on screen would let anyone reset anyone.
+    async sendPasswordReset() {
+      throw new Error(NO_RESET_EMAIL);
+    },
+    async finishPasswordReset() {
+      throw new Error(NO_RESET_EMAIL);
+    },
+
     async signOut() {
       me = null;
       sampleSignIn.set(null);
@@ -827,7 +938,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
             continue;
           }
           // Back in the same place if a spot is still free (a waiting signup waits for approval again); otherwise the waitlist.
-          signup.status = spotsHeld(program.id) >= program.capacity ? 'waitlisted' : saved.status === 'enrolled' ? 'enrolled' : 'pending';
+          setSignupStatus(signup, spotsHeld(program.id) >= program.capacity ? 'waitlisted' : saved.status === 'enrolled' ? 'enrolled' : 'pending');
           result.signupsBack += 1;
         }
         for (const saved of s.slips) {
@@ -914,8 +1025,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         active: true,
         tier: input.tier ?? 'junior',
       });
-      const next = Math.max(...logins.map((l) => Number(l.memberId) || 0)) + 1;
-      const memberId = String(next).padStart(2, '0');
+      const memberId = nextStaffNumber();
       logins.push({
         memberId,
         role: 'instructor',
@@ -1129,9 +1239,66 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       if (r.status === 'cancelled') return reply(r);
       if (r.status === 'denied') throw new Error('This request was already declined.');
       if (r.status !== 'pending' && r.status !== 'approved') {
-        throw new Error('Only a request that isn’t paid for yet can be withdrawn. For a booked lesson, contact the club.');
+        throw new Error('Only a request that isn’t paid for yet can be withdrawn. To give up a booked lesson, cancel it from its details on the calendar.');
       }
       return setStatus(r, 'cancelled');
+    },
+
+    // Same rules and words as cancel_booking() in supabase/launch.sql.
+    async cancelBooking(requestId) {
+      const who = requireRole('family', 'manager');
+      const r = db.requests.find((x) => x.id === requestId && (who.role === 'manager' || x.familyId === who.accountId));
+      if (!r) throw new Error('That lesson isn’t on the list any more.');
+      if (r.status === 'cancelled') return reply(r);
+      if (r.status !== 'confirmed') throw new Error('This lesson isn’t booked yet. Withdraw the request instead.');
+      const slot = db.slots.find((s) => s.id === r.slotId);
+      const ahead = slot ? lessonsAhead(slot) : [];
+      if (slot && !ahead.length) throw new Error('This lesson has already happened, so it can’t be cancelled.');
+      // Dates after this are free to cancel. A manager cancelling never leaves a charge.
+      const cutoff = who.role === 'family' ? freeCancelAfter() : pacificNow();
+      const mine = (c: MemberCharge) => c.requestId === r.id && (!c.lessonAt || c.lessonAt > cutoff);
+      db.charges = db.charges.filter((c) => !(mine(c) && c.status === 'pending'));
+      const billed = db.charges.some((c) => mine(c) && c.status === 'billed');
+      const free = slot ? ahead.filter((o) => o.start > cutoff).length : 1;
+      const kept = slot ? ahead.length - free : 0;
+      Object.assign(r, { status: 'cancelled', cancelledAt: now(), updatedAt: now() });
+      refreshSlot(r.slotId);
+
+      const name = db.swimmers.find((s) => s.id === r.swimmerId)?.name ?? 'A swimmer';
+      const lesson = !slot
+        ? 'a lesson'
+        : r.bookingType === 'recurring'
+          ? `the weekly lesson that started ${shortDay(slot.start)}`
+          : `the lesson on ${shortDay(slot.start)}`;
+      const refund = !free
+        ? undefined
+        : billed
+          ? 'It was already billed to the member account.'
+          : r.paymentMethod === 'card'
+            ? `It was paid by card (${r.paymentRef ?? ''}).`
+            : r.paymentMethod === 'desk'
+              ? 'It was paid at the front desk.'
+              : undefined;
+      if (who.role === 'family') {
+        pushNotification(
+          r.familyId,
+          `You cancelled ${name}’s lesson`,
+          `You cancelled ${lesson}.${kept ? ' One date was less than 24 hours away, so its charge stays.' : ''}${refund ? ' The club will sort out your refund.' : ''}`,
+          'request',
+        );
+      } else {
+        pushNotification(r.familyId, `Cancelled: ${name}’s lesson`, `The club cancelled ${lesson}. You won’t be charged for dates that hadn’t happened yet.`, 'request');
+      }
+      if (slot) {
+        pushNotification(slot.instructorId, 'Lesson cancelled', `${name} won’t be coming to ${lesson}. The time is open for other families again.`, 'request');
+      }
+      if (refund) {
+        pushNotification('managers', 'Refund needed', `${name} (request ${r.id}): ${lesson} was cancelled. ${refund} Refund the dates that won’t happen.`, 'payment');
+      } else if (who.role === 'family') {
+        pushNotification('managers', 'Lesson cancelled by the family', `${name}: ${lesson}. The time is open again.`, 'request');
+      }
+      notify();
+      return reply(r);
     },
 
     async confirmRequest(requestId) {
@@ -1185,7 +1352,8 @@ export function createMemoryBackend(notify: () => void): DataBackend {
     async saveLessonRecord(input) {
       const who = requireRole('instructor', 'manager');
       const r = findRequest(input.requestId);
-      if (r.status !== 'confirmed') {
+      // A booking cancelled partway still gets slips for the weeks already taught.
+      if (r.status !== 'confirmed' && !(r.cancelledAt && input.lessonAt.slice(0, 19) < pacificNow(new Date(r.cancelledAt)))) {
         throw new Error(`Only booked lessons get a lesson record (this one is ${r.status}).`);
       }
       const slot = db.slots.find((s) => s.id === r.slotId);
@@ -1665,6 +1833,13 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         ? occurrences(slot).map((o) => o.start).filter((start) => start > pacificNow())
         : [now().slice(0, 19)];
       for (const start of dates) {
+        // They cancelled this same date late (so its charge stayed) and are booking it again: pay for it once.
+        const kept = slot && db.charges.find((c) => {
+          const old = c.lessonAt === start && c.requestId !== r.id && db.requests.find((x) => x.id === c.requestId);
+          return old && old.status === 'cancelled' && old.slotId === r.slotId && old.swimmerId === r.swimmerId;
+        });
+        if (kept?.status === 'billed') continue;
+        if (kept) db.charges = db.charges.filter((c) => c !== kept);
         db.charges.push({
           id: newId('chg'),
           familyId: r.familyId,
@@ -2096,7 +2271,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       const s = db.programSignups.find((x) => x.id === signupId && (who.role === 'manager' || x.familyId === who.accountId));
       if (!s || s.status === 'cancelled') throw new Error('That signup is gone.');
       if (s.status === 'declined') throw new Error('A manager already said no to this signup.');
-      s.status = 'cancelled';
+      setSignupStatus(s, 'cancelled');
       moveWaitlistUp(s.programId);
       notify();
       return reply(undefined);
@@ -2114,7 +2289,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       if (enrolled >= program.capacity || (s.status === 'waitlisted' && spotsHeld(program.id) >= program.capacity)) {
         throw new Error(`${program.name} is full. Add spots to the program, or approve when someone cancels.`);
       }
-      s.status = 'enrolled';
+      setSignupStatus(s, 'enrolled');
       const swimmer = db.swimmers.find((x) => x.id === s.swimmerId)?.name ?? 'Your swimmer';
       pushNotification(s.familyId, `Approved: ${swimmer} in ${program.name}`, `${swimmer} has a spot. ${program.schedule}, starting ${program.startsOn}.`, 'request');
       notify();

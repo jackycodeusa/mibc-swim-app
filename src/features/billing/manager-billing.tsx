@@ -53,7 +53,7 @@ function MonthArrow({ dir, onPress, disabled }: { dir: -1 | 1; onPress: () => vo
 }
 
 /**
- * Manager: lessons charged to member accounts, per statement month and per
+ * Manager: lessons and group programs charged to member accounts, per statement month and per
  * member. Download the month for the club's billing (the same way the club
  * adds other charges to the monthly member statement), then mark it billed.
  */
@@ -81,11 +81,11 @@ export function ManagerBilling() {
   const familyName = (id: string) => families?.find((f) => f.id === id)?.guardianName ?? '';
 
   async function download() {
-    const name = `MIBC-lesson-charges-${month}.xlsx`;
+    const name = `MIBC-swim-charges-${month}.xlsx`;
     const file = buildXlsx([
       {
         name: 'By member',
-        header: ['Member ID', 'Family', 'Lessons', 'Total ($)', 'Billing'],
+        header: ['Member ID', 'Family', 'Charges', 'Total ($)', 'Billing'],
         rows: [...byMember.entries()].map(([memberId, list]) => [
           memberId,
           familyName(list[0].familyId),
@@ -96,8 +96,8 @@ export function ManagerBilling() {
         widths: [12, 22, 8, 10, 13],
       },
       {
-        name: 'Each lesson',
-        header: ['Member ID', 'Family', 'Lesson', 'Amount ($)', 'Billing', 'Booking ID'],
+        name: 'Each charge',
+        header: ['Member ID', 'Family', 'Charge', 'Amount ($)', 'Billing', 'Booking ID'],
         rows: rows.map((c) => [c.memberId, familyName(c.familyId), c.description, c.amountCents / 100, c.status === 'billed' ? 'On statement' : 'To bill', c.requestId]),
         widths: [12, 22, 60, 10, 13, 12],
       },
@@ -168,13 +168,13 @@ export function ManagerBilling() {
       )}
       {rows.length > 0 && (
         <Section title="By member account">
-          <List empty="No lessons charged this month.">
+          <List empty="Nothing charged this month.">
             {[...byMember.entries()].map(([memberId, list], i) => (
               <ListRow
                 key={memberId}
                 first={i === 0}
                 title={`${memberId}, ${familyName(list[0].familyId)}`}
-                detail={`${list.length} lesson${list.length === 1 ? '' : 's'}, ${list.map((c) => c.description).join('; ')}`}
+                detail={`${list.length} charge${list.length === 1 ? '' : 's'}, ${list.map((c) => c.description).join('; ')}`}
                 right={
                   <View style={{ alignItems: 'flex-end', gap: Spacing.one }}>
                     <ThemedText type="smallBold">{dollars(totalCents(list))}</ThemedText>

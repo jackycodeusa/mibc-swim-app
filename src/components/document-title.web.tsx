@@ -8,6 +8,7 @@ import { FAMILY_SECTIONS, INSTRUCTOR_SECTIONS, MANAGER_SECTIONS, sectionTitle } 
 const SCREENS: Record<string, string> = {
   '/': 'Sign in',
   '/sign-up': 'Create your account',
+  '/forgot-password': 'Reset your password',
   '/privacy': 'Privacy Policy',
   '/health-data': 'Consumer Health Data Privacy Policy',
   '/terms': 'Terms of Use',
@@ -18,6 +19,7 @@ const SCREENS: Record<string, string> = {
   '/instructor/slot-editor': 'Open a time slot',
   '/instructor/lesson-record': 'Lesson slip',
   '/manager/add-instructor': 'Add an instructor',
+  '/manager/add-manager': 'Add a manager',
 };
 
 const SECTIONS = { '/family': FAMILY_SECTIONS, '/instructor': INSTRUCTOR_SECTIONS, '/manager': MANAGER_SECTIONS } as const;

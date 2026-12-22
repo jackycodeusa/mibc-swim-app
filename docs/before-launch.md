@@ -5,6 +5,16 @@ Tick items off in a pull request when they're done.
 
 ## Must do
 
+### Cancelling, passwords, program billing and managers (December 22)
+
+- [ ] **Run `supabase/launch.sql`, then `scale-200.sql`** (safe to re-run, no booking changes). Until then the new buttons say the database needs an update. It adds:
+  - **Cancel a booked lesson.** A family cancels from the lesson's details. More than 24 hours ahead the charge comes off; closer than that it stays. When the club cancels, nobody pays. Managers get **Refund needed** for money already in.
+  - **Passwords.** *Settings → Change password*; **Reset password…** for managers on each family, instructor and manager card; **Forgot password?** on the sign-in page (needs the next step).
+  - **Group programs on the member account.** Approving a signup adds the program's price, on the statement for the month it starts. Leaving before the first day takes it off. Signups approved before this update aren't charged: add those by hand.
+  - **Add a manager**, under *Staff*. Have two managers before handover, so one can reset the other's password.
+  - **Deleted accounts are erased daily** once their 30 days are over. This turns on Supabase's `pg_cron` extension. Check it with `select jobname, schedule, active from cron.job;`.
+- [ ] **Deploy** `npx supabase functions deploy reset-password --no-verify-jwt`, with the same `RESEND_API_KEY` and `EMAIL_FROM` as the email codes below. Without them, **Forgot password?** tells people to ask a manager. It never shows a code on screen.
+
 ### Launch fixes (December 22)
 
 - [ ] **Run `supabase/audit.sql` first** (read-only). Its last list ("too long") must be empty before the next step; the others list charges and lesson times made before the fix, to clean up by hand afterwards.

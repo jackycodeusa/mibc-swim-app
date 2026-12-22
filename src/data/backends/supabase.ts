@@ -8,9 +8,10 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import { NO_RESET_EMAIL } from '@/features/auth/email';
 import type { AppNotification, ClubMember, GroupProgram, MembershipRule, PointEntry, ProgramSignup, WaitlistEntry, MemberCharge, Note, ShiftTrade, Family, Instructor, LessonRecord, ManagerProfile, Offer, Request, Slot, Swimmer, SwimLevel, Voucher } from '@/types/booking';
 
-import type { AppSettings, DataBackend, DeletedAccount, EmailCodeSent, GoogleSyncResult, RequestFilter, RestoreResult, SignedInAccount, SlotFilter } from '../api-types';
+import type { AppSettings, DataBackend, DeletedAccount, EmailCodeSent, GoogleSyncResult, ManagerAccount, RequestFilter, RestoreResult, SignedInAccount, SlotFilter } from '../api-types';
 import { createReadCache } from '../read-cache';
 
 /** Keep in sync with public.member_email() in supabase/schema.sql. */
@@ -111,6 +112,7 @@ function toRequest(r: Row): Request {
     paymentRef: opt(r.payment_ref),
     paymentMethod: opt(r.payment_method),
     amountCents: opt(r.amount_cents),
+    cancelledAt: opt(r.cancelled_at),
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   };
@@ -401,6 +403,7 @@ const BOOKING_TABLES = [
 const BOOKING_WRITES = new Set([
   'create_request',
   'cancel_my_request',
+  'cancel_booking',
   'approve_request',
   'deny_request',
   'confirm_request',
@@ -425,6 +428,7 @@ const READS_NOT_LIVE = [
   'getSettings',
   'getClubMembers',
   'getDeletedAccounts',
+  'getManagers',
   'getMembershipRules',
   'getWaitlist',
   'getPrograms',
@@ -1092,6 +1096,29 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
       return { ...account, needsSetup: false, emailVerified: account.emailVerified === true };
     },
 
+    getManagers: () => read<ManagerAccount[]>('get_managers'),
+    createManagerAccount: (name, password) => write<{ memberId: string }>('create_manager_account', { p_name: name, p_password: password }),
+
+    async changeMyPassword(current, next) {
+      // A wrong password comes back as { error } (not a database error), so the try is counted.
+      const result = await read<{ error?: string }>('change_my_password', { p_current: current, p_new: next });
+      if (result.error) throw new Error(result.error);
+    },
+    resetAccountPassword: (accountId, password) =>
+      read<{ memberId: string }>('reset_account_password', { p_account_id: accountId, p_password: password }),
+
+    async sendPasswordReset(memberId) {
+      const { error } = await supabase.functions.invoke('reset-password', { body: { memberId } });
+      if (!error) return;
+      // The function isn't installed yet (docs/backend.md).
+      if (error?.context?.status === 404) throw new Error(NO_RESET_EMAIL);
+      throw await functionError(error);
+    },
+    async finishPasswordReset(memberId, code, password) {
+      const result = await read<{ error?: string }>('finish_password_reset', { p_member_id: memberId, p_code: code, p_password: password });
+      if (result.error) throw new Error(result.error);
+    },
+
     async getManagerProfile(id) {
       // An older test database has no manager profiles table yet.
       const { data, error } = await supabase.from('manager_profiles').select('*').eq('account_id', id).maybeSingle();
@@ -1268,6 +1295,7 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     approveRequest: (id) => rpc<Request>('approve_request', { p_request_id: id }),
     denyRequest: (id, reason) => rpc<Request>('deny_request', { p_request_id: id, p_reason: reason }),
     cancelMyRequest: (id) => rpc<Request>('cancel_my_request', { p_request_id: id }),
+    cancelBooking: (id) => rpc<Request>('cancel_booking', { p_request_id: id }),
     confirmRequest: (id) => rpc<Request>('confirm_request', { p_request_id: id }),
 
     async getSettings(): Promise<AppSettings> {

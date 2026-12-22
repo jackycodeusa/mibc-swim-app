@@ -199,6 +199,18 @@ export interface NewOffer {
   note?: string;
 }
 
+/** A manager who can sign in, for the staff list. */
+export interface ManagerAccount {
+  /** mgr-<member id> */
+  accountId: string;
+  memberId: string;
+  name: string;
+  title: string;
+  email: string;
+  /** Hasn't finished first-time setup yet. */
+  needsSetup: boolean;
+}
+
 /** What a manager fills in to add an instructor who can sign in. */
 export interface NewInstructorAccount {
   name: string;
@@ -364,6 +376,22 @@ export interface DataBackend {
   /** Check the code. On success the email is saved as verified and the updated account comes back. */
   verifyEmailCode(email: string, code: string): Promise<SignedInAccount>;
   getManagerProfile(id: string): Promise<ManagerProfile | undefined>;
+  /** Manager: everyone with a manager account. */
+  getManagers(): Promise<ManagerAccount[]>;
+  /** Manager: add another manager. Returns the member ID they sign in with. */
+  createManagerAccount(name: string, password: string): Promise<{ memberId: string }>;
+
+  /** Change the signed-in person's password. Their other devices are signed out. */
+  changeMyPassword(current: string, next: string): Promise<void>;
+  /** Manager: give someone else a new password. They're signed out and told. Returns their member ID. */
+  resetAccountPassword(accountId: string, password: string): Promise<{ memberId: string }>;
+  /**
+   * Signed out: email a reset code to the address on the account. Never says whether the member
+   * ID exists. Throws when email isn't set up.
+   */
+  sendPasswordReset(memberId: string): Promise<void>;
+  /** Signed out: the emailed code and a new password. */
+  finishPasswordReset(memberId: string, code: string, password: string): Promise<void>;
 
   getFamily(id: string): Promise<Family | undefined>;
   getFamilies(): Promise<Family[]>;
@@ -379,6 +407,12 @@ export interface DataBackend {
   approveRequest(requestId: string): Promise<Request>;
   denyRequest(requestId: string, reason: string): Promise<Request>;
   cancelMyRequest(requestId: string): Promise<Request>;
+  /**
+   * Cancel a booked lesson (every date still ahead) and open the time again. A family's
+   * own booking, or any booking for a manager. Dates less than CANCEL_HOURS away stay
+   * charged when the family cancels; never when a manager does.
+   */
+  cancelBooking(requestId: string): Promise<Request>;
   confirmRequest(requestId: string): Promise<Request>;
   startCheckout(requestId: string, returnUrl: string): Promise<CheckoutStart>;
   /** Close the family's open card payment page for a request, so they can pay another way. */

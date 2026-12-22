@@ -4,14 +4,18 @@ import { StyleSheet, TextInput } from 'react-native';
 import { Button } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
 import { font, Radius, Spacing } from '@/constants/theme';
-import { approveRequest, denyRequest } from '@/data/api';
+import { approveRequest, denyRequest, getSwimmers } from '@/data/api';
+import { useData } from '@/data/use-data';
 import { useTheme } from '@/hooks/use-theme';
+import { CancelForFamily, CancelLessonForEveryone } from '@/features/calendar/cancel-lesson';
 import { CancelOpenTime } from '@/features/calendar/cancel-open-time';
+import { pacificNow } from '@/features/calendar/dates';
 import type { CalendarEvent } from '@/features/calendar/events';
 
-/** Approve or deny (with a reason the family sees) from a lesson's details on the calendar. */
+/** Approve or deny (with a reason the family sees), or cancel a booked lesson, from its details on the calendar. */
 export function ManagerCalendarActions({ event }: { event: CalendarEvent }) {
   const theme = useTheme();
+  const { data: swimmers } = useData(() => getSwimmers());
   const [denying, setDenying] = useState(false);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -20,7 +24,18 @@ export function ManagerCalendarActions({ event }: { event: CalendarEvent }) {
   const request = event.request;
   // Nobody has asked for it yet: it can come straight off the calendar.
   if (event.kind === 'open' && event.requests.length === 0) return <CancelOpenTime event={event} />;
-  if (!request || request.status !== 'pending') return null;
+  if (!request || request.status !== 'pending') {
+    const booked = event.requests.filter((r) => r.status === 'confirmed');
+    if (event.start <= pacificNow() || !event.requests.length || event.kind === 'cancelled') return null;
+    return (
+      <>
+        {booked.map((r) => (
+          <CancelForFamily key={r.id} request={r} slot={event.slot} name={swimmers?.find((s) => s.id === r.swimmerId)?.name.split(' ')[0] ?? 'this swimmer'} />
+        ))}
+        <CancelLessonForEveryone slot={event.slot} />
+      </>
+    );
+  }
 
   async function run(action: () => Promise<unknown>) {
     setError(undefined);

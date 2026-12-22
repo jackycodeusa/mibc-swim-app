@@ -13,6 +13,7 @@ import { LEVEL_LABEL } from '@/features/calendar/events';
 import { useProfilePhotos } from '@/features/profile/photo';
 import { ConfirmMembership } from '@/features/members/confirm-membership';
 import { RemoveFamily } from '@/features/members/remove-family';
+import { ResetPassword } from '@/features/members/reset-password';
 import { familySetupUnfinished, setupUnfinished } from '@/features/setup/checks';
 import { Tag } from '@/features/vouchers/tag';
 import { useTheme } from '@/hooks/use-theme';
@@ -189,6 +190,7 @@ export function FamilyDirectory({ forManager }: { forManager?: boolean }) {
             {forManager && !f.membershipConfirmed && (
               <ConfirmMembership familyId={f.id} name={familyName(f)} memberId={f.memberId} />
             )}
+            {forManager && <ResetPassword accountId={f.id} name={familyName(f)} />}
             {forManager && <RemoveFamily familyId={f.id} name={familyName(f)} />}
           </Box>
         ))}

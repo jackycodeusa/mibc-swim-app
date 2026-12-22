@@ -33,6 +33,7 @@ import { GoogleCalendarBar } from '@/features/google/calendar-bar';
 import { useCalendarEvents } from '@/features/calendar/use-calendar-events';
 import { ManagerCalendarActions } from '@/features/manager/calendar-actions';
 import { ErrorText, Field } from '@/features/manager/field';
+import { ManagerList } from '@/features/manager/manager-list';
 import { NeedsAttention } from '@/features/manager/needs-attention';
 import { pacificNow } from '@/features/calendar/dates';
 import { splitRequests, type TimedRequest } from '@/features/scheduling/request-timing';
@@ -40,6 +41,7 @@ import { RecordsCard } from '@/features/records/records-card';
 import { ManagerBilling } from '@/features/billing/manager-billing';
 import { ClubMembersPanel } from '@/features/members/club-members';
 import { DeletedAccountsPanel } from '@/features/members/deleted-accounts';
+import { ResetPassword } from '@/features/members/reset-password';
 import { FamilyDirectory, InstructorDirectory } from '@/features/directory/directory';
 import { AllFeedback } from '@/features/notes/notes';
 import { ManagerTrades } from '@/features/trades/manager-trades';
@@ -244,6 +246,7 @@ export default function ManagerHome() {
                 <SearchBox value={query} onChange={setQuery} placeholder="Search staff by name or level" />
               </View>
               <Button title="Add an instructor" variant="secondary" onPress={() => router.push('/manager/add-instructor')} />
+              <Button title="Add a manager" variant="secondary" onPress={() => router.push('/manager/add-manager')} />
             </View>
             <BoxGrid min={320}>
               {instructors
@@ -263,11 +266,14 @@ export default function ManagerHome() {
                     <Fact label="Levels" value={i.levelsTaught.map((l) => LEVEL_LABEL[l]).join(', ')} />
                     <Fact label="Ages" value={`${i.preferredAges.min} to ${i.preferredAges.max}`} />
                     <Fact label="Experience" value={`${i.yearsExperience} year${i.yearsExperience === 1 ? '' : 's'}`} />
+                    <View style={{ flex: 1 }} />
+                    <ResetPassword accountId={i.id} name={i.name} />
                   </Box>
                 ))}
             </BoxGrid>
           </Section>
         )}
+        {tab === 'staff' && <ManagerList />}
 
         {tab === 'test-data' && (
           <Section>

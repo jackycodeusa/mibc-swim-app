@@ -182,6 +182,11 @@ export default function Login() {
           <ThemedText type="small">Keep me signed in on this device</ThemedText>
         </PressScale>
         {!saved && <Button title={busy ? 'Signing in…' : 'Sign in'} onPress={() => submit()} disabled={busy} />}
+        <PressScale accessibilityRole="link" onPress={() => router.push('/forgot-password')} style={styles.signUp}>
+          <ThemedText type="small" style={[styles.center, { color: theme.link }]}>
+            Forgot password?
+          </ThemedText>
+        </PressScale>
         <PressScale accessibilityRole="link" onPress={() => router.push('/sign-up')} style={styles.signUp}>
           <ThemedText type="small" style={styles.center}>
             New family?{' '}
