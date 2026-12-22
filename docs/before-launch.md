@@ -22,6 +22,11 @@ Run `npm run check:launch`. It fails until every placeholder and draft below is 
 - [ ] **Store details.** Before an App Store or Google Play build, add `ios.bundleIdentifier` and `android.package` to `app.json`.
 - [ ] **Sample data stays off the real database.** The fictional member list, waitlist, programs and points are now only added by `supabase/sample-data.sql` (or when it has been run), and that file refuses to run on a database that looks real (live payments, real card payments, more than 50 families, or real membership numbers on the member list). For the club's real database run `schema.sql` (first time only), `team-features.sql`, `club-programs.sql` and `launch.sql`, and skip `sample-data.sql`. The club launches on the Supabase project used for testing, so run `supabase/remove-test-accounts.sql` once before real families sign in: it makes your own manager sign-in, then deletes the test sign-ins 01 to 11 and the sample people. After that, `sample-data.sql` refuses to run there.
 
+### 200 people at once (December 21)
+
+- [ ] **Run `supabase/scale-200.sql` last**, after `launch.sql`. It makes the read rules faster and changes no data.
+- [ ] **Supabase Pro plan, and a higher sign-in limit.** See "Many people at once" in [backend.md](backend.md).
+
 ### Bug-fix pass (December 17)
 
 - [ ] **Run the database setup again, in the same order:** `supabase/schema.sql`, `team-features.sql`, `sample-data.sql`, `club-programs.sql`, then `launch.sql`. This adds the database half of the fixes: no booking or opening times in the past, two taps at the same moment can't double-book a swimmer or an instructor, families can withdraw a request that isn't paid for yet, semi-private lessons show the right number of free places, a deleted account no longer leaves times stuck as "pending", and running `team-features.sql` on its own no longer switches off Delete account, programs, waitlist and points.
