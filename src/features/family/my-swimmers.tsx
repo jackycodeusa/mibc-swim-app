@@ -10,6 +10,7 @@ import { getInstructors, getLessonRecords, getRequests, getSlots, getSwimmers } 
 import { useData } from '@/data/use-data';
 import { formatLongDate, pacificNow } from '@/features/calendar/dates';
 import { LEVEL_LABEL } from '@/features/calendar/events';
+import { bookedSince } from '@/features/lesson-records/slips';
 import { occurrences } from '@/features/scheduling/series';
 import { Tag } from '@/features/vouchers/tag';
 
@@ -30,7 +31,9 @@ export function MySwimmers({ familyId }: { familyId: string }) {
       .filter((r) => r.swimmerId === swimmerId && r.status === 'confirmed')
       .flatMap((r) => {
         const slot = slots?.find((s) => s.id === r.slotId);
-        return slot ? occurrences(slot).map((o) => o.start) : [];
+        // Only the dates the booking covers, not weeks of the series before it.
+        const since = bookedSince(r);
+        return slot ? occurrences(slot).map((o) => o.start).filter((d) => d.slice(0, 19) >= since) : [];
       });
     const taken = dates.filter((d) => d <= nowKey).length;
     return { taken, upcoming: dates.length - taken };

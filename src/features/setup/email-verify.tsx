@@ -82,6 +82,7 @@ export function EmailVerify({
         autoCapitalize="none"
         autoCorrect={false}
         autoComplete="email"
+        maxLength={254}
       />
       {verified ? (
         <ThemedText type="smallBold" style={{ color: badge.confirmed.text }} accessibilityLiveRegion="polite">

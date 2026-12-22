@@ -29,11 +29,19 @@ export function HoldToConfirm({ title, onConfirm }: { title: string; onConfirm: 
     if (timer.current) clearTimeout(timer.current);
   }, []);
 
+  const done = useRef(false);
+  // Web: the browser took the touch over (to scroll, say). A phone starts the
+  // press a moment after the finger lands, so this can come first.
+  const cancelled = useRef(false);
+
   function start() {
+    if (timer.current || cancelled.current) return;
+    done.current = false;
     setHint(false);
     fill.set(withTiming(1, { duration: HOLD_MS, easing: Easing.linear }));
     timer.current = setTimeout(() => {
       timer.current = null;
+      done.current = true;
       fill.set(withTiming(0, { duration: 250 }));
       onConfirm();
     }, HOLD_MS);
@@ -57,6 +65,19 @@ export function HoldToConfirm({ title, onConfirm }: { title: string; onConfirm: 
         onAccessibilityAction={(e) => e.nativeEvent.actionName === 'activate' && onConfirm()}
         onPressIn={start}
         onPressOut={stop}
+        // A quick tap (released before the hold finished) says to keep holding.
+        onPress={() => !done.current && setHint(true)}
+        // Mouse: moving off the button while holding cancels, like letting go.
+        onHoverOut={stop}
+        {...(Platform.OS === 'web' &&
+          ({
+            onPointerDown: () => (cancelled.current = false),
+            onPointerLeave: stop,
+            onPointerCancel: () => {
+              cancelled.current = true;
+              stop();
+            },
+          } as object))}
         scaleTo={0.98}
         style={[styles.button, NO_SELECT, { borderColor: theme.danger }]}>
         <Animated.View style={[styles.fill, { backgroundColor: theme.danger }, fillStyle]} />

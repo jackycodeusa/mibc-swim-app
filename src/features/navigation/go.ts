@@ -18,6 +18,12 @@ export function goBack(fallback: Href) {
  * previous section instead of leaving the app. Phones keep one home screen
  * and just switch the section.
  *
+ * On the web the stack keeps at most one home screen per section: opening a
+ * section that is already open further down brings that screen to the top
+ * instead of mounting another copy of the whole home (a long session would
+ * otherwise pile up dozens of hidden copies that all re-render on every
+ * change). The browser still gets a new history entry each time.
+ *
  * `instructor` opens Book a lesson showing one instructor's times only. It is
  * always set (or cleared), so an old choice never sticks to the next visit.
  */
@@ -26,8 +32,14 @@ export function openSection(home: string, section: string, currentPath: string, 
   if (currentPath !== home) {
     router.dismissTo({ pathname: home as never, params });
   } else if (Platform.OS === 'web') {
-    router.push({ pathname: home as never, params });
+    router.navigate({ pathname: home as never, params }, { dangerouslySingular: sectionId });
   } else {
     router.setParams(params);
   }
+}
+
+/** One home screen per section (see openSection). */
+function sectionId(_name: string, params: Record<string, unknown> | undefined) {
+  const section = params?.section;
+  return `section:${typeof section === 'string' ? section : ''}`;
 }

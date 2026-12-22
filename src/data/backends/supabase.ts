@@ -487,8 +487,23 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     }, 3000);
   }
 
+  /**
+   * Call a write RPC. If two people changed the same lesson at the same moment
+   * and the database had to cancel one of them (deadlock or serialization
+   * error), Postgres rolled all of it back, so it's safe to try again: up to
+   * twice, after a short random wait.
+   */
+  async function callWrite(fn: string, args: Row) {
+    for (let attempt = 0; ; attempt += 1) {
+      const result = await supabase.rpc(fn, args);
+      const code = result.error?.code;
+      if (attempt >= 2 || (code !== '40P01' && code !== '40001')) return result;
+      await new Promise((resolve) => setTimeout(resolve, 50 + Math.random() * 150));
+    }
+  }
+
   async function rpc<T>(fn: string, args: Row = {}): Promise<T> {
-    const data = check(await supabase.rpc(fn, args));
+    const data = check(await callWrite(fn, args));
     saved();
     scheduleGoogleSync(data);
     return data as T;
@@ -496,7 +511,7 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
 
   /** A write that has nothing to do with bookings: refresh the screens, but no Google sync. */
   async function write<T>(fn: string, args: Row = {}): Promise<T> {
-    const data = check(await supabase.rpc(fn, args));
+    const data = check(await callWrite(fn, args));
     saved();
     return data as T;
   }

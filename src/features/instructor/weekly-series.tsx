@@ -129,6 +129,7 @@ function ChangeOneDate({ slot, usual, current }: { slot: Slot; usual: Occurrence
   }
 
   function move() {
+    setDone(undefined); // an earlier "Moved to…" doesn't belong next to a new problem
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
       setError('Pick the new date and time.');
       return;

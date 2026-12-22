@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import Animated from 'react-native-reanimated';
@@ -12,10 +12,22 @@ import { BorderWidth, CardShadow, MaxContentWidth, Radius, Spacing, Type, type S
 import { useStatusColors, useTheme } from '@/hooks/use-theme';
 
 /** Scrollable page with consistent padding. `wide` gives calendars more room on a computer; `narrow` suits a sign-in form. */
-export function Screen({ children, wide, narrow }: { children: ReactNode; wide?: boolean; narrow?: boolean }) {
+export function Screen({
+  children,
+  wide,
+  narrow,
+  scrollRef,
+}: {
+  children: ReactNode;
+  wide?: boolean;
+  narrow?: boolean;
+  /** For a page that opens scrolled to one part. */
+  scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
+}) {
   return (
     <ThemedView type="page" role="main" style={styles.fill}>
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={[styles.content, wide && styles.contentWide, narrow && styles.contentNarrow]}
         contentInsetAdjustmentBehavior="automatic"
         // iPhone: scroll the field being typed in above the keyboard, and let one tap press a button while it's open.

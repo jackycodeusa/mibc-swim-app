@@ -9,12 +9,14 @@ import type { WaitlistEntry } from '@/types/booking';
 export type WaitlistImportRow = Omit<WaitlistEntry, 'id' | 'status' | 'updatedAt'>;
 
 /** Which header words mean which field. First match wins. */
-const COLUMNS: [keyof WaitlistImportRow | 'swimmerFirst' | 'swimmerLast', RegExp][] = [
+const COLUMNS: [keyof WaitlistImportRow | 'swimmerFirst' | 'swimmerLast' | 'swimmerBirth', RegExp][] = [
   ['submittedAt', /time ?stamp|submitted/i],
   ['email', /e-?mail/i],
   ['phone', /phone|cell|mobile/i],
   ['memberId', /member(ship)? ?(number|#|no|id)|member/i],
-  ['swimmerAge', /age|birth/i],
+  // Whole word only, so "Message" or "Language" isn't read as the age.
+  ['swimmerAge', /\bage\b/i],
+  ['swimmerBirth', /birth|\bdob\b/i],
   ['level', /level|ability|experience/i],
   ['wants', /recurring|weekly|one.?time|type of lesson|lesson type/i],
   ['preferredTimes', /day|time|availab/i],
@@ -79,6 +81,21 @@ function toDate(value: string): string | undefined {
   const t = Date.parse(value);
   return Number.isNaN(t) || !sensibleYear(new Date(t).getFullYear()) ? undefined : new Date(t).toISOString();
 }
+/**
+ * A swimmer's age from a date of birth ("3/4/2019" or "2019-03-04"), or a
+ * plain number if that's what was typed. NaN when it can't be read.
+ */
+function ageFromBirth(value: string): number {
+  if (/^\d{1,2}$/.test(value)) return Number(value);
+  const us = value.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  const iso = value.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const [y, m, d] = us ? [+us[3], +us[1], +us[2]] : iso ? [+iso[1], +iso[2], +iso[3]] : [NaN, NaN, NaN];
+  if (!Number.isFinite(y) || m < 1 || m > 12 || d < 1 || d > 31) return NaN;
+  const now = new Date();
+  const hadBirthday = now.getMonth() + 1 > m || (now.getMonth() + 1 === m && now.getDate() >= d);
+  return now.getFullYear() - y - (hadBirthday ? 0 : 1);
+}
+
 const sensibleYear = (y: number) => y >= 2000 && y <= new Date().getFullYear() + 1;
 
 function toWants(value = ''): WaitlistImportRow['wants'] {
@@ -111,7 +128,7 @@ export function readFormResponses(rows: string[][]): { rows: WaitlistImportRow[]
     const swimmerName = get(r, 'swimmerName') || [get(r, 'swimmerFirst'), get(r, 'swimmerLast')].filter(Boolean).join(' ');
     const parentName = get(r, 'parentName');
     if (!swimmerName || !parentName) return [];
-    const age = parseInt(get(r, 'swimmerAge'), 10);
+    const age = get(r, 'swimmerAge') ? parseInt(get(r, 'swimmerAge'), 10) : ageFromBirth(get(r, 'swimmerBirth'));
     const submittedAt = toDate(get(r, 'submittedAt'));
     if (!submittedAt) {
       badDates += 1;

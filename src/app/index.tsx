@@ -122,7 +122,7 @@ export default function Login() {
         )}
         {saved && (
           <Button
-            title={busy ? 'Signing in…' : `Sign in as ${saved.displayName.split(' ')[0]}`}
+            title={busy ? 'Signing in…' : `Sign in as ${saved.displayName.replace(/^Coach\s+/i, '').split(' ')[0]}`}
             disabled={busy}
             onPress={() => submit(saved.memberId, password)}
           />
