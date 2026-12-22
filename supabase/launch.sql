@@ -71,7 +71,7 @@ revoke all on function public.purge_deleted_accounts() from public, anon, authen
 -- removing a family who left the club).
 create or replace function public.delete_account_of(p_user uuid) returns void
 language plpgsql security definer set search_path = public as $$
-declare p public.profiles; account text; snap jsonb := '{}'::jsonb; login text; ids jsonb;
+declare p public.profiles; account text; v_slot text; snap jsonb := '{}'::jsonb; login text; ids jsonb;
 begin
   select * into p from public.profiles where user_id = p_user for update;
   if not found then
@@ -87,6 +87,16 @@ begin
     raise exception 'You''re the only manager. Add another manager before deleting this account.' using errcode = '22023';
   end if;
   perform public.purge_deleted_accounts();
+
+  -- Trades, then bookings, before anything else: the same order as cancelling and trading, so they can't block each other.
+  if p.role = 'instructor' then
+    perform 1 from public.shift_trades where status in ('open', 'claimed') and (from_instructor_id = p.instructor_id
+      or slot_id in (select id from public.slots where instructor_id = p.instructor_id and status = 'open')) order by id for update;
+    perform 1 from public.requests where status in ('pending', 'approved', 'confirmed')
+      and slot_id in (select id from public.slots where instructor_id = p.instructor_id and status = 'open') order by id for update;
+  elsif p.role = 'family' then
+    perform 1 from public.requests where family_id = p.family_id and status in ('pending', 'approved') order by id for update;
+  end if;
 
   -- 1. Keep a copy of what's about to go, for 30 days.
   snap := jsonb_build_object(
@@ -118,7 +128,11 @@ begin
       'requests', coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'status', r.status)) from public.requests r
         join public.slots s on s.id = r.slot_id
         where s.instructor_id = p.instructor_id and s.status = 'open'
-          and r.status in ('pending', 'approved', 'confirmed')), '[]'::jsonb));
+          and r.status in ('pending', 'approved', 'confirmed')), '[]'::jsonb),
+      'charges', coalesce((select jsonb_agg(to_jsonb(c)) from public.member_charges c
+        join public.requests r on r.id = c.request_id join public.slots s on s.id = r.slot_id
+        where s.instructor_id = p.instructor_id and s.status = 'open' and r.status = 'confirmed'
+          and c.status = 'pending'), '[]'::jsonb));
   else
     snap := snap || jsonb_build_object(
       'managerProfile', (select to_jsonb(m) from public.manager_profiles m where m.account_id = account));
@@ -159,15 +173,16 @@ begin
     update public.lesson_records set signed_name = 'Deleted account'
       where family_id = p.family_id and signed_name is not null;
   elsif p.role = 'instructor' then
+    -- Their open times close, including a semi-private time with one swimmer in it: like any
+    -- cancelled lesson, its family is told and it comes off their member account.
+    for v_slot in select id from public.slots where instructor_id = p.instructor_id and status = 'open' order by id loop
+      perform 1 from public.requests where slot_id = v_slot and status in ('pending', 'approved', 'confirmed') order by id for update;
+      -- Someone may have booked the last place a moment ago: then it's a booked lesson, for the managers to reassign.
+      perform 1 from public.slots where id = v_slot and status = 'open' for update;
+      if found then perform public.cancel_slot(v_slot); end if;
+    end loop;
     update public.instructors set active = false, bio = '', photo_url = null, age = null
       where id = p.instructor_id;
-    -- Their open times close, including a semi-private time with one swimmer in it, whose
-    -- family's request is cancelled too (no one can teach it now).
-    update public.requests set status = 'cancelled', updated_at = now()
-      where status in ('pending', 'approved', 'confirmed')
-        and slot_id in (select id from public.slots where instructor_id = p.instructor_id and status = 'open');
-    update public.slots set status = 'cancelled'
-      where instructor_id = p.instructor_id and status = 'open';
     -- Nothing of theirs stays on the trading board.
     update public.shift_trades set status = 'withdrawn'
       where from_instructor_id = p.instructor_id and status in ('open', 'claimed');
@@ -419,6 +434,25 @@ begin
     end if;
     update public.requests set status = x ->> 'status', updated_at = now() where id = req.id;
     perform public.refresh_slot_status(req.slot_id);
+    -- A booked lesson goes back on the member account.
+    insert into public.member_charges
+      select (jsonb_populate_record(null::public.member_charges, c)).*
+      from jsonb_array_elements(coalesce(s -> 'charges', '[]'::jsonb)) c
+      where c ->> 'request_id' = req.id
+        -- Not for dates that went by while the instructor was gone.
+        and coalesce((c ->> 'lesson_at')::timestamp > (now() at time zone 'America/Los_Angeles'), true)
+      on conflict do nothing;
+    -- The family was told it's cancelled, and the managers may have been asked for a refund.
+    if d.role = 'instructor' then
+      perform public.push_notification(req.family_id,
+        'Back on: ' || coalesce((select name from public.swimmers where id = req.swimmer_id), 'your swimmer')
+          || '''s lesson on ' || public.day_text(sl.start_at),
+        'The instructor is back, so this lesson isn''t cancelled after all. If you can''t make it any more, contact the club.', 'request');
+      if req.paid_at is not null and req.payment_method in ('card', 'desk') then
+        perform public.push_notification('managers', 'No refund needed',
+          'The lesson for request ' || req.id || ' is back on with its instructor. Don''t refund it, unless you already did.', 'payment');
+      end if;
+    end if;
     back_requests := back_requests + 1;
   end loop;
 
@@ -652,6 +686,15 @@ declare
   r text := public.require_role('instructor', 'manager'); s public.slots; q public.requests;
   who text; today timestamp := now() at time zone 'America/Los_Angeles'; removed int; billed int;
 begin
+  -- Trade, bookings, then the time slot: the same order as approving a request or a trade, so they can't block each other.
+  if r = 'instructor' and not exists (select 1 from public.slots where id = p_slot_id and instructor_id = public.my_instructor_id()) then
+    if not exists (select 1 from public.slots where id = p_slot_id) then
+      raise exception 'Slot % not found', p_slot_id using errcode = 'P0002';
+    end if;
+    raise exception 'Instructors can only cancel their own slots.' using errcode = '42501';
+  end if;
+  perform 1 from public.shift_trades where slot_id = p_slot_id and status in ('open', 'claimed') for update;
+  perform 1 from public.requests where slot_id = p_slot_id and status in ('pending', 'approved', 'confirmed') order by id for update;
   select * into s from public.slots where id = p_slot_id for update;
   if not found then raise exception 'Slot % not found', p_slot_id using errcode = 'P0002'; end if;
   if r = 'instructor' and s.instructor_id is distinct from public.my_instructor_id() then

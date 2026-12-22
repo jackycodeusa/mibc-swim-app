@@ -409,7 +409,8 @@ language plpgsql security definer set search_path = public as $$
 declare s public.slots; t public.shift_trades;
 begin
   perform public.require_role('instructor');
-  select * into s from public.slots where id = p_slot_id;
+  -- Lock it, so a lesson being cancelled right now can't end up on the board.
+  select * into s from public.slots where id = p_slot_id for update;
   if not found or s.instructor_id is distinct from public.my_instructor_id() then
     raise exception 'You can only trade your own lessons.' using errcode = '42501';
   end if;
@@ -522,7 +523,10 @@ begin
     raise exception 'That lesson was cancelled, so it can''t be traded. Deny this one.' using errcode = '22023';
   end if;
   if p_approve then
-    perform 1 from public.instructors where id = taker for update;
+    -- Bookings, time slots, then the instructor: the same order as approving, cancelling or moving a week, so they can't block each other.
+    perform 1 from public.requests where slot_id in (t.slot_id, t.swap_slot_id) order by id for update;
+    perform 1 from public.slots where id in (t.slot_id, t.swap_slot_id) order by id for update;
+    perform 1 from public.instructors where id = taker for no key update;
     clash := public.trade_clash(taker, s.id, array[coalesce(t.swap_slot_id, '')]);
     if clash is null and t.swap_slot_id is not null then
       clash := public.trade_clash(t.from_instructor_id, t.swap_slot_id, array[s.id]);
@@ -636,7 +640,7 @@ create or replace function public.mark_notifications_read() returns void
 language sql security definer set search_path = public as $$
   update public.notifications set read_at = now()
   where read_at is null
-    and (account_id = public.my_account_id() or (public.my_role() = 'manager' and account_id = 'managers'))
+    and (account_id = (select public.my_account_id()) or ((select public.my_role()) = 'manager' and account_id = 'managers'))
 $$;
 
 -- When a manager approves or denies a request, tell the family.
@@ -866,7 +870,8 @@ begin
     'public.save_program(jsonb)', 'public.get_program_signups(text, text)', 'public.sign_up_for_program(text, text)',
     'public.cancel_program_signup(text)', 'public.approve_program_signup(text)',
     'public.decline_program_signup(text, text)', 'public.get_point_entries(text)',
-    'public.add_point_entry(text, numeric, text, date)', 'public.delete_my_account(text)'
+    'public.add_point_entry(text, numeric, text, date)', 'public.delete_my_account(text)',
+    'public.my_instructor_family_ids()' -- scale-200.sql: the read rules use it
   ] loop
     if to_regprocedure(f) is not null then
       execute format('grant execute on function %s to authenticated', f);

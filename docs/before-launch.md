@@ -24,8 +24,9 @@ Run `npm run check:launch`. It fails until every placeholder and draft below is 
 
 ### 200 people at once (December 21)
 
-- [ ] **Run `supabase/scale-200.sql` last**, after `launch.sql`. It makes the read rules faster and changes no data.
+- [ ] **On the database you already have, run `team-features.sql`, `launch.sql`, then `scale-200.sql`**, in that order. They keep every booking and account. Don't run `schema.sql` there: it wipes the bookings. `scale-200.sql` always goes last.
 - [ ] **Supabase Pro plan, and a higher sign-in limit.** See "Many people at once" in [backend.md](backend.md).
+- [ ] **Try it with real phones before sign-up day.** The load test ran on a copy, not on Supabase's own computers. Have 10 to 20 people on the club's Wi-Fi sign in and book in the same minute.
 
 ### Bug-fix pass (December 17)
 
