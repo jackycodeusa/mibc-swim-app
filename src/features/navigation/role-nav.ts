@@ -138,7 +138,7 @@ export function useInstructorNav(): NavGroup[] {
       title: 'Families',
       items: [
         { key: 'requests', section: 'requests', label: 'Requests', icon: 'inbox', count: pending },
-        { key: 'families', section: 'families', label: 'Families', icon: 'people' },
+        { key: 'families', section: 'families', alsoSections: ['search-families'], label: 'Families', icon: 'people' },
         { key: 'feedback', section: 'feedback', label: 'Feedback and notes', icon: 'star' },
       ],
     },
@@ -157,7 +157,7 @@ export function useFamilyNav(): NavGroup[] {
       items: [
         { key: 'home', section: 'home', label: 'Overview', icon: 'home' },
         { key: 'book', section: 'book', label: 'Book a lesson', icon: 'calendar' },
-        { key: 'instructors', section: 'instructors', label: 'Instructors', icon: 'people' },
+        { key: 'instructors', section: 'instructors', alsoSections: ['search-instructors'], label: 'Instructors', icon: 'people' },
         { key: 'programs', section: 'programs', label: 'Group programs', icon: 'sun' },
       ],
     },
@@ -227,7 +227,7 @@ export function useManagerNav(): NavGroup[] {
     {
       title: 'Staff and settings',
       items: [
-        { key: 'staff', section: 'staff', label: 'Instructors', icon: 'people' },
+        { key: 'staff', section: 'staff', alsoSections: ['search-coaches'], label: 'Instructors', icon: 'people' },
         { key: 'search-families', section: 'search-families', label: 'Families', icon: 'search' },
         { key: 'members', section: 'members', label: 'Club members', icon: 'id-card' },
         { key: 'deleted', section: 'deleted', label: 'Deleted accounts', icon: 'history', count: restorable },

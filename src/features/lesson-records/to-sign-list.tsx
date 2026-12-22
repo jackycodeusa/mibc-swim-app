@@ -120,6 +120,7 @@ function SignedAtPool({ record, swimmerName, coachName }: { record: LessonRecord
             onChangeText={setReason}
             placeholder="What happened? (optional)"
             placeholderTextColor={theme.textSecondary}
+            maxLength={500}
             accessibilityLabel="What happened"
             style={[styles.input, { color: theme.text, borderColor: theme.inputBorder, backgroundColor: theme.background }]}
           />

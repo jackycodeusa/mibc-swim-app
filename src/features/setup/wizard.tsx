@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from 'react';
-import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { Platform, ScrollView, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { Button, Card, Screen } from '@/components/basics';
 import Animated from 'react-native-reanimated';
@@ -14,6 +15,8 @@ import { useTheme } from '@/hooks/use-theme';
 
 export interface WizardStep {
   title: string;
+  /** Names the part for a link that opens it directly: /setup?part=<id>. */
+  id?: string;
   hint?: string;
   content: ReactNode;
   /** A problem to fix before moving on, in words for the person, or undefined. */
@@ -41,9 +44,33 @@ export function Wizard({
   const [error, setError] = useState<{ message: string; fromCheck: boolean }>();
   const [busy, setBusy] = useState(false);
   const step = steps[index];
+  // Editing later, /setup?part=<id> opens the page scrolled to that part.
+  const { part } = useLocalSearchParams<{ part?: string }>();
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const jumpedAt = useRef<number>(undefined);
+  const jumpTo = (y: number) => {
+    // Follow the part while the page above it settles, then leave scrolling to the person.
+    const now = Date.now();
+    jumpedAt.current ??= now;
+    if (now - jumpedAt.current < 1000) scrollRef.current?.scrollTo({ y: Math.max(0, y - Spacing.three), animated: false });
+  };
   // A "fix this first" message goes away once it's fixed (e.g. the email got verified).
   const shownError = error?.fromCheck && step.check?.() !== error.message ? undefined : error?.message;
   const last = index === steps.length - 1;
+  const firstTime = !!session?.needsSetup;
+
+  // Web: the steps aren't separate pages, so the browser's Back button (or a
+  // reload) would leave setup and lose everything typed. Ask first once past
+  // the first step.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !firstTime || index === 0 || busy) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [firstTime, index, busy]);
 
   async function next() {
     const problem = step.check?.();
@@ -80,9 +107,13 @@ export function Wizard({
       }
     };
     return (
-      <Screen narrow>
-        {parts.map((x, i) => (
-          <Animated.View key={x.title} entering={FadeInSoft} style={styles.step}>
+      <Screen narrow scrollRef={scrollRef}>
+        {parts.map((x) => (
+          <Animated.View
+            key={x.title}
+            entering={FadeInSoft}
+            style={styles.step}
+            onLayout={part && x.id === part ? (e) => jumpTo(e.nativeEvent.layout.y) : undefined}>
             <View style={styles.stepHead}>
               <ThemedText style={styles.stepTitle}>{x.title}</ThemedText>
               {x.hint && <ThemedText themeColor="textSecondary">{x.hint}</ThemedText>}

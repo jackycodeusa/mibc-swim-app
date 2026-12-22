@@ -1,4 +1,5 @@
 import { ContactLink, Item, LegalPage, LegalSection, P } from '@/features/legal/legal-page';
+import { CANCEL_HOURS } from '@/constants/club';
 
 /** Terms of Use. Plain language; shows a draft notice until POLICIES_APPROVED. Open signed in or out. */
 export default function Terms() {
@@ -22,7 +23,7 @@ export default function Terms() {
 
       <LegalSection title="Payments and refunds">
         <Item>Lessons are paid by card through Stripe when booked, or charged to your club member account.</Item>
-        <Item>Cancel at least 24 hours before a lesson for a full refund or credit. Later cancellations and no-shows may not be refunded.</Item>
+        <Item>Cancel at least {CANCEL_HOURS} hours before a lesson for a full refund or credit. Later cancellations and no-shows may not be refunded.</Item>
         <Item>If the club cancels (weather, pool closure, instructor unavailable), you get a credit or a full refund.</Item>
         <Item>Refunds go back to the original payment method and can take 5 to 10 business days to appear.</Item>
       </LegalSection>

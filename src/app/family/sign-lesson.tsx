@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 
 import { Button, PageHeader, Screen, Section } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
+import { CANCEL_HOURS } from '@/constants/club';
 import { getFamily, getInstructors, getLessonRecords, getSwimmers } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { useSession } from '@/features/auth/session';
@@ -90,7 +91,7 @@ export default function SignLesson() {
             defaultName={family?.guardianName ?? ''}
             statement={`I confirm ${swimmer?.name ?? 'my swimmer'} had a ${record.lengthMinutes}-minute swim lesson with ${
               instructor?.name ?? 'their instructor'
-            } on ${formatLongDate(record.lessonAt)}, and I understand the 48-hour cancellation policy.`}
+            } on ${formatLongDate(record.lessonAt)}, and I understand the ${CANCEL_HOURS}-hour cancellation policy.`}
           />
         </Section>
       )}

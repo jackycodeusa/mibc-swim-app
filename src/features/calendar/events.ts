@@ -38,11 +38,13 @@ const KIND_COLORS = { light: kindColors('light'), dark: kindColors('dark') };
 /** Each kind's badge `text` on `fill`, and its stronger `bar` for a thin edge or a dot, never for text. */
 export const useKindColors = () => KIND_COLORS[useScheme()];
 
-/** The same line for the family whose lesson it is. */
+/** The same line for the family whose lesson it is (or the instructor who posted a trade). */
 const MY_HELP: Partial<Record<EventKind, string>> = {
   pending: 'You asked for this time. A manager will review it soon.',
   approved: 'Approved. Book it to finish.',
   booked: 'You’re booked. See you at the pool.',
+  // The instructor's own lesson on the trading board.
+  trade: 'You put this lesson up for trade. Another instructor can take it, and a manager approves the trade.',
 };
 
 /** Has a booked lesson already started? Then it reads "Done" instead of "Booked". */

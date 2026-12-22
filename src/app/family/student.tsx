@@ -44,9 +44,10 @@ function initialChoice(pronouns?: string): Pick<Form, 'pronounChoice' | 'otherPr
   return known ? { pronounChoice: known, otherPronouns: '' } : { pronounChoice: 'other', otherPronouns: pronouns };
 }
 
-function pronounsToSave(form: Form): string | undefined {
-  if (form.pronounChoice === 'other') return form.otherPronouns.trim() || undefined;
-  return form.pronounChoice || undefined;
+function pronounsToSave(form: Form): string {
+  // An empty string clears them (leaving the field out would keep the old ones).
+  if (form.pronounChoice === 'other') return form.otherPronouns.trim();
+  return form.pronounChoice;
 }
 
 function check(form: Form): Errors {
@@ -163,6 +164,7 @@ function StudentForm({ swimmer }: { swimmer: Swimmer }) {
               title="Pronouns"
               placeholder="Choose pronouns"
               options={[
+                { value: '' as PronounChoice, label: 'None' },
                 ...PRONOUN_OPTIONS.map((o) => ({ value: o as PronounChoice, label: o })),
                 { value: 'other' as PronounChoice, label: 'Other' },
               ]}
@@ -176,6 +178,7 @@ function StudentForm({ swimmer }: { swimmer: Swimmer }) {
               autoCapitalize: 'none',
               autoCorrect: false,
               autoFocus: true,
+              maxLength: PRONOUNS_MAX,
             })}
           {field('age', `Age (${SWIMMER_AGES.min} to ${SWIMMER_AGES.max})`, {
             placeholder: '6',

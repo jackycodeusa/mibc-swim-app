@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { BorderWidth, CardShadow, Spacing } from '@/constants/theme';
+import { CANCEL_HOURS } from '@/constants/club';
 import { dollars } from '@/features/payments/price';
 import { FixedScheme } from '@/features/settings/appearance';
 import {
@@ -46,7 +47,7 @@ const STAFF = [
 ];
 
 export const CANCELLATION_POLICY =
-  'To avoid being charged, participants must notify the instructor of any private lesson cancellations at least 48 hours in advance.';
+  `To avoid being charged, participants must notify the instructor of any private lesson cancellations at least ${CANCEL_HOURS} hours in advance.`;
 
 const INK = '#1F2A33'; // printed text
 const PEN = '#1D3E8A'; // what was filled in, like blue pen
@@ -196,7 +197,7 @@ function Blank({
     <View style={[styles.blank, width ? { width } : null, grow && styles.grow, basis ? { flexBasis: basis, flexGrow: 0.6 } : null]}>
       <Text style={styles.ink}>{label}</Text>
       <View style={styles.fill}>
-        <Text style={styles.pen} numberOfLines={multiline ? 4 : 1}>
+        <Text style={styles.pen} numberOfLines={multiline ? undefined : 1}>
           {value || ' '}
         </Text>
       </View>
@@ -230,6 +231,7 @@ function SignatureLine({ label, signature, signHere }: { label: string; signatur
       <Text style={styles.sigMeta}>
         {signature
           ? `${signature.name}, ${new Date(signature.at).toLocaleString('en-US', {
+              timeZone: 'America/Los_Angeles',
               month: 'short',
               day: 'numeric',
               hour: 'numeric',

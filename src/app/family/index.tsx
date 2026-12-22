@@ -39,7 +39,7 @@ import { OffersForYou } from '@/features/family/offers-for-you';
 import { Chips } from '@/features/lesson-records/chips';
 import { LessonsToSign } from '@/features/lesson-records/to-sign-list';
 import { LESSON_TYPE_LABEL } from '@/features/payments/price';
-import { occurrences, shortDay } from '@/features/scheduling/series';
+import { lessonsAhead, shortDay } from '@/features/scheduling/series';
 import { MemberAccount } from '@/features/billing/member-account';
 import { ErrorText } from '@/features/manager/field';
 import { splitRequests, type TimedRequest } from '@/features/scheduling/request-timing';
@@ -232,7 +232,16 @@ export default function FamilyHome() {
         <Fact label="Instructor" value={instructorName(r.instructorId)} />
         <Fact label="Lesson" value={`${r.lengthMinutes} min, ${LESSON_TYPE_LABEL[r.lessonType ?? 'private'].toLowerCase()}`} />
         <Fact label="Repeats" value={r.bookingType === 'recurring' ? 'Every week' : 'One time'} />
-        <Fact label="Times" value={r.preferredTimes && !r.slotId ? `Waiting for an instructor (${r.preferredTimes})` : ''} />
+        <Fact
+          label="Times"
+          value={
+            r.preferredTimes && !r.slotId
+              ? r.status === 'pending'
+                ? `Waiting for an instructor (${r.preferredTimes})`
+                : r.preferredTimes
+              : ''
+          }
+        />
         <Fact label="Update" value={r.pickedUpAt ? 'An instructor picked this up' : ''} />
         <Fact label="Reason" value={r.denialReason} />
         <View style={{ flex: 1 }} />
@@ -291,7 +300,8 @@ function FamilyActions({
   const who = swimmers.filter((s) => picked.includes(s.id));
 
   if (event.kind === 'open') {
-    const weeks = event.slot.bookingType === 'recurring' ? occurrences(event.slot) : [];
+    // Only the dates still ahead: those are the ones a booking now covers and is charged for.
+    const weeks = event.slot.bookingType === 'recurring' ? lessonsAhead(event.slot) : [];
     // Two of the family's swimmers can share a semi-private lesson that still has both places.
     const together = event.slot.lessonType === 'semi-private' && event.spotsLeft >= 2;
     const options = swimmers.map((s) => ({ value: s.id, label: s.name.split(' ')[0] }));

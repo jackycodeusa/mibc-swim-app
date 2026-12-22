@@ -56,6 +56,12 @@ export default function SlotEditor() {
 
   const set = <K extends keyof SlotFormValues>(key: K, value: SlotFormValues[K]) => {
     const next = { ...values, [key]: value };
+    // A longer lesson can push the picked start time past closing. That time is
+    // no longer in the list, so clear it rather than keep a value the picker
+    // can't show.
+    if (key === 'lengthMinutes' && next.time && !startTimeOptions(next.lengthMinutes).some((o) => o.value === next.time)) {
+      next.time = '';
+    }
     setValues(next);
     // A fixed answer loses its message at once. Problems not shown yet still wait for the button.
     const result = parseSlotForm(next, instructorId);

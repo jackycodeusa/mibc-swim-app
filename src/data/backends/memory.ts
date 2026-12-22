@@ -6,13 +6,14 @@
  * behave the same on both: no overlapping slots, one live request per slot,
  * a reason for every denial, and checkout only after approval.
  */
-import { addDaysTo, capacity, firstClash, MAX_SERIES_WEEKS, occurrences, shortDay } from '@/features/scheduling/series';
+import { addDaysTo, capacity, firstClash, lessonsAhead, MAX_SERIES_WEEKS, occurrences, shortDay } from '@/features/scheduling/series';
 import { isEligible, matchLevel } from '@/features/scheduling/matching';
 import { checkAvailability, sortWindows } from '@/features/availability/availability';
 import { CODE_MINUTES, CODE_TRIES, looksLikeEmail, normalizeEmail } from '@/features/auth/email';
 import { describeChargeLesson, billingMonthOf } from '@/features/payments/member-billing';
 import { lessonStarted, pacificNow } from '@/features/calendar/dates';
-import { checkMove } from '@/features/instructor/slot-form';
+import { checkMove, fitsPoolHours, POOL_CLOSE, POOL_OPEN, twelveHour } from '@/features/instructor/slot-form';
+import { bookedSince } from '@/features/lesson-records/slips';
 import { checkPhone, checkSwimmerAge, NAME_MAX, PRONOUNS_MAX, YEARS_MAX } from '@/features/setup/checks';
 import { checkProgram, programAgeProblem } from '@/features/programs/checks';
 import { checkPointEntry } from '@/features/points/checks';
@@ -243,6 +244,17 @@ export function createMemoryBackend(notify: () => void): DataBackend {
     if (who.role === 'family') {
       snapshot.family = structuredClone(family);
       snapshot.swimmers = structuredClone(db.swimmers.filter((s) => s.familyId === id));
+      // A booked lesson with dates still ahead is cancelled like cancel_slot does (future
+      // charges come off, managers get "Refund needed"); lessons already taught stay as records.
+      // A restore doesn't bring these back.
+      for (const r of db.requests) {
+        if (r.familyId !== id || r.status !== 'confirmed') continue;
+        const slot = db.slots.find((s) => s.id === r.slotId);
+        if (!slot || !hasDatesAhead(slot)) continue;
+        Object.assign(r, { status: 'cancelled', updatedAt: now() });
+        afterBookingCancelled(r, slot, false);
+        refreshSlot(r.slotId);
+      }
       for (const r of db.requests) {
         if (r.familyId !== id || (r.status !== 'pending' && r.status !== 'approved')) continue;
         snapshot.requests.push({ id: r.id, status: r.status });
@@ -274,17 +286,19 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       if (i) Object.assign(i, { active: false, bio: '', photoUrl: undefined, age: undefined });
       // Same as delete_my_account in supabase/launch.sql: open times close (with any request
       // in a half-booked semi-private time), and nothing stays on the trading board.
+      // Booked requests in them are cancelled like cancel_slot (charges off, families told,
+      // refund notice); a paid one isn't brought back by a restore.
       for (const slot of db.slots) {
         if (slot.instructorId !== id || slot.status !== 'open') continue;
         snapshot.slots.push(slot.id);
         for (const r of liveOn(slot.id)) {
-          snapshot.requests.push({ id: r.id, status: r.status });
-          Object.assign(r, { status: 'cancelled', updatedAt: now() });
+          if (r.status === 'pending' || r.status === 'approved') snapshot.requests.push({ id: r.id, status: r.status });
         }
-        slot.status = 'cancelled';
+        cancelSlotNow(slot);
       }
       for (const t of db.trades) {
         if (t.fromInstructorId === id && (t.status === 'open' || t.status === 'claimed')) t.status = 'withdrawn';
+        else if (t.takenByInstructorId === id && t.status === 'claimed') reopenTrade(t);
       }
       if (db.slots.some((x) => x.instructorId === id && (x.status === 'pending' || x.status === 'confirmed'))) {
         pushNotification('managers', 'Instructor account deleted', `${i?.name ?? 'An instructor'} deleted their account. Their booked lessons need a new instructor (Instructor trades or All lessons).`, 'trade');
@@ -465,6 +479,78 @@ export function createMemoryBackend(notify: () => void): DataBackend {
     const o = db.offers.find((x) => x.id === id);
     if (!o) throw new Error(`Offer ${id} not found`);
     return o;
+  }
+
+  /** Does the slot have a lesson date still ahead? Same as lesson_dates_left() > 0. */
+  const hasDatesAhead = (slot: Slot) => lessonsAhead(slot).length > 0;
+
+  /** A claimed trade goes back on the board for someone else. */
+  const reopenTrade = (t: ShiftTrade) =>
+    Object.assign(t, { status: 'open', takenByInstructorId: undefined, swapSlotId: undefined, claimedAt: undefined });
+
+  /** How a booked request was paid, for a manager's refund notice (same text as the database). */
+  const paidHow = (r: Request, billed: number) =>
+    billed > 0 ? 'billed to the member account' : r.paymentMethod === 'card' ? `paid by card (${r.paymentRef ?? ''})` : 'paid at the front desk';
+
+  /**
+   * What cancelling one booked request does (same as after_booking_cancelled() in
+   * supabase/launch.sql): dates still ahead come off the member account, the family
+   * is told (unless they're the one leaving), and managers get "Refund needed" when
+   * money already came in. `r` is already cancelled.
+   */
+  function afterBookingCancelled(r: Request, slot: Slot, tellFamily = true) {
+    const today = pacificNow();
+    const ahead = (c: MemberCharge) => c.requestId === r.id && (!c.lessonAt || c.lessonAt > today);
+    const before = db.charges.length;
+    db.charges = db.charges.filter((c) => !(ahead(c) && c.status === 'pending'));
+    const removed = before - db.charges.length;
+    const billed = db.charges.filter((c) => ahead(c) && c.status === 'billed').length;
+    const who = db.swimmers.find((s) => s.id === r.swimmerId)?.name;
+    if (tellFamily) {
+      pushNotification(
+        r.familyId,
+        `Cancelled: ${who ?? 'your swimmer'}’s lesson on ${shortDay(slot.start)}`,
+        !r.paidAt
+          ? 'This time is no longer available. You can request another one.'
+          : `The club cancelled this lesson. ${removed > 0 ? 'Dates that hadn’t happened yet were taken off your member account. ' : ''}Contact the club with any questions.`,
+        'request',
+      );
+    }
+    if (r.paidAt && (billed > 0 || r.paymentMethod === 'card' || r.paymentMethod === 'desk')) {
+      pushNotification(
+        'managers',
+        'Refund needed',
+        `A booked lesson for ${who ?? 'a swimmer'} (request ${r.id}) was cancelled after it was ${paidHow(r, billed)}. Refund the dates that won’t happen.`,
+        'payment',
+      );
+    }
+  }
+
+  /** Cancel a slot and everything booked in it (same as cancel_slot_now()). */
+  function cancelSlotNow(slot: Slot) {
+    for (const r of liveOn(slot.id)) {
+      Object.assign(r, { status: 'cancelled', updatedAt: now() });
+      afterBookingCancelled(r, slot);
+    }
+    slot.status = 'cancelled';
+    // A cancelled lesson can't be traded, or be the time offered in a swap (that trade goes back on the board).
+    for (const t of db.trades) {
+      if (t.slotId === slot.id && (t.status === 'open' || t.status === 'claimed')) t.status = 'withdrawn';
+      else if (t.swapSlotId === slot.id && t.status === 'claimed') reopenTrade(t);
+    }
+  }
+
+  /**
+   * Who had a slot on a given date (same as lesson_instructor_at()): an approved
+   * trade moves the whole slot, but not the weeks before it.
+   */
+  function lessonInstructorAt(slot: Slot, at: string) {
+    const trade = db.trades
+      .filter((t) => t.status === 'approved' && t.decidedAt && (t.slotId === slot.id || t.swapSlotId === slot.id))
+      .filter((t) => pacificNow(new Date(t.decidedAt!)) > at)
+      .sort((a, b) => a.decidedAt!.localeCompare(b.decidedAt!))[0];
+    if (!trade) return slot.instructorId;
+    return trade.slotId === slot.id ? trade.fromInstructorId : trade.takenByInstructorId;
   }
 
   return {
@@ -674,7 +760,8 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         for (const saved of s.requests) {
           const r = db.requests.find((x) => x.id === saved.id && x.status === 'cancelled');
           const slot = r?.slotId ? db.slots.find((x) => x.id === r.slotId) : undefined;
-          let ok = !!r;
+          // Only waiting requests come back (a paid one's charges were removed).
+          let ok = !!r && (saved.status === 'pending' || saved.status === 'approved');
           if (r && r.slotId) {
             ok = !!slot && slot.status !== 'cancelled' && !isPast(slot) && liveOn(slot.id).length < capacity(slot);
             if (ok && slot) {
@@ -889,6 +976,12 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         throw new Error('Instructors can only open slots for themselves.');
       }
       if (input.start <= pacificNow()) throw new Error('Pick a time in the future.');
+      if (!fitsPoolHours(input.start.slice(11, 16), input.lengthMinutes)) {
+        throw new Error(`Lessons must fit between ${twelveHour(POOL_OPEN)} and ${twelveHour(POOL_CLOSE)}.`);
+      }
+      // Same as create_slot(): the weekly pattern comes from the start time; changed weeks
+      // only come through moveOccurrence.
+      let recurrence: Slot['recurrence'];
       if (input.bookingType === 'recurring') {
         const r = input.recurrence;
         if (!r?.endDate) throw new Error('A weekly series needs a start and an end date.');
@@ -896,9 +989,11 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         if (r.endDate > addDaysTo(input.start, 7 * (MAX_SERIES_WEEKS - 1)).slice(0, 10)) {
           throw new Error(`A weekly series can be at most ${MAX_SERIES_WEEKS} weeks long.`);
         }
+        const { exceptions: _ignored, ...rest } = r;
+        recurrence = rest;
       }
-      checkInstructorFree(input);
-      const slot: Slot = { lessonType: 'private', ...input, id: newId('slot'), status: 'open', createdAt: now() };
+      checkInstructorFree({ ...input, recurrence });
+      const slot: Slot = { lessonType: 'private', ...input, recurrence, id: newId('slot'), status: 'open', createdAt: now() };
       db.slots.push(slot);
       notify();
       return reply(slot);
@@ -911,20 +1006,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       if (who.role === 'instructor' && slot.instructorId !== who.accountId) {
         throw new Error('Instructors can only cancel their own slots.');
       }
-      for (const r of db.requests) {
-        if (r.slotId === slotId && LIVE.includes(r.status)) {
-          r.status = 'cancelled';
-          r.updatedAt = now();
-          // Lessons that won't happen come off the member account.
-          db.charges = db.charges.filter(
-            (c) => !(c.requestId === r.id && c.status === 'pending' && (!c.lessonAt || c.lessonAt > pacificNow())),
-          );
-        }
-      }
-      slot.status = 'cancelled';
-      for (const t of db.trades) {
-        if (t.slotId === slotId && (t.status === 'open' || t.status === 'claimed')) t.status = 'withdrawn';
-      }
+      cancelSlotNow(slot);
       notify();
       return reply(slot);
     },
@@ -968,7 +1050,9 @@ export function createMemoryBackend(notify: () => void): DataBackend {
             r.status === 'pending' &&
             r.bookingType === input.bookingType &&
             r.lengthMinutes === input.lengthMinutes &&
-            r.instructorId === input.instructorId,
+            r.instructorId === input.instructorId &&
+            (r.lessonType ?? 'private') === (input.lessonType ?? 'private') &&
+            (r.preferredTimes ?? '') === (input.preferredTimes?.trim() ?? ''),
         );
         if (existing) return reply(existing);
       }
@@ -995,6 +1079,8 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       if (r.status === 'approved') return reply(r);
       if (r.status !== 'pending') throw new Error(`Only pending requests can be approved (this one is ${r.status}).`);
       requireTime(r, 'approved');
+      const slot = db.slots.find((s) => s.id === r.slotId);
+      if (slot && !hasDatesAhead(slot)) throw new Error('That lesson time has already passed. Decline the request instead.');
       return setStatus(r, 'approved');
     },
 
@@ -1003,9 +1089,9 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       if (!reason.trim()) throw new Error('A denial reason is required.');
       const r = findRequest(requestId);
       if (r.status === 'denied') return reply(r);
-      if (r.status !== 'pending' && r.status !== 'approved') {
-        throw new Error(`Only pending or approved requests can be denied (this one is ${r.status}).`);
-      }
+      // Deny is only offered on waiting requests; a stale screen mustn't undo an approval.
+      if (r.status === 'approved') throw new Error('This request was already approved. Refresh to see it.');
+      if (r.status !== 'pending') throw new Error(`Only pending requests can be denied (this one is ${r.status}).`);
       return setStatus(r, 'denied', reason.trim());
     },
 
@@ -1014,6 +1100,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       const r = db.requests.find((x) => x.id === requestId && x.familyId === who.accountId);
       if (!r) throw new Error(`Request ${requestId} not found`);
       if (r.status === 'cancelled') return reply(r);
+      if (r.status === 'denied') throw new Error('This request was already declined.');
       if (r.status !== 'pending' && r.status !== 'approved') {
         throw new Error('Only a request that isn’t paid for yet can be withdrawn. For a booked lesson, contact the club.');
       }
@@ -1069,18 +1156,22 @@ export function createMemoryBackend(notify: () => void): DataBackend {
     async saveLessonRecord(input) {
       const who = requireRole('instructor', 'manager');
       const r = findRequest(input.requestId);
-      if (who.role === 'instructor' && r.instructorId !== who.accountId) {
-        throw new Error('You can only fill in records for your own lessons.');
-      }
       if (r.status !== 'confirmed') {
         throw new Error(`Only booked lessons get a lesson record (this one is ${r.status}).`);
+      }
+      const slot = db.slots.find((s) => s.id === r.slotId);
+      // The instructor who had the lesson that week (an approved trade moves only the weeks after it).
+      const owner = (slot && lessonInstructorAt(slot, input.lessonAt.slice(0, 19))) ?? r.instructorId;
+      if (who.role === 'instructor' && owner !== who.accountId) {
+        throw new Error('You can only fill in records for your own lessons.');
       }
       if (!lessonStarted(input.lessonAt)) {
         throw new Error('This lesson hasn’t happened yet. Fill out the slip once it has started.');
       }
+      // Only dates the booking covers (same rule as save_lesson_record()).
+      if (input.lessonAt.slice(0, 19) < bookedSince(r)) throw new Error('That week was before this lesson was booked.');
       let x = db.lessonRecords.find((y) => y.requestId === r.id && y.lessonAt === input.lessonAt);
       if (x?.signedAt) throw new Error('This record is already signed, so it can’t be changed.');
-      const slot = db.slots.find((s) => s.id === r.slotId);
       const fields = {
         attendance: input.attendance,
         levelWorkedOn: input.levelWorkedOn,
@@ -1096,15 +1187,11 @@ export function createMemoryBackend(notify: () => void): DataBackend {
           slotId: r.slotId,
           swimmerId: r.swimmerId,
           familyId: r.familyId,
-          instructorId: r.instructorId ?? slot?.instructorId,
+          instructorId: owner,
           lessonAt: input.lessonAt,
           lengthMinutes: r.lengthMinutes,
           lessonType: r.lessonType ?? 'private',
-          priceCents: lessonPriceCents(
-            db.instructors.find((i) => i.id === (r.instructorId ?? slot?.instructorId))?.tier,
-            r.lessonType,
-            r.lengthMinutes,
-          ),
+          priceCents: lessonPriceCents(db.instructors.find((i) => i.id === owner)?.tier, r.lessonType, r.lengthMinutes),
           ...fields,
         };
         db.lessonRecords.push(x);
@@ -1174,7 +1261,9 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       const usual = occurrences({ ...slot, recurrence: { ...slot.recurrence, exceptions: {} } }).find((o) => o.date === date);
       if (!usual) throw new Error('That date isn’t part of this series.');
       const exceptions = { ...slot.recurrence.exceptions };
-      const moveProblem = checkMove(exceptions[date] ?? usual.start, newStart === usual.start ? null : newStart, slot.lengthMinutes);
+      const wasSkipped = date in exceptions && exceptions[date] === null;
+      const oldAt = exceptions[date] ?? usual.start;
+      const moveProblem = checkMove(oldAt, newStart === usual.start ? null : newStart, slot.lengthMinutes);
       if (moveProblem) throw new Error(moveProblem);
       if (newStart === null || newStart === usual.start) {
         if (newStart === null) exceptions[date] = null;
@@ -1188,6 +1277,70 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         exceptions[date] = newStart;
       }
       slot.recurrence = { ...slot.recurrence, exceptions };
+      // Same as move_occurrence(): the member charge follows the change, the family is
+      // told, and managers hear when money needs refunding (or a date was added).
+      const unchanged = (wasSkipped && newStart === null) || (!wasSkipped && newStart === oldAt);
+      if (!unchanged) {
+        for (const r of liveOn(slot.id)) {
+          const who = db.swimmers.find((s) => s.id === r.swimmerId)?.name;
+          let removed = 0;
+          if (r.status === 'confirmed') {
+            const mine = db.charges.filter((c) => c.requestId === r.id);
+            if (newStart === null) {
+              const before = db.charges.length;
+              db.charges = db.charges.filter((c) => !(c.requestId === r.id && c.lessonAt === oldAt && c.status === 'pending'));
+              removed = before - db.charges.length;
+              const billed = mine.filter((c) => c.lessonAt === oldAt && c.status === 'billed').length;
+              if (billed > 0 || r.paymentMethod === 'card' || r.paymentMethod === 'desk') {
+                pushNotification('managers', 'Refund needed', `The lesson on ${shortDay(oldAt)} for ${who ?? 'a swimmer'} (request ${r.id}) was skipped after it was ${paidHow(r, billed)}. Refund that date.`, 'payment');
+              }
+            } else if (wasSkipped) {
+              if (r.paymentMethod === 'member-account') {
+                const family = db.families.find((f) => f.id === r.familyId);
+                const instructor = db.instructors.find((i) => i.id === (r.instructorId ?? slot.instructorId));
+                const amount = mine.length ? Math.max(...mine.map((c) => c.amountCents)) : r.amountCents;
+                if (amount !== undefined && !mine.some((c) => c.lessonAt === newStart)) {
+                  db.charges.push({
+                    id: newId('chg'),
+                    familyId: r.familyId,
+                    memberId: family?.memberId ?? '',
+                    requestId: r.id,
+                    lessonAt: newStart,
+                    amountCents: amount,
+                    description: describeChargeLesson(who, r, instructor?.name, newStart),
+                    billingMonth: newStart.slice(0, 7),
+                    status: 'pending',
+                    createdAt: now(),
+                  });
+                }
+              } else if (r.paymentMethod === 'card' || r.paymentMethod === 'desk') {
+                pushNotification('managers', 'Lesson date added', `The skipped week of ${shortDay(oldAt)} for ${who ?? 'a swimmer'} (request ${r.id}) is back on ${shortDay(newStart)}. It was paid ${r.paymentMethod === 'card' ? 'by card' : 'at the front desk'} without this date.`, 'payment');
+              }
+            } else if (mine.some((c) => c.lessonAt === newStart)) {
+              db.charges = db.charges.filter((c) => !(c.requestId === r.id && c.lessonAt === oldAt && c.status === 'pending'));
+            } else {
+              const instructor = db.instructors.find((i) => i.id === (r.instructorId ?? slot.instructorId));
+              for (const c of mine) {
+                if (c.lessonAt !== oldAt) continue;
+                Object.assign(c, {
+                  lessonAt: newStart,
+                  // A billed charge stays on the statement it was billed on.
+                  billingMonth: c.status === 'pending' ? newStart.slice(0, 7) : c.billingMonth,
+                  description: describeChargeLesson(who, r, instructor?.name, newStart),
+                });
+              }
+            }
+          }
+          pushNotification(
+            r.familyId,
+            `Changed: ${who ?? 'your swimmer'}’s lesson on ${shortDay(oldAt)}`,
+            newStart === null
+              ? `There’s no lesson that week. The other weeks stay the same.${removed > 0 ? ' It was taken off your member account.' : ''}`
+              : `That week’s lesson is now ${shortDay(newStart)}. The other weeks stay the same.`,
+            'request',
+          );
+        }
+      }
       notify();
       return reply(slot);
     },
@@ -1297,8 +1450,10 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       if (!swimmer || swimmer.familyId !== who.accountId || !o.swimmerIds.includes(swimmerId)) {
         throw new Error('This offer isn’t for your swimmer.');
       }
+      // A family only gets its own replies back (same as offer_json()).
+      const own = () => ({ ...o, replies: o.replies.filter((x) => x.familyId === who.accountId) });
       const before = o.replies.find((x) => x.swimmerId === swimmerId);
-      if (before) return reply(o); // duplicate tap
+      if (before) return reply(own()); // duplicate tap
       if (o.status !== 'open') throw new Error('This offer is closed.');
       let requestId: string | undefined;
       if (slotId) {
@@ -1308,6 +1463,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         if (!slot || slot.status !== 'open' || liveOn(slot.id).length >= capacity(slot)) {
           throw new Error('Someone else just took that time. Pick another one.');
         }
+        if (!hasDatesAhead(slot)) throw new Error('That time has already passed.');
         checkSwimmerFree(swimmerId, slot);
         const r: Request = {
           id: newId('req'),
@@ -1331,7 +1487,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       o.replies.push({ swimmerId, familyId: swimmer.familyId, answer: slotId ? 'accepted' : 'declined', slotId: slotId ?? undefined, requestId, at: now() });
       if (o.swimmerIds.every((id) => o.replies.some((x) => x.swimmerId === id))) o.status = 'closed';
       notify();
-      return reply(o);
+      return reply(own());
     },
 
     async withdrawOffer(offerId) {
@@ -1568,6 +1724,8 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       if (slot.status === 'cancelled') throw new Error('That lesson was cancelled.');
       const live = db.trades.find((t) => t.slotId === slot.id && (t.status === 'open' || t.status === 'claimed'));
       if (live) return reply(live);
+      if (!hasDatesAhead(slot)) throw new Error('This lesson has already happened.');
+      if ((input.note ?? '').length > 300) throw new Error('Keep the note under 300 characters.');
       const t: ShiftTrade = { id: newId('trd'), slotId: slot.id, fromInstructorId: who.accountId, kind: input.kind, note: input.note?.trim() || undefined, status: 'open', createdAt: now() };
       db.trades.push(t);
       notify();
@@ -1582,9 +1740,12 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       if (t.fromInstructorId === who.accountId) throw new Error('This is your own lesson.');
       const slot = db.slots.find((s) => s.id === t.slotId)!;
       if (slot.status === 'cancelled') throw new Error('That lesson was cancelled.');
+      if (!hasDatesAhead(slot)) throw new Error('That lesson has already happened.');
       if (t.kind === 'swap') {
         const mine = db.slots.find((s) => s.id === swapSlotId);
-        if (!mine || mine.instructorId !== who.accountId || mine.status === 'cancelled') throw new Error('Pick one of your own times to swap.');
+        if (!mine || mine.instructorId !== who.accountId || mine.status === 'cancelled' || !hasDatesAhead(mine)) {
+          throw new Error('Pick one of your own times to swap.');
+        }
         checkFreeFor(t.fromInstructorId, mine, [slot.id]);
       }
       // Only a swap frees up one of my own times; a giveaway must fit around everything I teach.
@@ -1618,8 +1779,27 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       const slot = db.slots.find((s) => s.id === t.slotId)!;
       const taker = t.takenByInstructorId!;
       if (approve && slot.status === 'cancelled') throw new Error('That lesson was cancelled, so it can’t be traded. Deny this one.');
+      if (approve && !hasDatesAhead(slot)) throw new Error('That lesson has already happened, so it can’t be traded. Deny this one.');
       if (approve) {
         const swap = t.swapSlotId ? db.slots.find((s) => s.id === t.swapSlotId) : undefined;
+        // Re-check what claimTrade checked: things may have changed since (same as decide_trade()).
+        if (slot.instructorId !== t.fromInstructorId) {
+          throw new Error('That lesson has moved to another instructor since it was posted. Deny this one.');
+        }
+        if (t.swapSlotId && (!swap || swap.status === 'cancelled' || swap.instructorId !== taker)) {
+          throw new Error(`The time offered in exchange is no longer ${accountName(taker)}’s to give. Deny this one.`);
+        }
+        const canTeach = (instructorId: string, slotId: string) => {
+          const instructor = db.instructors.find((i) => i.id === instructorId);
+          if (!instructor?.active) return false;
+          return liveOn(slotId).every((r) => {
+            const swimmer = db.swimmers.find((s) => s.id === r.swimmerId);
+            return !swimmer || isEligible(instructor, swimmer);
+          });
+        };
+        if (!canTeach(taker, slot.id) || (swap && !canTeach(t.fromInstructorId, swap.id))) {
+          throw new Error('One of the instructors no longer teaches the swimmer’s level, or isn’t active. Deny this one.');
+        }
         checkFreeFor(taker, slot, swap ? [swap.id] : []);
         if (swap) checkFreeFor(t.fromInstructorId, swap, [slot.id]);
         slot.instructorId = taker;
@@ -1629,6 +1809,13 @@ export function createMemoryBackend(notify: () => void): DataBackend {
           for (const r of db.requests) if (r.slotId === swap.id) r.instructorId = t.fromInstructorId;
         }
         Object.assign(t, { status: 'approved', decidedAt: now() });
+        // Other posts of these lessons are out of date now: the lesson changed hands.
+        const changedHands = [slot.id, ...(swap ? [swap.id] : [])];
+        for (const other of db.trades) {
+          if (other.id === t.id) continue;
+          if (changedHands.includes(other.slotId) && (other.status === 'open' || other.status === 'claimed')) other.status = 'withdrawn';
+          else if (other.status === 'claimed' && other.swapSlotId && changedHands.includes(other.swapSlotId)) reopenTrade(other);
+        }
         for (const id of [taker, t.fromInstructorId]) {
           pushNotification(id, 'Trade approved', `The lesson on ${shortDay(slot.start)} now belongs to ${accountName(taker)}.`, 'trade');
         }

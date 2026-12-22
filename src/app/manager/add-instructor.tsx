@@ -65,6 +65,7 @@ export default function AddInstructor() {
     if (lo > hi) return setError('The youngest age has to be at most the oldest.');
     if (levels.length === 0) return setError('Pick at least one level they teach.');
     if (password.length < 8) return setError('The password needs at least 8 characters.');
+    if (!password.trim()) return setError('The password can’t be only spaces.');
     setBusy(true);
     try {
       setCreated(

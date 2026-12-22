@@ -81,7 +81,7 @@ export function InstructorMatches({
   return (
     <View style={styles.page}>
       <View style={styles.timesRow}>
-        <Button variant="secondary" title={mine.length ? 'Change your times' : 'Add your times'} onPress={() => router.push('/setup')} />
+        <Button variant="secondary" title={mine.length ? 'Change your times' : 'Add your times'} onPress={() => router.push({ pathname: '/setup', params: { part: 'times' } })} />
         {!!mine.length && (
           <ThemedText type="small" themeColor="textSecondary" style={styles.timesHint}>
             Highlighted times also work for you.

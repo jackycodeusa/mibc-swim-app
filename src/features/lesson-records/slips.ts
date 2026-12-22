@@ -16,6 +16,17 @@ export interface SlipToWrite {
   requests: Request[];
 }
 
+/**
+ * When a booking started covering lessons: a member-account booking is charged
+ * for the dates after it was paid; any other booking covers the dates after the
+ * request was made. Weeks of a series before that were never booked, so they
+ * get no slip (the database refuses them too).
+ */
+export function bookedSince(r: Pick<Request, 'paymentMethod' | 'paidAt' | 'createdAt'>): string {
+  const from = r.paymentMethod === 'member-account' && r.paidAt ? r.paidAt : r.createdAt;
+  return pacificNow(new Date(from));
+}
+
 /** Paid lessons with no slip yet: ones that already happened (due), and ones coming up. */
 export function slipsToWrite(
   requests: Request[],
@@ -36,8 +47,11 @@ export function slipsToWrite(
     if (!slot) continue;
     const ids = new Set(group.map((r) => r.id));
     for (const date of lessonDates(slot, now)) {
+      // Only the swimmers whose booking covers this date.
+      const booked = group.filter((r) => date.slice(0, 19) >= bookedSince(r));
+      if (!booked.length) continue;
       const done = records.some((x) => ids.has(x.requestId) && x.lessonAt === date);
-      if (!done) (date > nowKey ? upcoming : due).push({ slotId, date, requests: group });
+      if (!done) (date > nowKey ? upcoming : due).push({ slotId, date, requests: booked });
     }
   }
   return {

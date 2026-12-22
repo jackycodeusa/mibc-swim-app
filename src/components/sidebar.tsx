@@ -39,6 +39,8 @@ export interface NavItem {
   count?: number;
   /** A section of the role's home screen (shown with ?section=key). */
   section?: string;
+  /** Other sections that show the same page, so this item is highlighted for them too. */
+  alsoSections?: string[];
   /** Or a separate screen to open. */
   href?: Href;
   /** Or something to do, like signing out. */
@@ -240,13 +242,16 @@ export function MenuButton() {
 function useNav(home: string, groups: NavGroup[], defaultSection: string, close: () => void) {
   const pathname = usePathname();
   const sections = useMemo(
-    () => groups.flatMap((g) => g.items.filter((i) => i.section).map((i) => ({ key: i.section! }))),
+    () =>
+      groups.flatMap((g) =>
+        g.items.filter((i) => i.section).flatMap((i) => [i.section!, ...(i.alsoSections ?? [])].map((key) => ({ key }))),
+      ),
     [groups],
   );
   const section = useSection(defaultSection, sections);
 
   function isActive(item: NavItem) {
-    if (item.section) return pathname === home && section === item.section;
+    if (item.section) return pathname === home && (section === item.section || !!item.alsoSections?.includes(section));
     if (item.href && typeof item.href === 'string') return pathname === item.href;
     return false;
   }

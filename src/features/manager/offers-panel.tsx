@@ -22,7 +22,7 @@ import { repeatText } from '@/features/calendar/events';
 import { Chips } from '@/features/lesson-records/chips';
 import { adjacentRuns, suggestMatches } from '@/features/scheduling/matching';
 import { LoadError } from '@/features/records/load-error';
-import { firstClash } from '@/features/scheduling/series';
+import { addMinutesTo, firstClash } from '@/features/scheduling/series';
 import { Tag } from '@/features/vouchers/tag';
 import { useTheme } from '@/hooks/use-theme';
 import type { Family, Instructor, Offer, Request, Slot, Swimmer } from '@/types/booking';
@@ -185,7 +185,8 @@ function RunCard({ run, instructor, swimmers }: { run: Slot[]; instructor?: Inst
         {instructor?.name ?? 'Instructor'}
       </ThemedText>
       <Fact label="From" value={formatWhen(run[0].start)} />
-      <Fact label="Until" value={formatShortTime(run[run.length - 1].start)} />
+      {/* When the last lesson ends, not when it starts. */}
+      <Fact label="Until" value={formatShortTime(addMinutesTo(run[run.length - 1].start, run[run.length - 1].lengthMinutes))} />
       <ThemedText type="small" themeColor="textSecondary">
         Untick a time to hold it back.
       </ThemedText>
