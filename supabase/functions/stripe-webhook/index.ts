@@ -3,8 +3,9 @@
  * checks Stripe's signature, then books the lesson (mark_request_paid) and
  * asks google-sync to put it on the club calendar.
  *
- * Before booking it checks that Stripe charged exactly what the lesson costs
- * (price per lesson x number of lesson dates, worked out again here). A
+ * Before booking it checks that Stripe charged exactly what create-checkout
+ * asked for (price per lesson x number of lesson dates, saved in the
+ * session's metadata, which Stripe signs). A
  * payment that can't book the lesson (wrong amount, already paid another way,
  * cancelled meanwhile) is logged with "REFUND NEEDED", flagged on the request
  * and sent to the managers' notifications, so a manager refunds it in Stripe.
@@ -19,6 +20,8 @@ import { env, json } from '../_shared/http.ts';
 import { lessonCharge } from '../_shared/lesson-charge.ts';
 
 const cryptoProvider = Stripe.createSubtleCryptoProvider();
+
+const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
 /** A payment that must not book the lesson: log it, flag the request, tell the managers. */
 async function flagRefund(
@@ -99,21 +102,45 @@ Deno.serve(async (req) => {
     return json({ received: true, refundNeeded: true });
   }
 
-  // Stripe must have charged exactly what this lesson (or series) costs.
-  const { data: q } = await admin.from('requests').select('*').eq('id', requestId).maybeSingle();
+  const { data: q, error: readError } = await admin.from('requests').select('*').eq('id', requestId).maybeSingle();
+  if (readError) {
+    console.error('stripe-webhook: could not read the request', readError.message);
+    return json({ error: 'request read failed' }, 500); // Stripe retries
+  }
   if (!q) {
     console.error(`REFUND NEEDED: payment ${session.id} is for request ${requestId}, which doesn't exist.`);
+    await admin.from('notifications').insert({
+      account_id: 'managers',
+      kind: 'payment',
+      title: 'Payment needs a refund',
+      body: `Card payment ${session.id} came in for request ${requestId}, which no longer exists. Nothing was booked. Refund it in Stripe.`,
+    });
     return json({ received: true, refundNeeded: true });
   }
+  // Stripe sends the same event again after a timeout, or when someone presses
+  // Resend: this payment already booked the lesson, so there's nothing to do.
+  if (q.status === 'confirmed' && q.payment_ref === session.id) return json({ received: true });
+
+  // Stripe must have charged exactly what create-checkout asked for: the
+  // price per lesson and the number of lessons it saved on the session. (A
+  // week skipped or a trade approved while the page was open doesn't make a
+  // good payment look wrong.) Sessions made before that was saved: work the
+  // price out again, counting the dates ahead when the page was made.
+  const unit = Number(session.metadata?.unit_amount);
+  const count = Number(session.metadata?.lessons);
+  const fromSession = Number.isInteger(unit) && unit > 0 && Number.isInteger(count) && count > 0;
   let expected: number;
+  let nowCents: number | undefined;
   try {
-    // Count the dates still ahead when the payment page was made, the same
-    // moment create-checkout counted them, so a week passing meanwhile
-    // doesn't look like a wrong amount.
-    expected = (await lessonCharge(admin, q, new Date(session.created * 1000))).totalCents;
+    const live = await lessonCharge(admin, q, new Date(session.created * 1000));
+    nowCents = live.totalCents;
+    expected = fromSession ? unit * count : live.totalCents;
   } catch (e) {
-    console.error('stripe-webhook: could not work out the price', e);
-    return json({ error: 'price check failed' }, 500); // Stripe retries
+    if (!fromSession) {
+      console.error('stripe-webhook: could not work out the price', e);
+      return json({ error: 'price check failed' }, 500); // Stripe retries
+    }
+    expected = unit * count;
   }
   if (session.amount_total !== expected) {
     await flagRefund(
@@ -145,6 +172,17 @@ Deno.serve(async (req) => {
       `REFUND NEEDED: payment ${session.id} for ${requestId} did not book it (${(paid as { reason?: string }).reason}). Refund it in Stripe.`,
     );
     return json({ received: true, refundNeeded: true });
+  }
+
+  // The schedule or the instructor changed while the page was open: booked as
+  // paid, but a manager should check the difference.
+  if (fromSession && nowCents !== undefined && nowCents !== expected) {
+    await admin.from('notifications').insert({
+      account_id: 'managers',
+      kind: 'payment',
+      title: 'Check a card payment',
+      body: `Card payment ${session.id} for request ${requestId} paid ${money(expected)} for ${count} lesson${count === 1 ? '' : 's'}, but the lesson now costs ${money(nowCents)} (a week was skipped or added, or the instructor changed while the payment page was open). It's booked. Refund or collect the difference.`,
+    });
   }
 
   // Put the new booking on the club calendar and sheet (in the background).

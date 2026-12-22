@@ -143,7 +143,7 @@ function Decide({ trade, slots, requests, swimmers, instructors }: { trade: Shif
       <View style={{ flex: 1 }} />
       {denying ? (
         <>
-          <Field label="Why not? (the instructor sees this)" value={reason} onChangeText={setReason} />
+          <Field label="Why not? (the instructor sees this)" value={reason} onChangeText={setReason} maxLength={500} />
           <View style={styles.row}>
             <View style={styles.grow}>
               <Button

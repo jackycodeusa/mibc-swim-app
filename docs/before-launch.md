@@ -5,6 +5,12 @@ Tick items off in a pull request when they're done.
 
 ## Must do
 
+### Launch fixes (December 22)
+
+- [ ] **Run `supabase/audit.sql` first** (read-only). Its last list ("too long") must be empty before the next step; the others list charges and lesson times made before the fix, to clean up by hand afterwards.
+- [ ] **Run `supabase/launch.sql`, then `security-update-dec20.sql`, then `scale-200.sql`** (all safe to re-run, no rows change). Fixes: accepting a time in an offer, charges and notices when a week of a booked series is skipped, moved or brought back, an instructor deleting their account or a manager removing a family (booked lessons ahead are cancelled with charges removed and a **Refund needed** notice), trade approvals that re-check who owns both times, no trading or slips for weeks that already happened or weren't booked, pool hours on new times, no deadlocks, and length limits on typed text.
+- [ ] **Redeploy** `npx supabase functions deploy stripe-webhook --no-verify-jwt`. A resent Stripe event no longer flags a paid lesson for refund, and the amount is checked against what the payment page asked for.
+
 ### Stress-test fixes (December 21)
 
 - [ ] **Run `supabase/launch.sql` again** in the Supabase SQL Editor (safe to re-run, wipes nothing). Booking a weekly series partway through now only charges the dates still ahead, a request whose time has passed can't be approved or paid for, and cancelling a booked slot takes the future dates off the member account, tells the family, and sends the managers a **Refund needed** notice when money already came in.

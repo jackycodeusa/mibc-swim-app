@@ -7,6 +7,7 @@ import { Avatar } from '@/components/avatar';
 import { ThemedText } from '@/components/themed-text';
 import { BorderWidth, font, Radius, Spacing } from '@/constants/theme';
 import { getClubMembers, saveClubMembers, setClubMemberStatus, type ClubMemberInput } from '@/data/api';
+import { splitTable } from '@/features/waitlist/google-form';
 import { useData } from '@/data/use-data';
 import { ErrorText, Field } from '@/features/manager/field';
 import { LoadError } from '@/features/records/load-error';
@@ -16,14 +17,25 @@ import { useTheme } from '@/hooks/use-theme';
 
 /**
  * One line of a pasted list: "member number, last name, first name, email, membership type".
- * Commas or tabs (a copy from Excel uses tabs). A header row is skipped.
+ * Commas or tabs (a copy from Excel uses tabs), with quoted cells like
+ * "Smith, Jr." as Excel and Google Sheets write them. A header row is skipped.
+ * A number listed twice counts once (the last line wins, as when saving).
  */
 export function parseMemberList(text: string): ClubMemberInput[] {
-  return text
-    .split(/\r?\n/)
-    .map((line) => line.split(/\t|,/).map((x) => x.trim()))
-    .filter((cols) => cols[0] && cols[1] && !/member/i.test(cols[0]))
-    .map(([memberId, lastName, firstName, email, membershipType]) => ({ memberId, lastName, firstName, email, membershipType }));
+  const rows = splitTable(text)
+    .map((cols) => cols.map((x) => x.trim()))
+    .filter((cols) => cols[0] && cols[1]);
+  // A header: its first cell says "member", or the first row has no digits where the number goes.
+  const isHeader = (cols: string[], i: number) => /member/i.test(cols[0]) || (i === 0 && !/\d/.test(cols[0]));
+  const byNumber = new Map<string, ClubMemberInput>();
+  rows.forEach((cols, i) => {
+    if (isHeader(cols, i)) return;
+    const [memberId, lastName, firstName, email, membershipType] = cols;
+    const key = memberId.toUpperCase();
+    byNumber.delete(key);
+    byNumber.set(key, { memberId, lastName, firstName, email, membershipType });
+  });
+  return [...byNumber.values()];
 }
 
 /**
@@ -179,6 +191,11 @@ export function ClubMembersPanel() {
               );
             })}
           </BoxGrid>
+        )}
+        {shown.length > 200 && (
+          <ThemedText type="small" themeColor="textSecondary">
+            Showing the first 200. Search to find the others.
+          </ThemedText>
         )}
       </Section>
     </View>

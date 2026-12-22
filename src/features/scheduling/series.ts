@@ -9,6 +9,7 @@
  * The database does the same checks in public.slot_occurrences() in
  * supabase/schema.sql.
  */
+import { pacificNow } from '@/features/calendar/dates';
 import type { Recurrence, Slot } from '@/types/booking';
 
 /** A series with no end date is checked this many weeks ahead. */
@@ -60,6 +61,19 @@ export function occurrences(slot: Pick<Slot, 'start' | 'bookingType' | 'recurren
 /** Number of lessons in a series (1 for a one-time slot). */
 export function lessonCount(slot: Pick<Slot, 'start' | 'bookingType' | 'recurrence'>): number {
   return occurrences(slot).length;
+}
+
+/**
+ * The lessons of a slot that start after `since` (Pacific time): the dates a
+ * booking made then covers. Matches public.lesson_dates_left() in the database,
+ * which the member charges and the card checkout count.
+ */
+export function lessonsAhead(
+  slot: Pick<Slot, 'start' | 'bookingType' | 'recurrence'>,
+  since: Date = new Date(),
+): Occurrence[] {
+  const now = pacificNow(since);
+  return occurrences(slot).filter((o) => o.start.slice(0, 19) > now);
 }
 
 type Timed = Pick<Slot, 'start' | 'lengthMinutes' | 'bookingType' | 'recurrence'>;

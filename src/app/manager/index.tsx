@@ -366,6 +366,7 @@ function PendingRow({
             onChangeText={setReason}
             placeholder="The coach is full that week"
             multiline
+            maxLength={500}
           />
           <View style={styles.actions}>
             <Button

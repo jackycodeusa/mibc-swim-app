@@ -13,7 +13,7 @@ import { LoadError } from '@/features/records/load-error';
 import { formatLongDate, formatTimeRange } from '@/features/calendar/dates';
 import { openCheckout, type CheckoutOutcome } from '@/features/payments/open-checkout';
 import { dollars, LESSON_TYPE_LABEL, lessonPrice } from '@/features/payments/price';
-import { lessonCount } from '@/features/scheduling/series';
+import { lessonsAhead } from '@/features/scheduling/series';
 import { useTheme } from '@/hooks/use-theme';
 import { goBack } from '@/features/navigation/go';
 
@@ -44,14 +44,19 @@ export default function Checkout() {
   const mode = settings?.paymentsMode ?? 'sample';
   const price = request ? lessonPrice(instructor, request.lessonType, request.lengthMinutes) : undefined;
   const booked = request?.status === 'confirmed';
-  // A weekly series costs the per-lesson price for every lesson date (skipped
-  // weeks don't count), the same count the member charges and Stripe use.
-  const lessons = request?.bookingType === 'recurring' && slot ? lessonCount(slot) : 1;
+  // A weekly series costs the per-lesson price for every lesson date still
+  // ahead (passed and skipped weeks don't count), the same count the member
+  // charges and Stripe use. Once booked, count the dates that were ahead when
+  // it was paid for.
+  const since = booked && request?.paidAt ? new Date(request.paidAt) : new Date();
+  const dates = slot ? lessonsAhead(slot, since) : [];
+  const lessons = request?.bookingType === 'recurring' && slot ? dates.length : 1;
+  const firstDate = dates[0]?.start ?? slot?.start;
   // Once booked: a member-account booking stores the per-lesson price (one
   // charge per date); a card payment stores what Stripe charged in all.
   const paidTotal = booked && request?.paymentMethod !== 'member-account' ? request?.amountCents : undefined;
   const storedUnit = booked && request?.paymentMethod === 'member-account' ? request.amountCents : undefined;
-  const unitCents = paidTotal !== undefined ? Math.round(paidTotal / lessons) : (storedUnit ?? price?.cents);
+  const unitCents = paidTotal !== undefined ? Math.round(paidTotal / Math.max(lessons, 1)) : (storedUnit ?? price?.cents);
   const totalCents = paidTotal ?? (unitCents !== undefined ? unitCents * lessons : undefined);
 
   if (!request) {
@@ -146,12 +151,12 @@ export default function Checkout() {
       <Card>
         <Line label="Swimmer" value={swimmer?.name} />
         <Line label="Instructor" value={instructor?.name} />
-        {slot && <Line label="Date" value={formatLongDate(slot.start)} />}
-        {slot && <Line label="Time" value={formatTimeRange(slot.start, slot.lengthMinutes)} />}
+        {slot && firstDate && <Line label="Date" value={formatLongDate(firstDate)} />}
+        {slot && firstDate && <Line label="Time" value={formatTimeRange(firstDate, slot.lengthMinutes)} />}
         <Line label="Lesson" value={`${LESSON_TYPE_LABEL[request.lessonType ?? 'private']}, ${request.lengthMinutes} minutes`} />
         <Line
           label="Repeats"
-          value={request.bookingType === 'recurring' && slot ? `Weekly, ${lessonCount(slot)} lessons` : 'One-time lesson'}
+          value={request.bookingType === 'recurring' && slot ? `Weekly, ${lessons} lessons` : 'One-time lesson'}
         />
         {price && totalCents !== undefined && (
           <View style={styles.total}>
@@ -226,7 +231,7 @@ export default function Checkout() {
               <ThemedText type="smallBold">Charge to my member account</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
                 {request.bookingType === 'recurring' && slot
-                  ? `Adds ${price ? dollars(price.cents) : 'the price'} for each of the ${lessonCount(slot)} lessons to member account ${family?.memberId ?? ''}. Each lesson goes on the statement for the month it happens, with your other club charges.`
+                  ? `Adds ${price ? dollars(price.cents) : 'the price'} for each of the ${lessons} lessons to member account ${family?.memberId ?? ''}. Each lesson goes on the statement for the month it happens, with your other club charges.`
                   : `Adds ${price ? dollars(price.cents) : 'the lesson'} to member account ${family?.memberId ?? ''}. It goes on your monthly club statement with your other club charges.`}{' '}
                 Nothing to pay now.
               </ThemedText>

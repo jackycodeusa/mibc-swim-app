@@ -29,7 +29,10 @@ export function SignForm({
   signer?: 'member' | 'instructor';
 }) {
   const theme = useTheme();
-  const [name, setName] = useState(defaultName);
+  // Until the signer types, follow defaultName (it can arrive after the form
+  // shows, once the family's details load).
+  const [typed, setName] = useState<string>();
+  const name = typed ?? defaultName;
   const [path, setPath] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -67,6 +70,7 @@ export function SignForm({
       <TextInput
         value={name}
         onChangeText={setName}
+        maxLength={100}
         accessibilityLabel={signer === 'instructor' ? 'Your name' : "Parent or guardian's name"}
         autoComplete="name"
         style={[styles.input, { color: theme.text, borderColor: theme.inputBorder, backgroundColor: theme.background }]}

@@ -4,6 +4,7 @@ import { StyleSheet, TextInput, View } from 'react-native';
 
 import { Button, Card, Disclosure, PageHeader, Screen, Section } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
+import { CANCEL_HOURS } from '@/constants/club';
 import { Radius, Spacing } from '@/constants/theme';
 import { getFamily, getInstructors, getLessonRecords, getRequests, getSlots, getSwimmers, saveLessonRecord } from '@/data/api';
 import { LessonSlip, slipMembers, slipNotes, slipSignatures, type SlipMember } from '@/features/lesson-records/lesson-slip';
@@ -13,6 +14,8 @@ import { formatLongDate, formatShortTime, lessonStarted } from '@/features/calen
 import { LEVEL_LABEL, useKindColors } from '@/features/calendar/events';
 import { Chips } from '@/features/lesson-records/chips';
 import { defaultLessonDate, lessonDates } from '@/features/lesson-records/occurrences';
+import { bookedSince } from '@/features/lesson-records/slips';
+import { occurrences } from '@/features/scheduling/series';
 import { QrCode } from '@/features/lesson-records/qr-code';
 import { SignForm } from '@/features/lesson-records/sign-form';
 import { LoadError } from '@/features/records/load-error';
@@ -75,7 +78,18 @@ export default function LessonRecordScreen() {
   const slot = slots?.find((s) => s.id === request?.slotId);
   const swimmer = swimmers?.find((s) => s.id === request?.swimmerId);
   const instructor = instructors?.find((i) => i.id === instructorId);
-  const dates = useMemo(() => (slot ? lessonDates(slot) : []), [slot]);
+  // Only the dates this booking covers: weeks of a series before the family
+  // booked it get no slip.
+  const dates = useMemo(() => {
+    if (!slot) return [];
+    const all = lessonDates(slot);
+    if (!request) return all;
+    const since = bookedSince(request);
+    const covered = all.filter((d) => d.slice(0, 19) >= since);
+    if (covered.length) return covered;
+    const next = occurrences(slot).find((o) => o.start.slice(0, 19) >= since);
+    return next ? [next.start] : all.slice(-1);
+  }, [slot, request]);
   const members = slipMembers(
     [request, ...together.filter((r) => r.id !== request?.id)].filter((r): r is Request => !!r),
     families ?? [],
@@ -171,7 +185,7 @@ function RecordForDate({
 
   const statement = `I confirm ${swimmer.name} had a ${request.lengthMinutes}-minute swim lesson with ${
     instructorName ?? 'their instructor'
-  } on ${formatLongDate(date)}, and I understand the 48-hour cancellation policy.`;
+  } on ${formatLongDate(date)}, and I understand the ${CANCEL_HOURS}-hour cancellation policy.`;
 
   const slip = (extra: { instructorSignHere?: React.ReactNode; memberSignHere?: React.ReactNode } = {}) =>
     record && (
@@ -323,6 +337,7 @@ function RecordForDate({
           multiline
           placeholder="Floated on her own for 5 seconds!"
           placeholderTextColor={theme.textSecondary}
+          maxLength={2000}
           accessibilityLabel="Notes for the family"
           style={[styles.notes, { color: theme.text, borderColor: theme.inputBorder, backgroundColor: theme.background }]}
         />

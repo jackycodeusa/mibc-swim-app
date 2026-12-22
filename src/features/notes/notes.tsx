@@ -26,7 +26,8 @@ export const NOTE_KIND: Record<NoteKind, { label: string; who: string; tone: 'ne
   'swimmer-note': { label: 'Staff only', who: 'Instructors and managers see this. Never the family.', tone: 'neutral' },
 };
 
-const when = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+const when = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', year: 'numeric' });
 
 /** A text box and a Send button for one kind of note. */
 function Composer({
@@ -230,7 +231,12 @@ export function AllFeedback() {
   const [kind, setKind] = useState<NoteKind | 'all'>('all');
   const [instructorId, setInstructorId] = useState<string>('all');
   const all = notes ?? [];
-  const shown = all.filter((n) => (kind === 'all' || n.kind === kind) && (instructorId === 'all' || n.instructorId === instructorId));
+  // The instructor filter only applies while its picker shows: notes about
+  // families and swimmers aren't about an instructor.
+  const byInstructor = kind === 'all' || kind === 'praise' || kind === 'feedback';
+  const shown = all.filter(
+    (n) => (kind === 'all' || n.kind === kind) && (!byInstructor || instructorId === 'all' || n.instructorId === instructorId),
+  );
   const about = (n: Note) =>
     n.kind === 'praise' || n.kind === 'feedback'
       ? `${n.authorName} → ${instructors?.find((i) => i.id === n.instructorId)?.name ?? ''}`
@@ -262,7 +268,7 @@ export function AllFeedback() {
             onChange={setKind}
           />
         </View>
-        {(kind === 'all' || kind === 'praise' || kind === 'feedback') && (
+        {byInstructor && (
           <View style={styles.filter}>
             <SelectMenu
               title="Instructor"

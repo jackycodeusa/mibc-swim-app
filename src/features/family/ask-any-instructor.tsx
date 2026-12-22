@@ -98,7 +98,7 @@ export function AskAnyInstructor({ familyId, swimmer }: { familyId: string; swim
           onChange={setLessonType}
         />
       </Labeled>
-      <Field label="Days and times that work" value={times} onChangeText={setTimes} placeholder="Tue or Thu after 4 PM" />
+      <Field label="Days and times that work" value={times} onChangeText={setTimes} placeholder="Tue or Thu after 4 PM" maxLength={300} />
       <Button title={busy ? 'Sending…' : 'Send request'} disabled={busy || !swimmer} onPress={send} />
       <ErrorText>{error}</ErrorText>
     </View>

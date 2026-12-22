@@ -9,6 +9,7 @@ import { claimTrade, getInstructors, getRequests, getSlots, getSwimmers, getTrad
 import { useData } from '@/data/use-data';
 import { EventCalendar } from '@/features/calendar/event-calendar';
 import { buildEvents, repeatText, shortName } from '@/features/calendar/events';
+import { lessonsAhead } from '@/features/scheduling/series';
 import { ErrorText } from '@/features/manager/field';
 import { LoadError } from '@/features/records/load-error';
 import { Tag } from '@/features/vouchers/tag';
@@ -49,7 +50,8 @@ export function TradeBoard({ instructorId }: { instructorId: string }) {
   const tradeFor = (slotId: string) => liveTrades.find((t) => t.slotId === slotId);
   const board = trades.filter((t) => t.status === 'open' && t.fromInstructorId !== instructorId);
   const mine = trades.filter((t) => t.fromInstructorId === instructorId || t.takenByInstructorId === instructorId);
-  const mySwappable = slots.filter((s) => s.instructorId === instructorId && s.status !== 'cancelled');
+  // Lessons with no date left can't be traded (the whole lesson has already happened).
+  const mySwappable = slots.filter((s) => s.instructorId === instructorId && s.status !== 'cancelled' && lessonsAhead(s).length > 0);
 
   // The calendar: your own lessons, plus every lesson up for grabs in its own color.
   const events = buildEvents({ ...ctx })
@@ -57,7 +59,15 @@ export function TradeBoard({ instructorId }: { instructorId: string }) {
     .filter((e) => e.slot.instructorId === instructorId || board.some((t) => t.slotId === e.slot.id))
     .map((e) => {
       const t = tradeFor(e.slot.id);
-      return t?.status === 'open' ? { ...e, kind: 'trade' as const, label: `${t.sosAt ? 'SOS ' : ''}${shortName(e.instructor?.name ?? '')}` } : e;
+      return t?.status === 'open'
+        ? {
+            ...e,
+            kind: 'trade' as const,
+            label: `${t.sosAt ? 'SOS ' : ''}${shortName(e.instructor?.name ?? '')}`,
+            // Your own posted lesson gets its own help line, not the taker's.
+            mine: t.fromInstructorId === instructorId,
+          }
+        : e;
     });
 
   return (
@@ -74,7 +84,9 @@ export function TradeBoard({ instructorId }: { instructorId: string }) {
       </View>
       <EventCalendar
         events={events}
-        kinds={['trade', 'open', 'booked']}
+        kinds={(['trade', 'open', 'pending', 'approved', 'booked'] as const).filter(
+          (k) => k === 'trade' || k === 'open' || k === 'booked' || events.some((e) => e.kind === k),
+        )}
         showPeople={() => true}
         ownInstructorId={instructorId}
         actions={(e) => {
@@ -84,7 +96,8 @@ export function TradeBoard({ instructorId }: { instructorId: string }) {
           }
           if (e.slot.instructorId === instructorId) {
             if (trade) return <MyTrade trade={trade} instructorId={instructorId} {...ctx} />;
-            return <PostTrade slotId={e.slot.id} />;
+            if (!lessonsAhead(e.slot).length) return null;
+            return <PostTrade slot={e.slot} />;
           }
           return null;
         }}
@@ -159,7 +172,8 @@ function TakeTrade({ trade, mySlots, me, slots, requests, swimmers, instructors 
   );
 }
 
-function PostTrade({ slotId }: { slotId: string }) {
+function PostTrade({ slot }: { slot: Slot }) {
+  const slotId = slot.id;
   const theme = useTheme();
   const [kind, setKind] = useState<ShiftTrade['kind']>('giveaway');
   const [note, setNote] = useState('');
@@ -167,6 +181,11 @@ function PostTrade({ slotId }: { slotId: string }) {
   return (
     <View style={styles.action}>
       <ThemedText type="smallBold">Can’t make it? Put it up for trade</ThemedText>
+      {slot.bookingType === 'recurring' && (
+        <ThemedText type="small" themeColor="textSecondary">
+          {repeatText(slot)}. The whole series moves to the instructor who takes it.
+        </ThemedText>
+      )}
       <Segmented
         options={[
           { value: 'giveaway', label: 'Anyone can take it' },
@@ -180,6 +199,7 @@ function PostTrade({ slotId }: { slotId: string }) {
         onChangeText={setNote}
         placeholder="Note for the other instructors (optional)"
         placeholderTextColor={theme.textSecondary}
+        maxLength={300}
         style={[styles.input, { color: theme.text, borderColor: theme.inputBorder }]}
       />
       <Button
@@ -211,6 +231,7 @@ function MyTrade({ trade, instructorId, slots, requests, swimmers, instructors }
         <Tag label={status.label} tone={status.tone} />
       </View>
       <Fact label="Lesson" value={slot ? formatWhen(slot.start) : 'A lesson that was removed'} />
+      <Fact label="Repeats" value={slot?.bookingType === 'recurring' ? `${repeatText(slot)}, the whole series moves` : ''} />
       <Fact label="Swimmer" value={swimmerNames(slot, requests, swimmers)} />
       <Fact label="In return" value={swap ? formatWhen(swap.start) : ''} />
       <Fact label="Status" value={who} />

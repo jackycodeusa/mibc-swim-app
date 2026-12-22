@@ -17,6 +17,12 @@ export const CLUB_PHONE_TEL = 'tel:+12062323125';
 export const CLUB_ADDRESS = '8326 Avalon Dr., Mercer Island, WA 98040';
 export const CLUB_WEBSITE = 'https://www.mibeachclub.com/';
 
+/**
+ * How long before a lesson a family must cancel (the club confirmed 24 hours).
+ * Used by /terms and by the lesson slips parents sign, so they always agree.
+ */
+export const CANCEL_HOURS = 24;
+
 /** True once the club has approved the privacy, health data and terms pages. */
 export const POLICIES_APPROVED = false;
 

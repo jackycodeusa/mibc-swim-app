@@ -167,6 +167,7 @@ export function FamilySetup({ family, swimmers, onDone }: { family: Family; swim
         },
         {
           title: 'When can you swim?',
+          id: 'times',
           hint: 'Instructors free at these times show first in your list.',
           check: () => (times.length === 0 ? 'Turn on at least one day that works for lessons.' : checkAvailability(times)),
           content: <AvailabilityEditor value={times} onChange={setTimes} />,
