@@ -17,7 +17,10 @@ export function Screen({ children, wide, narrow }: { children: ReactNode; wide?:
     <ThemedView type="page" role="main" style={styles.fill}>
       <ScrollView
         contentContainerStyle={[styles.content, wide && styles.contentWide, narrow && styles.contentNarrow]}
-        contentInsetAdjustmentBehavior="automatic">
+        contentInsetAdjustmentBehavior="automatic"
+        // iPhone: scroll the field being typed in above the keyboard, and let one tap press a button while it's open.
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled">
         {children}
       </ScrollView>
     </ThemedView>

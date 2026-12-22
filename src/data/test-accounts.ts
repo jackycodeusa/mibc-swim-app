@@ -7,7 +7,9 @@
  */
 import type { Role } from '@/types/booking';
 
-export const TEST_PASSWORD = 'swim-test-2027';
+/** Left out (blank) when the app is built for the club's database, so a store build doesn't carry it. */
+export const TEST_PASSWORD =
+  process.env.EXPO_PUBLIC_SUPABASE_URL && process.env.EXPO_PUBLIC_SHOW_TEST_ACCOUNTS !== '1' ? '' : 'swim-test-2027';
 
 export interface TestAccount {
   memberId: string;
