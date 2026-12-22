@@ -11,6 +11,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AppNotification, ClubMember, GroupProgram, MembershipRule, PointEntry, ProgramSignup, WaitlistEntry, MemberCharge, Note, ShiftTrade, Family, Instructor, LessonRecord, ManagerProfile, Offer, Request, Slot, Swimmer, SwimLevel, Voucher } from '@/types/booking';
 
 import type { AppSettings, DataBackend, DeletedAccount, EmailCodeSent, GoogleSyncResult, RestoreResult, SignedInAccount } from '../api-types';
+import { createReadCache } from '../read-cache';
 
 /** Keep in sync with public.member_email() in supabase/schema.sql. */
 export function memberEmail(memberId: string) {
@@ -296,15 +297,142 @@ function isAuthError(result: { error: { message: string; code?: string } | null;
   );
 }
 
+// ---- live changes ----------------------------------------------------------------
+
+/** Changes everyone listens to. One booking reaches every open app, so families catch up spread over a few seconds. */
+const SHARED_TABLES = ['slots', 'instructors', 'offers'];
+
+/**
+ * What each role listens to. A family only listens to its own rows (the filter
+ * runs before the database checks who may read a change), so another family's
+ * booking doesn't cost a check and a message for each of 200 people. Staff
+ * see changes to everything they may read.
+ */
+function liveTables(role: SignedInAccount['role'], accountId: string): { table: string; filter?: string }[] {
+  if (role !== 'family') {
+    return [
+      ...SHARED_TABLES,
+      'families',
+      'swimmers',
+      'requests',
+      'lesson_records',
+      'vouchers',
+      'offer_replies',
+      'account_photos',
+      'manager_profiles',
+      'member_charges',
+      'shift_trades',
+      'notifications',
+      'notes',
+    ].map((table) => ({ table }));
+  }
+  const own = `family_id=eq.${accountId}`;
+  return [
+    ...SHARED_TABLES.map((table) => ({ table })),
+    { table: 'families', filter: `id=eq.${accountId}` },
+    { table: 'swimmers', filter: own },
+    { table: 'requests', filter: own },
+    { table: 'lesson_records', filter: own },
+    { table: 'offer_replies', filter: own },
+    { table: 'member_charges', filter: own },
+    { table: 'notifications', filter: `account_id=eq.${accountId}` },
+    { table: 'notes', filter: `author_id=eq.${accountId}` },
+  ];
+}
+
+/**
+ * Which tables each read depends on: it's asked for again only when one of
+ * them changed. What an instructor may read about a family depends on their
+ * bookings, so those tables count too.
+ */
+const WORKS_WITH = ['requests', 'lesson_records', 'offers', 'shift_trades'];
+const READS = {
+  getInstructors: ['instructors'],
+  getInstructor: ['instructors'],
+  getManagerProfile: ['manager_profiles'],
+  getFamily: ['families', 'swimmers', ...WORKS_WITH],
+  getFamilies: ['families', 'swimmers', ...WORKS_WITH],
+  getSwimmers: ['swimmers', ...WORKS_WITH],
+  getSlots: ['slots', 'requests'],
+  getRequests: ['requests'],
+  getLessonRecords: ['lesson_records'],
+  getVouchers: ['vouchers', 'lesson_records'],
+  getOffers: ['offers', 'offer_replies', 'swimmers'],
+  getMemberCharges: ['member_charges'],
+  getTrades: ['shift_trades', 'requests', 'swimmers'],
+  getNotifications: ['notifications'],
+  getNotes: ['notes'],
+  getProfilePhotos: ['account_photos'],
+} satisfies Partial<Record<keyof DataBackend, string[]>>;
+
+/** Reads from tables that send no live changes. Most changes to them come with a notification. */
+const READS_NOT_LIVE = [
+  'getSettings',
+  'getClubMembers',
+  'getDeletedAccounts',
+  'getMembershipRules',
+  'getWaitlist',
+  'getPrograms',
+  'getProgramSignups',
+  'getPointEntries',
+  'getLiveRecordLinks',
+] satisfies (keyof DataBackend)[];
+
+const SECONDS = 1000;
+/** How long an answer is reused when no change arrives: long while live changes work, short otherwise. */
+const LIVE_MAX_AGE = 600 * SECONDS;
+const NOT_LIVE_MAX_AGE = 30 * SECONDS;
+/** While live changes are cut off, the app checks for news about this often. */
+const POLL_EVERY = 60 * SECONDS;
+
 export function createSupabaseBackend(supabase: SupabaseClient, notify: () => void): DataBackend {
   /** The signed-in account's role, set by loadAccount(). */
   let myRole: SignedInAccount['role'] | undefined;
+
+  const cache = createReadCache();
+  /** Whether live changes are arriving. */
+  let live = false;
+
+  // Changes made by others: note which tables, then refresh the screens once.
+  const changedTables = new Set<string>();
   let refreshTimer: ReturnType<typeof setTimeout> | undefined;
-  // Many rows can change at once (e.g. a reset); refresh screens once.
-  const notifySoon = () => {
+  let refreshAt = Infinity;
+  function refreshSoon(tables: string[], delay: number) {
+    tables.forEach((t) => changedTables.add(t));
+    const at = Date.now() + delay;
+    if (at >= refreshAt) return; // one is coming sooner
     clearTimeout(refreshTimer);
-    refreshTimer = setTimeout(notify, 100);
-  };
+    refreshAt = at;
+    refreshTimer = setTimeout(() => {
+      refreshAt = Infinity;
+      cache.changed(changedTables);
+      changedTables.clear();
+      notify();
+    }, delay);
+  }
+  function onLiveChange(table: string) {
+    // 200 apps hearing of the same booking must not all ask at the same moment,
+    // and a burst of bookings is one refresh: the wait is picked once, not cut
+    // short by every new change. A family's own news still shows right away.
+    const own = myRole === 'family' && !SHARED_TABLES.includes(table);
+    if (own) refreshSoon([table], 100);
+    else if (refreshAt < Infinity) changedTables.add(table);
+    else refreshSoon([table], myRole === 'family' ? 1000 + Math.random() * 4000 : 300 + Math.random() * 700);
+  }
+  const ALL_TABLES = [...new Set(Object.values(READS).flat())];
+
+  /** Forget what was read and who read it (sign-in and sign-out). */
+  function forgetReads() {
+    clearTimeout(refreshTimer);
+    refreshAt = Infinity;
+    changedTables.clear();
+    cache.clear();
+  }
+  /** This person saved something: show it right away. */
+  function saved() {
+    cache.clear();
+    notify();
+  }
 
   // ---- Google Calendar + Sheet: sync by itself after every change ----
   // A few seconds after the last write, ask the google-sync Edge Function to
@@ -361,7 +489,7 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
 
   async function rpc<T>(fn: string, args: Row = {}): Promise<T> {
     const data = check(await supabase.rpc(fn, args));
-    notify();
+    saved();
     scheduleGoogleSync(data);
     return data as T;
   }
@@ -369,45 +497,81 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
   /** A write that has nothing to do with bookings: refresh the screens, but no Google sync. */
   async function write<T>(fn: string, args: Row = {}): Promise<T> {
     const data = check(await supabase.rpc(fn, args));
-    notify();
+    saved();
     return data as T;
   }
   const read = async <T>(fn: string, args: Row = {}) => check(await supabase.rpc(fn, args)) as T;
+
+  /**
+   * The lesson times a family's screens use: every time still ahead (and every
+   * weekly series), plus the ones its own swimmers are or were in. Other
+   * families' past lessons would only make the list longer every week.
+   */
+  async function familySlots(): Promise<Slot[]> {
+    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    const [ahead, own] = await Promise.all([
+      allPages((from, to) =>
+        supabase
+          .from('slots')
+          .select('*')
+          .neq('status', 'cancelled')
+          .or(`start_at.gte.${yesterday},booking_type.eq.recurring`)
+          .order('start_at')
+          .order('id')
+          .range(from, to),
+      ),
+      // Row Level Security shows a family only its own requests, so this is only its own slots.
+      allPages((from, to) =>
+        supabase
+          .from('slots')
+          .select('*, requests!requests_slot_id_fkey!inner(id)')
+          .order('start_at')
+          .order('id')
+          .range(from, to),
+      ),
+    ]);
+    const byId = new Map([...ahead, ...own].map((row) => [row.id as string, toSlot(row)]));
+    return [...byId.values()].sort((a, b) => a.start.localeCompare(b.start) || a.id.localeCompare(b.id));
+  }
 
   // removeAllChannels() is async and ends by closing the socket: if a new channel subscribed
   // before it finished, that close cut it off for good and other phones' changes never arrived.
   // So wait for it, and run one setup after another.
   let listening = Promise.resolve();
-  function listenForChanges() {
-    listening = listening.then(subscribeToChanges).catch(() => undefined);
+  let poll: ReturnType<typeof setInterval> | undefined;
+  function listenForChanges(account: SignedInAccount) {
+    listening = listening.then(() => subscribeToChanges(account)).catch(() => undefined);
   }
   async function stopListening() {
-    listening = listening.then(() => supabase.removeAllChannels()).then(() => undefined).catch(() => undefined);
+    listening = listening.then(closeChannel).catch(() => undefined);
     await listening;
   }
-  async function subscribeToChanges() {
+  async function closeChannel() {
+    clearInterval(poll);
+    live = false;
     await supabase.removeAllChannels();
+  }
+  async function subscribeToChanges(account: SignedInAccount) {
+    await closeChannel();
     const channel = supabase.channel('booking-changes');
-    for (const table of [
-      'instructors',
-      'families',
-      'swimmers',
-      'slots',
-      'requests',
-      'lesson_records',
-      'vouchers',
-      'offers',
-      'offer_replies',
-      'account_photos',
-      'manager_profiles',
-      'member_charges',
-      'shift_trades',
-      'notifications',
-      'notes',
-    ]) {
-      channel.on('postgres_changes', { event: '*', schema: 'public', table }, notifySoon);
+    for (const { table, filter } of liveTables(account.role, account.accountId)) {
+      channel.on('postgres_changes', { event: '*', schema: 'public', table, ...(filter ? { filter } : {}) }, () =>
+        onLiveChange(table),
+      );
     }
-    channel.subscribe();
+    let joinedBefore = false;
+    channel.subscribe((status) => {
+      live = status === 'SUBSCRIBED';
+      if (!live) return;
+      // Back after a dropped connection: catch up on what was missed, not everyone in the same second.
+      if (joinedBefore) refreshSoon(ALL_TABLES, Math.random() * 5 * SECONDS);
+      joinedBefore = true;
+    });
+    // Live changes can be refused (too many people for the Supabase plan) or drop
+    // out. Then check about once a minute, so the app still keeps up.
+    poll = setInterval(() => {
+      if (!live) refreshSoon(ALL_TABLES, Math.random() * 20 * SECONDS);
+    }, POLL_EVERY);
   }
 
   /** Who signed in, with their role (after a sign-in or a restored session). */
@@ -417,9 +581,12 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
       // Only a bad sign-in ends the session. A network or database problem
       // keeps it, so Remember me still works once things are back.
       if (isAuthError(who)) await supabase.auth.signOut();
-      throw new Error(
-        `The test database isn't set up yet (${who.error.message}). Run supabase/schema.sql and supabase/sample-data.sql in the Supabase SQL Editor.`,
-      );
+      if (isOutdatedDatabase(who.error)) {
+        throw new Error(
+          `The test database isn't set up yet (${who.error.message}). Run supabase/schema.sql and supabase/sample-data.sql in the Supabase SQL Editor.`,
+        );
+      }
+      throw new Error('The club’s server is very busy or can’t be reached. Please wait a minute and try again.');
     }
     const account = who.data as SignedInAccount | null;
     if (!account) {
@@ -427,7 +594,8 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
       throw new Error('This account has no role yet. Ask a manager to set it up.');
     }
     myRole = account.role;
-    listenForChanges();
+    forgetReads();
+    listenForChanges(account);
     return {
       memberId: account.memberId,
       role: account.role,
@@ -440,11 +608,15 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     };
   }
 
-  return {
+  const backend: DataBackend = {
     async signIn(memberId, password) {
       const { error } = await supabase.auth.signInWithPassword({ email: memberEmail(memberId), password });
       if (error) {
         if (error.code === 'invalid_credentials' || error.status === 400) return undefined;
+        // Many people behind the club's one Wi-Fi address, or a very busy moment.
+        if (error.status === 429 || (error.status ?? 0) >= 500) {
+          throw new Error('Lots of people are signing in right now. Please wait a minute and try again.');
+        }
         throw new Error(error.message);
       }
       return loadAccount();
@@ -516,7 +688,10 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
       // The booked swimmers' levels on live trades (instructors can't read other
       // instructors' bookings), so the board can tell who can take each one.
       const { data, error } = await supabase.rpc('trade_swimmer_levels');
-      if (error) return trades;
+      if (error) {
+        cache.forget('getTrades');
+        return trades;
+      }
       const levels = new Map(((data ?? []) as Row[]).map((r) => [r.trade_id as string, (r.levels ?? []) as SwimLevel[]]));
       return trades.map((t) => (levels.has(t.id) ? { ...t, swimmerLevels: levels.get(t.id) } : t));
     },
@@ -530,12 +705,17 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     async getNotifications() {
       // An older test database has no notifications yet: show none instead of an error.
       const { data, error } = await supabase.from('notifications').select('*').order('created_at', { ascending: false }).limit(50);
-      if (error) return [];
+      if (error) {
+        cache.forget('getNotifications'); // a stand-in: ask again next time
+        return [];
+      }
       return (data as Row[]).map(toNotification);
     },
     async markNotificationsRead() {
       const { error } = await supabase.rpc('mark_notifications_read');
-      if (!error) notify();
+      if (error) return;
+      cache.changed(['notifications']);
+      notify();
     },
 
     async getNotes(filter) {
@@ -603,6 +783,7 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     async getLiveRecordLinks() {
       const token = await supabase.rpc('get_records_link_token');
       if (token.error) {
+        cache.forget('getLiveRecordLinks');
         return { message: isOutdatedDatabase(token.error) ? UPDATE_DATABASE : token.error.message };
       }
       const base = process.env.EXPO_PUBLIC_SUPABASE_URL!.replace(/\/$/, '');
@@ -642,6 +823,7 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     async getManagerProfile(id) {
       // An older test database has no manager profiles table yet.
       const { data, error } = await supabase.from('manager_profiles').select('*').eq('account_id', id).maybeSingle();
+      if (error) cache.forget('getManagerProfile');
       if (error || !data) return undefined;
       const r = data as Row;
       return {
@@ -657,6 +839,7 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
 
     async signOut() {
       myRole = undefined;
+      forgetReads();
       await stopListening();
       await supabase.auth.signOut();
     },
@@ -664,6 +847,7 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     async deleteMyAccount(confirm) {
       await rpc('delete_my_account', { p_confirm: confirm });
       myRole = undefined;
+      forgetReads();
       await stopListening();
       // The login is gone on the server; just forget the session on this device.
       await supabase.auth.signOut({ scope: 'local' });
@@ -716,7 +900,10 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
       // Instructors read full records only for families they work with. Everyone
       // else comes from the short directory (no phone, email or membership number).
       const { data, error } = await supabase.rpc('instructor_family_directory');
-      if (error) return full;
+      if (error) {
+        cache.forget('getFamilies');
+        return full;
+      }
       const have = new Set(full.map((f) => f.id));
       const rest = ((data ?? []) as Row[])
         .filter((r) => !have.has(r.id))
@@ -734,7 +921,10 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
       if (myRole !== 'instructor') return full;
       // Same as getFamilies(): other families' swimmers without the notes.
       const { data, error } = await supabase.rpc('instructor_swimmer_directory');
-      if (error) return full;
+      if (error) {
+        cache.forget('getSwimmers');
+        return full;
+      }
       const have = new Set(full.map((x) => x.id));
       const rest = ((data ?? []) as Row[])
         .filter((r) => !have.has(r.id) && (!filter.familyId || r.family_id === filter.familyId))
@@ -747,6 +937,7 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     },
 
     async getSlots(filter) {
+      if (myRole === 'family' && !filter.instructorId && !filter.status) return familySlots();
       const rows = await allPages((from, to) => {
         let q = supabase.from('slots').select('*').order('start_at').order('id');
         if (filter.instructorId) q = q.eq('instructor_id', filter.instructorId);
@@ -807,7 +998,10 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
       // An older test database has no settings table yet: that means sample payments.
       // Only the columns the app needs (never select('*') on settings).
       const { data, error } = await supabase.from('app_settings').select('payments_mode, member_billing').maybeSingle();
-      if (error) return { paymentsMode: 'sample', memberBilling: true };
+      if (error) {
+        cache.forget('getSettings');
+        return { paymentsMode: 'sample', memberBilling: true };
+      }
       const row = data as Row | null;
       return { paymentsMode: row?.payments_mode ?? 'sample', memberBilling: row?.member_billing !== false };
     },
@@ -896,7 +1090,10 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     async getProfilePhotos() {
       // An older test database has no photos table yet: no pictures.
       const { data, error } = await supabase.from('account_photos').select('account_id, photo_url');
-      if (error) return {};
+      if (error) {
+        cache.forget('getProfilePhotos');
+        return {};
+      }
       return Object.fromEntries(((data ?? []) as Row[]).map((x) => [x.account_id, x.photo_url]));
     },
 
@@ -925,4 +1122,18 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
       await rpc('reset_sample_data');
     },
   };
+
+  // Every read goes through the cache. The key holds the arguments; signing in or out empties it.
+  function remember(name: keyof typeof READS | (typeof READS_NOT_LIVE)[number], tables: string[], maxAge: () => number) {
+    const load = (backend[name] as (...args: unknown[]) => Promise<unknown>).bind(backend);
+    const cached = (...args: unknown[]) =>
+      cache.read(`${name}:${JSON.stringify(args)}`, tables, maxAge(), () => load(...args));
+    Object.assign(backend, { [name]: cached });
+  }
+  for (const name of Object.keys(READS) as (keyof typeof READS)[]) {
+    remember(name, READS[name], () => (live ? LIVE_MAX_AGE : NOT_LIVE_MAX_AGE));
+  }
+  for (const name of READS_NOT_LIVE) remember(name, ['notifications'], () => NOT_LIVE_MAX_AGE);
+
+  return backend;
 }
