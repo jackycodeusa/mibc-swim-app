@@ -10,7 +10,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import type { AppNotification, ClubMember, GroupProgram, MembershipRule, PointEntry, ProgramSignup, WaitlistEntry, MemberCharge, Note, ShiftTrade, Family, Instructor, LessonRecord, ManagerProfile, Offer, Request, Slot, Swimmer, SwimLevel, Voucher } from '@/types/booking';
 
-import type { AppSettings, DataBackend, DeletedAccount, EmailCodeSent, GoogleSyncResult, RestoreResult, SignedInAccount } from '../api-types';
+import type { AppSettings, DataBackend, DeletedAccount, EmailCodeSent, GoogleSyncResult, RequestFilter, RestoreResult, SignedInAccount, SlotFilter } from '../api-types';
 import { createReadCache } from '../read-cache';
 
 /** Keep in sync with public.member_email() in supabase/schema.sql. */
@@ -85,6 +85,7 @@ function toSlot(r: Row): Slot {
     note: opt(r.note),
     placesTaken: typeof r.places_taken === 'number' ? r.places_taken : undefined,
     createdAt: r.created_at,
+    updatedAt: opt(r.updated_at),
   };
 }
 
@@ -283,8 +284,10 @@ async function allPages(query: (from: number, to: number) => PromiseLike<{ data:
   for (let from = 0; ; from += PAGE) {
     const page = check(await query(from, from + PAGE - 1)) ?? [];
     rows.push(...page);
-    if (page.length < PAGE) return rows;
+    if (page.length < PAGE) break;
   }
+  // A row added while the pages were coming in moves the others along: the same one can arrive twice.
+  return rows.length < PAGE ? rows : [...new Map(rows.map((r) => [r.id, r])).values()];
 }
 
 /** The sign-in itself is bad (expired or revoked), not just a network or database hiccup. */
@@ -342,28 +345,78 @@ function liveTables(role: SignedInAccount['role'], accountId: string): { table: 
 
 /**
  * Which tables each read depends on: it's asked for again only when one of
- * them changed. What an instructor may read about a family depends on their
- * bookings, so those tables count too.
+ * them changed. Lists of slots and requests are corrected in place when a row
+ * changes (see patchRow), so reads that only look at requests on the side
+ * depend on 'requests+' instead.
+ *
+ * What an instructor may read about a family depends on their bookings, so for
+ * them those tables count too (INSTRUCTOR_READS).
  */
-const WORKS_WITH = ['requests', 'lesson_records', 'offers', 'shift_trades'];
+const WORKS_WITH = ['requests+', 'lesson_records', 'offers', 'shift_trades'];
 const READS = {
   getInstructors: ['instructors'],
   getInstructor: ['instructors'],
   getManagerProfile: ['manager_profiles'],
-  getFamily: ['families', 'swimmers', ...WORKS_WITH],
-  getFamilies: ['families', 'swimmers', ...WORKS_WITH],
-  getSwimmers: ['swimmers', ...WORKS_WITH],
-  getSlots: ['slots', 'requests'],
+  getFamily: ['families', 'swimmers'],
+  getFamilies: ['families', 'swimmers'],
+  getSwimmers: ['swimmers'],
+  getSlots: ['slots'],
   getRequests: ['requests'],
   getLessonRecords: ['lesson_records'],
   getVouchers: ['vouchers', 'lesson_records'],
   getOffers: ['offers', 'offer_replies', 'swimmers'],
   getMemberCharges: ['member_charges'],
-  getTrades: ['shift_trades', 'requests', 'swimmers'],
+  getTrades: ['shift_trades', 'requests+', 'swimmers'],
   getNotifications: ['notifications'],
   getNotes: ['notes'],
   getProfilePhotos: ['account_photos'],
 } satisfies Partial<Record<keyof DataBackend, string[]>>;
+
+const INSTRUCTOR_READS: Partial<Record<keyof typeof READS, string[]>> = {
+  getFamily: [...READS.getFamily, ...WORKS_WITH],
+  getFamilies: [...READS.getFamilies, ...WORKS_WITH],
+  getSwimmers: [...READS.getSwimmers, ...WORKS_WITH],
+};
+
+/** Supabase can't tell a family that one of its charges was taken off, so a change to its bookings counts. */
+const FAMILY_READS: Partial<Record<keyof typeof READS, string[]>> = {
+  getMemberCharges: [...READS.getMemberCharges, 'requests', 'requests+'],
+};
+
+/** What a booking, a slip or an offer can change besides the slots and requests themselves. Pictures and instructor profiles stay as they were. */
+const BOOKING_TABLES = [
+  'slots+',
+  'requests+',
+  'lesson_records',
+  'vouchers',
+  'offers',
+  'offer_replies',
+  'member_charges',
+  'shift_trades',
+  'notifications',
+  'notes',
+];
+const BOOKING_WRITES = new Set([
+  'create_request',
+  'cancel_my_request',
+  'approve_request',
+  'deny_request',
+  'confirm_request',
+  'charge_to_member_account',
+  'create_slot',
+  'cancel_slot',
+  'move_occurrence',
+  'pick_up_request',
+  'send_offer',
+  'release_offer_fallback',
+  'answer_offer',
+  'withdraw_offer',
+  'save_lesson_record',
+  'sign_lesson_record',
+  'instructor_sign_lesson_record',
+  'dispute_lesson_record',
+  'add_note',
+]);
 
 /** Reads from tables that send no live changes. Most changes to them come with a notification. */
 const READS_NOT_LIVE = [
@@ -382,12 +435,49 @@ const SECONDS = 1000;
 /** How long an answer is reused when no change arrives: long while live changes work, short otherwise. */
 const LIVE_MAX_AGE = 600 * SECONDS;
 const NOT_LIVE_MAX_AGE = 30 * SECONDS;
-/** While live changes are cut off, the app checks for news about this often. */
-const POLL_EVERY = 60 * SECONDS;
+/**
+ * Live messages can go missing: the connection drops, or Supabase leaves some
+ * out when too many are sent at once. So the app also asks "what changed since
+ * I last asked?" this often. That answer is only a few rows.
+ */
+const CATCH_UP_EVERY = 45 * SECONDS;
+/** Every so many of those, the other lists are read again too (each time while live changes are cut off). */
+const FULL_CHECK = 3;
+/** The other lists: what a missed message could leave out of date, without the pictures. */
+const OTHER_TABLES = ['families', 'swimmers', 'lesson_records', 'vouchers', 'offers', 'offer_replies', 'member_charges', 'shift_trades', 'notifications', 'notes'];
+/** A change can show up a little after the time written on it, so look back this much further. */
+const LOOK_BACK = 15 * SECONDS;
+
+/** Put a changed item in its place in a sorted list, or take it out. */
+function placeInList<T extends { id: string }>(list: T[], id: string, item: T | undefined, order: (a: T, b: T) => number): T[] {
+  const rest = list.filter((x) => x.id !== id);
+  if (!item) return rest;
+  const at = rest.findIndex((x) => order(item, x) < 0);
+  rest.splice(at < 0 ? rest.length : at, 0, item);
+  return rest;
+}
+
+/** A live change writes times like "2026-12-22 03:21:42+00"; the app expects "2026-12-22T03:21:42+00:00". */
+function isoTimes(row: Row): Row {
+  const out = { ...row };
+  for (const [k, v] of Object.entries(row)) {
+    if (k.endsWith('_at') && typeof v === 'string') out[k] = v.replace(' ', 'T').replace(/([+-]\d{2})$/, '$1:00');
+  }
+  return out;
+}
+
+const bySlotTime = (a: Slot, b: Slot) => a.start.localeCompare(b.start) || a.id.localeCompare(b.id);
+const newestFirst = (a: Request, b: Request) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id);
+const latest = (rows: Row[]) =>
+  rows.reduce<string | undefined>((max, r) => (r.updated_at && (!max || r.updated_at > max) ? r.updated_at : max), undefined);
+/** Lists for families start here: yesterday, so a lesson earlier today is never missing. */
+const listStart = () => new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
 
 export function createSupabaseBackend(supabase: SupabaseClient, notify: () => void): DataBackend {
   /** The signed-in account's role, set by loadAccount(). */
   let myRole: SignedInAccount['role'] | undefined;
+  /** The signed-in account's id (fam-1, ins-1, mgr-03). */
+  let myAccountId = '';
 
   const cache = createReadCache();
   /** Whether live changes are arriving. */
@@ -410,27 +500,165 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
       notify();
     }, delay);
   }
-  function onLiveChange(table: string) {
+
+  /** The newest change seen of each slot and request, so a message that arrives late can't undo a newer one. */
+  const newest = new Map<string, string>();
+  /** Up to when each list is complete: later changes are asked for by catchUp(). Set by the first read. */
+  const completeTo: Partial<Record<'slots' | 'requests', string>> = {};
+  function firstRead(table: 'slots' | 'requests', rows: Row[]) {
+    // An empty list has no date to go by: a day back is early enough.
+    completeTo[table] ??= rows.length ? latest(rows) : new Date(Date.now() - 86_400_000).toISOString();
+    return rows;
+  }
+
+  /** One row of a booking table, as Supabase Realtime sends it (or as catchUp() read it: 'CHECK'). */
+  interface LiveChange {
+    eventType: string;
+    new: Row;
+    old: Row;
+    errors?: unknown;
+  }
+  /**
+   * Correct the remembered lists with the changed row itself. One booking used
+   * to make every open app download all the time slots again. Returns what the
+   * screens have to look at again: nothing, only the reads that use the row on
+   * the side ('requests+'), or the whole table when correcting isn't possible.
+   */
+  function patchRow(table: string, change: LiveChange): string[] {
+    const gone = change.eventType === 'DELETE';
+    const id: unknown = gone ? change.old?.id : change.new?.id;
+    const broken = Array.isArray(change.errors) ? change.errors.length > 0 : !!change.errors;
+    if ((table !== 'slots' && table !== 'requests') || broken || typeof id !== 'string') return [table];
+    const row = isoTimes(change.new ?? {});
+    const at: string | undefined = row.updated_at;
+    // The same time again is only news from a live message: one save can change a row twice.
+    const isOld = (known: string) => !!at && (known > at || (known === at && change.eventType === 'CHECK'));
+    if (at) {
+      const known = newest.get(id);
+      if (known && isOld(known)) return [];
+      newest.set(id, at);
+    }
+    const older = (item: { updatedAt?: string } | undefined) => !!item?.updatedAt && isOld(item.updatedAt);
+
+    if (table === 'slots') {
+      if (!gone && (!row.start_at || !row.status || !row.instructor_id)) return [table];
+      // Supabase leaves out a large value that didn't change.
+      if (row.booking_type === 'recurring' && !row.recurrence) return [table];
+      const slot = gone ? undefined : toSlot(row);
+      const different = cache.update('getSlots', ([filter], value) => {
+        const list = value as Slot[];
+        const known = list.find((s) => s.id === id);
+        if (older(known)) return list;
+        const f = (filter ?? {}) as SlotFilter;
+        const fits =
+          slot &&
+          (!f.instructorId || slot.instructorId === f.instructorId) &&
+          (!f.status || slot.status === f.status) &&
+          // Same rule as familySlots(). One already listed stays: it may be the family's own.
+          (myRole !== 'family' ||
+            !!known ||
+            (slot.status !== 'cancelled' && (slot.bookingType === 'recurring' || slot.start >= listStart())));
+        return known || fits ? placeInList(list, id, fits ? slot : undefined, bySlotTime) : list;
+      });
+      const marks = different ? ['slots+'] : [];
+      if (myRole === 'instructor' && slot) {
+        // Nobody tells an instructor that a request is no longer theirs to see (a
+        // colleague picked it up or took the lesson over). The slot shows it.
+        let left = false;
+        cache.update('getRequests', (_, value) => {
+          left ||= (value as Request[]).some((q) =>
+            q.slotId ? q.slotId === id && slot.instructorId !== myAccountId : !q.instructorId && q.status === 'pending' && slot.status !== 'open',
+          );
+          return value;
+        });
+        if (left) marks.push('requests');
+      }
+      return marks;
+    }
+
+    if (!gone && (!row.family_id || !row.status || !row.created_at)) return [table];
+    const request = gone ? undefined : toRequest(row);
+    cache.update('getRequests', ([filter], value) => {
+      const list = value as Request[];
+      const known = list.find((q) => q.id === id);
+      if (older(known)) return list;
+      const f = (filter ?? {}) as RequestFilter;
+      const fits =
+        request &&
+        (!f.familyId || request.familyId === f.familyId) &&
+        (!f.instructorId || request.instructorId === f.instructorId) &&
+        (!f.status || request.status === f.status) &&
+        (!f.openToAny || (request.status === 'pending' && !request.slotId && !request.instructorId));
+      return known || fits ? placeInList(list, id, fits ? request : undefined, newestFirst) : list;
+    });
+    return ['requests+'];
+  }
+  function onLiveChange(table: string, change: LiveChange) {
+    const marks = patchRow(table, change);
+    if (!marks.length) return;
     // 200 apps hearing of the same booking must not all ask at the same moment,
     // and a burst of bookings is one refresh: the wait is picked once, not cut
     // short by every new change. A family's own news still shows right away.
     const own = myRole === 'family' && !SHARED_TABLES.includes(table);
-    if (own) refreshSoon([table], 100);
-    else if (refreshAt < Infinity) changedTables.add(table);
-    else refreshSoon([table], myRole === 'family' ? 1000 + Math.random() * 4000 : 300 + Math.random() * 700);
+    if (own) refreshSoon(marks, 100);
+    else if (refreshAt < Infinity) marks.forEach((t) => changedTables.add(t));
+    else if (myRole !== 'family') refreshSoon(marks, 500 + Math.random() * 1000);
+    else refreshSoon(marks, marks.includes(table) ? 1000 + Math.random() * 4000 : 500 + Math.random() * 1000);
   }
-  const ALL_TABLES = [...new Set(Object.values(READS).flat())];
+
+  /**
+   * Ask for the slots or requests that changed since the last time, and correct
+   * the lists with them. Returns what to look at again, like patchRow(), or
+   * undefined when that can't be told: there's nothing to go by (no rows yet, or
+   * scale-200.sql hasn't been run) or the server didn't answer.
+   */
+  async function catchUp(table: 'slots' | 'requests'): Promise<string[] | undefined> {
+    const who = myAccountId;
+    const since = completeTo[table];
+    if (!since) return undefined;
+    const from = new Date(Date.parse(since) - LOOK_BACK).toISOString();
+    const { data, error } = await supabase.from(table).select('*').gt('updated_at', from).order('updated_at', { ascending: false }).limit(PAGE);
+    if (error) return undefined;
+    const rows = data as Row[];
+    const upTo = latest(rows);
+    if (!upTo || who !== myAccountId || !completeTo[table]) return [];
+    if (upTo > completeTo[table]) completeTo[table] = upTo;
+    if (rows.length >= PAGE) return upTo > since ? [table] : []; // more than fits: read it all, once
+    return rows.flatMap((row) => patchRow(table, { eventType: 'CHECK', new: row, old: {} }));
+  }
+  async function checkForNews(fullCheck: boolean) {
+    const who = myAccountId;
+    const [slots, requests] = await Promise.all([catchUp('slots'), catchUp('requests')]);
+    const marks = [...(slots ?? (fullCheck ? ['slots'] : [])), ...(requests ?? (fullCheck ? ['requests'] : []))];
+    if (fullCheck) marks.push(...OTHER_TABLES);
+    // A request that's no longer theirs to see isn't in what changed, so instructors read their short list again.
+    if (fullCheck && myRole === 'instructor') marks.push('requests');
+    if (marks.length && who === myAccountId) refreshSoon(marks, 0);
+  }
 
   /** Forget what was read and who read it (sign-in and sign-out). */
   function forgetReads() {
     clearTimeout(refreshTimer);
     refreshAt = Infinity;
     changedTables.clear();
+    newest.clear();
+    delete completeTo.slots;
+    delete completeTo.requests;
     cache.clear();
   }
   /** This person saved something: show it right away. */
-  function saved() {
-    cache.clear();
+  async function saved(fn: string) {
+    if (BOOKING_WRITES.has(fn)) {
+      // Only the slots and requests it changed, not the whole lists again.
+      // It's saved already, so a slow answer or an error here must not hold that up.
+      const soon = (table: 'slots' | 'requests') =>
+        Promise.race([
+          catchUp(table).catch(() => undefined),
+          new Promise<undefined>((done) => setTimeout(done, 3 * SECONDS, undefined)),
+        ]);
+      const [slots, requests] = await Promise.all([soon('slots'), soon('requests')]);
+      cache.changed([...BOOKING_TABLES, ...(slots ?? ['slots']), ...(requests ?? ['requests'])]);
+    } else cache.clear();
     notify();
   }
 
@@ -504,7 +732,7 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
 
   async function rpc<T>(fn: string, args: Row = {}): Promise<T> {
     const data = check(await callWrite(fn, args));
-    saved();
+    await saved(fn);
     scheduleGoogleSync(data);
     return data as T;
   }
@@ -512,7 +740,7 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
   /** A write that has nothing to do with bookings: refresh the screens, but no Google sync. */
   async function write<T>(fn: string, args: Row = {}): Promise<T> {
     const data = check(await callWrite(fn, args));
-    saved();
+    await saved(fn);
     return data as T;
   }
   const read = async <T>(fn: string, args: Row = {}) => check(await supabase.rpc(fn, args)) as T;
@@ -523,37 +751,49 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
    * families' past lessons would only make the list longer every week.
    */
   async function familySlots(): Promise<Slot[]> {
-    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
-    const [ahead, own] = await Promise.all([
+    const [listed, requests] = await Promise.all([
       allPages((from, to) =>
         supabase
           .from('slots')
           .select('*')
-          .neq('status', 'cancelled')
-          .or(`start_at.gte.${yesterday},booking_type.eq.recurring`)
+          .or(`start_at.gte.${listStart()},booking_type.eq.recurring`)
           .order('start_at')
           .order('id')
           .range(from, to),
       ),
-      // Row Level Security shows a family only its own requests, so this is only its own slots.
-      allPages((from, to) =>
-        supabase
-          .from('slots')
-          .select('*, requests!requests_slot_id_fkey!inner(id)')
-          .order('start_at')
-          .order('id')
-          .range(from, to),
-      ),
+      backend.getRequests({ familyId: myAccountId }),
     ]);
-    const byId = new Map([...ahead, ...own].map((row) => [row.id as string, toSlot(row)]));
-    return [...byId.values()].sort((a, b) => a.start.localeCompare(b.start) || a.id.localeCompare(b.id));
+    firstRead('slots', listed);
+    // Left out here, not in the question: a slot cancelled between two pages would move another one out of sight.
+    const ahead = listed.filter((row) => row.status !== 'cancelled');
+    // Row Level Security shows a family only its own requests: past and cancelled lessons come from there.
+    const have = new Set(ahead.map((row) => row.id as string));
+    const missing = [...new Set(requests.map((r) => r.slotId).filter((id): id is string => !!id && !have.has(id)))];
+    const own: Row[] = [];
+    // The ids go in the address, which can't be endless.
+    for (let i = 0; i < missing.length; i += 100) {
+      own.push(...((check(await supabase.from('slots').select('*').in('id', missing.slice(i, i + 100))) as Row[] | null) ?? []));
+    }
+    return [...ahead, ...own].map(toSlot).sort(bySlotTime);
   }
 
   // removeAllChannels() is async and ends by closing the socket: if a new channel subscribed
   // before it finished, that close cut it off for good and other phones' changes never arrived.
   // So wait for it, and run one setup after another.
   let listening = Promise.resolve();
-  let poll: ReturnType<typeof setInterval> | undefined;
+  let checking: ReturnType<typeof setInterval> | undefined;
+  let checkTimer: ReturnType<typeof setTimeout> | undefined;
+  let fullCheckDue = false;
+  /** Not everyone in the same second. */
+  function checkWithin(ms: number, fullCheck: boolean) {
+    fullCheckDue ||= fullCheck;
+    clearTimeout(checkTimer);
+    checkTimer = setTimeout(() => {
+      const full = fullCheckDue;
+      fullCheckDue = false;
+      checkForNews(full).catch(() => undefined);
+    }, Math.random() * ms);
+  }
   function listenForChanges(account: SignedInAccount) {
     listening = listening.then(() => subscribeToChanges(account)).catch(() => undefined);
   }
@@ -562,7 +802,9 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     await listening;
   }
   async function closeChannel() {
-    clearInterval(poll);
+    clearInterval(checking);
+    clearTimeout(checkTimer);
+    fullCheckDue = false;
     live = false;
     await supabase.removeAllChannels();
   }
@@ -570,23 +812,29 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     await closeChannel();
     const channel = supabase.channel('booking-changes');
     for (const { table, filter } of liveTables(account.role, account.accountId)) {
-      channel.on('postgres_changes', { event: '*', schema: 'public', table, ...(filter ? { filter } : {}) }, () =>
-        onLiveChange(table),
+      channel.on('postgres_changes', { event: '*', schema: 'public', table, ...(filter ? { filter } : {}) }, (change) =>
+        onLiveChange(table, change),
       );
     }
-    let joinedBefore = false;
+    // The database's changes start a moment after joining. What happened in
+    // between, or while the connection was down, is asked for then.
+    let startedBefore = false;
+    channel.on('system', {}, (news: { extension?: string; status?: string }) => {
+      if (news.extension !== 'postgres_changes') return;
+      live = news.status === 'ok';
+      if (live) checkWithin(5 * SECONDS, startedBefore);
+      startedBefore ||= live;
+    });
     channel.subscribe((status) => {
-      live = status === 'SUBSCRIBED';
-      if (!live) return;
-      // Back after a dropped connection: catch up on what was missed, not everyone in the same second.
-      if (joinedBefore) refreshSoon(ALL_TABLES, Math.random() * 5 * SECONDS);
-      joinedBefore = true;
+      if (status !== 'SUBSCRIBED') live = false;
     });
     // Live changes can be refused (too many people for the Supabase plan) or drop
-    // out. Then check about once a minute, so the app still keeps up.
-    poll = setInterval(() => {
-      if (!live) refreshSoon(ALL_TABLES, Math.random() * 20 * SECONDS);
-    }, POLL_EVERY);
+    // out. Then this check alone keeps the app up to date.
+    let checks = 0;
+    checking = setInterval(() => {
+      checks++;
+      checkWithin(15 * SECONDS, !live || checks % FULL_CHECK === 0);
+    }, CATCH_UP_EVERY);
   }
 
   /** Who signed in, with their role (after a sign-in or a restored session). */
@@ -609,6 +857,7 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
       throw new Error('This account has no role yet. Ask a manager to set it up.');
     }
     myRole = account.role;
+    myAccountId = account.accountId;
     forgetReads();
     listenForChanges(account);
     return {
@@ -625,11 +874,17 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
 
   const backend: DataBackend = {
     async signIn(memberId, password) {
-      const { error } = await supabase.auth.signInWithPassword({ email: memberEmail(memberId), password });
+      const tryOnce = () => supabase.auth.signInWithPassword({ email: memberEmail(memberId), password });
+      const busy = (e: { status?: number } | null) => e?.status === 429 || (e?.status ?? 0) >= 500;
+      let { error } = await tryOnce();
+      if (busy(error)) {
+        // Many people behind the club's one Wi-Fi address, or a very busy moment: once more by itself.
+        await new Promise((done) => setTimeout(done, (3 + Math.random() * 5) * SECONDS));
+        ({ error } = await tryOnce());
+      }
       if (error) {
         if (error.code === 'invalid_credentials' || error.status === 400) return undefined;
-        // Many people behind the club's one Wi-Fi address, or a very busy moment.
-        if (error.status === 429 || (error.status ?? 0) >= 500) {
+        if (busy(error)) {
           throw new Error('Lots of people are signing in right now. Please wait a minute and try again.');
         }
         throw new Error(error.message);
@@ -959,7 +1214,7 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
         if (filter.status) q = q.eq('status', filter.status);
         return q.range(from, to);
       });
-      return rows.map(toSlot);
+      return firstRead('slots', rows).map(toSlot);
     },
 
     async createSlot(input) {
@@ -987,7 +1242,7 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
         if (filter.openToAny) q = q.eq('status', 'pending').is('slot_id', null).is('instructor_id', null);
         return q.range(from, to);
       });
-      return rows.map(toRequest);
+      return firstRead('requests', rows).map(toRequest);
     },
 
     async createRequest(input) {
@@ -1139,16 +1394,20 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
   };
 
   // Every read goes through the cache. The key holds the arguments; signing in or out empties it.
-  function remember(name: keyof typeof READS | (typeof READS_NOT_LIVE)[number], tables: string[], maxAge: () => number) {
+  function remember(name: keyof typeof READS | (typeof READS_NOT_LIVE)[number], tables: () => string[], maxAge: () => number) {
     const load = (backend[name] as (...args: unknown[]) => Promise<unknown>).bind(backend);
     const cached = (...args: unknown[]) =>
-      cache.read(`${name}:${JSON.stringify(args)}`, tables, maxAge(), () => load(...args));
+      cache.read(`${name}:${JSON.stringify(args)}`, tables(), maxAge(), () => load(...args));
     Object.assign(backend, { [name]: cached });
   }
   for (const name of Object.keys(READS) as (keyof typeof READS)[]) {
-    remember(name, READS[name], () => (live ? LIVE_MAX_AGE : NOT_LIVE_MAX_AGE));
+    remember(name, () => (myRole === 'instructor' && INSTRUCTOR_READS[name]) || (myRole === 'family' && FAMILY_READS[name]) || READS[name], () => {
+      // Kept up to date by catchUp(), live or not.
+      const caughtUp = (name === 'getSlots' && completeTo.slots) || (name === 'getRequests' && completeTo.requests);
+      return live || caughtUp ? LIVE_MAX_AGE : NOT_LIVE_MAX_AGE;
+    });
   }
-  for (const name of READS_NOT_LIVE) remember(name, ['notifications'], () => NOT_LIVE_MAX_AGE);
+  for (const name of READS_NOT_LIVE) remember(name, () => ['notifications'], () => NOT_LIVE_MAX_AGE);
 
   return backend;
 }

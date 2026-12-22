@@ -48,27 +48,56 @@ database:
   shared by every screen, and asked for again only when one of its tables
   changes. **When you add a read to the Supabase backend, add it to `READS`
   (with its tables) or `READS_NOT_LIVE`.**
-- **Another family's booking** refreshes the open times on everyone else's
-  phone within 1 to 5 seconds, spread out so 200 phones don't ask at once.
+- **A booking is applied, not downloaded.** Supabase Realtime sends the changed
+  slot or request, and every open app corrects its lists with it (`patchRow`).
+- **Missed messages heal themselves.** About every 45 seconds, after a dropped
+  connection and after each save, the app asks "which slots and requests changed
+  since I last asked?" (`catchUp`, using `updated_at` from `scale-200.sql`). The
+  smaller lists are read again about every 2 minutes. If that SQL hasn't been
+  run, the app still works but reads the whole lists every 2 to 3 minutes.
+- **A busy sign-in tries once more** by itself after a few seconds.
 - **Read rules:** in a Row Level Security policy write `(select public.my_role())`,
   not `public.my_role()`. The first runs once per read, the second once per row.
   `supabase/scale-200.sql` does this for every table; run it last, and again
   after re-running `schema.sql`, `team-features.sql` or `launch.sql`.
 
-Load test (Dec 21, a local copy with 2 CPU cores, 2,400 time slots, 180 families,
-17 instructors, 3 managers). The local copy had no Realtime server; its messages were simulated.
+### Load test (Dec 22)
 
-| | Before | After |
-| --- | --- | --- |
-| 200 people sign in and open the app within 10 s | 63 couldn't sign in; half waited over 6.7 s | everyone in; half within 0.8 s, 95% within 1.3 s |
-| 20 bookings in 10 s with 200 apps open | 19,919 requests, slowest booking 15 s, no screen caught up in time | 4,237 requests, slowest booking 0.05 s, every screen up to date |
-| 180 families tap Request in the same second on 30 times | not measured | 30 booked, 150 told it's taken, none double-booked, 95% answered within 0.2 s |
+A throwaway copy on 2 CPU cores, about the size of Supabase's smallest paid
+computer, with Supabase's real sign-in and Realtime servers, 1,000 families, 40
+instructors, 5 managers and about 4,700 time slots. Simulated people ran the app's
+real data code: sign in with a password, move between screens, request, pay,
+approve, deny and open times, far faster than real people would.
+
+| People | Everyone got in | First screen, 95% within | Tap answered, 95% within | Others see a booking, 95% within |
+| --- | --- | --- | --- | --- |
+| 200 over 20 s | yes | 2.4 s | 0.07 s | 1.4 s |
+| 200 over 20 s, 4 times the bookings | yes | 4.8 s | 0.17 s | 2.5 s |
+| 200 all in 5 s | yes, 24 sign-ins had to try again | 15 s | 0.13 s | 1.4 s |
+| 200 for 5 minutes, live server restarted halfway | yes | 2.6 s | 0.09 s | 1.6 s |
+| 200 on the free plan's limits | yes | 1.4 s | 0.04 s | 46 s |
+| 200 with live updates switched off | yes | 0.9 s | 0.05 s | 42 s |
+| 300 over 30 s | yes | 3.5 s | 0.14 s | 2.0 s |
+| 400 over 60 s | yes | 2.4 s | 0.2 s | 6 s, some up to a minute |
+| 400 over 20 s | yes, slowly | 27 s | 0.32 s | 3 s |
+| 600 over 40 s | no, 72 never got in | 46 s | 0.32 s | 12 s, some up to a minute |
+
+What gives way first is signing in: checking a password is slow on purpose, and 2
+cores manage about 20 a second. People already in keep a fast app. Next is the
+paid plan's limit of 2,500 live messages a second, reached at 400 people with
+about 9 bookings a second; screens then catch up within a minute. No run had a
+double booking, a wrong charge or a wrong number of places.
+
+**Not covered:** Supabase's own computers and network, more than 5 minutes,
+200 sign-ins from one internet address, sign-up, Stripe, Google sync, email, the
+web host, and real phones.
 
 ### What 200 people need from Supabase
 
 - **Pro plan.** Free allows 200 live connections (every open tab or phone is one)
   and 100 live messages a second. One booking with 200 apps open sends a few
-  hundred. Pro includes 500 connections and allows 2,500 messages a second.
+  hundred, so on Free most screens are up to a minute behind. Pro includes 500
+  connections and allows 2,500 messages a second.
 - **Sign-in limit.** Supabase allows 30 sign-ins at once and 150 per 5 minutes
   from one internet address. Everyone on the club's Wi-Fi shares one address, so
   raise the token limit in **Authentication → Rate Limits** before a sign-up event.

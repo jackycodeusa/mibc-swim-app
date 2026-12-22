@@ -8,7 +8,7 @@ Tick items off in a pull request when they're done.
 ### Launch fixes (December 22)
 
 - [ ] **Run `supabase/audit.sql` first** (read-only). Its last list ("too long") must be empty before the next step; the others list charges and lesson times made before the fix, to clean up by hand afterwards.
-- [ ] **Run `supabase/launch.sql`, then `security-update-dec20.sql`, then `scale-200.sql`** (all safe to re-run, no rows change). Fixes: accepting a time in an offer, charges and notices when a week of a booked series is skipped, moved or brought back, an instructor deleting their account or a manager removing a family (booked lessons ahead are cancelled with charges removed and a **Refund needed** notice), trade approvals that re-check who owns both times, no trading or slips for weeks that already happened or weren't booked, pool hours on new times, no deadlocks, and length limits on typed text.
+- [ ] **Run `supabase/team-features.sql`, `launch.sql`, `security-update-dec20.sql`, then `scale-200.sql`**, in that order (all safe to re-run; no booking changes). Don't run `schema.sql` on a database in use: it wipes the bookings. Fixes: accepting a time in an offer, charges and notices when a week of a booked series is skipped, moved or brought back, an instructor deleting their account or a manager removing a family (booked lessons ahead are cancelled with charges removed and a **Refund needed** notice), trade approvals that re-check who owns both times, no trading or slips for weeks that already happened or weren't booked, pool hours on new times, no deadlocks, and length limits on typed text.
 - [ ] **Redeploy** `npx supabase functions deploy stripe-webhook --no-verify-jwt`. A resent Stripe event no longer flags a paid lesson for refund, and the amount is checked against what the payment page asked for.
 
 ### Stress-test fixes (December 21)
@@ -30,8 +30,9 @@ Run `npm run check:launch`. It fails until every placeholder and draft below is 
 
 ### 200 people at once (December 21)
 
-- [ ] **Run `supabase/scale-200.sql` last**, after `launch.sql`. It makes the read rules faster and changes no data.
+- [ ] **`supabase/scale-200.sql` always goes last**, after the files at the top of this page.
 - [ ] **Supabase Pro plan, and a higher sign-in limit.** See "Many people at once" in [backend.md](backend.md).
+- [ ] **Try it with real phones before sign-up day.** The load test ran on a copy, not on Supabase's own computers. Have 10 to 20 people on the club's Wi-Fi sign in and book in the same minute.
 
 ### Bug-fix pass (December 17)
 

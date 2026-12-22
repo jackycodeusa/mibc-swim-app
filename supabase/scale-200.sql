@@ -1,12 +1,15 @@
 -- =============================================================================
 -- MIBC swim lessons: ready for 200 people at once (Dec 21).
 -- Run LAST, after launch.sql, and again whenever schema.sql, team-features.sql
--- or launch.sql was run (they put the slower read rules back). Safe to run at
--- any time; it changes no data.
+-- or launch.sql was run (they put the slower read rules back). It changes no
+-- bookings, and it's safe to run again.
 --
 --   1. Read rules that ask "who is this?" once per read, not once per row.
 --      Who can read what stays exactly the same.
 --   2. Indexes for the lists the app loads most.
+--   3. One change per booking instead of two or three.
+--   4. When each time slot last changed, so an app that missed a live message
+--      asks only for what's new.
 -- =============================================================================
 
 begin;
@@ -20,10 +23,12 @@ begin;
 create or replace function public.my_instructor_family_ids() returns setof text
 language sql stable security definer set search_path = public as $$
   with me as materialized (select public.my_instructor_id() as id)
-  select q.family_id from public.requests q left join public.slots s on s.id = q.slot_id
-    where (select id from me) is not null
-      and (q.instructor_id = (select id from me) or s.instructor_id = (select id from me)
-           or (q.status = 'pending' and q.slot_id is null and q.instructor_id is null))
+  select q.family_id from public.requests q where q.instructor_id = (select id from me)
+  union
+  select q.family_id from public.slots s join public.requests q on q.slot_id = s.id where s.instructor_id = (select id from me)
+  union
+  select q.family_id from public.requests q where (select id from me) is not null
+    and q.status = 'pending' and q.slot_id is null and q.instructor_id is null
   union
   select x.family_id from public.lesson_records x where x.instructor_id = (select id from me)
   union
@@ -114,5 +119,82 @@ create index if not exists swimmers_family_idx on public.swimmers (family_id);
 create index if not exists swimmers_instructor_idx on public.swimmers (assigned_instructor_id);
 create index if not exists lesson_records_voucher_idx on public.lesson_records (voucher_id);
 create index if not exists offers_instructor_idx on public.offers (instructor_id);
+create index if not exists profiles_member_upper_idx on public.profiles (upper(member_id));
+create index if not exists families_member_upper_idx on public.families (upper(member_id));
+
+-- ---- 3. One change per booking -----------------------------------------------------
+-- Every change to a time slot is sent to every open app. A booking used to
+-- change its slot twice (places taken, then status), and an approval once more
+-- without anything being different. Now both are set together, and only when
+-- they really change. The rules are the same as in schema.sql.
+
+create or replace function public.count_places_taken() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_slot text;
+begin
+  foreach v_slot in array array[case when tg_op <> 'INSERT' then old.slot_id end, case when tg_op <> 'DELETE' then new.slot_id end] loop
+    if v_slot is not null then
+      -- One at a time per slot: two swimmers of a semi-private lesson paying together must both be counted.
+      perform 1 from public.slots where id = v_slot for no key update;
+      update public.slots s set places_taken = n.live, status = n.status
+      from (
+        select c.live, case
+            when t.status = 'cancelled' then t.status
+            when c.live < public.slot_capacity(t.lesson_type) then 'open'
+            when c.paid = c.live then 'confirmed'
+            else 'pending' end as status
+        from public.slots t, lateral (
+          select count(*)::int as live, (count(*) filter (where q.status = 'confirmed'))::int as paid
+          from public.requests q where q.slot_id = v_slot and q.status in ('pending', 'approved', 'confirmed')) c
+        where t.id = v_slot
+      ) n
+      where s.id = v_slot and (s.places_taken, s.status) is distinct from (n.live, n.status);
+    end if;
+  end loop;
+  return null;
+end $$;
+revoke all on function public.count_places_taken() from public, anon, authenticated;
+
+create or replace function public.refresh_slot_status(p_slot_id text) returns void
+language plpgsql security definer set search_path = public as $$
+declare s public.slots; live int; paid int; v_status text;
+begin
+  if p_slot_id is null then return; end if;
+  select * into s from public.slots where id = p_slot_id;
+  if not found or s.status = 'cancelled' then return; end if;
+  select count(*), count(*) filter (where status = 'confirmed') into live, paid
+    from public.requests where slot_id = p_slot_id and status in ('pending', 'approved', 'confirmed');
+  v_status := case
+      when live < public.slot_capacity(s.lesson_type) then 'open'
+      when paid = live then 'confirmed'
+      else 'pending' end;
+  update public.slots set status = v_status where id = p_slot_id and status is distinct from v_status;
+end $$;
+revoke all on function public.refresh_slot_status(text) from public, anon, authenticated;
+
+-- ---- 4. When it last changed --------------------------------------------------------
+-- Old rows get an old date, so the first check doesn't download them all.
+
+alter table public.slots add column if not exists updated_at timestamptz not null default '2026-01-01';
+alter table public.slots alter column updated_at set default clock_timestamp();
+
+create or replace function public.touch_updated_at() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  new.updated_at := clock_timestamp();
+  return new;
+end $$;
+revoke all on function public.touch_updated_at() from public, anon, authenticated;
+-- "zz": triggers run in alphabetical order, and this one is last.
+drop trigger if exists zz_touch on public.slots;
+create trigger zz_touch before insert or update on public.slots for each row execute function public.touch_updated_at();
+drop trigger if exists zz_touch on public.requests;
+create trigger zz_touch before insert or update on public.requests for each row execute function public.touch_updated_at();
+-- One upcoming slot gets today's date, so the apps know where "new" starts.
+update public.slots set updated_at = default
+  where id = (select id from public.slots where status <> 'cancelled' order by start_at desc, id limit 1)
+    and not exists (select 1 from public.slots where updated_at > '2026-01-01');
+create index if not exists slots_updated_idx on public.slots (updated_at);
+create index if not exists requests_updated_idx on public.requests (updated_at);
 
 commit;

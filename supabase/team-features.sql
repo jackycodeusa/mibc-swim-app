@@ -636,7 +636,7 @@ create or replace function public.mark_notifications_read() returns void
 language sql security definer set search_path = public as $$
   update public.notifications set read_at = now()
   where read_at is null
-    and (account_id = public.my_account_id() or (public.my_role() = 'manager' and account_id = 'managers'))
+    and (account_id = (select public.my_account_id()) or ((select public.my_role()) = 'manager' and account_id = 'managers'))
 $$;
 
 -- When a manager approves or denies a request, tell the family.
@@ -866,7 +866,8 @@ begin
     'public.save_program(jsonb)', 'public.get_program_signups(text, text)', 'public.sign_up_for_program(text, text)',
     'public.cancel_program_signup(text)', 'public.approve_program_signup(text)',
     'public.decline_program_signup(text, text)', 'public.get_point_entries(text)',
-    'public.add_point_entry(text, numeric, text, date)', 'public.delete_my_account(text)'
+    'public.add_point_entry(text, numeric, text, date)', 'public.delete_my_account(text)',
+    'public.my_instructor_family_ids()' -- scale-200.sql: the read rules use it
   ] loop
     if to_regprocedure(f) is not null then
       execute format('grant execute on function %s to authenticated', f);

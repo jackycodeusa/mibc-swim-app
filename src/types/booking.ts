@@ -174,6 +174,8 @@ export interface Slot {
    */
   placesTaken?: number;
   createdAt: ISODateTime;
+  /** When it last changed, from the database (see scale-200.sql). Unset on sample data. */
+  updatedAt?: ISODateTime;
 }
 
 export interface Request {
