@@ -85,8 +85,8 @@ const dark: Record<keyof typeof light, string> = {
 const lightStatus = {
   open: { text: '#282B73', fill: '#EDEEF5', bar: '#4A4FA8' },
   pending: { text: '#8A5A00', fill: '#FBF3E0', bar: '#C98A12' },
-  // Teal, so it reads apart from navy Open and green Booked, for colour-blind eyes too.
-  approved: { text: '#1B5B63', fill: '#E0F1F4', bar: '#247272' },
+  // Blue-green, so it reads apart from navy Open and green Booked, for colour-blind eyes too.
+  approved: { text: '#155E75', fill: '#E3F3F7', bar: '#0F87A8' },
   confirmed: { text: '#2F6B4F', fill: '#E7F2EC', bar: '#3F8F67' },
   cancelled: { text: '#5B5F6B', fill: '#F0F1F3', bar: '#9AA0AC' },
   denied: { text: '#9E3A2F', fill: '#FBECE9', bar: '#C4594B' },

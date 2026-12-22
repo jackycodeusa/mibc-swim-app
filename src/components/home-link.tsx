@@ -13,7 +13,7 @@ import { useTheme } from '@/hooks/use-theme';
 export function HomeLink({ to }: { to: Href }) {
   const theme = useTheme();
   // The logo beside it goes home too, so a narrow phone gives the room to the page's title.
-  const narrow = useWindowDimensions().width < 420;
+  const narrow = useWindowDimensions().width < 480;
   return (
     <PressScale accessibilityRole="link" accessibilityLabel="Home" onPress={() => router.replace(to)} hitSlop={8} style={[styles.home, narrow && styles.icon]}>
       <Icon name="home" size={20} color={theme.link} />

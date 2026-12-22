@@ -24,6 +24,8 @@ Don't redo any of this. Just follow [SETUP.md](../SETUP.md) to get it on your Ma
 
 Data lives in memory, so reloading the app resets everything to the sample data.
 
+- **Light and dark mode.** Settings > Appearance picks Light, Dark or Auto, saved on the device (`src/features/settings/appearance.ts`). Take every colour from `useTheme()` and `useStatusColors()`, never `Colors.light` or a hex code, so new screens work in both. As text or an icon the accent is `theme.link`; `theme.tint` is only for fills and edges.
+
 ## Instructor (Jarvis)
 
 | What | Where | Status |

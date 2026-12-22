@@ -138,7 +138,7 @@ const styles = StyleSheet.create({
   dayHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
   // On one row with Remove at the end. A phone puts "from, to" on one line and the end time with Remove under it.
   window: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
-  pair: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
+  pair: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
   grow: { flexGrow: 1 },
   atEnd: { marginLeft: 'auto' },
   stepper: { flexDirection: 'row', alignItems: 'center', borderWidth: BorderWidth, borderRadius: Radius.input, padding: 2, gap: Spacing.one },

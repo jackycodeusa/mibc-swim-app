@@ -4,6 +4,7 @@ import Animated, { FadeInUp } from 'react-native-reanimated';
 
 import { useAnchor } from '@/components/anchor';
 import { CloseButton } from '@/components/close-button';
+import { FOCUS_RING } from '@/components/focus-ring';
 import { Icon } from '@/components/icons';
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
@@ -47,7 +48,7 @@ export function DateField({
   return (
     <View style={styles.wrap}>
       <ThemedText type="smallBold">{label}</ThemedText>
-      <View ref={ref} style={[styles.box, { borderColor: theme.inputBorder, backgroundColor: theme.background }]}>
+      <View ref={ref} {...FOCUS_RING} style={[styles.box, { borderColor: theme.inputBorder, backgroundColor: theme.background }]}>
         <TextInput
           style={[styles.input, { color: theme.text }]}
           value={real ? usFromIsoDate(value) : value}
@@ -88,7 +89,7 @@ export function DateField({
                 setOpen(false);
               }}
               onClose={() => setOpen(false)}
-              position={position}
+              position={position && Number(position.maxHeight) >= MONTH_ROOM ? position : undefined}
             />
           )}
         </View>
@@ -96,6 +97,9 @@ export function DateField({
     </View>
   );
 }
+
+/** A six-week month needs this much height. With less room beside the date box, the calendar opens centred. */
+const MONTH_ROOM = 400;
 
 function DaySheet({
   label,
@@ -208,8 +212,7 @@ const styles = StyleSheet.create({
     borderWidth: BorderWidth,
     boxShadow: FloatingShadow,
   },
-  // A month is always shown whole, never cut to the room under the box.
-  anchored: { width: 352, maxHeight: undefined },
+  anchored: { width: 352 },
   head: { flexDirection: 'row', alignItems: 'center' },
   headLabel: { flex: 1 },
   month: { flex: 1, textAlign: 'center', fontSize: 17, lineHeight: 24, fontWeight: 600 },

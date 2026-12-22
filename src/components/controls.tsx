@@ -12,6 +12,7 @@ import Animated, {
 
 import { useAnchor } from '@/components/anchor';
 import { CloseButton } from '@/components/close-button';
+import { FOCUS_RING } from '@/components/focus-ring';
 import { Icon } from '@/components/icons';
 import { PressScale, SlidingHighlight, useFrames } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
@@ -115,7 +116,7 @@ export function Segmented<T extends string>({
               <ThemedText
                 type={on ? 'smallBold' : 'small'}
                 themeColor={on ? 'text' : 'textSecondary'}
-                numberOfLines={1}
+                numberOfLines={2}
                 style={styles.segmentText}>
                 {o.label}
               </ThemedText>
@@ -192,11 +193,7 @@ export function TickBox({ on, size = 20 }: { on: boolean; size?: number }) {
         styles.tick,
         { width: size, height: size, borderColor: on ? theme.tint : theme.textSecondary, backgroundColor: on ? theme.tint : 'transparent' },
       ]}>
-      {on && (
-        <Animated.View entering={FadeIn.duration(120)}>
-          <Icon name="tick" size={size - 4} color={theme.onTint} />
-        </Animated.View>
-      )}
+      {on && <Icon name="tick" size={size - 4} color={theme.onTint} />}
     </View>
   );
 }
@@ -266,7 +263,7 @@ export function SearchBox({
 }) {
   const theme = useTheme();
   return (
-    <View style={[styles.search, { borderColor: theme.inputBorder, backgroundColor: theme.background }]}>
+    <View {...FOCUS_RING} style={[styles.search, { borderColor: theme.inputBorder, backgroundColor: theme.background }]}>
       <Icon name="search" size={18} color={theme.textSecondary} />
       <TextInput
         value={value}

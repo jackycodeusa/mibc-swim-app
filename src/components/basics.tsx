@@ -152,7 +152,7 @@ export function StatTile({
       <View style={styles.statLabelRow}>
         <ThemedText type="small" themeColor="textSecondary" style={styles.statLabel}>
           {label}
-          {onPress ? ' ›' : ''}
+          {onPress ? '\u00a0›' : ''}
         </ThemedText>
       </View>
       {value === '…' ? (

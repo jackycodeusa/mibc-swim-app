@@ -1,4 +1,4 @@
-import { useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Platform, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
 const GAP = 4;
@@ -13,6 +13,13 @@ interface Frame {
   height: number;
 }
 
+/** Web only. Read straight from the page, so the pop-up's first frame is already in place. */
+function frameOf(view: unknown): Frame | undefined {
+  if (Platform.OS !== 'web' || !view) return undefined;
+  const { left, top, width, height } = (view as Element).getBoundingClientRect();
+  return { x: left, y: top, width, height };
+}
+
 /**
  * Opens a pop-up right under the field it belongs to, on a computer. On a
  * phone (and in the app) `style` is undefined and the pop-up stays centred.
@@ -22,7 +29,23 @@ export function useAnchor(popupWidth: number) {
   const ref = useRef<ComponentRef<typeof View>>(null);
   const [frame, setFrame] = useState<Frame>();
   const { width, height } = useWindowDimensions();
-  const measure = () => ref.current?.measureInWindow((x, y, w, h) => setFrame({ x, y, width: w, height: h }));
+  const measure = () => setFrame(frameOf(ref.current));
+  // Follow the field when the window is resized with the pop-up open.
+  const placed = !!frame;
+  useEffect(() => {
+    if (!placed) return;
+    let settled: ReturnType<typeof setTimeout>;
+    // Once the page has settled: the sidebar may come or go at the new size.
+    const again = () => {
+      clearTimeout(settled);
+      settled = setTimeout(() => setFrame(frameOf(ref.current)), 150);
+    };
+    window.addEventListener('resize', again);
+    return () => {
+      clearTimeout(settled);
+      window.removeEventListener('resize', again);
+    };
+  }, [placed]);
 
   let style: ViewStyle | undefined;
   if (Platform.OS === 'web' && width >= 600 && frame) {

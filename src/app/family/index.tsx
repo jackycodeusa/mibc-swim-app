@@ -109,7 +109,7 @@ export default function FamilyHome() {
                     ? `${new Date(nextLesson.start).toLocaleDateString('en-US', {
                         month: 'short',
                         day: 'numeric',
-                      })}, ${formatShortTime(nextLesson.start)}`
+                      })}, ${formatShortTime(nextLesson.start).replace(/\s/g, '\u00a0')}`
                     : '—'
               }
               label={!loaded || nextLesson ? 'Next lesson' : 'No lesson booked yet'}

@@ -53,7 +53,7 @@ export function HomeLogo() {
 }
 
 /** What a phone's header needs beside the title: the menu or back button, the bell and the account picture. */
-const HEADER_ROOM = 146;
+const HEADER_ROOM = 142;
 
 /** Header title for every stack: the home logo, then the page's name. */
 export function HeaderTitle({ children }: { children?: ReactNode }) {
