@@ -23,7 +23,7 @@ export function checkProgram(p: GroupProgramInput): string | undefined {
   if (!p.name.trim()) return 'Give the program a name.';
   if (!p.schedule.trim()) return 'Say when it meets, for example “Mon and Wed, 4:00 to 4:45 PM”.';
   if (p.name.trim().length > 120) return 'Keep the name under 120 characters.';
-  if (!realDate(p.startsOn) || !realDate(p.endsOn)) return 'Enter the first and last dates as YYYY-MM-DD (real dates).';
+  if (!realDate(p.startsOn) || !realDate(p.endsOn)) return 'Pick the first and last dates.';
   if (p.endsOn < p.startsOn) return 'The last date is before the first date.';
   if (!Number.isInteger(p.capacity) || p.capacity < 1 || p.capacity > 500) return 'Enter how many swimmers fit (1 to 500).';
   for (const age of [p.minAge, p.maxAge]) {

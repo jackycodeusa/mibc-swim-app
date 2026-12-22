@@ -135,15 +135,26 @@ export function PageHeader({ title, subtitle, display }: { title: string; subtit
  * always shown in full. `color` is kept for older callers and shows as a
  * small dot beside the label.
  */
-export function StatTile({ value, label, color }: { value: string | number; label: string; color?: string }) {
+export function StatTile({
+  value,
+  label,
+  onPress,
+}: {
+  value: string | number;
+  label: string;
+  color?: string;
+  /** Opens the page behind the figure. The label then shows a small arrow. */
+  onPress?: () => void;
+}) {
   const theme = useTheme();
   // On a phone each figure is one row, label left and value right, so three figures never wrap into two plus an orphan.
   const phone = useWindowDimensions().width < 600;
-  return (
-    <View style={phone ? styles.statPhone : styles.stat}>
+  const body = (
+    <>
       <View style={styles.statLabelRow}>
         <ThemedText type="small" themeColor="textSecondary" style={styles.statLabel}>
           {label}
+          {onPress ? ' ›' : ''}
         </ThemedText>
       </View>
       {value === '…' ? (
@@ -152,15 +163,37 @@ export function StatTile({ value, label, color }: { value: string | number; labe
       ) : (
         <ThemedText style={[styles.statValue, phone && styles.statValuePhone]}>{value}</ThemedText>
       )}
-    </View>
+    </>
+  );
+  const shape = phone ? styles.statPhone : styles.stat;
+  if (!onPress) return <View style={shape}>{body}</View>;
+  return (
+    <PressScale
+      accessibilityRole="button"
+      accessibilityLabel={`${label}: ${value}`}
+      onPress={onPress}
+      scaleTo={0.98}
+      containerStyle={phone ? undefined : styles.statCell}
+      style={({ hovered }) => [phone ? [styles.statPhone, styles.statPhoneTap] : styles.statInner, hovered && { opacity: 0.7 }]}>
+      {body}
+    </PressScale>
   );
 }
 
 /**
  * A boxed "nothing here" message with one line of guidance, so an empty list
- * still looks like a deliberate part of the page.
+ * still looks like a deliberate part of the page. `action` adds a button for
+ * the obvious next step, so an empty page is never a dead end.
  */
-export function EmptyState({ title, hint }: { title: string; hint?: string }) {
+export function EmptyState({
+  title,
+  hint,
+  action,
+}: {
+  title: string;
+  hint?: string;
+  action?: { label: string; onPress: () => void };
+}) {
   const theme = useTheme();
   return (
     <View style={[styles.empty, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
@@ -171,6 +204,11 @@ export function EmptyState({ title, hint }: { title: string; hint?: string }) {
         <ThemedText type="small" themeColor="textSecondary" style={styles.emptyHint}>
           {hint}
         </ThemedText>
+      )}
+      {action && (
+        <View style={styles.emptyAction}>
+          <Button title={action.label} variant="secondary" onPress={action.onPress} />
+        </View>
       )}
     </View>
   );
@@ -360,6 +398,8 @@ const STATUS_LABEL: Record<string, string> = {
   denied: 'Denied',
   confirmed: 'Booked',
   cancelled: 'Cancelled',
+  done: 'Done',
+  passed: 'Time passed',
 };
 
 export function StatusPill({ status }: { status: string }) {
@@ -409,6 +449,9 @@ const styles = StyleSheet.create({
     gap: Spacing.one,
     minWidth: 0,
   },
+  statCell: { flexGrow: 1, flexBasis: 140, minWidth: 0 },
+  statInner: { gap: Spacing.one },
+  statPhoneTap: { minHeight: 44 },
   statPhone: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -430,6 +473,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   emptyTitle: { fontSize: 15, lineHeight: 22, fontWeight: 500, textAlign: 'center' },
+  emptyAction: { marginTop: Spacing.two + Spacing.one },
   emptyHint: { textAlign: 'center', maxWidth: 420 },
   statRow: {
     flexDirection: 'row',
@@ -522,7 +566,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  buttonText: { fontWeight: 600, fontSize: 15, lineHeight: 20, letterSpacing: -0.1 },
+  buttonText: { textAlign: 'center', fontWeight: 600, fontSize: 15, lineHeight: 20, letterSpacing: -0.1 },
   pill: {
     alignSelf: 'flex-start',
     paddingHorizontal: Spacing.two + Spacing.one,

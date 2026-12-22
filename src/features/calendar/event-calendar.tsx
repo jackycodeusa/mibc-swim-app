@@ -10,6 +10,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import { SelectMenu } from '@/components/controls';
 import { PressScale, SlidingHighlight, useFrames } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -33,12 +34,12 @@ import {
   pacificToday,
 } from './dates';
 import { EventDetails, KindBadge, type EventDetailsProps } from './event-details';
-import { EVENT_KINDS, type CalendarEvent, type EventKind } from './events';
+import { daySummary, EVENT_KINDS, shortName, type CalendarEvent, type EventKind } from './events';
 
 const BLUE = Tint;
 const LINK = TintText;
-/** Phones get 44px tap targets; a mouse on web gets a tighter row. */
-const TAP = Platform.OS === 'web' ? 36 : 44;
+/** Tap targets are 44px on a phone, in the app or its browser; a wide calendar on web gets a tighter row. */
+const tapHeight = (wide: boolean) => (Platform.OS === 'web' && wide ? 36 : 44);
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 /** Calendars at least this wide show event names in the month grid; narrower ones show colour bars. */
 const WIDE = 560;
@@ -59,7 +60,15 @@ export interface EventCalendarProps extends Omit<EventDetailsProps, 'event' | 'o
   kinds?: EventKind[];
   /** Calendar layout to start in. */
   initialMode?: CalendarMode;
+  /** Show a menu to see one instructor's times only (when there is more than one). */
+  pickInstructor?: boolean;
+  /** The instructor the menu starts on. */
+  initialInstructorId?: string;
+  /** The signed-in instructor: their own name is left off their own lessons. */
+  ownInstructorId?: string;
 }
+
+const EVERYONE = 'all';
 
 /**
  * Interactive calendar of lesson times, shared by the family, instructor and
@@ -71,7 +80,16 @@ export interface EventCalendarProps extends Omit<EventDetailsProps, 'event' | 'o
  * - Click or tap a lesson to open its full details: time, instructor, the
  *   swimmer and guardian enrolled, the request, and buttons for your role.
  */
-export function EventCalendar({ events, loading, kinds, initialMode = 'month', ...details }: EventCalendarProps) {
+export function EventCalendar({
+  events: allEvents,
+  loading,
+  kinds,
+  initialMode = 'month',
+  pickInstructor,
+  initialInstructorId,
+  ownInstructorId,
+  ...details
+}: EventCalendarProps) {
   const theme = useTheme();
   const [mode, setMode] = useState<CalendarMode>(initialMode);
   const [pickedDate, setPickedDate] = useState<Date>();
@@ -80,6 +98,17 @@ export function EventCalendar({ events, loading, kinds, initialMode = 'month', .
   const [preview, setPreview] = useState<CalendarEvent>();
   const [hidden, setHidden] = useState<Set<EventKind>>(new Set());
   const [width, setWidth] = useState(0);
+
+  const [coachId, setCoachId] = useState(initialInstructorId ?? EVERYONE);
+
+  const coaches = pickInstructor
+    ? [...new Map(allEvents.flatMap((e) => (e.instructor ? [[e.instructor.id, e.instructor.name] as const] : [])))].sort((a, b) =>
+        a[1].localeCompare(b[1]),
+      )
+    : [];
+  // An instructor whose last time was just taken drops out of the list: show everyone again.
+  const coach = coaches.find(([id]) => id === coachId);
+  const events = coach ? allEvents.filter((e) => e.slot.instructorId === coach[0]) : allEvents;
 
   const wide = width >= WIDE;
   const visible = events.filter((e) => !hidden.has(e.kind));
@@ -117,6 +146,7 @@ export function EventCalendar({ events, loading, kinds, initialMode = 'month', .
   }
 
   const chipHandlers = {
+    ownInstructorId,
     onOpen: open,
     onHover: setHover,
     onPreview: setPreview,
@@ -151,8 +181,24 @@ export function EventCalendar({ events, loading, kinds, initialMode = 'month', .
             </ThemedText>
           )}
         </View>
-        <ModeSwitch mode={mode} onChange={setMode} />
+        <ModeSwitch mode={mode} onChange={setMode} tap={tapHeight(wide)} />
       </View>
+
+      {coaches.length > 1 && (
+        <View style={wide && styles.coachWide}>
+          <SelectMenu
+            title="Instructor"
+            searchPlaceholder="Search instructors"
+            options={[{ value: EVERYONE, label: 'All instructors' }, ...coaches.map(([value, label]) => ({ value, label }))]}
+            value={coach?.[0] ?? EVERYONE}
+            onChange={(id) => {
+              setCoachId(id);
+              // Jump to that instructor's next lesson.
+              setPickedDate(undefined);
+            }}
+          />
+        </View>
+      )}
 
       {legendKinds.length > 1 && (
         <View style={[styles.legend, !wide && styles.legendNarrow]}>
@@ -171,6 +217,7 @@ export function EventCalendar({ events, loading, kinds, initialMode = 'month', .
                 containerStyle={legendColumns ? { width: `${100 / legendColumns}%` } : undefined}
                 style={({ hovered }) => [
                   styles.legendItem,
+                  { minHeight: tapHeight(wide) },
                   !wide && styles.legendItemNarrow,
                   hovered && { backgroundColor: theme.backgroundElement },
                 ]}>
@@ -200,7 +247,7 @@ export function EventCalendar({ events, loading, kinds, initialMode = 'month', .
             onOpenDay={(d) => pickDay(d, 'day')}
             {...chipHandlers}
           />
-          <DayAgenda day={anchor} events={byDay.get(dateKey(anchor)) ?? []} onOpen={open} heading />
+          <DayAgenda day={anchor} events={byDay.get(dateKey(anchor)) ?? []} onOpen={open} ownInstructorId={ownInstructorId} heading />
         </>
       )}
 
@@ -214,13 +261,16 @@ export function EventCalendar({ events, loading, kinds, initialMode = 'month', .
               day={day}
               events={byDay.get(dateKey(day)) ?? []}
               onOpen={open}
+              ownInstructorId={ownInstructorId}
               heading
               compact
             />
           ))
         ))}
 
-      {mode === 'day' && <DayAgenda day={anchor} events={byDay.get(dateKey(anchor)) ?? []} onOpen={open} />}
+      {mode === 'day' && (
+        <DayAgenda day={anchor} events={byDay.get(dateKey(anchor)) ?? []} onOpen={open} ownInstructorId={ownInstructorId} />
+      )}
 
       {hover && Platform.OS === 'web' && <HoverCard hover={hover} showPeople={details.showPeople} />}
 
@@ -295,7 +345,7 @@ function IconButton({
 }
 
 /** Month / Week / Day switch. */
-export function ModeSwitch({ mode, onChange }: { mode: CalendarMode; onChange: (m: CalendarMode) => void }) {
+function ModeSwitch({ mode, onChange, tap }: { mode: CalendarMode; onChange: (m: CalendarMode) => void; tap: number }) {
   const theme = useTheme();
   const modes: { value: CalendarMode; label: string }[] = [
     { value: 'month', label: 'Month' },
@@ -319,7 +369,7 @@ export function ModeSwitch({ mode, onChange }: { mode: CalendarMode; onChange: (
               accessibilityState={{ selected }}
               aria-pressed={selected}
               onPress={() => onChange(value)}
-              style={styles.segmentItem}>
+              style={[styles.segmentItem, { minHeight: tap - 6 }]}>
               <ThemedText type={selected ? 'smallBold' : 'small'} themeColor={selected ? 'text' : 'textSecondary'}>
                 {label}
               </ThemedText>
@@ -337,6 +387,20 @@ interface ChipHandlers {
   onOpen: (e: CalendarEvent) => void;
   onHover: (h: Hover | undefined) => void;
   onPreview: (e: CalendarEvent) => void;
+  ownInstructorId?: string;
+}
+
+/** What a calendar cell says: the swimmer, or for an open time whose it is ("Rowan, open"). */
+function chipLabel(event: CalendarEvent, ownInstructorId?: string) {
+  const theirs = event.instructor && event.slot.instructorId !== ownInstructorId;
+  return event.kind === 'open' && event.label === 'Open' && theirs ? `${shortName(event.instructor!.name)}, open` : event.label;
+}
+
+/** The instructor's name for the second line of a chip, unless the chip says it already or it's the viewer. */
+function chipCoach(event: CalendarEvent, ownInstructorId?: string) {
+  if (!event.instructor || event.slot.instructorId === ownInstructorId) return '';
+  const name = event.instructor.name.replace(/^Coach\s+/i, '');
+  return chipLabel(event, ownInstructorId).includes(shortName(name)) ? '' : `, ${name}`;
 }
 
 /** A small colored block for one lesson: "4 PM Ellie". */
@@ -346,6 +410,7 @@ function EventChip({
   onOpen,
   onHover,
   onPreview,
+  ownInstructorId,
 }: ChipHandlers & { event: CalendarEvent; tall?: boolean }) {
   const theme = useTheme();
   const [hovered, setHovered] = useState(false);
@@ -388,11 +453,11 @@ function EventChip({
       ]}>
       <ThemedText numberOfLines={1} style={[styles.chipText, { color: theme.text }]}>
         <ThemedText style={[styles.chipTime, { color: theme.textSecondary }]}>{time} </ThemedText>
-        {event.label}
+        {chipLabel(event, ownInstructorId)}
       </ThemedText>
       {tall && (
         <ThemedText numberOfLines={1} style={[styles.chipSub, { color: theme.textSecondary }]}>
-          {event.lengthMinutes} min, {event.instructor ? event.instructor.name.replace(/^Coach\s+/i, '') : ''}
+          {event.lengthMinutes} min{chipCoach(event, ownInstructorId)}
         </ThemedText>
       )}
     </PressScale>
@@ -432,11 +497,6 @@ function EventSummary({
                 {p.family ? `\nGuardian: ${p.family.guardianName}` : ''}
               </ThemedText>
             ))}
-        {!event.request && event.kind !== 'cancelled' && (
-          <ThemedText type="small" themeColor="textSecondary">
-            No swimmer enrolled yet
-          </ThemedText>
-        )}
         {event.slot.note && (
           <ThemedText type="small" themeColor="textSecondary">
             “{event.slot.note}”
@@ -530,7 +590,7 @@ function MonthGrid({
                   accessibilityRole="button"
                   accessibilityState={{ selected: isSelected }}
                   aria-pressed={isSelected}
-                  accessibilityLabel={`${formatLongDate(day)}, ${dayEvents.length} lesson${dayEvents.length === 1 ? '' : 's'}`}
+                  accessibilityLabel={`${formatLongDate(day)}, ${daySummary(dayEvents)}`}
                   onPress={() => onPickDay(day)}
                   style={({ hovered }) => [
                     StyleSheet.absoluteFill,
@@ -646,12 +706,14 @@ function DayAgenda({
   onOpen,
   heading,
   compact,
+  ownInstructorId,
 }: {
   day: Date;
   events: CalendarEvent[];
   onOpen: (e: CalendarEvent) => void;
   heading?: boolean;
   compact?: boolean;
+  ownInstructorId?: string;
 }) {
   return (
     <View style={styles.agenda}>
@@ -660,7 +722,7 @@ function DayAgenda({
           {formatLongDate(day)}
           <ThemedText type="small" themeColor="textSecondary">
             {'  '}
-            {events.length === 0 ? 'No lessons' : `${events.length} lesson${events.length === 1 ? '' : 's'}`}
+            {daySummary(events)}
           </ThemedText>
         </ThemedText>
       )}
@@ -670,19 +732,19 @@ function DayAgenda({
         </ThemedText>
       )}
       {events.map((event) => (
-        <EventRow key={event.id} event={event} onOpen={onOpen} />
+        <EventRow key={event.id} event={event} onOpen={onOpen} own={event.slot.instructorId === ownInstructorId} />
       ))}
     </View>
   );
 }
 
-function EventRow({ event, onOpen }: { event: CalendarEvent; onOpen: (e: CalendarEvent) => void }) {
+function EventRow({ event, onOpen, own }: { event: CalendarEvent; onOpen: (e: CalendarEvent) => void; own: boolean }) {
   const theme = useTheme();
   const [hovered, setHovered] = useState(false);
   const { color } = EVENT_KINDS[event.kind];
   const split = event.title.indexOf(' with ');
   const who = split > 0 ? event.title.slice(0, split) : event.title;
-  const withWhom = split > 0 ? event.title.slice(split + 1) : '';
+  const withWhom = split > 0 && !own ? event.title.slice(split + 1) : '';
   return (
     <PressScale
       accessibilityRole="button"
@@ -729,6 +791,7 @@ function EventRow({ event, onOpen }: { event: CalendarEvent; onOpen: (e: Calenda
 const styles = StyleSheet.create({
   root: { gap: Spacing.three },
   toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
+  coachWide: { width: 260 },
   toolbarNarrow: { flexDirection: 'column', alignItems: 'stretch' },
   navRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexShrink: 1 },
   iconButton: {
@@ -752,7 +815,6 @@ const styles = StyleSheet.create({
   segment: { flexDirection: 'row', borderRadius: Radius.input + 2, padding: 3 },
   segmentItem: {
     flex: 1,
-    minHeight: TAP - 6,
     justifyContent: 'center',
     paddingHorizontal: Spacing.three,
     alignItems: 'center',
@@ -767,7 +829,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
-    minHeight: TAP,
     paddingHorizontal: Spacing.two,
     borderRadius: Radius.small,
   },

@@ -77,7 +77,7 @@ export function CoachVoucher({ instructorId }: { instructorId: string }) {
                   title="Sign"
                   variant="secondary"
                   accessibilityLabel={`Sign slip for ${name(x)}, ${formatLongDate(x.lessonAt)}`}
-                  onPress={() => router.push({ pathname: '/instructor/lesson-record', params: { requestId: x.requestId } })}
+                  onPress={() => router.push({ pathname: '/instructor/lesson-record', params: { requestId: x.requestId, lessonAt: x.lessonAt } })}
                 />,
               ),
             )}

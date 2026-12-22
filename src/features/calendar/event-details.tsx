@@ -5,17 +5,19 @@ import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
 import { Avatar } from '@/components/avatar';
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, FloatingShadow, Motion, Radius, Spacing, Type } from '@/constants/theme';
+import { BorderWidth, FloatingShadow, Motion, Radius, Spacing, StatusColors, Type } from '@/constants/theme';
 import { dollars, LESSON_TYPE_LABEL, lessonPrice } from '@/features/payments/price';
 import { useProfilePhotos } from '@/features/profile/photo';
 import { useTheme } from '@/hooks/use-theme';
 
-import { formatLongDate, formatTimeRange } from './dates';
-import { EVENT_KINDS, LEVEL_LABEL, PATH_LABEL, repeatText, type CalendarEvent } from './events';
+import { formatLongDate, formatTimeRange, pacificNow } from './dates';
+import { EVENT_KINDS, isDone, kindHelp, LEVEL_LABEL, PATH_LABEL, repeatText, type CalendarEvent } from './events';
 
 /** Quiet status badge, e.g. "Booked": the status text/fill pair from the theme (at least 4.5:1). */
 export function KindBadge({ event }: { event: CalendarEvent }) {
-  const { text, fill, label } = EVENT_KINDS[event.kind];
+  const done = isDone(event, pacificNow());
+  const { text, fill } = done ? StatusColors.neutral : EVENT_KINDS[event.kind];
+  const label = done ? 'Done' : EVENT_KINDS[event.kind].label;
   return (
     <View style={[styles.badge, { backgroundColor: fill }]}>
       <ThemedText style={[styles.badgeText, { color: text }]}>{label}</ThemedText>
@@ -126,11 +128,14 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
                 <Detail label="Coach’s note" value={event.slot.note} />
               </View>
               <ThemedText type="small" themeColor="textSecondary">
-                {EVENT_KINDS[event.kind].help}
+                {kindHelp(event, pacificNow())}
               </ThemedText>
 
+              {/* What you can do comes before the people, so it's on screen without scrolling on a phone. */}
+              {actions && <View style={styles.actions}>{actions(event, onClose)}</View>}
+
               <ThemedText themeColor="textSecondary" style={styles.sectionTitle}>
-                People on this lesson
+                {event.request ? 'People on this lesson' : 'Instructor'}
               </ThemedText>
               {event.instructor && (
                 <PersonCard
@@ -140,14 +145,14 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
                   <ThemedText type="small" themeColor="textSecondary">
                     {event.instructor.bio}
                   </ThemedText>
-                  <Detail label="Experience" value={`${event.instructor.yearsExperience} years`} />
+                  <Detail label="Experience" value={`${event.instructor.yearsExperience} year${event.instructor.yearsExperience === 1 ? '' : 's'}`} />
                   <Detail
                     label="Teaches"
                     value={event.instructor.levelsTaught.map((l) => LEVEL_LABEL[l] ?? l).join(', ')}
                   />
                   <Detail
                     label="Ages"
-                    value={`${event.instructor.preferredAges.min}–${event.instructor.preferredAges.max}`}
+                    value={`${event.instructor.preferredAges.min} to ${event.instructor.preferredAges.max}`}
                   />
                 </PersonCard>
               )}
@@ -201,11 +206,7 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
                 <ThemedText type="small" themeColor="textSecondary">
                   Another family has asked for this time.
                 </ThemedText>
-              ) : (
-                <ThemedText type="small" themeColor="textSecondary">
-                  No swimmer is enrolled yet.
-                </ThemedText>
-              )}
+              ) : null}
 
               {event.request && showPeople(event) && (
                 <>
@@ -213,7 +214,6 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
                     Request
                   </ThemedText>
                   <View style={[styles.block, { backgroundColor: theme.backgroundElement }]}>
-                    <Detail label="Status" value={EVENT_KINDS[event.kind].label} />
                     <Detail label="Booked as" value={PATH_LABEL[event.request.path]} />
                     <Detail
                       label="Asked on"
@@ -226,8 +226,6 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
                   </View>
                 </>
               )}
-
-              {actions && <View style={styles.actions}>{actions(event, onClose)}</View>}
             </ScrollView>
           </Animated.View>
         )}
@@ -257,8 +255,8 @@ const styles = StyleSheet.create({
   badgeText: { fontSize: 12, lineHeight: 16, fontWeight: 500 },
   block: { borderRadius: Radius.card, padding: Spacing.three, gap: Spacing.one },
   detail: { flexDirection: 'row', gap: Spacing.two },
-  detailLabel: { width: 90 },
-  detailValue: { flex: 1 },
+  detailLabel: { width: 90, flexShrink: 0 },
+  detailValue: { flex: 1, minWidth: 0 },
   sectionTitle: { ...Type.label, marginTop: Spacing.one },
   person: { borderWidth: BorderWidth, borderRadius: Radius.card, padding: Spacing.three, gap: Spacing.two },
   personTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },

@@ -31,7 +31,8 @@ const freeOn = (day: DayFilter, windows?: AvailabilityWindow[]) => day === 'any'
 /** "Morgan family" from "Pat Morgan". */
 export function familyName(f: Family) {
   const last = f.guardianName.trim().split(/\s+/).pop();
-  return last ? `${last} family` : 'Family';
+  // An account that hasn't been set up is named "New Family": don't say "Family family".
+  return last && !/^family$/i.test(last) ? `${last} family` : last ? f.guardianName.trim() : 'Family';
 }
 
 /** Search box, a day filter and the result count, in one row. */
@@ -145,8 +146,8 @@ export function FamilyDirectory({ forManager }: { forManager?: boolean }) {
                   {f.memberId}
                 </ThemedText>
               </View>
-              {familySetupUnfinished(f) && <Tag label="Setup not finished" tone="waiting" />}
             </View>
+            {familySetupUnfinished(f) && <Tag label="Setup not finished" tone="waiting" />}
             <Fact label="Parent" value={f.guardianName} />
             {forManager && <Fact label="Phone" value={f.phone} />}
             {forManager && <Fact label="Email" value={f.email} />}
@@ -227,9 +228,12 @@ export function InstructorDirectory({ forManager }: { forManager?: boolean }) {
                   {i.title ?? GENDER_LABEL[i.gender] ?? 'Instructor'}
                 </ThemedText>
               </View>
-              {forManager && !i.active && <Tag label="Inactive" tone="neutral" />}
-              {forManager && setupUnfinished(i) && <Tag label="Setup not finished" tone="waiting" />}
             </View>
+            {forManager && setupUnfinished(i) ? (
+              <Tag label="Setup not finished" tone="waiting" />
+            ) : (
+              forManager && !i.active && <Tag label="Inactive" tone="neutral" />
+            )}
             <Fact label="Levels" value={i.levelsTaught.map((l) => LEVEL_LABEL[l]).join(', ')} />
             <Fact label="Ages" value={`${i.preferredAges.min} to ${i.preferredAges.max}`} />
             <Fact label="Experience" value={`${i.yearsExperience} year${i.yearsExperience === 1 ? '' : 's'}`} />

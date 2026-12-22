@@ -35,7 +35,17 @@ export function coachName(name: string) {
  * coach with the time slots they have free that day. Slots that also fit the
  * family's own times are filled in.
  */
-export function InstructorMatches({ familyId }: { familyId: string }) {
+export function InstructorMatches({
+  familyId,
+  openBy,
+  onSeeTimes,
+}: {
+  familyId: string;
+  /** How many open times each instructor has, by id. Undefined while loading. */
+  openBy?: Map<string, number>;
+  /** Opens Book a lesson showing this instructor's times. */
+  onSeeTimes: (instructorId: string) => void;
+}) {
   const { data: family } = useData(() => getFamily(familyId), [familyId]);
   const { data: instructors } = useData(() => getInstructors());
   const { data: swimmers } = useData(() => getSwimmers({ familyId }), [familyId]);
@@ -176,7 +186,25 @@ export function InstructorMatches({ familyId }: { familyId: string }) {
                     <Fact label="Ages" value={`${ins.preferredAges.min} to ${ins.preferredAges.max}`} />
                     <Fact label="Experience" value={`${ins.yearsExperience} year${ins.yearsExperience === 1 ? '' : 's'}`} />
                   </View>
-                  <TimeSlots times={slotsOn(day, ins.availability)} fits={mine.length ? (t) => slotFits(day, t, mine) : undefined} />
+                  <View style={styles.usual}>
+                    <ThemedText type="small" themeColor="textSecondary">
+                      Usually teaches on {dayName}s
+                    </ThemedText>
+                    <TimeSlots times={slotsOn(day, ins.availability)} fits={mine.length ? (t) => slotFits(day, t, mine) : undefined} />
+                  </View>
+                  <View style={{ flex: 1 }} />
+                  {openBy &&
+                    (openBy.get(ins.id) ? (
+                      <Button
+                        title={`See ${openBy.get(ins.id)} open time${openBy.get(ins.id) === 1 ? '' : 's'}`}
+                        accessibilityLabel={`See open times with ${coachName(ins.name)}`}
+                        onPress={() => onSeeTimes(ins.id)}
+                      />
+                    ) : (
+                      <ThemedText type="small" themeColor="textSecondary">
+                        No lesson times open to book right now.
+                      </ThemedText>
+                    ))}
                 </PersonCard>
               </View>
             ))}
@@ -191,6 +219,7 @@ const styles = StyleSheet.create({
   page: { gap: Spacing.three },
   heading: { marginTop: Spacing.one },
   timesRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three },
+  usual: { gap: Spacing.two },
   timesHint: { flexShrink: 1 },
   filterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
   // Search gets its own full-width line on a phone; the filters sit two to a row under it.

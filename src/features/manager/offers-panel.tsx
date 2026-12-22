@@ -93,7 +93,7 @@ function WaitlistMatches({
       title="Suggested weekly matches"
       hint="Waitlist swimmers matched to open weekly times.">
       {waitlist.length === 0 ? (
-        <EmptyState title="No waitlist swimmers need a weekly time." />
+        <EmptyState title="No waitlist swimmers need a weekly time." hint="New families who join the waitlist are matched here." />
       ) : (
         <BoxGrid min={320}>
         {waitlist.map((swimmer) => {
@@ -121,7 +121,7 @@ function WaitlistMatches({
                   No open weekly time fits yet.
                 </ThemedText>
               ) : (
-                matches.map((m) => <MatchOption key={m.slot.id} title={m.instructor.name} when={`${repeatText(m.slot)}, ${formatShortTime(m.slot.start)}`} why={m.reasons.join(', ')} input={{ kind: 'recurring-match', slotIds: [m.slot.id], swimmerIds: [swimmer.id] }} />)
+                matches.map((m) => <MatchOption key={m.slot.id} title={m.instructor.name} when={`${repeatText(m.slot)}, ${formatShortTime(m.slot.start)}`} why={m.reasons.join('\n')} input={{ kind: 'recurring-match', slotIds: [m.slot.id], swimmerIds: [swimmer.id] }} />)
               )}
             </Box>
           );
@@ -139,7 +139,7 @@ function BackToBack({ slots, swimmers, instructors }: { slots: Slot[]; swimmers:
       title="Back-to-back openings"
       hint="Open times end to end, for families who already have this instructor.">
       {runs.length === 0 ? (
-        <EmptyState title="No back-to-back open times." />
+        <EmptyState title="No back-to-back open times." hint="They show here when an instructor opens two or more times in a row." />
       ) : (
         <BoxGrid min={340}>
         {runs.map((run) => (
@@ -276,7 +276,6 @@ function SentOffers({ offers, slots, swimmers, instructors }: { offers: Offer[];
   };
   return (
     <Section title="Sent offers">
-      {offers.length === 0 && <EmptyState title="No offers sent yet." />}
       <BoxGrid min={320}>
       {offers.map((o) => {
         const ins = instructors.find((i) => i.id === o.instructorId);

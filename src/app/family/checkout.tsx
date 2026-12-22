@@ -231,7 +231,7 @@ export default function Checkout() {
                 Nothing to pay now.
               </ThemedText>
               <Button
-                title={busy === 'member' ? 'Booking…' : 'Charge to member account and book'}
+                title={busy === 'member' ? 'Booking…' : 'Book and charge my account'}
                 disabled={!!busy}
                 onPress={chargeMember}
               />
@@ -293,7 +293,7 @@ function Line({ label, value }: { label: string; value?: string }) {
 
 const styles = StyleSheet.create({
   line: { flexDirection: 'row', gap: Spacing.two },
-  label: { width: 90 },
+  label: { width: 90, flexShrink: 0 },
   total: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: Spacing.one },
   totalRight: { alignItems: 'flex-end' },
   amount: { ...Type.stat, fontVariant: ['tabular-nums'] },

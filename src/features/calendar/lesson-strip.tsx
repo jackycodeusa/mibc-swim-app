@@ -25,7 +25,7 @@ const shiftDays = (key: string, days: number) => new Date(Date.parse(`${key}Z`) 
 
 /** The StatusPill key for a lesson; past lessons read "Done" in neutral grey. */
 const PILL: Partial<Record<EventKind, string>> = { booked: 'confirmed', approved: 'approved', pending: 'pending' };
-const pillStatus = (kind: EventKind, past: boolean) => (past ? 'Done' : (PILL[kind] ?? kind));
+const pillStatus = (kind: EventKind, past: boolean) => (past ? (kind === 'booked' ? 'done' : 'passed') : (PILL[kind] ?? kind));
 
 /** Up to this many lessons show as full-width rows instead of a sideways strip. */
 const ROWS_UP_TO = 2;
@@ -43,7 +43,7 @@ function dayLabel(start: string, nowKey: string) {
  * A sideways-scrolling strip of recent and upcoming lessons, like a little
  * wheel. Opens scrolled to the next lesson; swipe left to see what's coming,
  * right to see what just happened. One or two lessons show as full-width
- * rows instead. `who` decides the name on each one.
+ * rows instead.
  */
 export function LessonStrip({
   events,
@@ -52,7 +52,8 @@ export function LessonStrip({
   title = 'Recent and upcoming',
 }: {
   events: CalendarEvent[];
-  who: 'swimmer' | 'instructor';
+  /** 'swimmer' (an instructor's own strip) names the swimmer; 'both' (a family's) adds who teaches it. */
+  who: 'swimmer' | 'both';
   onPress?: (e: CalendarEvent) => void;
   title?: string;
 }) {
@@ -89,12 +90,17 @@ export function LessonStrip({
 
   if (items.length === 0) return null;
 
-  const nameOf = (e: CalendarEvent) =>
-    who === 'instructor'
-      ? (e.instructor?.name ?? 'Instructor')
-      : e.people.length > 1
-        ? e.people.map((p) => shortName(p.swimmer?.name) || 'Swimmer').join(' & ')
-        : (e.swimmer?.name ?? e.label);
+  const nameOf = (e: CalendarEvent) => {
+    const seen = e.people.filter((p) => !p.theirs);
+    if (seen.length > 1) return seen.map((p) => shortName(p.swimmer?.name) || 'Swimmer').join(' & ');
+    return (who === 'both' ? shortName(e.swimmer?.name) : e.swimmer?.name) || e.label;
+  };
+  const coachOf = (e: CalendarEvent) =>
+    who === 'both' && e.instructor ? (
+      <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+        with {e.instructor.name}
+      </ThemedText>
+    ) : null;
   const when = (e: CalendarEvent, i: number) => `${i === nextBooked ? 'Next: ' : ''}${dayLabel(e.start, nowKey)}`;
 
   // One or two lessons: full-width rows (day, time, name, status, length) rather than a small card adrift in the column.
@@ -125,9 +131,12 @@ export function LessonStrip({
                   <ThemedText style={styles.rowTime}>{formatShortTime(e.start)}</ThemedText>
                 </View>
                 <View style={[styles.rowBody, inline && styles.rowBodyInline]}>
-                  <ThemedText type="smallBold" numberOfLines={2} style={inline && styles.rowName}>
-                    {nameOf(e)}
-                  </ThemedText>
+                  <View style={inline && styles.rowName}>
+                    <ThemedText type="smallBold" numberOfLines={2}>
+                      {nameOf(e)}
+                    </ThemedText>
+                    {coachOf(e)}
+                  </View>
                   <View style={styles.rowMeta}>
                     <StatusPill status={pillStatus(e.kind, past)} />
                     <ThemedText type="small" themeColor="textSecondary">
@@ -187,6 +196,7 @@ export function LessonStrip({
                 <ThemedText type="smallBold" numberOfLines={1}>
                   {nameOf(e)}
                 </ThemedText>
+                {coachOf(e)}
                 <View style={styles.cardMeta}>
                   <StatusPill status={pillStatus(e.kind, past)} />
                 </View>

@@ -191,7 +191,7 @@ export function TickBox({ on, size = 20 }: { on: boolean; size?: number }) {
       ]}>
       {on && (
         <Animated.View entering={FadeIn.duration(120)}>
-          <Icon name="check" size={size - 4} color={theme.onTint} />
+          <Icon name="tick" size={size - 4} color={theme.onTint} />
         </Animated.View>
       )}
     </View>
@@ -398,7 +398,7 @@ export function SelectMenu<T extends string>({
                           </ThemedText>
                         )}
                       </View>
-                      {!multi && on && <Icon name="check" size={18} color={theme.link} />}
+                      {!multi && on && <Icon name="tick" size={18} color={theme.link} />}
                     </PressScale>
                   </Animated.View>
                 );
@@ -476,7 +476,7 @@ export function Fact({ label, value }: { label: string; value?: string | number 
       <ThemedText type="small" themeColor="textSecondary" style={styles.factLabel} numberOfLines={1}>
         {label}
       </ThemedText>
-      <ThemedText type="small" style={{ flex: 1, fontWeight: 500 }}>
+      <ThemedText type="small" style={styles.factValue}>
         {value}
       </ThemedText>
     </View>
@@ -488,6 +488,7 @@ const styles = StyleSheet.create({
   segmentCell: { flex: 1 },
   segmentOn: { borderRadius: Radius.button - 2, boxShadow: '0px 1px 2px rgba(16, 24, 40, 0.1), 0px 0px 0px 1px rgba(16, 24, 40, 0.04)' },
   segment: {
+    minHeight: 38,
     paddingVertical: Spacing.two,
     paddingHorizontal: Spacing.three,
     borderRadius: Radius.button - 2,
@@ -568,5 +569,7 @@ const styles = StyleSheet.create({
   gridCell: { flexDirection: 'column' },
   box: { flex: 1, borderWidth: BorderWidth, borderRadius: Radius.card, padding: Spacing.three + Spacing.one + Spacing.half, gap: Spacing.two },
   fact: { flexDirection: 'row', gap: Spacing.two },
-  factLabel: { width: 96 },
+  // The label keeps its column however long the value is, and a long email wraps instead of pushing it.
+  factLabel: { width: 96, flexShrink: 0 },
+  factValue: { flex: 1, minWidth: 0, fontWeight: 500 },
 });

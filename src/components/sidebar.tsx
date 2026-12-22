@@ -75,6 +75,7 @@ interface SidebarState {
   open: boolean;
   setOpen: (open: boolean) => void;
   progress: SharedValue<number>;
+  groups: NavGroup[];
 }
 
 const SidebarContext = createContext<SidebarState | null>(null);
@@ -86,6 +87,11 @@ const SidebarContext = createContext<SidebarState | null>(null);
 export function useSidebarShowsLogo() {
   const ctx = useContext(SidebarContext);
   return !!ctx && ((ctx.docked && !ctx.folded) || (!ctx.docked && ctx.open));
+}
+
+/** The menu's items, with their live counts, for pages that also want to point at what's waiting. */
+export function useNavItems(): NavItem[] {
+  return useContext(SidebarContext)?.groups.flatMap((g) => g.items) ?? [];
 }
 
 /**
@@ -173,8 +179,8 @@ export function SidebarProvider({
   }, [open, setOpen]);
 
   const value = useMemo(
-    () => ({ docked, folded, setFolded, open, setOpen, progress }),
-    [docked, folded, setFolded, open, setOpen, progress],
+    () => ({ docked, folded, setFolded, open, setOpen, progress, groups }),
+    [docked, folded, setFolded, open, setOpen, progress, groups],
   );
 
   return (
@@ -323,7 +329,7 @@ function FooterLinks() {
   return (
     <View style={[styles.footer, { borderTopColor: theme.backgroundSelected }]}>
       {links.map((l) => (
-        <PressScale key={l.label} accessibilityRole="link" onPress={l.onPress} style={styles.footerLink}>
+        <PressScale key={l.label} accessibilityRole="link" onPress={l.onPress} containerStyle={styles.footerCell} style={styles.footerLink}>
           <ThemedText type="small" themeColor="textSecondary">
             {l.label}
           </ThemedText>
@@ -562,7 +568,9 @@ const styles = StyleSheet.create({
   row2: { flexDirection: 'row' },
   dockedGap: { width: Spacing.four },
   footer: { flexDirection: 'row', flexWrap: 'wrap', borderTopWidth: 1, marginTop: Spacing.four, paddingTop: Spacing.two, paddingHorizontal: Spacing.one },
+  // Two by two, so no link is left alone on a line.
   footerLink: { paddingHorizontal: Spacing.two, minHeight: 36, justifyContent: 'center' },
+  footerCell: { width: '50%' },
   docked: { borderRightWidth: 1, height: '100%', overflow: 'hidden' },
   dockedTop: { height: 64, flexDirection: 'row', alignItems: 'center', gap: Spacing.one, paddingHorizontal: Spacing.two, borderBottomWidth: 1 },
   dockedTopFolded: { justifyContent: 'center', paddingHorizontal: 0 },
@@ -611,12 +619,12 @@ const styles = StyleSheet.create({
   whoText: { flex: 1 },
   groups: { paddingHorizontal: Spacing.two },
   group: { marginTop: Spacing.three },
-  groupTitle: { ...Type.label, textTransform: 'uppercase', paddingHorizontal: Spacing.three, marginBottom: Spacing.one },
+  groupTitle: { ...Type.label, textTransform: 'uppercase', paddingHorizontal: Spacing.two + Spacing.one, marginBottom: Spacing.one },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.three,
-    paddingHorizontal: Spacing.three,
+    gap: Spacing.two + Spacing.one,
+    paddingHorizontal: Spacing.two + Spacing.one,
     height: 40,
     borderRadius: Radius.small,
     overflow: 'hidden',

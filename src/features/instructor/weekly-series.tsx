@@ -1,17 +1,19 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Button, Card, EmptyState, StatusPill } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
-import { font, Radius, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { getRequests, getSlots, getSwimmers, moveOccurrence } from '@/data/api';
 import { useData } from '@/data/use-data';
-import { formatShortTime } from '@/features/calendar/dates';
+import { DateField } from '@/features/calendar/date-field';
+import { formatShortTime, pacificToday } from '@/features/calendar/dates';
 import { repeatText } from '@/features/calendar/events';
 import { Chips } from '@/features/lesson-records/chips';
 import { addDaysTo, occurrences, shortDay, type Occurrence } from '@/features/scheduling/series';
 import { SelectMenu } from '@/components/controls';
-import { checkMove, isoFromUsDate, isRealDate, startTimeOptions, typeUsDate, usFromIsoDate } from '@/features/instructor/slot-form';
+import { checkMove, isRealDate, startTimeOptions } from '@/features/instructor/slot-form';
 import { useTheme } from '@/hooks/use-theme';
 import type { Slot } from '@/types/booking';
 
@@ -36,7 +38,13 @@ export function WeeklySeries({ instructorId }: { instructorId: string }) {
     );
   }
   if (weekly.length === 0) {
-    return <EmptyState title="No weekly times yet." hint="Use “Open a time slot” and choose Every week." />;
+    return (
+      <EmptyState
+        title="No weekly times yet."
+        hint="Open a time and choose Every week to teach the same slot each week."
+        action={{ label: 'Open a time slot', onPress: () => router.push('/instructor/slot-editor') }}
+      />
+    );
   }
 
   return (
@@ -100,7 +108,7 @@ function SeriesCard({ slot, who }: { slot: Slot; who: string[] }) {
 function ChangeOneDate({ slot, usual, current }: { slot: Slot; usual: Occurrence; current?: string | null }) {
   const theme = useTheme();
   const now = current ?? usual.start;
-  const [typed, setTyped] = useState(usFromIsoDate(now.slice(0, 10)));
+  const [date, setDate] = useState(now.slice(0, 10));
   const [time, setTime] = useState(now.slice(11, 16));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -121,9 +129,8 @@ function ChangeOneDate({ slot, usual, current }: { slot: Slot; usual: Occurrence
   }
 
   function move() {
-    const date = isoFromUsDate(typed);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
-      setError('Type the date as month/day/year, like 01/20/2027, and pick a time.');
+      setError('Pick the new date and time.');
       return;
     }
     if (!isRealDate(date)) {
@@ -142,7 +149,6 @@ function ChangeOneDate({ slot, usual, current }: { slot: Slot; usual: Occurrence
     run(`${date}T${time}:00`, `Moved to ${shortDay(date)} at ${formatShortTime(`${date}T${time}:00`)}. The other weeks stay the same.`);
   }
 
-  const input = [styles.input, { color: theme.text, borderColor: theme.inputBorder, backgroundColor: theme.background }];
   return (
     <View style={styles.change}>
       <ThemedText type="smallBold">
@@ -150,16 +156,11 @@ function ChangeOneDate({ slot, usual, current }: { slot: Slot; usual: Occurrence
         {current === null ? ' (skipped)' : current ? ` (moved to ${shortDay(current)} ${formatShortTime(current)})` : ''}
       </ThemedText>
       <View style={styles.row}>
-        <TextInput
-          style={input}
-          value={typed}
-          onChangeText={(t) => setTyped(typeUsDate(t))}
-          placeholder="MM/DD/YYYY"
-          keyboardType="number-pad"
-          maxLength={10}
-          accessibilityLabel="New date, month/day/year"
-        />
-        <View style={{ flex: 1, minWidth: 160 }}>
+        <View style={styles.time}>
+          <DateField label="New date" value={date} min={pacificToday()} onChange={setDate} />
+        </View>
+        <View style={styles.time}>
+          <ThemedText type="smallBold">New start time</ThemedText>
           <SelectMenu title="New start time" options={startTimeOptions(slot.lengthMinutes)} value={time} onChange={setTime} />
         </View>
       </View>
@@ -187,13 +188,5 @@ const styles = StyleSheet.create({
   dates: { gap: Spacing.two, marginTop: Spacing.two },
   change: { gap: Spacing.two, marginTop: Spacing.two },
   row: { flexDirection: 'row', gap: Spacing.two, flexWrap: 'wrap' },
-  input: {
-    borderWidth: 1,
-    borderRadius: Radius.input,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    fontSize: 16,
-    minWidth: 120,
-    ...font(500),
-  },
+  time: { flexGrow: 1, flexBasis: 200, gap: Spacing.one },
 });
