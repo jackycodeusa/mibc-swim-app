@@ -40,6 +40,7 @@ export default function Privacy() {
         <Item>Stripe: handles card payments for lessons.</Item>
         <Item>Google (Calendar and Sheets): lesson times on the club’s calendar and the club’s records spreadsheet.</Item>
         <Item>Resend: sends the app’s emails.</Item>
+        <P>Each of these services must protect your information at least as well as this policy does, and may use it only to provide its service to us.</P>
         <Item>Club staff and instructors see what they need to teach and manage lessons. We may also share information if the law requires it.</Item>
       </LegalSection>
 

@@ -1,0 +1,20 @@
+{
+  "cli": {
+    "version": ">=16.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "production": {
+      "distribution": "store",
+      "autoIncrement": true,
+      "environment": "production",
+      "env": {
+        "EXPO_PUBLIC_SHOW_TEST_ACCOUNTS": "0",
+        "EXPO_PUBLIC_ALLOW_SAMPLE_DATA": "0"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}

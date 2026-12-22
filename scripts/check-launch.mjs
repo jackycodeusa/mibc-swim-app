@@ -60,6 +60,7 @@ if (env.EXPO_PUBLIC_ALLOW_SAMPLE_DATA === '1') {
 // ---- App name and store details ----------------------------------------------------
 const app = JSON.parse(read('app.json')).expo ?? {};
 if (!app.ios?.bundleIdentifier) check.push('app.json has no ios.bundleIdentifier (needed for an App Store build).');
+if (!app.extra?.eas?.projectId) check.push('app.json has no EAS project yet: run `npx eas-cli@latest init` once before a store build (docs/app-store.md).');
 if (!app.android?.package) check.push('app.json has no android.package (needed for a Google Play build).');
 
 check.push('Supabase: run supabase/remove-test-accounts.sql once (deletes the test sign-ins 01 to 11, whose password is in the repo), and never run supabase/schema.sql or supabase/sample-data.sql on the real database.');
