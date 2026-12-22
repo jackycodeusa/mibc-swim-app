@@ -5,6 +5,11 @@ Tick items off in a pull request when they're done.
 
 ## Must do
 
+### Stress-test fixes (December 21)
+
+- [ ] **Run `supabase/launch.sql` again** in the Supabase SQL Editor (safe to re-run, wipes nothing). Booking a weekly series partway through now only charges the dates still ahead, a request whose time has passed can't be approved or paid for, and cancelling a booked slot takes the future dates off the member account, tells the family, and sends the managers a **Refund needed** notice when money already came in.
+- [ ] **Redeploy** `npx supabase functions deploy create-checkout` and `npx supabase functions deploy stripe-webhook --no-verify-jwt`, so card payments count only the dates still ahead too. Run `launch.sql` first: the functions call its new `lesson_dates_left`.
+
 ### Launch check (December 21)
 
 Run `npm run check:launch`. It fails until every placeholder and draft below is done, and lists them:

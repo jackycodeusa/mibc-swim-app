@@ -915,6 +915,10 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         if (r.slotId === slotId && LIVE.includes(r.status)) {
           r.status = 'cancelled';
           r.updatedAt = now();
+          // Lessons that won't happen come off the member account.
+          db.charges = db.charges.filter(
+            (c) => !(c.requestId === r.id && c.status === 'pending' && (!c.lessonAt || c.lessonAt > pacificNow())),
+          );
         }
       }
       slot.status = 'cancelled';
@@ -1462,8 +1466,10 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       const instructor = db.instructors.find((i) => i.id === (r.instructorId ?? slot?.instructorId));
       const amount = lessonPriceCents(instructor?.tier, r.lessonType, r.lengthMinutes);
       const swimmer = db.swimmers.find((s) => s.id === r.swimmerId);
-      // One charge per lesson date, on the statement for the month it happens.
-      const dates = slot ? occurrences(slot).map((o) => o.start) : [now().slice(0, 19)];
+      // One charge per lesson date still ahead, on the statement for the month it happens.
+      const dates = slot
+        ? occurrences(slot).map((o) => o.start).filter((start) => start > pacificNow())
+        : [now().slice(0, 19)];
       for (const start of dates) {
         db.charges.push({
           id: newId('chg'),

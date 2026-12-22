@@ -502,3 +502,195 @@ begin
     end if;
   end loop;
 end $$;
+
+-- ---- 4. Booking and billing fixes (Dec 21 stress test) ----------------------------
+-- a. Booking a weekly series partway through charged every date of the series,
+--    including the weeks that had already gone by. Now only dates still ahead
+--    are charged (member account here, card in _shared/lesson-charge.ts).
+-- b. A request approved after its time had passed could still be approved and
+--    paid for. Now approving or paying for it is refused.
+-- c. Cancelling a booked time slot left its member-account charges on the bill
+--    and told nobody. Now the charges for dates still ahead are removed, the
+--    family is told, and the managers get "Refund needed" when money already
+--    came in by card or a charge was already billed.
+
+-- How many lesson dates of a slot start after p_since (the Pacific clock of
+-- that moment). The card checkout counts with this too, so both ways to pay
+-- agree.
+create or replace function public.lesson_dates_left(
+  p_start timestamp, p_len int, p_type text, p_rec jsonb, p_since timestamptz default now()
+) returns int
+language sql stable set search_path = public as $$
+  select count(*)::int from public.occurrences_of(p_start, p_len, p_type, p_rec) o
+  where o.start_at > (p_since at time zone 'America/Los_Angeles')
+$$;
+revoke all on function public.lesson_dates_left(timestamp, int, text, jsonb, timestamptz) from public, anon, authenticated;
+grant execute on function public.lesson_dates_left(timestamp, int, text, jsonb, timestamptz) to service_role;
+
+create or replace function public.approve_request(p_request_id text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare q public.requests; s public.slots;
+begin
+  perform public.require_role('manager');
+  select * into q from public.requests where id = p_request_id for update;
+  if not found then raise exception 'Request % not found', p_request_id using errcode = 'P0002'; end if;
+  if q.status = 'approved' then return public.request_json(q); end if; -- duplicate tap
+  if q.status <> 'pending' then
+    raise exception 'Only pending requests can be approved (this one is %).', q.status using errcode = '22023';
+  end if;
+  select * into s from public.slots where id = q.slot_id;
+  if found and public.lesson_dates_left(s.start_at, s.length_minutes, s.booking_type, s.recurrence) = 0 then
+    raise exception 'That lesson time has already passed. Decline the request instead.' using errcode = '22023';
+  end if;
+  update public.requests
+    set status = 'approved', denial_reason = null, decided_by = auth.uid(), updated_at = now()
+    where id = p_request_id returning * into q;
+  return public.request_json(q);
+end $$;
+
+create or replace function public.confirm_request(p_request_id text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare r text := public.require_role('family', 'manager'); q public.requests; s public.slots;
+begin
+  select * into q from public.requests where id = p_request_id for update;
+  if not found then raise exception 'Request % not found', p_request_id using errcode = 'P0002'; end if;
+  if r = 'family' and q.family_id is distinct from public.my_family_id() then
+    raise exception 'You can only check out your own requests.' using errcode = '42501';
+  end if;
+  if q.status = 'confirmed' then return public.request_json(q); end if; -- duplicate tap
+  if q.status <> 'approved' then
+    raise exception 'Checkout opens after a manager approves the request (this one is %).', q.status
+      using errcode = '22023';
+  end if;
+  -- With online payments on, families pay through Stripe (mark_request_paid).
+  -- A manager can still mark a lesson paid by hand (cash or check).
+  if r = 'family' and (select payments_mode from public.app_settings) <> 'sample' then
+    raise exception 'Please pay online with the Pay button to book this lesson.' using errcode = '42501';
+  end if;
+  -- Sample checkout only works for the fictional sample families; see docs/before-launch.md.
+  if r = 'family' and not public.is_sample_family(q.family_id) then
+    raise exception 'Online payment isn''t set up yet. Charge the lesson to your member account, or ask the front desk.'
+      using errcode = '42501';
+  end if;
+  select * into s from public.slots where id = q.slot_id;
+  if r = 'family' and found
+     and public.lesson_dates_left(s.start_at, s.length_minutes, s.booking_type, s.recurrence) = 0 then
+    raise exception 'That lesson time has already passed, so it can''t be booked.' using errcode = '22023';
+  end if;
+  update public.requests
+    set status = 'confirmed', paid_at = now(), updated_at = now(),
+        payment_ref = case when r = 'manager' then 'manager' else 'sample' end
+    where id = p_request_id returning * into q;
+  perform public.refresh_slot_status(q.slot_id);
+  return public.request_json(q);
+end $$;
+
+create or replace function public.charge_to_member_account(p_request_id text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  q public.requests; f public.families; s public.slots; ins public.instructors; sw public.swimmers;
+  amount int; kind text; what text; today timestamp := now() at time zone 'America/Los_Angeles';
+begin
+  perform public.require_role('family');
+  select * into q from public.requests where id = p_request_id for update;
+  if not found or q.family_id is distinct from public.my_family_id() then
+    raise exception 'You can only book your own requests.' using errcode = '42501';
+  end if;
+  if q.status = 'confirmed' then
+    if q.payment_method = 'member-account' then return public.request_json(q); end if; -- duplicate tap
+    raise exception 'This lesson is already paid and booked.' using errcode = '22023';
+  end if;
+  if q.status <> 'approved' then
+    raise exception 'Booking opens after a manager approves the request (this one is %).', q.status using errcode = '22023';
+  end if;
+  -- A card payment page is open for this lesson: don't let it be paid twice.
+  if q.checkout_session_id is not null and q.checkout_session_expires_at > now() then
+    raise exception 'A card payment for this lesson is still open. Finish it, or try again in about 30 minutes.'
+      using errcode = '22023';
+  end if;
+  if not coalesce((select member_billing from public.app_settings), true) then
+    raise exception 'Charging lessons to member accounts is turned off. Please pay by card.' using errcode = '22023';
+  end if;
+  select * into f from public.families where id = q.family_id;
+  if exists (select 1 from public.club_members m where m.member_id = upper(f.member_id) and m.status <> 'active') then
+    raise exception 'Your club membership isn''t active, so lessons can''t go on it. Please check with the front desk.'
+      using errcode = '22023';
+  end if;
+  select * into s from public.slots where id = q.slot_id;
+  if s.id is not null and public.lesson_dates_left(s.start_at, s.length_minutes, s.booking_type, s.recurrence) = 0 then
+    raise exception 'That lesson time has already passed, so it can''t be booked.' using errcode = '22023';
+  end if;
+  select * into ins from public.instructors where id = coalesce(q.instructor_id, s.instructor_id);
+  select * into sw from public.swimmers where id = q.swimmer_id;
+  amount := public.lesson_price_cents(ins.tier, q.lesson_type, q.length_minutes);
+  kind := case when q.lesson_type = 'semi-private' then 'semi-private' else 'private' end;
+  what := concat_ws(', ', sw.name, q.length_minutes || '-minute ' || kind || ' lesson' || coalesce(' with ' || ins.name, ''));
+  if s.id is null then
+    insert into public.member_charges (family_id, member_id, request_id, amount_cents, description, billing_month)
+    values (q.family_id, f.member_id, q.id, amount, what, to_char(today, 'YYYY-MM'))
+    on conflict do nothing;
+  else
+    -- One charge per lesson date still ahead, on the statement for the month it happens.
+    insert into public.member_charges (family_id, member_id, request_id, lesson_at, amount_cents, description, billing_month)
+    select q.family_id, f.member_id, q.id, o.start_at, amount, what || ', ' || to_char(o.start_at, 'Dy Mon FMDD'),
+           to_char(o.start_at, 'YYYY-MM')
+    from public.occurrences_of(s.start_at, s.length_minutes, s.booking_type, s.recurrence) o
+    where o.start_at > today
+    on conflict do nothing;
+  end if;
+  update public.requests
+    set status = 'confirmed', paid_at = now(), updated_at = now(),
+        payment_ref = 'member-account', payment_method = 'member-account', amount_cents = amount
+    where id = q.id returning * into q;
+  perform public.refresh_slot_status(q.slot_id);
+  return public.request_json(q);
+end $$;
+
+create or replace function public.cancel_slot(p_slot_id text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  r text := public.require_role('instructor', 'manager'); s public.slots; q public.requests;
+  who text; today timestamp := now() at time zone 'America/Los_Angeles'; removed int; billed int;
+begin
+  select * into s from public.slots where id = p_slot_id for update;
+  if not found then raise exception 'Slot % not found', p_slot_id using errcode = 'P0002'; end if;
+  if r = 'instructor' and s.instructor_id is distinct from public.my_instructor_id() then
+    raise exception 'Instructors can only cancel their own slots.' using errcode = '42501';
+  end if;
+  for q in
+    update public.requests set status = 'cancelled', updated_at = now()
+      where slot_id = p_slot_id and status in ('pending', 'approved', 'confirmed')
+      returning *
+  loop
+    select name into who from public.swimmers where id = q.swimmer_id;
+    -- Lessons that won't happen come off the member account.
+    delete from public.member_charges
+      where request_id = q.id and status = 'pending' and (lesson_at is null or lesson_at > today);
+    get diagnostics removed = row_count;
+    select count(*) into billed from public.member_charges
+      where request_id = q.id and status = 'billed' and (lesson_at is null or lesson_at > today);
+    perform public.push_notification(q.family_id,
+      'Cancelled: ' || coalesce(who, 'your swimmer') || '''s lesson on ' || public.day_text(s.start_at),
+      case when q.paid_at is null then 'This time is no longer available. You can request another one.'
+           else 'The club cancelled this lesson. '
+             || case when removed > 0 then 'Dates that hadn''t happened yet were taken off your member account. ' else '' end
+             || 'Contact the club with any questions.' end,
+      'request');
+    if q.paid_at is not null and (billed > 0 or q.payment_method in ('card', 'desk')) then
+      perform public.push_notification('managers', 'Refund needed',
+        'A booked lesson for ' || coalesce(who, 'a swimmer') || ' (request ' || q.id || ') was cancelled after it was '
+          || case when billed > 0 then 'billed to the member account' when q.payment_method = 'card' then 'paid by card (' || coalesce(q.payment_ref, '') || ')'
+             else 'paid at the front desk' end
+          || '. Refund the dates that won''t happen.', 'payment');
+    end if;
+  end loop;
+  update public.slots set status = 'cancelled' where id = p_slot_id returning * into s;
+  -- A cancelled lesson can't be traded any more.
+  update public.shift_trades set status = 'withdrawn' where slot_id = p_slot_id and status in ('open', 'claimed');
+  return public.slot_json(s);
+end $$;
+
+revoke all on function public.approve_request(text), public.confirm_request(text),
+  public.charge_to_member_account(text), public.cancel_slot(text) from public, anon;
+grant execute on function public.approve_request(text), public.confirm_request(text),
+  public.charge_to_member_account(text), public.cancel_slot(text) to authenticated;
