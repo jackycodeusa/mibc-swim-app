@@ -139,7 +139,7 @@ export function LessonSlip({
               <Box checked={lessonType === type} />
               <Text style={[styles.ink, styles.priceName]}>{type === 'private' ? 'Private Lesson' : 'Semi-Private Lesson'}</Text>
               <Text style={[styles.ink, styles.priceLen]}>{length}</Text>
-              <Text style={styles.ink}>{dollars(lessonPriceCents(tier, type, lengthMinutes))}/person</Text>
+              <Text style={styles.ink}>{dollars(lessonPriceCents(tier, type, lengthMinutes))}/person (instructor rate)</Text>
             </View>
           ))}
         </View>

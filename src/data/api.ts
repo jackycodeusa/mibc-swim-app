@@ -171,6 +171,10 @@ export function removeFamily(familyId: string, confirm: string): Promise<void> {
   return once('removeFamily', [familyId], () => backend.removeFamily(familyId, confirm));
 }
 
+export function confirmFamilyMembership(familyId: string): Promise<void> {
+  return once('confirmFamilyMembership', [familyId], () => backend.confirmFamilyMembership(familyId));
+}
+
 /** Manager: accounts deleted in the last 30 days (they can still be restored). */
 export function getDeletedAccounts(): Promise<DeletedAccount[]> {
   return backend.getDeletedAccounts();

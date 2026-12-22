@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import type { NavGroup } from '@/components/sidebar';
-import { BACKEND, getDeletedAccounts, getLessonRecords, getMemberCharges, getNotes, getProgramSignups, getRequests, getSlots, getTrades, getVouchers } from '@/data/api';
+import { BACKEND, getDeletedAccounts, getFamilies, getLessonRecords, getMemberCharges, getNotes, getProgramSignups, getRequests, getSlots, getTrades, getVouchers } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { useSession } from '@/features/auth/session';
 import { savedSlips, slipsToWrite } from '@/features/lesson-records/slips';
@@ -192,6 +192,9 @@ export function useManagerNav(): NavGroup[] {
   const { data: deleted } = useData(() => getDeletedAccounts().catch(() => []));
   const { data: programSignups } = useData(() => getProgramSignups().catch(() => []));
   const programsToApprove = programSignups?.filter((s) => s.status === 'pending').length ?? 0;
+  const { data: families } = useData(() => getFamilies());
+  // New sign-ups waiting for a manager to confirm the membership (not removed families).
+  const toConfirm = families?.filter((f) => !f.membershipConfirmed && !f.memberId.startsWith('deleted-')).length ?? 0;
   const restorable = deleted?.filter((d) => !d.restoredAt && !d.problem).length ?? 0;
   const claimed = trades?.filter((t) => t.status === 'claimed').length ?? 0;
   const toBill = new Set(charges?.filter((c) => c.status === 'pending').map((c) => c.memberId)).size;
@@ -228,7 +231,7 @@ export function useManagerNav(): NavGroup[] {
       title: 'Staff and settings',
       items: [
         { key: 'staff', section: 'staff', alsoSections: ['search-coaches'], label: 'Instructors', icon: 'people' },
-        { key: 'search-families', section: 'search-families', label: 'Families', icon: 'search' },
+        { key: 'search-families', section: 'search-families', label: 'Families', icon: 'search', count: toConfirm },
         { key: 'members', section: 'members', label: 'Club members', icon: 'id-card' },
         { key: 'deleted', section: 'deleted', label: 'Deleted accounts', icon: 'history', count: restorable },
         { key: 'points', section: 'points', label: 'Instructor points', icon: 'trophy' },

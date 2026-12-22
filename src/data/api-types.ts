@@ -344,6 +344,8 @@ export interface DataBackend {
    * `confirm` must be "REMOVE".
    */
   removeFamily(familyId: string, confirm: string): Promise<void>;
+  /** Manager: confirm a new sign-up's club membership, so the family can book. The family is told. */
+  confirmFamilyMembership(familyId: string): Promise<void>;
   /** Manager: accounts deleted in the last 30 days, newest first (restored ones too). */
   getDeletedAccounts(): Promise<DeletedAccount[]>;
   /** Manager: bring a deleted account back. */

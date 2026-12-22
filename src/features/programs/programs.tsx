@@ -24,6 +24,7 @@ import { ErrorText, Field, Labeled } from '@/features/manager/field';
 import { dollars } from '@/features/payments/price';
 import { Tag } from '@/features/vouchers/tag';
 import { LoadError } from '@/features/records/load-error';
+import { MembershipNotice, useMembershipWaiting } from '@/features/family/membership-notice';
 import { useAction } from '@/hooks/use-action';
 import { useTheme } from '@/hooks/use-theme';
 import type { GroupProgram, ProgramSignup } from '@/types/booking';
@@ -93,6 +94,7 @@ export function FamilyPrograms({ familyId }: { familyId: string }) {
   const { data: programs, error: loadError } = useData(() => getPrograms());
   const { data: swimmers } = useData(() => getSwimmers({ familyId }), [familyId]);
   const { data: signups } = useData(() => getProgramSignups({ familyId }), [familyId]);
+  const unconfirmed = useMembershipWaiting(familyId);
   const { busy, error, run } = useAction();
   /** The signup whose "are you sure?" is showing. */
   const [leaving, setLeaving] = useState<string>();
@@ -100,6 +102,7 @@ export function FamilyPrograms({ familyId }: { familyId: string }) {
 
   return (
     <Section hint={open.length ? 'A manager approves each spot. Full programs take a waitlist.' : undefined}>
+      {unconfirmed && <MembershipNotice />}
       <ErrorText>{error}</ErrorText>
       {!programs && loadError ? (
         <LoadError what="Programs" error={loadError} />
@@ -134,7 +137,7 @@ export function FamilyPrograms({ familyId }: { familyId: string }) {
                             {sw.name.split(' ')[0]}
                           </ThemedText>
                           {tag && <Tag label={tag.label} tone={tag.tone} />}
-                          {!signup && !tooYoungOrOld && p.status === 'open' && (
+                          {!signup && !tooYoungOrOld && p.status === 'open' && !unconfirmed && (
                             <Button
                               title={busy === `${p.id}:${sw.id}` ? 'Sending…' : full ? 'Join waitlist' : 'Request a spot'}
                               variant={full ? 'secondary' : 'primary'}

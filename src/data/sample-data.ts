@@ -136,6 +136,7 @@ export const sampleFamilies: Family[] = [
     email: 'pat.morgan@example.com',
     phone: '555-0101',
     swimmerIds: ['sw-1', 'sw-3'],
+    membershipConfirmed: true,
     preferredTimes: [
       { weekday: 'tue', from: '15:30', to: '17:30' },
       { weekday: 'wed', from: '16:00', to: '18:00' },
@@ -148,6 +149,7 @@ export const sampleFamilies: Family[] = [
     email: 'jordan.rivera@example.com',
     phone: '555-0102',
     swimmerIds: ['sw-2'],
+    membershipConfirmed: true,
     preferredInstructorGender: 'male',
     preferredTimes: [
       { weekday: 'mon', from: '17:00', to: '19:00' },
@@ -161,6 +163,7 @@ export const sampleFamilies: Family[] = [
     email: 'casey.nguyen@example.com',
     phone: '555-0103',
     swimmerIds: ['sw-4'],
+    membershipConfirmed: true,
     preferredTimes: [{ weekday: 'thu', from: '16:00', to: '17:30' }],
   },
   {
@@ -171,6 +174,7 @@ export const sampleFamilies: Family[] = [
     email: '',
     phone: '',
     swimmerIds: [],
+    membershipConfirmed: true,
   },
 ];
 

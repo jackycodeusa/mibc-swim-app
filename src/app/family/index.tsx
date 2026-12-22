@@ -36,6 +36,7 @@ import { InstructorMatches } from '@/features/family/instructor-matches';
 import { MySwimmers, PastLessons } from '@/features/family/my-swimmers';
 import { FAMILY_SECTIONS, type FamilySection } from '@/features/navigation/role-nav';
 import { OffersForYou } from '@/features/family/offers-for-you';
+import { MembershipNotice, useMembershipWaiting } from '@/features/family/membership-notice';
 import { Chips } from '@/features/lesson-records/chips';
 import { LessonsToSign } from '@/features/lesson-records/to-sign-list';
 import { LESSON_TYPE_LABEL } from '@/features/payments/price';
@@ -69,6 +70,8 @@ export default function FamilyHome() {
   const { data: myRequests } = useData(() => getRequests({ familyId }), [familyId]);
   const { events, loading, loaded } = useCalendarEvents('family', familyId);
   const tab = useSection<FamilySection>('home', FAMILY_SECTIONS);
+  /** A new sign-up waiting for a manager to confirm the membership: a notice in place of booking buttons. */
+  const unconfirmed = useMembershipWaiting(familyId);
   const [swimmerId, setSwimmerId] = useState<string>();
   // Shown above the calendar when only part of a two-swimmer request went through
   // (the details panel has already moved on to "Waiting for review" by then).
@@ -98,8 +101,9 @@ export default function FamilyHome() {
           <PageTop
             display
             title={swimmer ? `Lessons for ${swimmers?.map((s) => s.name.split(' ')[0]).join(' and ')}` : 'Your lessons'}
-            action={<Button title="Book a lesson" onPress={() => go('book')} />}
+            action={unconfirmed ? undefined : <Button title="Book a lesson" onPress={() => go('book')} />}
           />
+          {unconfirmed && <MembershipNotice />}
           <StatRow>
             <StatTile
               value={
@@ -124,7 +128,7 @@ export default function FamilyHome() {
             who="both"
             // An approved lesson goes straight to checkout; the others open My requests.
             onPress={(e) =>
-              e.kind === 'approved' && e.request && e.start >= nowKey ? goToCheckout(e.request.id) : go('requests')
+              e.kind === 'approved' && e.request && e.start >= nowKey && !unconfirmed ? goToCheckout(e.request.id) : go('requests')
             }
           />
         </>
@@ -142,7 +146,7 @@ export default function FamilyHome() {
                 kinds={['open', 'pending', 'approved', 'booked']}
                 showPeople={(e) => !!e.mine}
                 actions={(e, close) => (
-                  <FamilyActions event={e} swimmers={swimmers ?? []} swimmerId={swimmer?.id} onRequest={request} close={close} />
+                  <FamilyActions event={e} swimmers={swimmers ?? []} swimmerId={swimmer?.id} onRequest={request} close={close} unconfirmed={unconfirmed} />
                 )}
               />
             </Section>
@@ -168,6 +172,7 @@ export default function FamilyHome() {
           <LessonsToSign familyId={familyId} emptyText="Nothing to sign. Your instructor’s slips show here after each lesson." />
         ) : tab === 'book' ? (
           <>
+            {unconfirmed && <MembershipNotice />}
             {swimmers && swimmers.length > 1 && (
               <Chips
                 options={swimmers.map((s) => ({ value: s.id, label: `Booking for ${s.name.split(' ')[0]}` }))}
@@ -189,12 +194,14 @@ export default function FamilyHome() {
               kinds={['open', 'pending', 'approved', 'booked']}
               showPeople={(e) => !!e.mine}
               actions={(e, close) => (
-                <FamilyActions event={e} swimmers={swimmers ?? []} swimmerId={swimmer?.id} onRequest={request} close={close} />
+                <FamilyActions event={e} swimmers={swimmers ?? []} swimmerId={swimmer?.id} onRequest={request} close={close} unconfirmed={unconfirmed} />
               )}
             />
-            <Disclosure title="No time that works? Ask any eligible instructor">
-              <AskAnyInstructor key={swimmer?.id} familyId={familyId} swimmer={swimmer} />
-            </Disclosure>
+            {!unconfirmed && (
+              <Disclosure title="No time that works? Ask any eligible instructor">
+                <AskAnyInstructor key={swimmer?.id} familyId={familyId} swimmer={swimmer} />
+              </Disclosure>
+            )}
           </>
         ) : (
           <>
@@ -203,7 +210,7 @@ export default function FamilyHome() {
               <EmptyState
                 title="No requests yet."
                 hint="Pick an open time and ask for it. You’ll follow it here."
-                action={{ label: 'Book a lesson', onPress: () => go('book') }}
+                action={unconfirmed ? undefined : { label: 'Book a lesson', onPress: () => go('book') }}
               />
             )}
             {!!ahead.length && <BoxGrid min={260}>{ahead.map(requestBox)}</BoxGrid>}
@@ -245,7 +252,7 @@ export default function FamilyHome() {
         <Fact label="Update" value={r.pickedUpAt ? 'An instructor picked this up' : ''} />
         <Fact label="Reason" value={r.denialReason} />
         <View style={{ flex: 1 }} />
-        {waits && r.status === 'approved' && <Button title="Book it" onPress={() => goToCheckout(r.id)} />}
+        {waits && r.status === 'approved' && !unconfirmed && <Button title="Book it" onPress={() => goToCheckout(r.id)} />}
         {waits && <WithdrawRequest requestId={r.id} />}
       </Box>
     );
@@ -287,6 +294,7 @@ function FamilyActions({
   swimmerId,
   onRequest,
   close,
+  unconfirmed,
 }: {
   event: CalendarEvent;
   swimmers: Swimmer[];
@@ -294,11 +302,14 @@ function FamilyActions({
   swimmerId?: string;
   onRequest: (e: CalendarEvent, who: Swimmer[]) => Promise<unknown>;
   close: () => void;
+  /** Waiting for a manager to confirm the membership: no booking yet. */
+  unconfirmed?: boolean;
 }) {
   const [picked, setPicked] = useState<string[]>(swimmerId ? [swimmerId] : []);
   const { busy, error, run, setError } = useAction();
   const who = swimmers.filter((s) => picked.includes(s.id));
 
+  if (event.kind === 'open' && unconfirmed) return <MembershipNotice compact />;
   if (event.kind === 'open') {
     // Only the dates still ahead: those are the ones a booking now covers and is charged for.
     const weeks = event.slot.bookingType === 'recurring' ? lessonsAhead(event.slot) : [];
@@ -346,6 +357,14 @@ function FamilyActions({
   }
   if (event.kind === 'approved' && event.request) {
     const id = event.request.id;
+    if (unconfirmed) {
+      return (
+        <>
+          <MembershipNotice compact />
+          <WithdrawRequest requestId={id} onDone={close} />
+        </>
+      );
+    }
     return (
       <>
         <Button

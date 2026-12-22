@@ -9,6 +9,7 @@
 --   3. Row-to-JSON helpers can't be called from the app.
 --   4. Booking and billing fixes (Dec 21 stress test).
 --   5. Launch fixes (Dec 22 stress test).
+--   6. New family sign-ups wait for a manager to confirm the membership.
 -- =============================================================================
 
 -- ---- 1. Delete my account, and restoring it ----------------------------------------
@@ -1592,3 +1593,143 @@ begin
     execute format('alter table public.%I add constraint %I check (%s) not valid', c.tbl, c.name, c.expr);
   end loop;
 end $$;
+
+-- ---- 6. New family sign-ups wait for a manager (Dec 22) ---------------------------
+-- Re-runnable, and changes no rows: ADD COLUMN IF NOT EXISTS (every family already
+-- here counts as confirmed), CREATE OR REPLACE, and grants. Touches no read rule:
+-- a family already reads its own row, and managers read every family.
+--   a. families.membership_confirmed. A family that signs up in the app starts
+--      unconfirmed, and managers are told.
+--   b. An unconfirmed family can sign in and finish setup, but can't ask for a
+--      lesson, book or pay for one, accept an offer, or sign up for a program.
+--      Checked on the rows themselves (triggers), so every way in is covered:
+--      create_request, answer_offer, confirm_request, charge_to_member_account,
+--      sign_up_for_program. (Card checkout also checks, in create-checkout.)
+--      A manager can still book for the family.
+--   c. confirm_family_membership(): a manager confirms it, and the family is told.
+--   d. set_waitlist_status() takes only the statuses a waitlist entry has, so
+--      Undo after Remove puts the entry back as it was.
+
+-- a.
+alter table public.families add column if not exists membership_confirmed boolean not null default true;
+
+-- a. Sign-ups start unconfirmed, and managers are told (otherwise as in section 5f).
+create or replace function public.register_family(p_member_id text, p_last_name text, p_password text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare m public.club_members; v_id text := upper(trim(coalesce(p_member_id, ''))); fam public.families; uid uuid;
+begin
+  -- Plain letters, digits and dashes only, and not too long. Look-alike
+  -- Unicode letters (a Cyrillic "А" for "A") can't make a second account that
+  -- reads the same, and very long values can't fill the attempts table.
+  if v_id !~ '^[A-Z0-9-]{1,40}$' or length(coalesce(p_last_name, '')) > 100 then
+    return jsonb_build_object('error',
+      'We couldn''t find that membership number with that last name. Check your club statement, or ask the front desk.');
+  end if;
+  delete from public.sign_up_attempts where at < now() - interval '1 day'; -- old tries don't count, so don't keep them
+  if (select count(*) from public.sign_up_attempts where member_id = v_id and at > now() - interval '15 minutes') >= 5 then
+    raise exception 'Too many tries. Wait 15 minutes, or ask the front desk.' using errcode = '22023';
+  end if;
+  select * into m from public.club_members where member_id = v_id;
+  if not found or lower(trim(m.last_name)) <> lower(trim(coalesce(p_last_name, ''))) then
+    -- Only real membership numbers can be guessed at, so only those are counted.
+    if found then insert into public.sign_up_attempts (member_id) values (v_id); end if;
+    return jsonb_build_object('error',
+      'We couldn''t find that membership number with that last name. Check your club statement, or ask the front desk.');
+  end if;
+  if m.status <> 'active' then
+    raise exception 'That membership isn''t active. Please check with the front desk.' using errcode = '22023';
+  end if;
+  if exists (select 1 from public.profiles where upper(member_id) = v_id) then
+    raise exception 'An account already uses that membership number. Sign in with it instead.' using errcode = '23505';
+  end if;
+  if length(coalesce(p_password, '')) < 8 then
+    raise exception 'The password needs at least 8 characters.' using errcode = '22023';
+  end if;
+  -- Passwords are stored with bcrypt, which ignores anything past 72 bytes.
+  if octet_length(p_password) > 72 then
+    raise exception 'The password can be at most 72 characters.' using errcode = '22023';
+  end if;
+  -- Attach to an existing family record only if no login uses it yet.
+  select * into fam from public.families f where upper(f.member_id) = v_id;
+  if found and exists (select 1 from public.profiles p where p.family_id = fam.id) then
+    raise exception 'An account already uses that membership number. Sign in with it instead.' using errcode = '23505';
+  end if;
+  -- Two sign-ups for one number at the same moment: the second gets the same
+  -- message as above, not a raw database error.
+  begin
+    if not found then
+      insert into public.families (member_id, guardian_name, email, membership_confirmed)
+      values (m.member_id, concat_ws(' ', m.first_name, m.last_name), coalesce(m.email, ''), false)
+      returning * into fam;
+    else
+      update public.families set membership_confirmed = false where id = fam.id returning * into fam;
+    end if;
+    uid := public.make_login(public.member_email(m.member_id), p_password);
+    insert into public.profiles (user_id, member_id, role, family_id, display_name, needs_setup)
+    values (uid, m.member_id, 'family', fam.id, fam.guardian_name, true);
+  exception when unique_violation then
+    raise exception 'An account already uses that membership number. Sign in with it instead.' using errcode = '23505';
+  end;
+  perform public.push_notification('managers', 'New family to confirm: ' || fam.guardian_name,
+    'Membership ' || m.member_id || ' just signed up. Check it''s a current member, then confirm it under Families.', 'request');
+  return jsonb_build_object('memberId', m.member_id, 'familyId', fam.id);
+end $$;
+revoke all on function public.register_family(text, text, text) from public;
+grant execute on function public.register_family(text, text, text) to anon, authenticated;
+
+-- b. The same message everywhere a waiting family tries to book.
+create or replace function public.require_confirmed_membership() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if public.my_role() = 'family'
+     and exists (select 1 from public.families f where f.id = new.family_id and not f.membership_confirmed) then
+    raise exception 'The club is confirming your membership. You can book once a manager approves it.'
+      using errcode = '42501';
+  end if;
+  return new;
+end $$;
+revoke all on function public.require_confirmed_membership() from public, anon, authenticated;
+
+-- A new request (asking for a time, or accepting an offer), and booking one.
+create or replace trigger requests_need_confirmed_membership
+  before insert on public.requests
+  for each row execute function public.require_confirmed_membership();
+create or replace trigger requests_booking_needs_confirmed_membership
+  before update of status on public.requests
+  for each row when (new.status = 'confirmed' and old.status is distinct from 'confirmed')
+  execute function public.require_confirmed_membership();
+create or replace trigger program_signups_need_confirmed_membership
+  before insert on public.program_signups
+  for each row execute function public.require_confirmed_membership();
+
+-- c. Manager confirms a family's membership.
+create or replace function public.confirm_family_membership(p_family_id text) returns void
+language plpgsql security definer set search_path = public as $$
+declare f public.families;
+begin
+  perform public.require_role('manager');
+  select * into f from public.families where id = p_family_id for update;
+  if not found or f.member_id like 'deleted-%' then
+    raise exception 'That family is gone.' using errcode = 'P0002';
+  end if;
+  if f.membership_confirmed then return; end if; -- duplicate tap
+  update public.families set membership_confirmed = true where id = f.id;
+  perform public.push_notification(f.id, 'Membership confirmed',
+    'The club confirmed your membership. You can book lessons now.', 'request');
+end $$;
+revoke all on function public.confirm_family_membership(text) from public, anon;
+grant execute on function public.confirm_family_membership(text) to authenticated;
+
+-- d. Only real statuses (the table's check would refuse others with a raw error).
+create or replace function public.set_waitlist_status(p_id text, p_status text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform public.require_role('manager');
+  if p_status is null or p_status not in ('waiting', 'offered', 'placed', 'removed') then
+    raise exception 'That isn''t a waitlist status.' using errcode = '22023';
+  end if;
+  update public.waitlist_entries set status = p_status, updated_at = now() where id = p_id;
+  if not found then raise exception 'That waitlist entry is gone.' using errcode = 'P0002'; end if;
+end $$;
+revoke all on function public.set_waitlist_status(text, text) from public, anon;
+grant execute on function public.set_waitlist_status(text, text) to authenticated;

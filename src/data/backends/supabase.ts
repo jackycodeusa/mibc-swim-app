@@ -51,6 +51,8 @@ function toFamily(row: Row): Family {
     preferredInstructorGender: opt(row.preferred_instructor_gender),
     photoUrl: opt(row.photo_url),
     preferredTimes: row.preferred_times ?? [],
+    // Databases without launch.sql section 6 have no column yet: every family counts as confirmed.
+    membershipConfirmed: row.membership_confirmed !== false,
   };
 }
 
@@ -1121,6 +1123,10 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
       await stopListening();
       // The login is gone on the server; just forget the session on this device.
       await supabase.auth.signOut({ scope: 'local' });
+    },
+
+    async confirmFamilyMembership(familyId) {
+      await write('confirm_family_membership', { p_family_id: familyId });
     },
 
     async removeFamily(familyId, confirm) {

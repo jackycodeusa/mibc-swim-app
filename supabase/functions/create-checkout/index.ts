@@ -106,6 +106,11 @@ serve(async (req) => {
     if (q.status !== 'approved') {
       return json({ error: 'Payment opens after a manager approves the request.' }, 409);
     }
+    // A new sign-up books once a manager confirms the membership (supabase/launch.sql section 6).
+    const { data: fam } = await admin.from('families').select('membership_confirmed').eq('id', q.family_id).maybeSingle();
+    if (fam?.membership_confirmed === false) {
+      return json({ error: 'The club is confirming your membership. You can book once a manager approves it.' }, 403);
+    }
 
     const { data: settings } = await admin.from('app_settings').select('payments_mode').maybeSingle();
     const mode = settings?.payments_mode ?? 'sample';

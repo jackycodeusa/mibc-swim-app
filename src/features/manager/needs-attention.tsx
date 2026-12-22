@@ -10,6 +10,7 @@ import { useTheme } from '@/hooks/use-theme';
 
 /** What each menu count means, in words. Anything not listed here isn't work waiting on a manager. */
 const TODO: Record<string, [one: string, many: string]> = {
+  'search-families': ['new family to confirm', 'new families to confirm'],
   programs: ['program signup to approve', 'program signups to approve'],
   trades: ['instructor trade to approve', 'instructor trades to approve'],
   vouchers: ['pay slip to review', 'pay slips to review'],

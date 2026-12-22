@@ -142,6 +142,11 @@ export interface Family {
   photoUrl?: string;
   /** Days and times that usually work for lessons. Matched against instructors' availability. */
   preferredTimes?: AvailabilityWindow[];
+  /**
+   * False for a family that signed up in the app and is waiting for a manager to
+   * confirm the membership: they can finish setup, but can't book or request yet.
+   */
+  membershipConfirmed: boolean;
 }
 
 /** A manager's own profile. Managers who also teach add their weekly availability. */
