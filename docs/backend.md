@@ -76,6 +76,7 @@ approve, deny and open times, far faster than real people would.
 | 200 all in 5 s | yes, 24 sign-ins had to try again | 15 s | 0.13 s | 1.4 s |
 | 200 for 5 minutes, live server restarted halfway | yes | 2.6 s | 0.09 s | 1.6 s |
 | 200 on the free plan's limits | yes | 1.4 s | 0.04 s | 46 s |
+| 200 with live updates switched off | yes | 0.9 s | 0.05 s | 42 s |
 | 300 over 30 s | yes | 3.5 s | 0.14 s | 2.0 s |
 | 400 over 60 s | yes | 2.4 s | 0.2 s | 6 s, some up to a minute |
 | 400 over 20 s | yes, slowly | 27 s | 0.32 s | 3 s |
