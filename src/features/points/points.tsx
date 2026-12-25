@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Button, Card, Disclosure, EmptyState, Section, StatRow, StatTile } from '@/components/basics';
+import { Button, Card, Disclosure, EmptyState, List, ListRow, Section, StatRow, StatTile } from '@/components/basics';
 import { ArrowButton } from '@/components/arrow-button';
-import { DataTable } from '@/components/data-table';
+import { RecordBoxes } from '@/components/record-boxes';
 import { Fact, SelectMenu } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
 import { BorderWidth, Spacing, Type } from '@/constants/theme';
@@ -35,14 +35,14 @@ function PeriodPicker({ period, onChange }: { period: PointPeriod; onChange: (p:
   );
 }
 
-function EntryRow({ e, who, first }: { e: PointEntry; who?: string; first?: boolean }) {
+function EntryRow({ e }: { e: PointEntry }) {
   const theme = useTheme();
   return (
-    <View style={[styles.entry, { borderTopColor: theme.backgroundSelected }, first && styles.firstEntry]}>
+    <View style={[styles.entry, { borderTopColor: theme.backgroundSelected }]}>
       <View style={{ flex: 1 }}>
         <ThemedText type="small">{e.reason}</ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
-          {[who, shortDate(e.earnedOn)].filter(Boolean).join(' · ')}
+          {shortDate(e.earnedOn)}
         </ThemedText>
       </View>
       <ThemedText type="smallBold" style={{ color: e.points < 0 ? theme.danger : theme.text }}>
@@ -70,11 +70,11 @@ export function InstructorPoints({ instructorId }: { instructorId: string }) {
       {!entries ? (
         error ? <LoadError what="Your points" error={error} /> : null
       ) : list.length ? (
-        <Card>
-          {list.map((e, i) => (
-            <EntryRow key={e.id} e={e} first={i === 0} />
+        <List>
+          {list.map((e) => (
+            <ListRow key={e.id} title={`${e.points > 0 ? '+' : ''}${pts(e.points)}`} detail={`${e.reason}\n${shortDate(e.earnedOn)}`} />
           ))}
-        </Card>
+        </List>
       ) : (
         <EmptyState title="No points this year yet." hint="A manager adds them, for example for teaching a group session." />
       )}
@@ -103,13 +103,13 @@ export function ManagerPoints() {
         ) : instructors && staff.length === 0 ? (
           <EmptyState title="No instructors yet." />
         ) : (
-          <DataTable
+          <RecordBoxes
             label="Point balances"
             rows={staff}
             rowKey={(i) => i.id}
             rowName={(i) => i.name}
-            columns={[
-              { title: 'Instructor', flex: 2, cell: (i) => i.name },
+            fields={[
+              { title: 'Instructor', cell: (i) => i.name },
               { title: 'Entries', cell: (i) => entriesOf(i.id).length },
               { title: 'Balance', cell: (i) => pts(totals.get(i.id) ?? 0) },
             ]}
@@ -183,6 +183,5 @@ function AddPoints() {
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.three },
   periodRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  firstEntry: { borderTopWidth: 0, paddingTop: 0, marginTop: 0 },
   entry: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderTopWidth: BorderWidth, paddingTop: Spacing.two, marginTop: Spacing.two },
 });

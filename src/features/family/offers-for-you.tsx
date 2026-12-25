@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Card, formatWhen, Section } from '@/components/basics';
+import { Button, formatWhen, Section } from '@/components/basics';
+import { Box, BoxGrid } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { answerOffer, getInstructors, getOffers, getSlots, getSwimmers } from '@/data/api';
@@ -35,15 +36,17 @@ export function OffersForYou({ familyId }: { familyId: string }) {
 
   return (
     <Section title={`Offers for you (${waiting.length})`} hint="The club picked these times for you. Take one, or say no thanks.">
-      {waiting.map(({ offer, swimmer }) => (
-        <OfferCard
-          key={`${offer.id}:${swimmer.id}`}
-          offer={offer}
-          swimmer={swimmer}
-          slots={slots ?? []}
-          instructor={instructors?.find((i) => i.id === offer.instructorId)}
-        />
-      ))}
+      <BoxGrid min={300} hug>
+        {waiting.map(({ offer, swimmer }) => (
+          <OfferCard
+            key={`${offer.id}:${swimmer.id}`}
+            offer={offer}
+            swimmer={swimmer}
+            slots={slots ?? []}
+            instructor={instructors?.find((i) => i.id === offer.instructorId)}
+          />
+        ))}
+      </BoxGrid>
     </Section>
   );
 }
@@ -71,7 +74,7 @@ function OfferCard({ offer, swimmer, slots, instructor }: { offer: Offer; swimme
   }
 
   return (
-    <Card>
+    <Box>
       <ThemedText type="smallBold">
         {offer.kind === 'recurring-match' ? 'A regular weekly time' : 'Back-to-back times'} for {swimmer.name} with{' '}
         {instructor?.name ?? 'an instructor'}
@@ -117,6 +120,6 @@ function OfferCard({ offer, swimmer, slots, instructor }: { offer: Offer; swimme
           {error}
         </ThemedText>
       )}
-    </Card>
+    </Box>
   );
 }

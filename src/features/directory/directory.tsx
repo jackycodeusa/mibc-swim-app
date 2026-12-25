@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { DataTable } from '@/components/data-table';
+import { RecordBoxes } from '@/components/record-boxes';
 import { Box, BoxGrid, Fact, matchesSearch, SEARCH_WIDTH, SearchBox, SelectMenu } from '@/components/controls';
 import { EmptyState } from '@/components/basics';
 import { Avatar } from '@/components/avatar';
@@ -123,21 +123,20 @@ export function FamilyDirectory({ forManager }: { forManager?: boolean }) {
         noun={['family', 'families']}
       />
       {shown.length > 0 && (
-        <DataTable
+        <RecordBoxes
           label="Families"
           rows={shown}
           rowKey={(f) => f.id}
           rowName={familyName}
           startOpen={(f) => !!forManager && !f.membershipConfirmed}
-          columns={[
-            { title: 'Family', flex: 1.4, cell: familyName },
-            { title: 'Parent', flex: 1.2, cell: (f) => f.guardianName },
+          fields={[
+            { title: 'Family', cell: familyName },
+            { title: 'Parent', cell: (f) => f.guardianName },
             { title: 'Member ID', cell: (f) => f.memberId },
-            { title: 'Swimmers', flex: 1.4, cell: (f) => kidsOf(f).map((s) => s.name.split(' ')[0]).join(', ') },
-            ...(forManager ? [{ title: 'Phone', flex: 1.1, cell: (f: Family) => f.phone ?? '' }] : []),
+            { title: 'Swimmers', cell: (f) => kidsOf(f).map((s) => s.name.split(' ')[0]).join(', ') },
+            ...(forManager ? [{ title: 'Phone', cell: (f: Family) => f.phone ?? '' }] : []),
             {
               title: 'Status',
-              width: forManager ? 170 : 140,
               corner: true,
               cell: (f) =>
                 forManager && !f.membershipConfirmed ? (

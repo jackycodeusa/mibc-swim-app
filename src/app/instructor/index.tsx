@@ -12,7 +12,7 @@ import {
   StatTile,
   StatusPill,
 } from '@/components/basics';
-import { DataTable } from '@/components/data-table';
+import { RecordBoxes } from '@/components/record-boxes';
 import { TabPanel } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { useSection } from '@/components/sidebar';
@@ -69,9 +69,9 @@ export default function InstructorHome() {
             action={<Button title="Open a time slot" onPress={() => router.push('/instructor/slot-editor')} />}
           />
           <StatRow>
-            <StatTile value={count('booked')} label="Booked lessons" />
-            <StatTile value={count('pending')} label="Waiting for a manager" onPress={() => go('requests')} />
-            <StatTile value={count('open')} label="Open times" />
+            <StatTile value={count('booked')} label="Booked lessons" tone="confirmed" />
+            <StatTile value={count('pending')} label="Waiting for a manager" tone="pending" onPress={() => go('requests')} />
+            <StatTile value={count('open')} label="Open times" tone="open" />
           </StatRow>
           <LessonStrip events={events} who="swimmer" />
         </>
@@ -106,11 +106,11 @@ export default function InstructorHome() {
             {requests.length === 0 && (
               <EmptyState title="No requests yet." hint="When a family asks for one of your lessons it shows up here." />
             )}
-            {!!ahead.length && requestTable('Requests', ahead)}
+            {!!ahead.length && requestBoxes('Requests', ahead)}
             <OpenRequests instructorId={instructorId} />
             {!!over.length && (
               <Section title="Past and cancelled">
-                {requestTable('Past and cancelled requests', over)}
+                {requestBoxes('Past and cancelled requests', over)}
               </Section>
             )}
           </>
@@ -127,26 +127,25 @@ export default function InstructorHome() {
     </Screen>
   );
 
-  function requestTable(label: string, rows: TimedRequest[]) {
+  function requestBoxes(label: string, rows: TimedRequest[]) {
     const swimmer = (t: TimedRequest) => swimmers?.find((s) => s.id === t.request.swimmerId);
     return (
-      <DataTable
+      <RecordBoxes
         label={label}
         rows={rows}
         rowKey={(t) => t.request.id}
         rowName={(t) => swimmer(t)?.name ?? 'Swimmer'}
-        columns={[
-          { title: 'Swimmer', flex: 1.2, cell: (t) => swimmer(t)?.name ?? 'Swimmer' },
-          { title: 'When', flex: 1.4, cell: (t) => (t.when ? formatWhen(t.when) : 'No set time') },
-          { title: 'Lesson', flex: 1.2, cell: (t) => `${t.request.lengthMinutes} min, ${t.request.lessonType === 'semi-private' ? 'semi-private' : 'private'}` },
-          { title: 'Repeats', width: 90, cell: (t) => (t.request.bookingType === 'recurring' ? 'Every week' : 'One time') },
+        fields={[
+          { title: 'Swimmer', cell: (t) => swimmer(t)?.name ?? 'Swimmer' },
+          { title: 'When', cell: (t) => (t.when ? formatWhen(t.when) : 'No set time') },
+          { title: 'Lesson', cell: (t) => `${t.request.lengthMinutes} min, ${t.request.lessonType === 'semi-private' ? 'semi-private' : 'private'}` },
+          { title: 'Repeats', cell: (t) => (t.request.bookingType === 'recurring' ? 'Every week' : 'One time') },
           {
             title: 'Notes',
-            flex: 1.8,
             cell: ({ request: r, ...t }) =>
               [r.offerId ? 'From a manager’s offer' : r.pickedUpAt && 'You picked this up', swimmer({ request: r, ...t })?.notes].filter(Boolean).join('\n'),
           },
-          { title: 'Status', width: 130, corner: true, cell: (t) => <StatusPill status={t.status} /> },
+          { title: 'Status', corner: true, cell: (t) => <StatusPill status={t.status} /> },
         ]}
       />
     );

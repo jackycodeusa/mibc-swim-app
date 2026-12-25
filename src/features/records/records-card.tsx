@@ -2,7 +2,8 @@ import * as Linking from 'expo-linking';
 import { useState } from 'react';
 import { Platform, Share, StyleSheet, View } from 'react-native';
 
-import { Button, Card } from '@/components/basics';
+import { Button } from '@/components/basics';
+import { Box, BoxGrid } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { BACKEND, getLiveRecordLinks, syncGoogle } from '@/data/api';
@@ -52,7 +53,8 @@ export function RecordsCard() {
   }
 
   return (
-    <Card>
+    <BoxGrid min={320}>
+      <Box>
         <ThemedText type="small" themeColor="textSecondary">
           Excel export of lessons, slips, families and instructors.
         </ThemedText>
@@ -86,7 +88,8 @@ export function RecordsCard() {
             )}
           </View>
         )}
-    </Card>
+      </Box>
+    </BoxGrid>
   );
 }
 

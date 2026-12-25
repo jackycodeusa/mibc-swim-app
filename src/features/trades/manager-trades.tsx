@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Button, EmptyState, formatWhen, Section } from '@/components/basics';
-import { DataTable } from '@/components/data-table';
+import { RecordBoxes } from '@/components/record-boxes';
 import { Box, BoxGrid, Fact } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing, Type } from '@/constants/theme';
@@ -84,17 +84,16 @@ export function ManagerTrades() {
       )}
       {done.length > 0 && (
         <Section title="Recently decided">
-          <DataTable
+          <RecordBoxes
             label="Recently decided trades"
             rows={done}
             rowKey={(t) => t.id}
             rowName={(t) => `${name(t.fromInstructorId)}’s trade`}
-            columns={[
+            fields={[
               { title: 'From', cell: (t) => name(t.fromInstructorId) },
               { title: 'To', cell: (t) => name(t.takenByInstructorId) },
               {
                 title: 'Lesson',
-                flex: 1.5,
                 cell: (t) => {
                   const slot = slots.find((s) => s.id === t.slotId);
                   return slot ? formatWhen(slot.start) : 'Removed';
@@ -102,7 +101,6 @@ export function ManagerTrades() {
               },
               {
                 title: 'Status',
-                width: 130,
                 corner: true,
                 cell: (t) => <Tag label={TRADE_STATUS[t.status].label} tone={TRADE_STATUS[t.status].tone} />,
               },

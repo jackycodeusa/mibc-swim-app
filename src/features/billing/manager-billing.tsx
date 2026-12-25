@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ArrowButton } from '@/components/arrow-button';
-import { DataTable } from '@/components/data-table';
+import { RecordBoxes } from '@/components/record-boxes';
 import { StyleSheet, View } from 'react-native';
 
 import { Button, ButtonRow, EmptyState, Section, StatRow, StatTile } from '@/components/basics';
@@ -142,19 +142,18 @@ export function ManagerBilling() {
       )}
       {rows.length > 0 && (
         <Section title="By member account">
-          <DataTable
+          <RecordBoxes
             label="Charges by member account"
             rows={[...byMember.entries()].map(([memberId, list]) => ({ memberId, list }))}
             rowKey={(m) => m.memberId}
             rowName={(m) => familyName(m.list[0].familyId)}
-            columns={[
+            fields={[
               { title: 'Family', cell: (m) => familyName(m.list[0].familyId) },
-              { title: 'Member ID', width: 110, cell: (m) => m.memberId },
-              { title: 'Charges', flex: 2.5, cell: (m) => m.list.map((c) => c.description).join('\n') },
-              { title: 'Total', width: 90, cell: (m) => dollars(totalCents(m.list)) },
+              { title: 'Member ID', cell: (m) => m.memberId },
+              { title: 'Charges', cell: (m) => m.list.map((c) => c.description).join('\n') },
+              { title: 'Total', cell: (m) => dollars(totalCents(m.list)) },
               {
                 title: 'Status',
-                width: 110,
                 corner: true,
                 cell: (m) => (m.list.every((c) => c.status === 'billed') ? <Tag label="On statement" tone="done" /> : <Tag label="To bill" tone="waiting" />),
               },

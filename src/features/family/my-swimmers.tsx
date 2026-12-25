@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { Button, EmptyState, Section } from '@/components/basics';
-import { DataTable } from '@/components/data-table';
+import { RecordBoxes } from '@/components/record-boxes';
 import { Box, BoxGrid, Fact } from '@/components/controls';
 import { Avatar } from '@/components/avatar';
 import { ThemedText } from '@/components/themed-text';
@@ -106,20 +106,19 @@ export function PastLessons({ familyId }: { familyId: string }) {
         <EmptyState title="No lessons yet." hint="After each lesson your instructor writes up the skills and notes, and they show here." />
       )}
       {list.length > 0 && (
-        <DataTable
+        <RecordBoxes
           label="Previous lessons"
           rows={list}
           rowKey={(x) => x.id}
           rowName={(x) => `${name(x.swimmerId)}, ${formatLongDate(x.lessonAt)}`}
-          columns={[
-            { title: 'Swimmer', width: 110, cell: (x) => name(x.swimmerId) },
-            { title: 'Date', flex: 1.2, cell: (x) => `${formatLongDate(x.lessonAt)}\n${x.lengthMinutes} minutes` },
+          fields={[
+            { title: 'Swimmer', cell: (x) => name(x.swimmerId) },
+            { title: 'Date', cell: (x) => `${formatLongDate(x.lessonAt)}\n${x.lengthMinutes} minutes` },
             { title: 'Instructor', cell: (x) => coach(x.instructorId) },
             { title: 'Level', cell: (x) => (x.attendance === 'no-show' ? 'Didn’t come' : LEVEL_LABEL[x.levelWorkedOn]) },
-            { title: 'Skills and notes', flex: 2, cell: (x) => [x.skills.join(', '), x.notes && `“${x.notes}”`].filter(Boolean).join('\n') },
+            { title: 'Skills and notes', cell: (x) => [x.skills.join(', '), x.notes && `“${x.notes}”`].filter(Boolean).join('\n') },
             {
               title: 'Status',
-              width: 80,
               corner: true,
               cell: (x) =>
                 x.signedAt ? (

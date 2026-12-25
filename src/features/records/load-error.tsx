@@ -58,6 +58,6 @@ export function LoadError({ what, error }: { what: string; error: unknown }) {
 }
 
 const styles = StyleSheet.create({
-  box: { borderWidth: BorderWidth, borderRadius: Radius.card, padding: Spacing.four, gap: Spacing.two },
+  box: { borderWidth: BorderWidth, borderRadius: Radius.card, padding: Spacing.four, gap: Spacing.two, width: '100%', maxWidth: 440 },
   button: { alignSelf: 'flex-start' },
 });

@@ -3,7 +3,9 @@ import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
 
 import Animated from 'react-native-reanimated';
 
+import { BoxGrid } from '@/components/controls';
 import { Icon } from '@/components/icons';
+import { LiftBox } from '@/components/lift-box';
 import { Chevron, FadeInSoft, FadeOutSoft, PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -149,51 +151,46 @@ export function PageHeader({ title, subtitle }: { title: string; subtitle?: stri
 }
 
 /**
- * One figure in a StatRow: a small label above the value, e.g. "Waiting for
+ * One figure in its own small box: a label above the value, e.g. "Waiting for
  * review / 2". Figures wrap rather than cut off, so money and dates are
  * always shown in full.
  */
 export function StatTile({
   value,
   label,
+  tone,
   onPress,
 }: {
   value: string | number;
   label: string;
+  /** Tints the box with a lesson status colour, the same one the calendar uses for those lessons. */
+  tone?: StatusKey;
   /** Opens the page behind the figure. The label then shows a small arrow. */
   onPress?: () => void;
 }) {
   const theme = useTheme();
-  // On a phone each figure is one row, label left and value right, so three figures never wrap into two plus an orphan.
+  const status = useStatusColors();
+  const color = tone && status[tone];
   const phone = useWindowDimensions().width < 600;
-  const body = (
-    <>
+  return (
+    <LiftBox
+      onPress={onPress}
+      label={`${label}: ${value}`}
+      containerStyle={phone ? styles.statPhone : styles.stat}
+      style={[styles.statBox, color && { backgroundColor: color.fill, borderColor: `${color.bar}66` }]}>
       <View style={styles.statLabelRow}>
         <ThemedText type="small" themeColor="textSecondary" style={styles.statLabel}>
           {label}
         </ThemedText>
-        {onPress && <Icon name="chevron-right" size={14} color={theme.textTertiary} />}
+        {onPress && <Icon name="chevron-right" size={14} color={theme.textSecondary} />}
       </View>
       {value === '…' ? (
         // Still loading: a quiet placeholder the size of a figure, not a row of dots.
         <View accessibilityLabel="Loading" style={[styles.statLoading, { backgroundColor: theme.backgroundElement }]} />
       ) : (
-        <ThemedText style={[styles.statValue, phone && styles.statValuePhone]}>{value}</ThemedText>
+        <ThemedText style={[styles.statValue, color && { color: color.text }]}>{value}</ThemedText>
       )}
-    </>
-  );
-  const shape = phone ? styles.statPhone : styles.stat;
-  if (!onPress) return <View style={shape}>{body}</View>;
-  return (
-    <PressScale
-      accessibilityRole="button"
-      accessibilityLabel={`${label}: ${value}`}
-      onPress={onPress}
-      scaleTo={0.98}
-      containerStyle={phone ? undefined : styles.statCell}
-      style={({ hovered }) => [phone ? [styles.statPhone, styles.statPhoneTap] : styles.statInner, hovered && { opacity: 0.7 }]}>
-      {body}
-    </PressScale>
+    </LiftBox>
   );
 }
 
@@ -231,15 +228,9 @@ export function EmptyState({
   );
 }
 
-/** A single bordered strip of StatTiles, so the numbers read as one summary instead of separate boxes. */
+/** StatTiles side by side as separate small boxes; two to a line on a phone. */
 export function StatRow({ children }: { children: ReactNode }) {
-  const theme = useTheme();
-  const phone = useWindowDimensions().width < 600;
-  return (
-    <ThemedView style={[styles.statRow, phone && styles.statRowPhone, { borderColor: theme.backgroundSelected }]}>
-      {children}
-    </ThemedView>
-  );
+  return <View style={styles.statRow}>{children}</View>;
 }
 
 /** Page heading on the left, one main action on the right (stacks on a phone). */
@@ -267,7 +258,7 @@ export function PageTop({
   );
 }
 
-/** Short records in one bordered list, a line between each. Children are ListRows. For records with several facts, use DataTable. */
+/** Short records as separate small boxes. Children are ListRows. For records with several facts, use RecordBoxes. */
 export function List({
   children,
   empty,
@@ -278,37 +269,31 @@ export function List({
   /** One line of guidance under the empty message. */
   emptyHint?: string;
 }) {
-  const theme = useTheme();
   const items = Children.toArray(children);
   if (items.length === 0) {
     return empty ? <EmptyState title={empty} hint={emptyHint} /> : null;
   }
   return (
-    <View role="list" style={[styles.list, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
-      {items.map((item, i) => (
-        <View key={i} role="listitem" style={i > 0 && { borderTopWidth: BorderWidth, borderTopColor: theme.backgroundSelected }}>
-          {item}
-        </View>
-      ))}
-    </View>
+    <BoxGrid min={240} label="">
+      {items}
+    </BoxGrid>
   );
 }
 
-/** One line of a List: title and details, with a status or a button on the right. */
+/** One box of a List: title and details, with a status or a button underneath. */
 export function ListRow({ title, detail, right }: { title: string; detail?: string; right?: ReactNode }) {
-  const phone = useWindowDimensions().width < 600;
   return (
-    <View style={styles.listRow}>
+    <LiftBox containerStyle={styles.listBox}>
       <View style={styles.listText}>
-        <ThemedText type="smallBold">{title}</ThemedText>
+        <ThemedText style={Type.cardTitle}>{title}</ThemedText>
         {detail && (
           <ThemedText type="small" themeColor="textSecondary">
             {detail}
           </ThemedText>
         )}
       </View>
-      {right && <View style={[styles.listRight, phone && styles.listRightPhone]}>{right}</View>}
-    </View>
+      {right && <View style={styles.listFoot}>{right}</View>}
+    </LiftBox>
   );
 }
 
@@ -399,26 +384,12 @@ const styles = StyleSheet.create({
   contentDocked: { alignSelf: 'flex-start', paddingHorizontal: Spacing.four, paddingTop: Spacing.four },
   contentNarrow: { maxWidth: 440, paddingTop: Spacing.five },
   header: { gap: Spacing.one },
-  stat: {
-    flexGrow: 1,
-    flexBasis: 140,
-    gap: Spacing.one,
-    minWidth: 0,
-  },
-  statCell: { flexGrow: 1, flexBasis: 140, minWidth: 0 },
-  statInner: { gap: Spacing.one },
-  statPhoneTap: { minHeight: 44 },
-  statPhone: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.three,
-    minHeight: 30,
-  },
+  stat: { width: 208 },
+  statPhone: { flexGrow: 1, flexBasis: '45%', maxWidth: '49%' },
+  statBox: { gap: Spacing.half, justifyContent: 'space-between' },
   statLabelRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.half, flexShrink: 1 },
   statLabel: { flexShrink: 1 },
   statValue: { ...Type.stat, fontVariant: ['tabular-nums'] },
-  statValuePhone: { fontSize: 20, lineHeight: 26, textAlign: 'right' },
   statLoading: { width: 56, height: 20, borderRadius: 4, marginVertical: 5 },
   empty: {
     borderWidth: BorderWidth,
@@ -426,21 +397,13 @@ const styles = StyleSheet.create({
     padding: Spacing.three + Spacing.one,
     gap: Spacing.half,
     alignItems: 'flex-start',
+    width: '100%',
+    maxWidth: 440,
   },
   emptyTitle: { fontSize: 14, lineHeight: 20, fontWeight: 500 },
   emptyAction: { marginTop: Spacing.two + Spacing.one },
   emptyHint: { maxWidth: 560 },
-  statRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    rowGap: Spacing.three,
-    columnGap: Spacing.four,
-    borderWidth: BorderWidth,
-    borderRadius: Radius.card,
-    paddingVertical: Spacing.three + Spacing.one,
-    paddingHorizontal: Spacing.four,
-  },
-  statRowPhone: { flexDirection: 'column', flexWrap: 'nowrap', rowGap: Spacing.two, paddingVertical: Spacing.three, paddingHorizontal: Spacing.three },
+  statRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch', gap: Spacing.three - Spacing.one },
   pageTop: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -457,12 +420,10 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     minHeight: 44,
   },
-  list: { borderWidth: BorderWidth, borderRadius: Radius.card, overflow: 'hidden' },
-  listRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, minHeight: 56, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two + 2 },
-  listText: { flex: 1, minWidth: 0 },
-  // A badge and a button side by side would squeeze the title on a phone.
-  listRightPhone: { flexDirection: 'column', alignItems: 'flex-end', gap: Spacing.two },
-  listRight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  listBox: { flexGrow: 1 },
+  listText: { gap: Spacing.half },
+  // Badges and buttons line up along the bottom of boxes in the same line.
+  listFoot: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two, marginTop: 'auto' },
   section: { gap: Spacing.three },
   sectionHead: { gap: Spacing.half },
   sectionTitle: { ...Type.h2 },

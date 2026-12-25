@@ -10,8 +10,9 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { SelectMenu } from '@/components/controls';
+import { BoxGrid, SelectMenu } from '@/components/controls';
 import { Icon } from '@/components/icons';
+import { LiftBox } from '@/components/lift-box';
 import { PressScale, SlidingHighlight, useFrames } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -720,7 +721,6 @@ function DayAgenda({
   compact?: boolean;
   ownInstructorId?: string;
 }) {
-  const theme = useTheme();
   return (
     <View style={styles.agenda}>
       {heading && (
@@ -738,72 +738,41 @@ function DayAgenda({
         </ThemedText>
       )}
       {events.length > 0 && (
-        <View style={[styles.rows, { borderColor: theme.backgroundSelected }]}>
-          {events.map((event, i) => (
-            <EventRow key={event.id} event={event} first={i === 0} onOpen={onOpen} own={event.slot.instructorId === ownInstructorId} />
+        <BoxGrid min={220} label={`Lessons on ${formatLongDate(day)}`}>
+          {events.map((event) => (
+            <EventBox key={event.id} event={event} onOpen={onOpen} own={event.slot.instructorId === ownInstructorId} />
           ))}
-        </View>
+        </BoxGrid>
       )}
     </View>
   );
 }
 
-function EventRow({
-  event,
-  first,
-  onOpen,
-  own,
-}: {
-  event: CalendarEvent;
-  first: boolean;
-  onOpen: (e: CalendarEvent) => void;
-  own: boolean;
-}) {
-  const theme = useTheme();
-  const [hovered, setHovered] = useState(false);
+function EventBox({ event, onOpen, own }: { event: CalendarEvent; onOpen: (e: CalendarEvent) => void; own: boolean }) {
   const split = event.title.indexOf(' with ');
   const who = split > 0 ? event.title.slice(0, split) : event.title;
   const withWhom = split > 0 && !own ? event.title.slice(split + 1) : '';
   return (
-    <PressScale
-      accessibilityRole="button"
-      accessibilityLabel={`${formatShortTime(event.start)}, ${event.title}. Open details`}
+    <LiftBox
+      label={`${formatShortTime(event.start)}, ${event.title}. Open details`}
       onPress={() => onOpen(event)}
-      onHoverIn={() => setHovered(true)}
-      onHoverOut={() => setHovered(false)}
-      style={[
-        styles.row,
-        {
-          backgroundColor: hovered ? theme.backgroundElement : theme.background,
-          borderTopColor: theme.backgroundSelected,
-          borderTopWidth: first ? 0 : BorderWidth,
-        },
-      ]}>
-      <View style={styles.rowTime}>
-        <ThemedText type="smallBold">{formatShortTime(event.start)}</ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
-          {event.lengthMinutes} min
-        </ThemedText>
-      </View>
-      <View style={styles.rowBody}>
-        {/* "Ellie Example with Coach Rowan Tide": the swimmer on one line, the instructor on the next, never cut off. */}
-        <ThemedText type="smallBold">{who}</ThemedText>
-        {!!withWhom && (
-          <ThemedText type="small" themeColor="textSecondary">
-            {withWhom}
-          </ThemedText>
-        )}
-      </View>
-      <View style={styles.rowMeta}>
-        {event.slot.bookingType === 'recurring' && (
-          <ThemedText type="small" themeColor="textSecondary">
-            Weekly
-          </ThemedText>
-        )}
+      containerStyle={styles.eventBox}
+      style={styles.eventBody}>
+      <View style={styles.eventTop}>
+        <ThemedText style={Type.cardTitle}>{formatShortTime(event.start)}</ThemedText>
         <KindBadge event={event} />
       </View>
-      <Icon name="chevron-right" size={16} color={theme.textTertiary} />
-    </PressScale>
+      {/* "Ellie Example with Coach Rowan Tide": the swimmer on one line, the instructor on the next, never cut off. */}
+      <ThemedText type="smallBold">{who}</ThemedText>
+      {!!withWhom && (
+        <ThemedText type="small" themeColor="textSecondary">
+          {withWhom}
+        </ThemedText>
+      )}
+      <ThemedText type="small" themeColor="textSecondary">
+        {event.lengthMinutes} min{event.slot.bookingType === 'recurring' ? ', weekly' : ''}
+      </ThemedText>
+    </LiftBox>
   );
 }
 
@@ -897,17 +866,9 @@ const styles = StyleSheet.create({
   weekChips: { gap: Spacing.one, padding: Spacing.one },
   weekEmpty: { textAlign: 'center' },
   agenda: { gap: Spacing.two },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingVertical: Spacing.two + Spacing.half,
-    paddingHorizontal: Spacing.three,
-  },
-  rows: { borderWidth: BorderWidth, borderRadius: Radius.card, overflow: 'hidden' },
-  rowTime: { width: 64 },
-  rowBody: { flex: 1, minWidth: 0 },
-  rowMeta: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  eventBox: { flexGrow: 1 },
+  eventBody: { gap: Spacing.half },
+  eventTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   previewBackdrop: {
     flex: 1,
     justifyContent: 'center',

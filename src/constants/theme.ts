@@ -184,12 +184,20 @@ export const BorderWidth = 1;
 /** Menus, popups and sheets that float above the page. */
 export const FloatingShadow = '0px 12px 32px rgba(16, 24, 40, 0.12), 0px 2px 6px rgba(16, 24, 40, 0.06)';
 
+/** Small boxes: just enough to stand off the page. */
+export const BoxShadow = '0px 1px 3px rgba(16, 24, 40, 0.08)';
+
+/** A clickable box while the mouse is over it. */
+export const LiftShadow = '0px 10px 22px rgba(16, 24, 40, 0.16), 0px 2px 6px rgba(16, 24, 40, 0.08)';
+
 /** Animation timings (ms). Quick and calm: no springs, nothing that reads as lag. */
 export const Motion = {
   /** Hover and press feedback. */
   press: 110,
   /** Menus, popovers and folding sections. */
   menu: 160,
+  /** A box rising under the mouse and settling back. */
+  lift: 180,
   /** Drawers and sheets. */
   sheet: 200,
 } as const;

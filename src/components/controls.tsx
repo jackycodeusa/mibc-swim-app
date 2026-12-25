@@ -14,6 +14,7 @@ import { useAnchor } from '@/components/anchor';
 import { CloseButton } from '@/components/close-button';
 import { FOCUS_RING } from '@/components/focus-ring';
 import { Icon } from '@/components/icons';
+import { LiftBox } from '@/components/lift-box';
 import { PressScale, SlidingHighlight, useFrames } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { BorderWidth, FloatingShadow, font, Motion, Radius, Spacing } from '@/constants/theme';
@@ -441,23 +442,46 @@ export function SelectMenu<T extends string>({
   );
 }
 
+/** Widest a box in a BoxGrid gets, so one on its own never becomes a bar across the page. */
+const BOX_MAX = 440;
+
 /**
  * Lays cards out as same-size boxes: as many columns as fit (each at least
  * `min` wide), every box in a row the same height, the last row not stretched.
  */
-export function BoxGrid({ children, min = 250, minHeight }: { children: ReactNode; min?: number; minHeight?: number }) {
+export function BoxGrid({
+  children,
+  min = 250,
+  minHeight,
+  label,
+  hug,
+}: {
+  children: ReactNode;
+  min?: number;
+  minHeight?: number;
+  /** Announces the boxes as a list to screen readers, by this name if it isn't empty. */
+  label?: string;
+  /** Let each box keep its own height. */
+  hug?: boolean;
+}) {
   const [width, setWidth] = useState(0);
   const gap = Spacing.three;
   const cols = width ? Math.max(1, Math.floor((width + gap) / (min + gap))) : 1;
-  const cell = width ? (width - gap * (cols - 1)) / cols : undefined;
+  const cell = width ? Math.min(BOX_MAX, (width - gap * (cols - 1)) / cols) : undefined;
   const items = (Array.isArray(children) ? children.flat() : [children]).filter(Boolean) as ReactNode[];
+  const list = label !== undefined;
   return (
-    <View style={styles.grid} onLayout={(e: LayoutChangeEvent) => setWidth(Math.floor(e.nativeEvent.layout.width))}>
+    <View
+      role={list ? 'list' : undefined}
+      aria-label={label || undefined}
+      style={[styles.grid, hug && { alignItems: 'flex-start' }]}
+      onLayout={(e: LayoutChangeEvent) => setWidth(Math.floor(e.nativeEvent.layout.width))}>
       {items.map((child, i) => (
         <Animated.View
           key={(child as { key?: string }).key ?? i}
+          role={list ? 'listitem' : undefined}
           entering={FadeIn.duration(Motion.menu)}
-          style={[styles.gridCell, cell ? { width: cell } : { width: '100%' }, minHeight ? { minHeight } : undefined]}>
+          style={[styles.gridCell, cell ? { width: cell } : { width: '100%', maxWidth: BOX_MAX }, minHeight ? { minHeight } : undefined]}>
           {child}
         </Animated.View>
       ))}
@@ -465,24 +489,12 @@ export function BoxGrid({ children, min = 250, minHeight }: { children: ReactNod
   );
 }
 
-/** A card that fills its BoxGrid cell. Tappable when given onPress. */
+/** A card that fills its BoxGrid cell. Lifts under the mouse when given onPress. */
 export function Box({ children, onPress, highlight }: { children: ReactNode; onPress?: () => void; highlight?: string }) {
-  const theme = useTheme();
-  const base = [
-    styles.box,
-    { backgroundColor: theme.background, borderColor: highlight ?? theme.backgroundSelected },
-    highlight && { borderWidth: 2 },
-  ];
-  if (!onPress) return <View style={base}>{children}</View>;
   return (
-    <PressScale
-      accessibilityRole="button"
-      onPress={onPress}
-      scaleTo={0.98}
-      containerStyle={{ flex: 1 }}
-      style={({ hovered }) => [base, hovered && { borderColor: theme.tint }]}>
+    <LiftBox onPress={onPress} containerStyle={{ flexGrow: 1 }} style={[styles.box, !!highlight && { borderColor: highlight, borderWidth: 2 }]}>
       {children}
-    </PressScale>
+    </LiftBox>
   );
 }
 
@@ -587,7 +599,7 @@ const styles = StyleSheet.create({
   done: { borderRadius: Radius.button, paddingVertical: Spacing.two + 2, alignItems: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three, alignItems: 'stretch' },
   gridCell: { flexDirection: 'column' },
-  box: { flex: 1, borderWidth: BorderWidth, borderRadius: Radius.card, padding: Spacing.three + Spacing.one + Spacing.half, gap: Spacing.two },
+  box: { padding: Spacing.three + Spacing.one + Spacing.half },
   fact: { flexDirection: 'row', gap: Spacing.two },
   // The label keeps its column however long the value is, and a long email wraps instead of pushing it.
   factLabel: { width: 96, flexShrink: 0 },

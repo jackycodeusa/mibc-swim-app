@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Button, Card, Disclosure, DisclosureGroup, EmptyState, Section, StatRow, StatTile } from '@/components/basics';
-import { DataTable } from '@/components/data-table';
+import { RecordBoxes } from '@/components/record-boxes';
 import { matchesSearch, SEARCH_WIDTH, SearchBox, Toggle } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
@@ -154,26 +154,24 @@ export function ClubMembersPanel() {
             hint={list.length ? 'Try a membership number or last name.' : 'Paste the club’s member list above.'}
           />
         ) : (
-          <DataTable
+          <RecordBoxes
             label="Club members"
             rows={shown.slice(0, 200)}
             rowKey={(m) => m.memberId}
             rowName={fullName}
-            columns={[
-              { title: 'Name', flex: 1.4, cell: fullName },
-              { title: 'Number', width: 100, cell: (m) => m.memberId },
+            fields={[
+              { title: 'Name', cell: fullName },
+              { title: 'Number', cell: (m) => m.memberId },
               { title: 'Membership', cell: (m) => m.membershipType ?? '' },
-              { title: 'Email', flex: 1.8, cell: (m) => m.email ?? '' },
+              { title: 'Email', cell: (m) => m.email ?? '' },
               { title: 'App account', cell: (m) => (m.registered ? 'Signed up' : 'Not yet') },
               {
                 title: 'Status',
-                width: 80,
                 corner: true,
                 cell: (m) => <Tag label={m.status === 'active' ? 'Active' : 'Inactive'} tone={m.status === 'active' ? 'done' : 'neutral'} />,
               },
               {
                 title: 'Can book',
-                width: 72,
                 cell: (m) => (
                   <Toggle
                     value={m.status === 'active'}

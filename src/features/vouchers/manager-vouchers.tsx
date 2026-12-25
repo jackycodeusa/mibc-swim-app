@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Button, ButtonRow, EmptyState, Section } from '@/components/basics';
-import { DataTable } from '@/components/data-table';
+import { RecordBoxes } from '@/components/record-boxes';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { approveVoucher, getFamilies, getInstructors, getLessonRecords, getSwimmers, getVouchers } from '@/data/api';
@@ -42,23 +42,22 @@ export function ManagerVouchers() {
           <EmptyState title="No signed slips turned in yet." hint="Slips appear here once an instructor turns them in." />
         )}
         {!!vouchers?.length && (
-          <DataTable
+          <RecordBoxes
             label="Slips turned in"
             rows={vouchers}
             rowKey={(v) => v.id}
             rowName={(v) => coach(v.instructorId)}
-            columns={[
-              { title: 'Instructor', flex: 1.5, cell: (v) => coach(v.instructorId) },
-              { title: 'Signed slips', width: 90, cell: (v) => v.recordIds.length },
+            fields={[
+              { title: 'Instructor', cell: (v) => coach(v.instructorId) },
+              { title: 'Signed slips', cell: (v) => v.recordIds.length },
               { title: 'Turned in', cell: (v) => pacificDate(v.turnedInAt) },
               { title: 'Approved', cell: (v) => (v.approvedAt ? pacificDate(v.approvedAt) : '') },
               {
                 title: 'Status',
-                width: 100,
                 corner: true,
                 cell: (v) => (v.status === 'approved' ? <Tag label="Approved" tone="done" /> : <Tag label="To approve" tone="waiting" />),
               },
-              { title: 'Actions', width: 200, cell: (v) => <VoucherActions voucher={v} coachName={coach(v.instructorId)} /> },
+              { title: 'Actions', foot: true, cell: (v) => <VoucherActions voucher={v} coachName={coach(v.instructorId)} /> },
             ]}
           />
         )}
@@ -66,14 +65,14 @@ export function ManagerVouchers() {
 
       {lateUnsigned.length > 0 && (
         <Section title="Not signed after 48 hours" hint="Follow up with the family.">
-          <DataTable
+          <RecordBoxes
             label="Slips not signed after 48 hours"
             rows={lateUnsigned}
             rowKey={(x) => x.id}
             rowName={(x) => swimmer(x)?.name ?? 'Swimmer'}
-            columns={[
+            fields={[
               { title: 'Swimmer', cell: (x) => swimmer(x)?.name ?? 'Swimmer' },
-              { title: 'Lesson', flex: 1.4, cell: (x) => formatLongDate(x.lessonAt) },
+              { title: 'Lesson', cell: (x) => formatLongDate(x.lessonAt) },
               { title: 'Instructor', cell: (x) => coach(x.instructorId) },
               { title: 'Parent', cell: (x) => parent(x)?.guardianName },
               { title: 'Phone', cell: (x) => parent(x)?.phone },
@@ -84,17 +83,17 @@ export function ManagerVouchers() {
 
       {reported.length > 0 && (
         <Section title="Reported by parents" hint="Signed on the instructor’s phone, and the parent said it wasn’t them.">
-          <DataTable
+          <RecordBoxes
             label="Slips reported by parents"
             rows={reported}
             rowKey={(x) => x.id}
             rowName={(x) => swimmer(x)?.name ?? 'Swimmer'}
-            columns={[
+            fields={[
               { title: 'Swimmer', cell: (x) => swimmer(x)?.name ?? 'Swimmer' },
-              { title: 'Lesson', flex: 1.4, cell: (x) => formatLongDate(x.lessonAt) },
+              { title: 'Lesson', cell: (x) => formatLongDate(x.lessonAt) },
               { title: 'Instructor', cell: (x) => coach(x.instructorId) },
               { title: 'Signed as', cell: (x) => `“${x.signedName}”` },
-              { title: 'Parent says', flex: 1.6, cell: (x) => x.disputeReason },
+              { title: 'Parent says', cell: (x) => x.disputeReason },
             ]}
           />
         </Section>

@@ -1,10 +1,8 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated from 'react-native-reanimated';
 
 import { Button, Card, List, ListRow, Section, StatRow, StatTile } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
-import { FadeInSoft } from '@/components/motion';
 import { Spacing } from '@/constants/theme';
 import { addNote, getFamilies, getInstructors, getNotes, getRequests, getSwimmers, type NoteFilter } from '@/data/api';
 import { useData } from '@/data/use-data';
@@ -79,13 +77,12 @@ export function NoteList({ notes, empty, names }: { notes: Note[]; empty: string
   return (
     <List empty={empty}>
       {notes.map((n) => (
-        <Animated.View key={n.id} entering={FadeInSoft}>
           <ListRow
+            key={n.id}
             title={names ? names(n) : n.authorName}
             detail={`${n.body}\n${when(n.createdAt)}`}
             right={<Tag label={NOTE_KIND[n.kind].label} tone={NOTE_KIND[n.kind].tone} />}
           />
-        </Animated.View>
       ))}
     </List>
   );

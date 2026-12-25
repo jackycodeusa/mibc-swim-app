@@ -70,8 +70,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: Radius.card,
     padding: Spacing.three,
+    alignSelf: 'flex-start',
+    maxWidth: 440,
   },
-  text: { flexGrow: 1, flexBasis: 280, gap: Spacing.half },
+  text: { flexShrink: 1, gap: Spacing.half },
   title: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
 });

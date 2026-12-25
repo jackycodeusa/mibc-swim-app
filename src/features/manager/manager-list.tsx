@@ -1,5 +1,5 @@
 import { Section } from '@/components/basics';
-import { DataTable } from '@/components/data-table';
+import { RecordBoxes } from '@/components/record-boxes';
 import { ThemedText } from '@/components/themed-text';
 import { getManagers } from '@/data/api';
 import { useData } from '@/data/use-data';
@@ -15,19 +15,18 @@ export function ManagerList() {
   return (
     <Section title="Managers">
       {!managers && error && <LoadError what="Managers" error={error} />}
-      <DataTable
+      <RecordBoxes
         label="Managers"
         rows={managers ?? []}
         rowKey={(m) => m.accountId}
         rowName={(m) => m.name}
-        columns={[
-          { title: 'Manager', flex: 1.5, cell: (m) => m.name },
+        fields={[
+          { title: 'Manager', cell: (m) => m.name },
           { title: 'Title', cell: (m) => m.title },
           { title: 'Member ID', cell: (m) => m.memberId },
-          { title: 'Email', flex: 1.5, cell: (m) => m.email },
+          { title: 'Email', cell: (m) => m.email },
           {
             title: 'Status',
-            width: 140,
             corner: true,
             cell: (m) => (m.accountId === me ? <Tag label="You" tone="neutral" /> : m.needsSetup && <Tag label="Setup not finished" tone="waiting" />),
           },

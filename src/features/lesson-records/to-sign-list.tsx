@@ -2,7 +2,8 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Button, Card, EmptyState, Section } from '@/components/basics';
+import { Button, EmptyState, Section } from '@/components/basics';
+import { Box, BoxGrid } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { disputeLessonRecord, getInstructors, getLessonRecords, getSwimmers } from '@/data/api';
@@ -55,28 +56,32 @@ export function LessonsToSign({ familyId, emptyText }: { familyId: string; empty
     <>
       {unsigned.length > 0 && (
         <Section title={ownPage ? undefined : 'Lessons to sign'}>
-          {unsigned.map((x) => (
-            <Card key={x.id}>
-              <ThemedText type="smallBold">
-                {swimmer(x)}, {formatLongDate(x.lessonAt)}
-              </ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                With {coach(x)}
-                {x.skills.length ? `, ${x.skills.slice(0, 3).join(', ')}${x.skills.length > 3 ? '…' : ''}` : ''}
-              </ThemedText>
-              <Button
-                title="Review and sign"
-                onPress={() => router.push({ pathname: '/family/sign-lesson', params: { recordId: x.id } })}
-              />
-            </Card>
-          ))}
+          <BoxGrid min={260}>
+            {unsigned.map((x) => (
+              <Box key={x.id}>
+                <ThemedText type="smallBold">
+                  {swimmer(x)}, {formatLongDate(x.lessonAt)}
+                </ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  With {coach(x)}
+                  {x.skills.length ? `, ${x.skills.slice(0, 3).join(', ')}${x.skills.length > 3 ? '…' : ''}` : ''}
+                </ThemedText>
+                <Button
+                  title="Review and sign"
+                  onPress={() => router.push({ pathname: '/family/sign-lesson', params: { recordId: x.id } })}
+                />
+              </Box>
+            ))}
+          </BoxGrid>
         </Section>
       )}
       {atPool.length > 0 && (
         <Section title="Signed at the pool" hint="Signed on your instructor’s phone. If one wasn’t you, tap Not me.">
-          {atPool.map((x) => (
-            <SignedAtPool key={x.id} record={x} swimmerName={swimmer(x)} coachName={coach(x)} />
-          ))}
+          <BoxGrid min={260}>
+            {atPool.map((x) => (
+              <SignedAtPool key={x.id} record={x} swimmerName={swimmer(x)} coachName={coach(x)} />
+            ))}
+          </BoxGrid>
         </Section>
       )}
     </>
@@ -103,7 +108,7 @@ function SignedAtPool({ record, swimmerName, coachName }: { record: LessonRecord
   }
 
   return (
-    <Card>
+    <Box>
       <ThemedText type="smallBold">
         {swimmerName}, {formatLongDate(record.lessonAt)}
       </ThemedText>
@@ -143,7 +148,7 @@ function SignedAtPool({ record, swimmerName, coachName }: { record: LessonRecord
       ) : (
         <Button title="Not me" variant="secondary" onPress={() => setReporting(true)} />
       )}
-    </Card>
+    </Box>
   );
 }
 

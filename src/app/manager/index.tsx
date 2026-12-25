@@ -11,7 +11,7 @@ import {
   Section,
   StatusPill,
 } from '@/components/basics';
-import { DataTable } from '@/components/data-table';
+import { RecordBoxes } from '@/components/record-boxes';
 import { matchesSearch, SearchBox } from '@/components/controls';
 import { TabPanel } from '@/components/motion';
 import { useSection } from '@/components/sidebar';
@@ -102,19 +102,19 @@ export default function ManagerHome() {
     slots,
     pacificNow(),
   );
-  const decidedTable = (label: string, rows: TimedRequest[]) => (
-    <DataTable
+  const decidedBoxes = (label: string, rows: TimedRequest[]) => (
+    <RecordBoxes
       label={label}
       rows={rows}
       rowKey={(t) => t.request.id}
       rowName={(t) => name(swimmers, t.request.swimmerId)}
-      columns={[
+      fields={[
         { title: 'Swimmer', cell: (t) => name(swimmers, t.request.swimmerId) },
         { title: 'Instructor', cell: (t) => name(instructors, t.request.instructorId) },
-        { title: 'When', flex: 1.2, cell: (t) => (t.when ? formatWhen(t.when) : 'No set time') },
-        { title: 'Lesson', flex: 1.6, cell: (t) => extra(t.request) },
-        { title: 'Reason', flex: 1.2, cell: (t) => t.request.denialReason ?? '' },
-        { title: 'Status', width: 130, corner: true, cell: (t) => <StatusPill status={t.status} /> },
+        { title: 'When', cell: (t) => (t.when ? formatWhen(t.when) : 'No set time') },
+        { title: 'Lesson', cell: (t) => extra(t.request) },
+        { title: 'Reason', cell: (t) => t.request.denialReason ?? '' },
+        { title: 'Status', corner: true, cell: (t) => <StatusPill status={t.status} /> },
       ]}
     />
   );
@@ -214,10 +214,10 @@ export default function ManagerHome() {
                   Nothing matches “{query}”.
                 </ThemedText>
               )}
-            {!!found.ahead.length && decidedTable('Decided requests', found.ahead)}
+            {!!found.ahead.length && decidedBoxes('Decided requests', found.ahead)}
             {!!found.over.length && (
               <Section title="Past and cancelled">
-                {decidedTable('Past and cancelled requests', found.over)}
+                {decidedBoxes('Past and cancelled requests', found.over)}
               </Section>
             )}
           </Section>
@@ -253,19 +253,18 @@ export default function ManagerHome() {
                 <Button title="Add a manager" variant="secondary" onPress={() => router.push('/manager/add-manager')} />
               </View>
             </View>
-            <DataTable
+            <RecordBoxes
               label="Instructors"
               rows={(instructors ?? []).filter((i) => matchesSearch(query, i.name, i.title, ...i.levelsTaught.map((l) => LEVEL_LABEL[l])))}
               rowKey={(i) => i.id}
               rowName={(i) => i.name}
-              columns={[
-                { title: 'Instructor', flex: 1.5, cell: (i) => i.name },
-                { title: 'Levels', flex: 2.5, cell: (i) => i.levelsTaught.map((l) => LEVEL_LABEL[l]).join(', ') },
-                { title: 'Ages', width: 80, cell: (i) => `${i.preferredAges.min} to ${i.preferredAges.max}` },
-                { title: 'Experience', width: 90, cell: (i) => `${i.yearsExperience} year${i.yearsExperience === 1 ? '' : 's'}` },
+              fields={[
+                { title: 'Instructor', cell: (i) => i.name },
+                { title: 'Levels', cell: (i) => i.levelsTaught.map((l) => LEVEL_LABEL[l]).join(', ') },
+                { title: 'Ages', cell: (i) => `${i.preferredAges.min} to ${i.preferredAges.max}` },
+                { title: 'Experience', cell: (i) => `${i.yearsExperience} year${i.yearsExperience === 1 ? '' : 's'}` },
                 {
                   title: 'Status',
-                  width: 140,
                   corner: true,
                   cell: (i) =>
                     setupUnfinished(i) ? (

@@ -15,7 +15,7 @@ import {
   StatTile,
   StatusPill,
 } from '@/components/basics';
-import { DataTable } from '@/components/data-table';
+import { RecordBoxes } from '@/components/record-boxes';
 import { Segmented } from '@/components/controls';
 import { TabPanel } from '@/components/motion';
 import { useSection } from '@/components/sidebar';
@@ -121,10 +121,11 @@ export default function FamilyHome() {
                     : '—'
               }
               label={!loaded || nextLesson ? 'Next lesson' : 'No lesson booked yet'}
+              tone="confirmed"
               onPress={() => go(nextLesson ? 'requests' : 'book')}
             />
-            <StatTile value={myRequests ? waiting : '…'} label="Waiting for review" onPress={() => go('requests')} />
-            <StatTile value={loaded ? openCount : '…'} label="Open times" onPress={() => go('book')} />
+            <StatTile value={myRequests ? waiting : '…'} label="Waiting for review" tone="pending" onPress={() => go('requests')} />
+            <StatTile value={loaded ? openCount : '…'} label="Open times" tone="open" onPress={() => go('book')} />
           </StatRow>
           {/* The docked sidebar already shows one. */}
           {!docked && <QuoteRotator compact align="left" />}
@@ -219,10 +220,10 @@ export default function FamilyHome() {
                 action={unconfirmed ? undefined : { label: 'Book a lesson', onPress: () => go('book') }}
               />
             )}
-            {!!ahead.length && requestTable('Requests', ahead)}
+            {!!ahead.length && requestBoxes('Requests', ahead)}
             {!!over.length && (
               <Section title="Past and cancelled">
-                {requestTable('Past and cancelled requests', over)}
+                {requestBoxes('Past and cancelled requests', over)}
               </Section>
             )}
           </>
@@ -231,7 +232,7 @@ export default function FamilyHome() {
     </Screen>
   );
 
-  function requestTable(label: string, rows: TimedRequest[]) {
+  function requestBoxes(label: string, rows: TimedRequest[]) {
     const waits = ({ request: r, over: isOver }: TimedRequest) => !isOver && (r.status === 'pending' || r.status === 'approved');
     const note = (r: TimedRequest['request']) => {
       if (r.denialReason) return r.denialReason;
@@ -240,23 +241,22 @@ export default function FamilyHome() {
       return r.status === 'pending' ? `Waiting for an instructor (${r.preferredTimes})` : r.preferredTimes;
     };
     return (
-      <DataTable
+      <RecordBoxes
         label={label}
         rows={rows}
         rowKey={(t) => t.request.id}
         rowName={(t) => (t.when ? formatWhen(t.when) : 'the request with no set time')}
-        columns={[
-          { title: 'When', flex: 1.5, cell: (t) => (t.when ? formatWhen(t.when) : 'No set time') },
+        fields={[
+          { title: 'When', cell: (t) => (t.when ? formatWhen(t.when) : 'No set time') },
           { title: 'Swimmer', cell: (t) => swimmers?.find((s) => s.id === t.request.swimmerId)?.name.split(' ')[0] },
-          { title: 'Instructor', flex: 1.3, cell: (t) => instructorName(t.request.instructorId) },
+          { title: 'Instructor', cell: (t) => instructorName(t.request.instructorId) },
           {
             title: 'Lesson',
-            flex: 1.5,
             cell: ({ request: r }) =>
               `${r.lengthMinutes} min ${LESSON_TYPE_LABEL[r.lessonType ?? 'private'].toLowerCase()}, ${r.bookingType === 'recurring' ? 'every week' : 'one time'}`,
           },
-          ...(rows.some((t) => note(t.request)) ? [{ title: 'Note', flex: 1.5, cell: (t: TimedRequest) => note(t.request) }] : []),
-          { title: 'Status', width: 130, corner: true, cell: (t) => <StatusPill status={t.status} /> },
+          ...(rows.some((t) => note(t.request)) ? [{ title: 'Note', cell: (t: TimedRequest) => note(t.request) }] : []),
+          { title: 'Status', corner: true, cell: (t) => <StatusPill status={t.status} /> },
         ]}
         // An approved lesson opens on its own: it's waiting for the family to book it.
         startOpen={(t) => waits(t) && t.request.status === 'approved'}
