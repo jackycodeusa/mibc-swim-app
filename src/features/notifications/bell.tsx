@@ -23,7 +23,7 @@ function ago(iso: string) {
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
-const KIND_ICON = { request: 'inbox', trade: 'swap', note: 'star', payment: 'receipt' } as const;
+const KIND_ICON = { request: 'inbox', trade: 'swap', note: 'feedback', payment: 'account' } as const;
 
 /**
  * The bell at the top right: request decisions (approved or denied), trades,
@@ -59,7 +59,7 @@ export function NotificationBell() {
         onPress={show}
         hitSlop={8}
         style={styles.button}>
-        <Icon name="bell" size={24} color={theme.link} />
+        <Icon name="bell" size={20} color={theme.textSecondary} />
         {unread > 0 && (
           <Animated.View key={unread} entering={FadeInSoft} style={[styles.badge, { backgroundColor: theme.dangerFill }]}>
             <ThemedText themeColor="onTint" style={styles.badgeText}>{unread > 9 ? '9+' : unread}</ThemedText>

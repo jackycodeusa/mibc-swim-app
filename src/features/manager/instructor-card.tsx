@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { BoxGrid, Fact } from '@/components/controls';
 import { Avatar } from '@/components/avatar';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, CardShadow, Radius, Spacing, Type } from '@/constants/theme';
+import { BorderWidth, BoxShadow, Radius, Spacing, Type } from '@/constants/theme';
 import { describeAvailability } from '@/features/availability/availability';
 import { LEVEL_LABEL } from '@/features/calendar/events';
 import { useStatusColors, useTheme } from '@/hooks/use-theme';
@@ -33,7 +33,7 @@ export function InstructorCard({
     <View
       style={[
         styles.card,
-        { backgroundColor: theme.background, borderColor: theme.backgroundSelected, boxShadow: CardShadow },
+        { backgroundColor: theme.background, borderColor: theme.controlBorder, boxShadow: BoxShadow },
       ]}>
       <View style={styles.top}>
         <Avatar photo={instructor?.photoUrl} size={48} name={instructor ? name : undefined} label={name} />

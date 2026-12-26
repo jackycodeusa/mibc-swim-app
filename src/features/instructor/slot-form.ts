@@ -208,18 +208,3 @@ export function firstOverlap(slot: NewSlot, existing: Slot[]) {
   }
   return undefined;
 }
-
-/** Does the new slot overlap one of the instructor's existing (not cancelled) slots? */
-export function overlapsExisting(
-  slot: Pick<NewSlot, 'start' | 'lengthMinutes'>,
-  existing: { start: string; lengthMinutes: number; status: string }[],
-): boolean {
-  const s = new Date(slot.start).getTime();
-  const e = s + slot.lengthMinutes * 60_000;
-  return existing.some((x) => {
-    if (x.status === 'cancelled') return false;
-    const xs = new Date(x.start).getTime();
-    const xe = xs + x.lengthMinutes * 60_000;
-    return s < xe && xs < e;
-  });
-}

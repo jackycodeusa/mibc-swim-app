@@ -1,20 +1,19 @@
 import { useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Button, EmptyState, formatWhen, Section } from '@/components/basics';
 import { Box, BoxGrid, Fact, Segmented, SelectMenu } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, CardShadow, font, Radius, Spacing } from '@/constants/theme';
+import { BorderWidth, Radius, Spacing, Type } from '@/constants/theme';
 import { claimTrade, getInstructors, getRequests, getSlots, getSwimmers, getTrades, postTrade, withdrawTrade } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { EventCalendar } from '@/features/calendar/event-calendar';
 import { buildEvents, repeatText, shortName } from '@/features/calendar/events';
 import { lessonsAhead } from '@/features/scheduling/series';
-import { ErrorText } from '@/features/manager/field';
+import { ErrorText, TextBox } from '@/features/manager/field';
 import { LoadError } from '@/features/records/load-error';
 import { Tag } from '@/features/vouchers/tag';
 import { useAction } from '@/hooks/use-action';
-import { useTheme } from '@/hooks/use-theme';
 import type { Instructor, Request, ShiftTrade, Slot, Swimmer } from '@/types/booking';
 
 import { SosButton } from './sos-button';
@@ -27,7 +26,6 @@ import { cantTeachReason, slotLevels, swimmerNames, TRADE_KIND, TRADE_STATUS } f
  * own lessons to put it up. A manager approves every trade before it moves.
  */
 export function TradeBoard({ instructorId }: { instructorId: string }) {
-  const theme = useTheme();
   const { data: trades, error: tradesError } = useData(() => getTrades());
   const { data: slots, error: slotsError } = useData(() => getSlots());
   const { data: requests } = useData(() => getRequests());
@@ -72,8 +70,8 @@ export function TradeBoard({ instructorId }: { instructorId: string }) {
 
   return (
     <View style={styles.wrap}>
-      <View style={[styles.summary, { borderColor: theme.backgroundSelected, backgroundColor: theme.background, boxShadow: CardShadow }]}>
-        <ThemedText type="smallBold" style={styles.summaryTitle}>
+      <View>
+        <ThemedText role="heading" aria-level={2} style={Type.h2}>
           {board.length === 0 ? 'Nothing up for grabs right now' : `${board.length} lesson${board.length === 1 ? '' : 's'} up for grabs`}
         </ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
@@ -174,7 +172,6 @@ function TakeTrade({ trade, mySlots, me, slots, requests, swimmers, instructors 
 
 function PostTrade({ slot }: { slot: Slot }) {
   const slotId = slot.id;
-  const theme = useTheme();
   const [kind, setKind] = useState<ShiftTrade['kind']>('giveaway');
   const [note, setNote] = useState('');
   const { busy, error, run } = useAction();
@@ -194,13 +191,11 @@ function PostTrade({ slot }: { slot: Slot }) {
         value={kind}
         onChange={setKind}
       />
-      <TextInput
+      <TextBox
         value={note}
         onChangeText={setNote}
         placeholder="Note for the other instructors (optional)"
-        placeholderTextColor={theme.textSecondary}
         maxLength={300}
-        style={[styles.input, { color: theme.text, borderColor: theme.inputBorder }]}
       />
       <Button
         title={busy ? 'Posting…' : 'Put it up for trade'}
@@ -256,5 +251,4 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
   },
   summaryTitle: { fontSize: 18, lineHeight: 24 },
-  input: { borderWidth: 1, borderRadius: Radius.input, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, fontSize: 15, ...font(400) },
 });

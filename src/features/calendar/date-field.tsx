@@ -8,6 +8,7 @@ import { useReveal } from '@/components/reveal';
 import { ThemedText } from '@/components/themed-text';
 import { font, Radius, Spacing } from '@/constants/theme';
 import { isoFromUsDate, isRealDate, typeUsDate, usFromIsoDate } from '@/features/instructor/slot-form';
+import { useControlHeight } from '@/hooks/use-dense';
 import { useTheme } from '@/hooks/use-theme';
 
 import { formatLongDate } from './dates';
@@ -41,6 +42,7 @@ export function DateField({
   const returning = useRef(false);
   const computer = useWindowDimensions().width >= 600 && Platform.OS === 'web';
   const real = isRealDate(value);
+  const height = useControlHeight();
 
   function type(text: string) {
     const typed = typeUsDate(text);
@@ -73,7 +75,7 @@ export function DateField({
       <View {...FOCUS_RING} style={[styles.box, { borderColor: theme.inputBorder, backgroundColor: theme.background }]}>
         <TextInput
           ref={input}
-          style={[styles.input, { color: theme.text }]}
+          style={[styles.input, { color: theme.text, minHeight: height - 2 }, height < 44 && styles.dense]}
           value={real ? usFromIsoDate(value) : value}
           onChangeText={type}
           onFocus={() => {
@@ -100,8 +102,8 @@ export function DateField({
             Keyboard.dismiss();
             setOpen(!open);
           }}
-          style={({ hovered }) => [styles.open, hovered && { backgroundColor: theme.tintSoft }]}>
-          <Icon name="calendar" size={20} color={theme.link} />
+          style={({ hovered }) => [styles.open, { height: height - 2 }, hovered && { backgroundColor: theme.tintSoft }]}>
+          <Icon name="calendar" size={18} color={theme.textSecondary} />
         </PressScale>
       </View>
       {real && (
@@ -128,6 +130,7 @@ export function DateField({
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.one },
   box: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: Radius.input, overflow: 'hidden' },
-  input: { flex: 1, minWidth: 0, minHeight: 44, paddingHorizontal: Spacing.three, fontSize: 16, ...font(500) },
-  open: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  input: { flex: 1, minWidth: 0, paddingHorizontal: Spacing.three, fontSize: 16, ...font(400) },
+  dense: { fontSize: 14 },
+  open: { width: 44, alignItems: 'center', justifyContent: 'center' },
 });

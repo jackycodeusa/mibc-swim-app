@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { Button, Card, Screen, Section } from '@/components/basics';
+import { Button, ButtonRow, Card, Screen, Section } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
 import { createManagerAccount } from '@/data/api';
 import { PASSWORD_MIN } from '@/features/auth/password-rules';
@@ -54,8 +54,10 @@ export default function AddManager() {
         />
       </Section>
       <ErrorText>{error}</ErrorText>
-      <Button title={busy ? 'Adding…' : 'Add manager'} disabled={!!busy} onPress={save} />
-      <Button title="Cancel" variant="secondary" disabled={!!busy} onPress={() => goBack('/manager?section=staff')} />
+      <ButtonRow>
+        <Button title={busy ? 'Adding…' : 'Add manager'} disabled={!!busy} onPress={save} />
+        <Button title="Cancel" variant="secondary" disabled={!!busy} onPress={() => goBack('/manager?section=staff')} />
+      </ButtonRow>
     </Screen>
   );
 }

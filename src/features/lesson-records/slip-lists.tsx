@@ -44,16 +44,15 @@ export function NewSlips({ instructorId }: { instructorId: string }) {
   const name = useNames();
   const todo = requests && slots && records ? slipsToWrite(requests, slots, records, now) : undefined;
 
-  const row = (t: SlipToWrite, i: number, label?: string) => (
+  const row = (t: SlipToWrite, label?: string) => (
     <ListRow
       key={`${t.slotId}-${t.date}`}
-      first={i === 0}
       title={t.requests.map((r) => name(r.swimmerId)).join(' & ')}
       detail={`${shortDate(t.date)}, ${formatShortTime(t.date)}, ${t.requests[0].lengthMinutes}\u00a0min${
         t.requests.length > 1 ? ', semi-private' : ''
       }`}
       right={
-        label ? <Button title={label} onPress={() => openSlip(t.requests[0].id, t.date)} /> : <Tag label="After the lesson" tone="neutral" />
+        label ? <Button title={label} variant="secondary" onPress={() => openSlip(t.requests[0].id, t.date)} /> : <Tag label="After the lesson" tone="neutral" />
       }
     />
   );
@@ -67,36 +66,39 @@ export function NewSlips({ instructorId }: { instructorId: string }) {
           <List
             empty={records?.length ? 'No lessons need a slip.' : 'No lessons have happened yet.'}
             emptyHint="Slips open here once a paid lesson starts.">
-            {todo.due.slice(0, 30).map((t, i) => row(t, i, 'Fill out slip'))}
+            {todo.due.slice(0, 30).map((t) => row(t, 'Fill out slip'))}
           </List>
         )}
       </Section>
       {!!todo?.upcoming.length && (
         <Section title="Coming up">
-          <List>{todo.upcoming.slice(0, 10).map((t, i) => row(t, i))}</List>
+          <List>{todo.upcoming.slice(0, 10).map((t) => row(t))}</List>
         </Section>
       )}
     </View>
   );
 }
 
-function SlipRow({ x, first, name, voucherApproved }: { x: LessonRecord; first: boolean; name: string; voucherApproved?: boolean }) {
+function SlipRow({ x, name, voucherApproved }: { x: LessonRecord; name: string; voucherApproved?: boolean }) {
   const status = voucherApproved ? { label: 'Approved', tone: 'done' as const } : slipStatus(x);
   return (
     <ListRow
-      first={first}
       title={name}
       detail={`${shortDate(x.lessonAt)}, ${formatShortTime(x.lessonAt)}, ${x.lengthMinutes}\u00a0min${x.attendance === 'no-show' ? ', didn’t come' : ''}${
         x.signedName ? `, signed by ${x.signedName}` : ''
       }`}
-      right={<Tag label={status.label} tone={status.tone} />}>
-      <Button
-        title="Open"
-        variant="secondary"
-        accessibilityLabel={`Open slip for ${name}, ${shortDate(x.lessonAt)}`}
-        onPress={() => openSlip(x.requestId, x.lessonAt)}
-      />
-    </ListRow>
+      right={
+        <>
+          <Tag label={status.label} tone={status.tone} />
+          <Button
+            title="Open"
+            variant="secondary"
+            accessibilityLabel={`Open slip for ${name}, ${shortDate(x.lessonAt)}`}
+            onPress={() => openSlip(x.requestId, x.lessonAt)}
+          />
+        </>
+      }
+    />
   );
 }
 
@@ -111,7 +113,7 @@ export function SavedSlips({ instructorId }: { instructorId: string }) {
         <Loading />
       ) : (
         <List empty="No saved slips." emptyHint="Every slip you filled out is signed.">
-          {saved.map((x, i) => <SlipRow key={x.id} x={x} first={i === 0} name={name(x.swimmerId)} />)}
+          {saved.map((x) => <SlipRow key={x.id} x={x} name={name(x.swimmerId)} />)}
         </List>
       )}
     </Section>
@@ -131,11 +133,10 @@ export function SubmittedSlips({ instructorId }: { instructorId: string }) {
         <Loading />
       ) : (
         <List empty="No signed slips yet." emptyHint="Slips land here once the family signs them.">
-          {done.map((x, i) => (
+          {done.map((x) => (
             <SlipRow
               key={x.id}
               x={x}
-              first={i === 0}
               name={name(x.swimmerId)}
               voucherApproved={!!x.voucherId && approved.has(x.voucherId)}
             />

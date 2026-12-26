@@ -151,7 +151,7 @@ export function FamilyPrograms({ familyId }: { familyId: string }) {
                           {!signup && !tooYoungOrOld && p.status === 'open' && !unconfirmed && (
                             <Button
                               title={busy === `${p.id}:${sw.id}` ? 'Sending…' : full ? 'Join waitlist' : 'Request a spot'}
-                              variant={full ? 'secondary' : 'primary'}
+                              variant="secondary"
                               disabled={!!busy}
                               accessibilityLabel={`${full ? 'Join waitlist' : 'Request a spot'}: ${sw.name}, ${p.name}`}
                               onPress={() => void run(`${p.id}:${sw.id}`, () => signUpForProgram(p.id, sw.id))}
@@ -362,6 +362,7 @@ export function ManagerPrograms() {
                     <View style={{ flex: 1 }}>
                       <Button
                         title={showRoster ? 'Hide roster' : c.pending ? `Roster (${c.pending} to approve)` : 'Roster'}
+                        variant={c.pending && !showRoster ? 'primary' : 'secondary'}
                         accessibilityLabel={`Roster for ${p.name}`}
                         onPress={() => setRoster(showRoster ? undefined : p.id)}
                       />

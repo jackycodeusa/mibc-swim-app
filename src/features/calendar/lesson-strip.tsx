@@ -3,17 +3,17 @@ import { Platform, ScrollView, StyleSheet, View, type ScrollViewInstance } from 
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { StatusPill } from '@/components/basics';
-import { PressScale } from '@/components/motion';
+import { LiftBox } from '@/components/lift-box';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, CardShadow, Motion, Radius, Spacing } from '@/constants/theme';
+import { Motion, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { formatShortTime, pacificNow } from './dates';
-import { shortName, type CalendarEvent, type EventKind } from './events';
+import { shortName, useKindColors, type CalendarEvent, type EventKind } from './events';
 
 /** Fits "Waiting for review" and "with Coach Rowan Tide" on one line each. */
 const CARD_W = 208;
-const GAP = Spacing.two;
+const GAP = Spacing.three - Spacing.one;
 const PAST_DAYS = 14;
 const AHEAD_DAYS = 60;
 const MAX = 30;
@@ -28,9 +28,6 @@ const shiftDays = (key: string, days: number) => new Date(Date.parse(`${key}Z`) 
 const PILL: Partial<Record<EventKind, string>> = { booked: 'confirmed', approved: 'approved', pending: 'pending' };
 const pillStatus = (kind: EventKind, past: boolean) => (past ? (kind === 'booked' ? 'done' : 'passed') : (PILL[kind] ?? kind));
 
-/** Up to this many lessons show as full-width rows instead of a sideways strip. */
-const ROWS_UP_TO = 2;
-
 function dayLabel(start: string, nowKey: string) {
   const d = new Date(start);
   const diff = Math.round(dayNumber(start) - dayNumber(nowKey));
@@ -43,8 +40,7 @@ function dayLabel(start: string, nowKey: string) {
 /**
  * A sideways-scrolling strip of recent and upcoming lessons, like a little
  * wheel. Opens scrolled to the next lesson; swipe left to see what's coming,
- * right to see what just happened. One or two lessons show as full-width
- * rows instead.
+ * right to see what just happened.
  */
 export function LessonStrip({
   events,
@@ -61,6 +57,7 @@ export function LessonStrip({
   const theme = useTheme();
   // Lesson starts are Pacific wall-clock times, so "now" is too.
   const [nowKey] = useState(() => pacificNow().slice(0, 16));
+  const kindColors = useKindColors();
   const scroller = useRef<ScrollViewInstance>(null);
   const [boxW, setBoxW] = useState(0);
   const [contentW, setContentW] = useState(0);
@@ -104,62 +101,15 @@ export function LessonStrip({
     ) : null;
   const when = (e: CalendarEvent, i: number) => `${i === nextBooked ? 'Next: ' : ''}${dayLabel(e.start, nowKey)}`;
 
-  // One or two lessons: full-width rows (day, time, name, status, length) rather than a small card adrift in the column.
-  if (items.length <= ROWS_UP_TO) {
-    const inline = boxW >= 520;
-    return (
-      <View style={styles.wrap} onLayout={(e) => setBoxW(e.nativeEvent.layout.width)}>
-        <ThemedText type="smallBold">{title}</ThemedText>
-        {items.map((e, i) => {
-          const past = e.start < nowKey;
-          return (
-            <Animated.View key={e.id} entering={FadeIn.duration(Motion.menu)}>
-              <PressScale
-                accessibilityRole={onPress ? 'button' : undefined}
-                disabled={!onPress}
-                onPress={() => onPress?.(e)}
-                style={({ hovered }) => [
-                  styles.rowCard,
-                  {
-                    borderColor: theme.backgroundSelected,
-                    backgroundColor: hovered && onPress ? theme.backgroundElement : past ? theme.page : theme.background,
-                  },
-                ]}>
-                <View style={styles.rowWhen}>
-                  <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-                    {when(e, i)}
-                  </ThemedText>
-                  <ThemedText style={styles.rowTime}>{formatShortTime(e.start)}</ThemedText>
-                </View>
-                <View style={[styles.rowBody, inline && styles.rowBodyInline]}>
-                  <View style={inline && styles.rowName}>
-                    <ThemedText type="smallBold" numberOfLines={2}>
-                      {nameOf(e)}
-                    </ThemedText>
-                    {coachOf(e)}
-                  </View>
-                  <View style={styles.rowMeta}>
-                    <StatusPill status={pillStatus(e.kind, past)} />
-                    <ThemedText type="small" themeColor="textSecondary">
-                      {e.lengthMinutes} min
-                    </ThemedText>
-                  </View>
-                </View>
-              </PressScale>
-            </Animated.View>
-          );
-        })}
-      </View>
-    );
-  }
-
   // Only say "scroll sideways" when there is something off to the side.
   const overflows = boxW > 0 && contentW > boxW + 1;
 
   return (
     <View style={styles.wrap} onLayout={(e) => setBoxW(e.nativeEvent.layout.width)}>
       <View style={styles.head}>
-        <ThemedText type="smallBold">{title}</ThemedText>
+        <ThemedText role="heading" aria-level={2} style={Type.h2}>
+          {title}
+        </ThemedText>
         {overflows && (
           <ThemedText type="small" themeColor="textSecondary">
             {Platform.OS === 'web' ? 'Scroll sideways' : 'Swipe sideways'}
@@ -169,6 +119,7 @@ export function LessonStrip({
       <ScrollView
         ref={scroller}
         horizontal
+        style={styles.scroller}
         onContentSizeChange={(w) => setContentW(w)}
         showsHorizontalScrollIndicator={Platform.OS === 'web'}
         snapToInterval={CARD_W + GAP}
@@ -178,19 +129,11 @@ export function LessonStrip({
           const past = e.start < nowKey;
           return (
             <Animated.View key={e.id} entering={FadeIn.duration(Motion.menu)}>
-              <PressScale
-                accessibilityRole={onPress ? 'button' : undefined}
-                disabled={!onPress}
-                onPress={() => onPress?.(e)}
-                containerStyle={{ flex: 1 }}
-                style={({ hovered }) => [
-                  styles.card,
-                  {
-                    width: CARD_W,
-                    borderColor: theme.backgroundSelected,
-                    backgroundColor: hovered && onPress ? theme.backgroundElement : past ? theme.page : theme.background,
-                  },
-                ]}>
+              <LiftBox
+                onPress={onPress && (() => onPress(e))}
+                color={past ? undefined : kindColors[e.kind]}
+                containerStyle={{ flexGrow: 1 }}
+                style={[styles.card, past && { backgroundColor: theme.page }]}>
                 <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
                   {when(e, i)}
                 </ThemedText>
@@ -205,7 +148,7 @@ export function LessonStrip({
                 <ThemedText type="small" themeColor="textSecondary">
                   {e.lengthMinutes} minutes
                 </ThemedText>
-              </PressScale>
+              </LiftBox>
             </Animated.View>
           );
         })}
@@ -217,32 +160,11 @@ export function LessonStrip({
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.two },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-  row: { gap: GAP, paddingVertical: Spacing.one },
-  card: {
-    flex: 1,
-    borderWidth: BorderWidth,
-    borderRadius: Radius.card,
-    padding: Spacing.three,
-    gap: 2,
-    overflow: 'hidden',
-    boxShadow: CardShadow,
-  },
+  // Room for a card to rise and cast its shadow without being cut off.
+  row: { gap: GAP, paddingTop: Spacing.one + Spacing.half, paddingBottom: Spacing.three, paddingHorizontal: Spacing.half },
+  // Undoes that side room, so the first card lines up with the boxes above.
+  scroller: { marginHorizontal: -Spacing.half },
+  card: { width: CARD_W, gap: Spacing.half },
   time: { fontSize: 20, lineHeight: 28, fontWeight: 600, fontVariant: ['tabular-nums'] },
   cardMeta: { flexDirection: 'row', marginVertical: Spacing.one },
-  rowCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.three,
-    borderWidth: BorderWidth,
-    borderRadius: Radius.card,
-    paddingVertical: Spacing.two + Spacing.one,
-    paddingHorizontal: Spacing.three,
-    boxShadow: CardShadow,
-  },
-  rowWhen: { width: 132, flexShrink: 0 },
-  rowTime: { fontSize: 16, lineHeight: 22, fontWeight: 600, fontVariant: ['tabular-nums'] },
-  rowBody: { flex: 1, minWidth: 0, gap: Spacing.one },
-  rowBodyInline: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  rowName: { flex: 1, minWidth: 0 },
-  rowMeta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: Spacing.three, rowGap: Spacing.one },
 });

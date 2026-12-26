@@ -19,6 +19,7 @@ import { contactMailto } from '@/constants/club';
 import { deviceStore } from '@/data/device-store';
 import { FloatingShadow, Motion, Radius, Spacing, Type } from '@/constants/theme';
 import { QuoteRotator } from '@/features/quotes/quote-rotator';
+import { useDense } from '@/hooks/use-dense';
 import { useTheme } from '@/hooks/use-theme';
 import { openSection } from '@/features/navigation/go';
 
@@ -57,17 +58,9 @@ const OPEN_MS = Motion.sheet;
 const CLOSE_MS = Motion.menu;
 const EASE_OUT = Easing.bezier(0.2, 0, 0, 1);
 const EASE_IN = Easing.bezier(0.3, 0, 1, 1);
-/** From this window width (web only) the sidebar stays docked on the left. */
-export const DOCK_WIDTH = 1024;
-const DOCKED_PANEL = 248;
-const RAIL_WIDTH = 60;
+const DOCKED_PANEL = 240;
+const RAIL_WIDTH = 56;
 const FOLD_KEY = 'mibc.sidebar.folded';
-
-/** True when the sidebar is docked: a computer-size browser window. */
-export function useDockedNav() {
-  const { width } = useWindowDimensions();
-  return Platform.OS === 'web' && width >= DOCK_WIDTH;
-}
 
 interface SidebarState {
   docked: boolean;
@@ -132,7 +125,7 @@ export function SidebarProvider({
   );
 
   // Widening the window docks the sidebar: drop the drawer, so it doesn't spring back open on narrowing.
-  const docked = useDockedNav();
+  const docked = useDense();
   const [wasDocked, setWasDocked] = useState(docked);
   if (docked !== wasDocked) {
     setWasDocked(docked);
@@ -222,7 +215,7 @@ export function MenuButton() {
   const ctx = useContext(SidebarContext);
   const theme = useTheme();
   if (!ctx) return null;
-  // Docked: the sidebar is always showing, so just leave a little room before the title.
+  // Docked: the sidebar is always showing. Leave the same margin the page content has, so the title lines up with it.
   if (ctx.docked) return <View style={styles.dockedGap} />;
   return (
     <PressScale
@@ -334,8 +327,8 @@ function FooterLinks() {
   return (
     <View style={[styles.footer, { borderTopColor: theme.backgroundSelected }]}>
       {links.map((l) => (
-        <PressScale key={l.label} accessibilityRole="link" onPress={l.onPress} containerStyle={styles.footerCell} style={styles.footerLink}>
-          <ThemedText type="small" themeColor="textSecondary">
+        <PressScale key={l.label} accessibilityRole="link" onPress={l.onPress} style={styles.footerLink}>
+          <ThemedText themeColor="textSecondary" style={styles.footerText}>
             {l.label}
           </ThemedText>
         </PressScale>
@@ -344,9 +337,9 @@ function FooterLinks() {
   );
 }
 
-/** The rotating swim or science quote, small and quiet, for the bottom of the menu. */
 const DOCKED_PAD = Spacing.two + Spacing.one;
 
+/** The rotating swim or science quote, small and quiet, for the bottom of the menu. */
 function SidebarQuote({ width }: { width?: number }) {
   const theme = useTheme();
   return (
@@ -369,21 +362,10 @@ function DockedPanel({ home, groups, defaultSection }: { home: string; groups: N
     fold.set(withTiming(folded ? 1 : 0, { duration: Motion.sheet, easing: EASE_OUT }));
   }, [folded, fold]);
   const box = useAnimatedStyle(() => ({ width: interpolate(fold.get(), [0, 1], [DOCKED_PANEL, RAIL_WIDTH]) }));
-  const still = useSharedValue(0);
   const { height: windowHeight } = useWindowDimensions();
   return (
     <Animated.View style={[styles.docked, { backgroundColor: theme.background, borderRightColor: theme.backgroundSelected }, box]}>
       <View style={[styles.dockedTop, folded && styles.dockedTopFolded, { borderBottomColor: theme.backgroundSelected }]}>
-        <PressScale
-          accessibilityRole="button"
-          accessibilityLabel={folded ? 'Show menu labels' : 'Fold menu to icons'}
-          accessibilityState={{ expanded: !folded }}
-          aria-expanded={!folded}
-          hitSlop={4}
-          onPress={() => setFolded(!folded)}
-          style={({ hovered }) => [styles.menuButton, hovered && { backgroundColor: theme.backgroundElement }]}>
-          <MenuGlyph progress={still} color={theme.text} />
-        </PressScale>
         {!folded && (
           // The club logo goes back to the first page (Overview for families).
           <PressScale
@@ -392,9 +374,19 @@ function DockedPanel({ home, groups, defaultSection }: { home: string; groups: N
             scaleTo={0.97}
             onPress={() => goHome()}
             style={({ hovered }) => [styles.logoButton, styles.dockedLogo, hovered && { backgroundColor: theme.backgroundElement }]}>
-            <ClubLogo height={24} align="flex-start" />
+            <ClubLogo height={26} align="flex-start" />
           </PressScale>
         )}
+        <PressScale
+          accessibilityRole="button"
+          accessibilityLabel={folded ? 'Show menu labels' : 'Fold menu to icons'}
+          accessibilityState={{ expanded: !folded }}
+          aria-expanded={!folded}
+          hitSlop={4}
+          onPress={() => setFolded(!folded)}
+          style={({ hovered }) => [styles.foldButton, hovered && { backgroundColor: theme.backgroundElement }]}>
+          <Icon name="panel" color={theme.textSecondary} />
+        </PressScale>
       </View>
       <ScrollView
         role="navigation"
@@ -531,6 +523,7 @@ function SidebarRow({
   onPress: () => void;
 }) {
   const theme = useTheme();
+  const dense = useDense();
   const color = active ? theme.link : theme.text;
   return (
     <PressScale
@@ -541,11 +534,11 @@ function SidebarRow({
       onPress={onPress}
       style={({ pressed, hovered }) => [
         styles.row,
+        dense && styles.rowDense,
         folded && styles.rowFolded,
         (hovered || pressed) && { backgroundColor: theme.backgroundElement },
         active && { backgroundColor: theme.tintSoft },
       ]}>
-      {active && <View style={[styles.activeBar, { backgroundColor: theme.tint }]} />}
       <View>
         <Icon name={item.icon} color={active ? theme.link : theme.textSecondary} />
         {folded && !!item.count && (
@@ -560,7 +553,7 @@ function SidebarRow({
             {item.label}
           </ThemedText>
           {!!item.count && (
-            <ThemedText style={[styles.count, { backgroundColor: theme.tint, color: theme.onTint }]}>{item.count}</ThemedText>
+            <ThemedText style={[styles.count, { color: active ? theme.link : theme.textSecondary }]}>{item.count}</ThemedText>
           )}
         </>
       )}
@@ -570,17 +563,16 @@ function SidebarRow({
 
 const styles = StyleSheet.create({
   // Room for the longest quote, so the divider above it stays put as quotes change.
-  quote: { borderTopWidth: 1, minHeight: 148, justifyContent: 'center', paddingTop: Spacing.two, paddingBottom: Spacing.three, paddingHorizontal: Spacing.three },
+  quote: { borderTopWidth: 1, justifyContent: 'center', paddingTop: Spacing.three - Spacing.one, paddingBottom: Spacing.three, paddingHorizontal: Spacing.three },
   fill: { flex: 1 },
   row2: { flexDirection: 'row' },
   dockedGap: { width: Spacing.four },
-  footer: { flexDirection: 'row', flexWrap: 'wrap', borderTopWidth: 1, marginTop: Spacing.four, paddingTop: Spacing.two, paddingHorizontal: Spacing.one },
-  // Two by two, so no link is left alone on a line.
-  footerLink: { paddingHorizontal: Spacing.two, minHeight: 36, justifyContent: 'center' },
-  footerCell: { width: '50%' },
+  footer: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', borderTopWidth: 1, marginTop: Spacing.three, paddingTop: Spacing.two, paddingHorizontal: Spacing.one },
+  footerLink: { paddingHorizontal: Spacing.half, minHeight: 28, justifyContent: 'center' },
+  footerText: { fontSize: 12, lineHeight: 16 },
   docked: { borderRightWidth: 1, height: '100%', overflow: 'hidden' },
-  dockedTop: { height: 64, flexDirection: 'row', alignItems: 'center', gap: Spacing.one, paddingHorizontal: Spacing.two, borderBottomWidth: 1 },
-  dockedTopFolded: { justifyContent: 'center', paddingHorizontal: 0 },
+  dockedTop: { height: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.one, paddingLeft: Spacing.three, paddingRight: Spacing.two + Spacing.one, borderBottomWidth: 1 },
+  dockedTopFolded: { justifyContent: 'center', paddingLeft: 0, paddingRight: 0 },
   dockedLogo: { flexShrink: 1, minWidth: 0 },
   panel: {
     position: 'absolute',
@@ -605,27 +597,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  foldButton: { width: 32, height: 32, borderRadius: Radius.small, alignItems: 'center', justifyContent: 'center' },
   logoButton: { paddingHorizontal: Spacing.one, paddingVertical: Spacing.one, borderRadius: Radius.small },
   glyph: { width: 20, height: 14, justifyContent: 'space-between' },
   bar: { height: 2, width: 20, borderRadius: 1 },
-  who: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two + Spacing.one,
-    marginHorizontal: Spacing.one,
-    marginTop: Spacing.two,
-    marginBottom: Spacing.one,
-    padding: Spacing.two + Spacing.one,
-    borderRadius: Radius.card,
-    borderWidth: 1,
-  },
   dockedScroll: { flexGrow: 1, paddingHorizontal: DOCKED_PAD },
   dockedScrollFolded: { paddingHorizontal: Spacing.two },
   rule: { height: 1, marginHorizontal: Spacing.one, marginBottom: Spacing.two },
-  whoText: { flex: 1 },
   groups: { paddingHorizontal: Spacing.two },
   group: { marginTop: Spacing.three },
-  groupTitle: { ...Type.label, textTransform: 'uppercase', paddingHorizontal: Spacing.two + Spacing.one, marginBottom: Spacing.one },
+  groupTitle: { ...Type.label, paddingHorizontal: Spacing.two + Spacing.one, marginBottom: Spacing.one },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -635,6 +616,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.small,
     overflow: 'hidden',
   },
+  rowDense: { height: 34 },
   rowFolded: { justifyContent: 'center', paddingHorizontal: 0, overflow: 'visible' },
   badge: {
     position: 'absolute',
@@ -650,18 +632,12 @@ const styles = StyleSheet.create({
     fontWeight: 700,
     overflow: 'hidden',
   },
-  activeBar: { position: 'absolute', left: 0, top: 10, bottom: 10, width: 3, borderRadius: 2 },
   rowLabel: { flex: 1, fontSize: 14, lineHeight: 20, fontWeight: 500 },
   rowLabelActive: { fontWeight: 600 },
   count: {
-    minWidth: 22,
-    height: 22,
-    lineHeight: 22,
-    borderRadius: Radius.small,
-    paddingHorizontal: 6,
-    textAlign: 'center',
-    fontSize: 12,
+    fontSize: 13,
+    lineHeight: 20,
     fontWeight: 600,
-    overflow: 'hidden',
+    fontVariant: ['tabular-nums'],
   },
 });

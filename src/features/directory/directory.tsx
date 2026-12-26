@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Box, BoxGrid, Fact, matchesSearch, SearchBox, SelectMenu } from '@/components/controls';
+import { RecordBoxes } from '@/components/record-boxes';
+import { Box, BoxGrid, Fact, matchesSearch, SEARCH_WIDTH, SearchBox, SelectMenu } from '@/components/controls';
 import { EmptyState } from '@/components/basics';
 import { Avatar } from '@/components/avatar';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, Radius, Spacing } from '@/constants/theme';
+import { Spacing, Type } from '@/constants/theme';
 import { getFamilies, getInstructors, getSwimmers } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { describeAvailability, WEEKDAYS } from '@/features/availability/availability';
@@ -16,7 +17,6 @@ import { RemoveFamily } from '@/features/members/remove-family';
 import { ResetPassword } from '@/features/members/reset-password';
 import { familySetupUnfinished, setupUnfinished } from '@/features/setup/checks';
 import { Tag } from '@/features/vouchers/tag';
-import { useTheme } from '@/hooks/use-theme';
 import type { AvailabilityWindow, Family, Swimmer, Weekday } from '@/types/booking';
 
 type DayFilter = Weekday | 'any';
@@ -71,25 +71,9 @@ function SearchBar({
 }
 
 /** Weekly times, one per line. */
-function Times({ windows, day }: { windows?: AvailabilityWindow[]; day: DayFilter }) {
-  const theme = useTheme();
+function timesText(windows: AvailabilityWindow[] | undefined, day: DayFilter) {
   const lines = describeAvailability(day === 'any' ? windows : windows?.filter((w) => w.weekday === day));
-  return (
-    <View style={[styles.times, { backgroundColor: theme.backgroundElement }]}>
-      <ThemedText type="smallBold">Available</ThemedText>
-      {lines.length ? (
-        lines.map((l) => (
-          <ThemedText key={l} type="small">
-            {l}
-          </ThemedText>
-        ))
-      ) : (
-        <ThemedText type="small" themeColor="textSecondary">
-          No times added yet
-        </ThemedText>
-      )}
-    </View>
-  );
+  return lines.length ? lines.join('\n') : 'No times added yet';
 }
 
 /**
@@ -97,11 +81,9 @@ function Times({ windows, day }: { windows?: AvailabilityWindow[]; day: DayFilte
  * they're free. Managers also see contact details and each child underneath.
  */
 export function FamilyDirectory({ forManager }: { forManager?: boolean }) {
-  const theme = useTheme();
   const { data: families } = useData(() => getFamilies());
   const { data: swimmers } = useData(() => getSwimmers());
   const { data: instructors } = useData(() => getInstructors());
-  const photos = useProfilePhotos();
   const [query, setQuery] = useState('');
   const [day, setDay] = useState<DayFilter>('any');
   if (!families) {
@@ -140,43 +122,48 @@ export function FamilyDirectory({ forManager }: { forManager?: boolean }) {
         count={shown.length}
         noun={['family', 'families']}
       />
-      <BoxGrid min={forManager ? 340 : 270}>
-        {shown.map((f) => (
-          <Box key={f.id}>
-            <View style={styles.head}>
-              <Avatar photo={photos[f.id] ?? f.photoUrl} size={44} name={familyName(f)} label={familyName(f)} />
-              <View style={{ flex: 1 }}>
-                <ThemedText type="subtitle" style={styles.name}>
-                  {familyName(f)}
-                </ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">
-                  {f.memberId}
-                </ThemedText>
-              </View>
-            </View>
-            {(familySetupUnfinished(f) || (forManager && !f.membershipConfirmed)) && (
-              <View style={styles.tags}>
-                {forManager && !f.membershipConfirmed && <Tag label="Membership not confirmed" tone="waiting" />}
-                {familySetupUnfinished(f) && <Tag label="Setup not finished" tone="waiting" />}
-              </View>
-            )}
-            <Fact label="Parent" value={f.guardianName} />
-            {forManager && <Fact label="Phone" value={f.phone} />}
-            {forManager && <Fact label="Email" value={f.email} />}
-            <Times windows={f.preferredTimes} day={day} />
-            {kidsOf(f).length > 0 && (
-              <View style={styles.kids}>
+      {shown.length > 0 && (
+        <RecordBoxes
+          label="Families"
+          rows={shown}
+          rowKey={(f) => f.id}
+          rowName={familyName}
+          startOpen={(f) => !!forManager && !f.membershipConfirmed}
+          fields={[
+            { title: 'Family', cell: familyName },
+            { title: 'Parent', cell: (f) => f.guardianName },
+            { title: 'Member ID', cell: (f) => f.memberId },
+            { title: 'Swimmers', cell: (f) => kidsOf(f).map((s) => s.name.split(' ')[0]).join(', ') },
+            ...(forManager ? [{ title: 'Phone', cell: (f: Family) => f.phone ?? '' }] : []),
+            {
+              title: 'Status',
+              corner: true,
+              cell: (f) =>
+                forManager && !f.membershipConfirmed ? (
+                  <Tag label="Membership not confirmed" tone="waiting" />
+                ) : familySetupUnfinished(f) ? (
+                  <Tag label="Setup not finished" tone="waiting" />
+                ) : null,
+            },
+          ]}
+          detail={(f) => (
+            <>
+              {forManager && !f.membershipConfirmed && (
+                <ConfirmMembership familyId={f.id} name={familyName(f)} memberId={f.memberId} />
+              )}
+              <View style={styles.details}>
+                <View style={styles.detailCol}>
+                  <ThemedText type="smallBold">Contact</ThemedText>
+                  {forManager && <Fact label="Email" value={f.email} />}
+                  <Fact label="Free" value={timesText(f.preferredTimes, day)} />
+                </View>
                 {kidsOf(f).map((s) => {
                   const level = s.assessedLevel ?? s.parentEstimatedLevel;
                   return (
-                    <View key={s.id} style={[styles.kid, { borderColor: theme.backgroundSelected }]}>
-                      <View style={styles.kidTop}>
-                        <ThemedText type="smallBold" style={{ flex: 1 }}>
-                          {s.name}
-                        </ThemedText>
-                        <Tag label={LEVEL_LABEL[level] ?? level} tone="neutral" />
-                      </View>
+                    <View key={s.id} style={styles.detailCol}>
+                      <ThemedText type="smallBold">{s.name}</ThemedText>
                       <Fact label="Age" value={s.age} />
+                      <Fact label="Level" value={LEVEL_LABEL[level] ?? level} />
                       {/* Allergies, medical needs: instructors get it only for families they work with. */}
                       <Fact label="Notes" value={s.notes} />
                       {forManager && <Fact label="Instructor" value={coach(s) ?? 'Not assigned'} />}
@@ -185,16 +172,16 @@ export function FamilyDirectory({ forManager }: { forManager?: boolean }) {
                   );
                 })}
               </View>
-            )}
-            <View style={{ flex: 1 }} />
-            {forManager && !f.membershipConfirmed && (
-              <ConfirmMembership familyId={f.id} name={familyName(f)} memberId={f.memberId} />
-            )}
-            {forManager && <ResetPassword accountId={f.id} name={familyName(f)} />}
-            {forManager && <RemoveFamily familyId={f.id} name={familyName(f)} />}
-          </Box>
-        ))}
-      </BoxGrid>
+              {forManager && (
+                <View style={styles.actions}>
+                  <ResetPassword accountId={f.id} name={familyName(f)} />
+                  <RemoveFamily familyId={f.id} name={familyName(f)} />
+                </View>
+              )}
+            </>
+          )}
+        />
+      )}
       {shown.length === 0 && (
         <EmptyState title="No families match." hint="Try another name or day." />
       )}
@@ -238,7 +225,7 @@ export function InstructorDirectory({ forManager }: { forManager?: boolean }) {
             <View style={styles.head}>
               <Avatar photo={photos[i.id] ?? i.photoUrl} size={44} name={i.name} label={i.name} />
               <View style={{ flex: 1 }}>
-                <ThemedText type="subtitle" style={styles.name}>
+                <ThemedText style={Type.cardTitle}>
                   {i.name}
                 </ThemedText>
                 <ThemedText type="small" themeColor="textSecondary">
@@ -255,7 +242,7 @@ export function InstructorDirectory({ forManager }: { forManager?: boolean }) {
             <Fact label="Ages" value={`${i.preferredAges.min} to ${i.preferredAges.max}`} />
             <Fact label="Experience" value={`${i.yearsExperience} year${i.yearsExperience === 1 ? '' : 's'}`} />
             {i.title && <Fact label="Gender" value={GENDER_LABEL[i.gender]} />}
-            <Times windows={i.availability} day={day} />
+            <Fact label="Free" value={timesText(i.availability, day)} />
           </Box>
         ))}
       </BoxGrid>
@@ -272,14 +259,11 @@ export function InstructorDirectory({ forManager }: { forManager?: boolean }) {
 const styles = StyleSheet.create({
   page: { gap: Spacing.three },
   bar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three },
-  barSearch: { flexGrow: 2, flexShrink: 1, flexBasis: 240, minWidth: 0 },
-  barDay: { flexGrow: 1, flexBasis: 160, maxWidth: 240 },
-  count: { minWidth: 90 },
+  barSearch: { flexGrow: 2, flexShrink: 1, flexBasis: 240, minWidth: 0, maxWidth: SEARCH_WIDTH },
+  barDay: { flexGrow: 1, flexBasis: 160, maxWidth: 180 },
+  count: { marginLeft: 'auto', fontWeight: 400 },
   head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two + Spacing.one, marginBottom: Spacing.one },
-  name: { fontSize: 18, lineHeight: 24, fontWeight: 600 },
-  times: { borderRadius: Radius.small + 4, padding: Spacing.two + 2, gap: 2 },
-  kids: { gap: Spacing.two },
-  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  kid: { borderWidth: BorderWidth, borderRadius: Radius.small + 4, padding: Spacing.two + 2, gap: 2 },
-  kidTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, marginBottom: 2 },
+  details: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.five, rowGap: Spacing.three },
+  detailCol: { flexGrow: 1, flexShrink: 1, flexBasis: 260, maxWidth: 420, gap: Spacing.half },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: Spacing.two },
 });

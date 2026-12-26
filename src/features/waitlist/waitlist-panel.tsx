@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Button, Card, Disclosure, DisclosureGroup, EmptyState, Section, StatRow, StatTile } from '@/components/basics';
 import { Box, BoxGrid, Fact, Toggle } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
-import { font, Radius, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import {
   BACKEND,
   fetchGoogleFormWaitlist,
@@ -16,11 +16,10 @@ import {
   setWaitlistStatus,
 } from '@/data/api';
 import { useData } from '@/data/use-data';
-import { ErrorText } from '@/features/manager/field';
+import { ErrorText, TextBox } from '@/features/manager/field';
 import { LoadError } from '@/features/records/load-error';
 import { Tag } from '@/features/vouchers/tag';
 import { useAction } from '@/hooks/use-action';
-import { useTheme } from '@/hooks/use-theme';
 import type { MembershipRule, WaitlistEntry } from '@/types/booking';
 
 import { parseFormResponses, readFormResponses, splitTable } from './google-form';
@@ -198,26 +197,23 @@ function EntryBox({
       <View style={{ flex: 1 }} />
       <View style={styles.buttons}>
         {canJoin && (
-          <View style={{ flex: 1 }}>
-            <Button
-              title={next.label}
-              disabled={busy}
-              accessibilityLabel={`${next.label}: ${e.swimmerName}`}
-              onPress={() => void run(e.id, () => setWaitlistStatus(e.id, next.status))}
-            />
-          </View>
-        )}
-        <View style={{ flex: canJoin ? undefined : 1 }}>
           <Button
-            title="Remove"
+            title={next.label}
             variant="secondary"
             disabled={busy}
-            accessibilityLabel={`Remove ${e.swimmerName} from the waitlist`}
-            onPress={async () => {
-              if (await run(e.id, () => setWaitlistStatus(e.id, 'removed'))) onRemoved({ id: e.id, name: e.swimmerName, status: e.status });
-            }}
+            accessibilityLabel={`${next.label}: ${e.swimmerName}`}
+            onPress={() => void run(e.id, () => setWaitlistStatus(e.id, next.status))}
           />
-        </View>
+        )}
+        <Button
+          title="Remove"
+          variant="secondary"
+          disabled={busy}
+          accessibilityLabel={`Remove ${e.swimmerName} from the waitlist`}
+          onPress={async () => {
+            if (await run(e.id, () => setWaitlistStatus(e.id, 'removed'))) onRemoved({ id: e.id, name: e.swimmerName, status: e.status });
+          }}
+        />
       </View>
     </Box>
   );
@@ -225,7 +221,6 @@ function EntryBox({
 
 /** Paste from the form's response sheet (or a CSV download) when the link isn't set up. */
 function PasteResponses({ busy, onImport }: { busy: boolean; onImport: (rows: string[][]) => Promise<boolean> }) {
-  const theme = useTheme();
   const [text, setText] = useState('');
   const rows = splitTable(text);
   const count = parseFormResponses(rows).length;
@@ -235,14 +230,13 @@ function PasteResponses({ busy, onImport }: { busy: boolean; onImport: (rows: st
         <ThemedText type="small" themeColor="textSecondary">
           In the form’s response sheet, select everything including the header row, copy, and paste here.
         </ThemedText>
-        <TextInput
+        <TextBox
           multiline
           value={text}
           onChangeText={setText}
           placeholder={'Timestamp\tParent name\tEmail\tMembership number\tChild’s name\tAge\t…'}
-          placeholderTextColor={theme.textSecondary}
           accessibilityLabel="Form responses"
-          style={[styles.paste, { color: theme.text, borderColor: theme.inputBorder }]}
+          style={styles.paste}
         />
         <Button
           title={`Add ${count} response${count === 1 ? '' : 's'}`}
@@ -258,7 +252,6 @@ function PasteResponses({ busy, onImport }: { busy: boolean; onImport: (rows: st
 
 /** The club's rules: which membership types go first, and which can't join. */
 function RulesEditor({ rules }: { rules: MembershipRule[] }) {
-  const theme = useTheme();
   const [draft, setDraft] = useState<MembershipRule[]>();
   // What's typed in each Order box, so it can be emptied while typing (an empty box saves as 1).
   const [orderText, setOrderText] = useState<Record<number, string>>({});
@@ -269,7 +262,6 @@ function RulesEditor({ rules }: { rules: MembershipRule[] }) {
     setSaved(false);
     setDraft(list.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   };
-  const input = [styles.cell, { color: theme.text, borderColor: theme.inputBorder, backgroundColor: theme.background }];
   return (
     <Disclosure title="Waitlist rules">
       <Card>
@@ -289,8 +281,8 @@ function RulesEditor({ rules }: { rules: MembershipRule[] }) {
         </View>
         {list.map((r, i) => (
           <View key={i} style={styles.ruleRow}>
-            <TextInput value={r.type} onChangeText={(type) => edit(i, { type })} accessibilityLabel="Membership type" style={[input, { flex: 1 }]} />
-            <TextInput
+            <TextBox value={r.type} onChangeText={(type) => edit(i, { type })} accessibilityLabel="Membership type" style={{ flex: 1 }} />
+            <TextBox
               value={orderText[i] ?? String(r.priority)}
               onChangeText={(v) => {
                 const digits = v.replace(/\D/g, '').slice(0, 2);
@@ -300,7 +292,7 @@ function RulesEditor({ rules }: { rules: MembershipRule[] }) {
               onBlur={() => setOrderText({ ...orderText, [i]: String(list[i]?.priority ?? 1) })}
               keyboardType="number-pad"
               accessibilityLabel={`${r.type} priority`}
-              style={[input, styles.priority]}
+              style={styles.priority}
             />
             <View style={styles.joinHead}>
               <Toggle value={r.canJoinWaitlist} onChange={(on) => edit(i, { canJoinWaitlist: on })} accessibilityLabel={`${r.type} can join`} />
@@ -341,9 +333,8 @@ const styles = StyleSheet.create({
   name: { fontSize: 17, lineHeight: 22 },
   buttons: { flexDirection: 'row', gap: Spacing.two, marginTop: Spacing.two },
   undo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two },
-  paste: { minHeight: 120, borderWidth: 1, borderRadius: Radius.input, padding: Spacing.three, fontSize: 15, textAlignVertical: 'top', ...font(400) },
+  paste: { minHeight: 120 },
   ruleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  cell: { borderWidth: 1, borderRadius: Radius.input, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two, fontSize: 15, ...font(500) },
   priority: { width: 56, textAlign: 'center' },
   priorityHead: { width: 56, textAlign: 'center' },
   joinHead: { width: 64, alignItems: 'center', textAlign: 'center' },

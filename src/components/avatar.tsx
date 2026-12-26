@@ -8,20 +8,14 @@ import { useScheme } from '@/features/settings/appearance';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
- * Muted tile colors for people without a photo: a pale fill with a dark text
- * of the same hue (every pair is at least 7:1). Dark mode puts
+ * Tile colors for people without a photo, all shades of the club navy: a pale
+ * fill with a dark text (every pair is at least 7:1). Dark mode puts
  * the pale colour on a deep, quiet tile (`dark`). Each person always gets the
- * same one, so a list of names is easy to scan without looking like a rainbow.
+ * same one.
  */
 const TONES = [
-  { fill: '#E4E6F3', ink: '#282B73', dark: '#222555' }, // club navy
-  { fill: '#DCE9F5', ink: '#1B4A73', dark: '#1A3855' }, // lake blue
-  { fill: '#D8ECE9', ink: '#1A534E', dark: '#1A3D3F' }, // teal
-  { fill: '#E0ECDA', ink: '#2C5326', dark: '#243D27' }, // green
-  { fill: '#F1E8D6', ink: '#5E4116', dark: '#42321D' }, // sand
-  { fill: '#F3E0D8', ink: '#6E3020', dark: '#4C2823' }, // clay
-  { fill: '#F1DEE6', ink: '#692543', dark: '#492138' }, // rose
-  { fill: '#E7E0F1', ink: '#46306B', dark: '#342850' }, // plum
+  { fill: '#ECEDF5', ink: '#3A3E6E', dark: '#2A2E44' },
+  { fill: '#E2E5F1', ink: '#3A3E6E', dark: '#2F3450' },
 ] as const;
 
 /** Words that aren't part of anyone's initials. */

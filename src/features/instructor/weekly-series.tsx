@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Button, Card, EmptyState, StatusPill } from '@/components/basics';
+import { Button, EmptyState, StatusPill } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { getRequests, getSlots, getSwimmers, moveOccurrence } from '@/data/api';
@@ -12,7 +12,7 @@ import { formatShortTime, pacificToday } from '@/features/calendar/dates';
 import { repeatText } from '@/features/calendar/events';
 import { Chips } from '@/features/lesson-records/chips';
 import { addDaysTo, occurrences, shortDay, type Occurrence } from '@/features/scheduling/series';
-import { SelectMenu } from '@/components/controls';
+import { Box, BoxGrid, SelectMenu } from '@/components/controls';
 import { checkMove, isRealDate, startTimeOptions } from '@/features/instructor/slot-form';
 import { useTheme } from '@/hooks/use-theme';
 import type { Slot } from '@/types/booking';
@@ -48,14 +48,14 @@ export function WeeklySeries({ instructorId }: { instructorId: string }) {
   }
 
   return (
-    <View style={{ gap: Spacing.three }}>
+    <BoxGrid min={320} hug>
       {weekly.map((slot) => {
         const who = (requests ?? [])
           .filter((r) => r.slotId === slot.id && LIVE.includes(r.status))
           .map((r) => swimmers?.find((s) => s.id === r.swimmerId)?.name ?? 'Swimmer');
         return <SeriesCard key={slot.id} slot={slot} who={who} />;
       })}
-    </View>
+    </BoxGrid>
   );
 }
 
@@ -73,7 +73,7 @@ function SeriesCard({ slot, who }: { slot: Slot; who: string[] }) {
   const chosen = dates.find((d) => d.date === picked);
 
   return (
-    <Card>
+    <Box>
       <View style={styles.head}>
         <View style={{ flex: 1 }}>
           <ThemedText type="smallBold">
@@ -101,7 +101,7 @@ function SeriesCard({ slot, who }: { slot: Slot; who: string[] }) {
         />
       </View>
       {chosen && <ChangeOneDate key={chosen.date} slot={slot} usual={chosen} current={changes[chosen.date]} />}
-    </Card>
+    </Box>
   );
 }
 

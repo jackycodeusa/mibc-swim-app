@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
-import { BorderWidth, CardShadow, Spacing } from '@/constants/theme';
+import { BorderWidth, Spacing } from '@/constants/theme';
 import { CANCEL_HOURS } from '@/constants/club';
 import { dollars } from '@/features/payments/price';
 import { FixedScheme } from '@/features/settings/appearance';
@@ -267,7 +267,6 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     padding: Spacing.three,
     gap: Spacing.two + Spacing.one,
-    boxShadow: CardShadow,
   },
   head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
   headText: { flex: 1, minWidth: 180 },

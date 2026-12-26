@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, EmptyState, Section } from '@/components/basics';
-import { Box, BoxGrid, Fact } from '@/components/controls';
+import { Button, ButtonRow, EmptyState, Section } from '@/components/basics';
+import { RecordBoxes } from '@/components/record-boxes';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { approveVoucher, getFamilies, getInstructors, getLessonRecords, getSwimmers, getVouchers } from '@/data/api';
@@ -41,53 +41,68 @@ export function ManagerVouchers() {
         {vouchers && vouchers.length === 0 && (
           <EmptyState title="No signed slips turned in yet." hint="Slips appear here once an instructor turns them in." />
         )}
-        <BoxGrid min={260}>
-          {(vouchers ?? []).map((v) => (
-            <Box key={v.id}>
-              <VoucherRow voucher={v} coachName={coach(v.instructorId)} />
-            </Box>
-          ))}
-        </BoxGrid>
+        {!!vouchers?.length && (
+          <RecordBoxes
+            label="Slips turned in"
+            rows={vouchers}
+            rowKey={(v) => v.id}
+            rowName={(v) => coach(v.instructorId)}
+            fields={[
+              { title: 'Instructor', cell: (v) => coach(v.instructorId) },
+              { title: 'Signed slips', cell: (v) => v.recordIds.length },
+              { title: 'Turned in', cell: (v) => pacificDate(v.turnedInAt) },
+              { title: 'Approved', cell: (v) => (v.approvedAt ? pacificDate(v.approvedAt) : '') },
+              {
+                title: 'Status',
+                corner: true,
+                cell: (v) => (v.status === 'approved' ? <Tag label="Approved" tone="done" /> : <Tag label="To approve" tone="waiting" />),
+              },
+              { title: 'Actions', foot: true, cell: (v) => <VoucherActions voucher={v} coachName={coach(v.instructorId)} /> },
+            ]}
+          />
+        )}
       </Section>
 
       {lateUnsigned.length > 0 && (
         <Section title="Not signed after 48 hours" hint="Follow up with the family.">
-          <BoxGrid min={260}>
-            {lateUnsigned.map((x) => (
-              <Box key={x.id}>
-                <Tag label="Not signed" tone="waiting" />
-                <ThemedText type="smallBold">{swimmer(x)?.name ?? 'Swimmer'}</ThemedText>
-                <Fact label="Lesson" value={formatLongDate(x.lessonAt)} />
-                <Fact label="Instructor" value={coach(x.instructorId)} />
-                <Fact label="Parent" value={parent(x)?.guardianName} />
-                <Fact label="Phone" value={parent(x)?.phone} />
-              </Box>
-            ))}
-          </BoxGrid>
+          <RecordBoxes
+            label="Slips not signed after 48 hours"
+            rows={lateUnsigned}
+            rowKey={(x) => x.id}
+            rowName={(x) => swimmer(x)?.name ?? 'Swimmer'}
+            fields={[
+              { title: 'Swimmer', cell: (x) => swimmer(x)?.name ?? 'Swimmer' },
+              { title: 'Lesson', cell: (x) => formatLongDate(x.lessonAt) },
+              { title: 'Instructor', cell: (x) => coach(x.instructorId) },
+              { title: 'Parent', cell: (x) => parent(x)?.guardianName },
+              { title: 'Phone', cell: (x) => parent(x)?.phone },
+            ]}
+          />
         </Section>
       )}
 
       {reported.length > 0 && (
         <Section title="Reported by parents" hint="Signed on the instructor’s phone, and the parent said it wasn’t them.">
-          <BoxGrid min={260}>
-            {reported.map((x) => (
-              <Box key={x.id}>
-                <Tag label="Reported" tone="problem" />
-                <ThemedText type="smallBold">{swimmer(x)?.name ?? 'Swimmer'}</ThemedText>
-                <Fact label="Lesson" value={formatLongDate(x.lessonAt)} />
-                <Fact label="Instructor" value={coach(x.instructorId)} />
-                <Fact label="Signed as" value={`“${x.signedName}”`} />
-                <Fact label="Parent says" value={x.disputeReason} />
-              </Box>
-            ))}
-          </BoxGrid>
+          <RecordBoxes
+            label="Slips reported by parents"
+            rows={reported}
+            rowKey={(x) => x.id}
+            rowName={(x) => swimmer(x)?.name ?? 'Swimmer'}
+            fields={[
+              { title: 'Swimmer', cell: (x) => swimmer(x)?.name ?? 'Swimmer' },
+              { title: 'Lesson', cell: (x) => formatLongDate(x.lessonAt) },
+              { title: 'Instructor', cell: (x) => coach(x.instructorId) },
+              { title: 'Signed as', cell: (x) => `“${x.signedName}”` },
+              { title: 'Parent says', cell: (x) => x.disputeReason },
+            ]}
+          />
         </Section>
       )}
     </View>
   );
 }
 
-function VoucherRow({ voucher, coachName }: { voucher: Voucher; coachName: string }) {
+function VoucherActions({ voucher, coachName }: { voucher: Voucher; coachName: string }) {
   const theme = useTheme();
   const [busy, setBusy] = useState<'approve' | 'excel'>();
   const [error, setError] = useState<string>();
@@ -106,19 +121,19 @@ function VoucherRow({ voucher, coachName }: { voucher: Voucher; coachName: strin
   }
 
   return (
-    <View style={{ gap: Spacing.two, flex: 1 }}>
-      {voucher.status === 'approved' ? <Tag label="Approved" tone="done" /> : <Tag label="To approve" tone="waiting" />}
-      <ThemedText type="smallBold">{coachName}</ThemedText>
-      <Fact label="Signed slips" value={voucher.recordIds.length} />
-      <Fact label="Turned in" value={pacificDate(voucher.turnedInAt)} />
-      <Fact label="Approved" value={voucher.approvedAt ? pacificDate(voucher.approvedAt) : ''} />
-      <View style={{ flex: 1 }} />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, marginTop: Spacing.two }}>
+    <View style={{ gap: Spacing.one }}>
+      <ButtonRow>
         {voucher.status !== 'approved' && (
           <Button title={busy === 'approve' ? 'Approving…' : 'Approve'} disabled={!!busy} onPress={() => run('approve')} />
         )}
-        <Button title={busy === 'excel' ? 'Making the file…' : 'Download for billing'} variant="secondary" disabled={!!busy} onPress={() => run('excel')} />
-      </View>
+        <Button
+          title={busy === 'excel' ? 'Saving…' : 'Download'}
+          variant="secondary"
+          accessibilityLabel={`Download for billing: ${coachName}`}
+          disabled={!!busy}
+          onPress={() => run('excel')}
+        />
+      </ButtonRow>
       {error && (
         <ThemedText type="small" style={{ color: theme.danger }}>
           {error}

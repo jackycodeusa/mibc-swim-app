@@ -1,11 +1,12 @@
 import { useState } from 'react';
+import { ArrowButton } from '@/components/arrow-button';
+import { RecordBoxes } from '@/components/record-boxes';
 import { StyleSheet, View } from 'react-native';
 
-import { Button, Card, EmptyState, List, ListRow, Section, StatRow, StatTile } from '@/components/basics';
+import { Button, ButtonRow, EmptyState, Section, StatRow, StatTile } from '@/components/basics';
 import { SelectMenu } from '@/components/controls';
-import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, Radius, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { getFamilies, getMemberCharges, markChargesBilled } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { ErrorText } from '@/features/manager/field';
@@ -16,7 +17,6 @@ import { saveFile } from '@/features/records/save-file';
 import { buildXlsx } from '@/features/records/xlsx';
 import { Tag } from '@/features/vouchers/tag';
 import { useAction } from '@/hooks/use-action';
-import { useTheme } from '@/hooks/use-theme';
 import type { MemberCharge } from '@/types/booking';
 
 /** "2027-01" plus or minus some months. */
@@ -29,28 +29,6 @@ function shiftMonth(month: string, by: number) {
 /** How far the arrows go from this month: 2 years back, 1 year ahead. */
 const MONTHS_BACK = 24;
 const MONTHS_AHEAD = 12;
-
-/** A square previous / next month button. */
-function MonthArrow({ dir, onPress, disabled }: { dir: -1 | 1; onPress: () => void; disabled?: boolean }) {
-  const theme = useTheme();
-  return (
-    <PressScale
-      accessibilityRole="button"
-      accessibilityLabel={dir < 0 ? 'Previous month' : 'Next month'}
-      accessibilityState={{ disabled: !!disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ hovered }) => [
-        styles.arrow,
-        {
-          borderColor: disabled ? theme.backgroundSelected : theme.inputBorder,
-          backgroundColor: hovered && !disabled ? theme.backgroundElement : theme.background,
-        },
-      ]}>
-      <ThemedText style={[styles.arrowText, { color: disabled ? theme.textTertiary : theme.text }]}>{dir < 0 ? '‹' : '›'}</ThemedText>
-    </PressScale>
-  );
-}
 
 /**
  * Manager: lessons and group programs charged to member accounts, per statement month and per
@@ -112,11 +90,11 @@ export function ManagerBilling() {
         Monthly charges to export for member statements.
       </ThemedText>
       <View style={styles.monthRow}>
-        <MonthArrow dir={-1} disabled={month <= firstMonth} onPress={() => setMonth(shiftMonth(month, -1))} />
+        <ArrowButton dir={-1} label="Previous month" disabled={month <= firstMonth} onPress={() => setMonth(shiftMonth(month, -1))} />
         <View style={styles.monthPick}>
           <SelectMenu title="Statement month" options={months.map((m) => ({ value: m, label: monthName(m) }))} value={month} onChange={setMonth} />
         </View>
-        <MonthArrow dir={1} disabled={month >= lastMonth} onPress={() => setMonth(shiftMonth(month, 1))} />
+        <ArrowButton dir={1} label="Next month" disabled={month >= lastMonth} onPress={() => setMonth(shiftMonth(month, 1))} />
       </View>
       {rows.length > 0 && (
         <StatRow>
@@ -136,27 +114,23 @@ export function ManagerBilling() {
       ) : rows.length === 0 ? (
         <EmptyState title={`Nothing to bill for ${monthName(month)}.`} />
       ) : (
-        <Card>
-          <View style={styles.row}>
-            <View style={styles.grow}>
-              <Button title={busy === 'excel' ? 'Making the file…' : 'Download for billing (Excel)'} disabled={!!busy || rows.length === 0} onPress={() => run('excel', download)} />
-            </View>
+        <View style={styles.actions}>
+          <ButtonRow>
+            <Button title={busy === 'excel' ? 'Making the file…' : 'Download for billing (Excel)'} disabled={!!busy} onPress={() => run('excel', download)} />
             {pending.length > 0 && (
-              <View style={styles.grow}>
-                <Button
-                  title={busy === 'bill' ? 'Saving…' : `Mark ${pending.length} ${pending.length === 1 ? 'charge' : 'charges'} as on the statement`}
-                  variant="secondary"
-                  disabled={!!busy}
-                  onPress={() =>
-                    run('bill', async () => {
-                      const n = await markChargesBilled(month, pending.map((c) => c.id));
-                      setMessage(`${n} ${n === 1 ? 'charge' : 'charges'} marked as billed.`);
-                    })
-                  }
-                />
-              </View>
+              <Button
+                title={busy === 'bill' ? 'Saving…' : `Mark ${pending.length} ${pending.length === 1 ? 'charge' : 'charges'} as on the statement`}
+                variant="secondary"
+                disabled={!!busy}
+                onPress={() =>
+                  run('bill', async () => {
+                    const n = await markChargesBilled(month, pending.map((c) => c.id));
+                    setMessage(`${n} ${n === 1 ? 'charge' : 'charges'} marked as billed.`);
+                  })
+                }
+              />
             )}
-          </View>
+          </ButtonRow>
           {pending.length === 0 && (
             <ThemedText type="small" themeColor="textSecondary">
               Everything for {monthName(month)} is already on a statement.
@@ -164,26 +138,27 @@ export function ManagerBilling() {
           )}
           {message && <ThemedText type="small">{message}</ThemedText>}
           <ErrorText>{error}</ErrorText>
-        </Card>
+        </View>
       )}
       {rows.length > 0 && (
         <Section title="By member account">
-          <List empty="Nothing charged this month.">
-            {[...byMember.entries()].map(([memberId, list], i) => (
-              <ListRow
-                key={memberId}
-                first={i === 0}
-                title={`${memberId}, ${familyName(list[0].familyId)}`}
-                detail={`${list.length} charge${list.length === 1 ? '' : 's'}, ${list.map((c) => c.description).join('; ')}`}
-                right={
-                  <View style={{ alignItems: 'flex-end', gap: Spacing.one }}>
-                    <ThemedText type="smallBold">{dollars(totalCents(list))}</ThemedText>
-                    <Tag label={list.every((c) => c.status === 'billed') ? 'On statement' : 'To bill'} tone={list.every((c) => c.status === 'billed') ? 'done' : 'waiting'} />
-                  </View>
-                }
-              />
-            ))}
-          </List>
+          <RecordBoxes
+            label="Charges by member account"
+            rows={[...byMember.entries()].map(([memberId, list]) => ({ memberId, list }))}
+            rowKey={(m) => m.memberId}
+            rowName={(m) => familyName(m.list[0].familyId)}
+            fields={[
+              { title: 'Family', cell: (m) => familyName(m.list[0].familyId) },
+              { title: 'Member ID', cell: (m) => m.memberId },
+              { title: 'Charges', cell: (m) => m.list.map((c) => c.description).join('\n') },
+              { title: 'Total', cell: (m) => dollars(totalCents(m.list)) },
+              {
+                title: 'Status',
+                corner: true,
+                cell: (m) => (m.list.every((c) => c.status === 'billed') ? <Tag label="On statement" tone="done" /> : <Tag label="To bill" tone="waiting" />),
+              },
+            ]}
+          />
         </Section>
       )}
     </View>
@@ -192,17 +167,7 @@ export function ManagerBilling() {
 
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.three },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  grow: { flexGrow: 1, flexBasis: 200 },
-  monthRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, maxWidth: 480 },
+  actions: { gap: Spacing.two },
+  monthRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, maxWidth: 320 },
   monthPick: { flex: 1 },
-  arrow: {
-    width: 46,
-    height: 46,
-    borderWidth: BorderWidth,
-    borderRadius: Radius.button,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  arrowText: { fontSize: 26, lineHeight: 28, fontWeight: 400 },
 });

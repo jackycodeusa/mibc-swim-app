@@ -1,19 +1,19 @@
 import { useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Button, Card, Disclosure, DisclosureGroup, EmptyState, Section, StatRow, StatTile } from '@/components/basics';
-import { Box, BoxGrid, Fact, matchesSearch, SearchBox, Toggle } from '@/components/controls';
-import { Avatar } from '@/components/avatar';
+import { RecordBoxes } from '@/components/record-boxes';
+import { matchesSearch, SEARCH_WIDTH, SearchBox, Toggle } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, font, Radius, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { getClubMembers, saveClubMembers, setClubMemberStatus, type ClubMemberInput } from '@/data/api';
 import { splitTable } from '@/features/waitlist/google-form';
 import { useData } from '@/data/use-data';
-import { ErrorText, Field } from '@/features/manager/field';
+import { ErrorText, Field, TextBox } from '@/features/manager/field';
 import { LoadError } from '@/features/records/load-error';
 import { Tag } from '@/features/vouchers/tag';
 import { useAction } from '@/hooks/use-action';
-import { useTheme } from '@/hooks/use-theme';
+import type { ClubMember } from '@/types/booking';
 
 /**
  * One line of a pasted list: "member number, last name, first name, email, membership type".
@@ -38,13 +38,14 @@ export function parseMemberList(text: string): ClubMemberInput[] {
   return [...byNumber.values()];
 }
 
+const fullName = (m: ClubMember) => [m.firstName, m.lastName].filter(Boolean).join(' ') || m.memberId;
+
 /**
  * Manager: the club's list of membership numbers. Families can only create
  * an account with an active number on this list (and the matching last name).
  * Paste the list from the club's member system, or add people one at a time.
  */
 export function ClubMembersPanel() {
-  const theme = useTheme();
   const { data: members, error: loadError } = useData(() => getClubMembers());
   const [search, setSearch] = useState('');
   const [one, setOne] = useState({ memberId: '', lastName: '', firstName: '', email: '', membershipType: '' });
@@ -96,13 +97,12 @@ export function ClubMembersPanel() {
             <ThemedText type="small" themeColor="textSecondary">
               One member per line: membership number, last name, first name, email, membership type. Copy the columns straight from Excel.
             </ThemedText>
-            <TextInput
+            <TextBox
               multiline
               value={pasted}
               onChangeText={setPasted}
               placeholder={'10452, Okafor, Jamie, jamie@example.com, Family\n10453, Patel, Priya, , Social'}
-              placeholderTextColor={theme.textSecondary}
-              style={[styles.paste, { color: theme.text, borderColor: theme.inputBorder }]}
+              style={styles.paste}
             />
             <View style={styles.switchRow}>
               <View style={{ flex: 1 }}>
@@ -137,7 +137,7 @@ export function ClubMembersPanel() {
             <SearchBox value={search} onChange={setSearch} placeholder="Search by number, name or email" />
           </View>
           {members && (
-            <ThemedText type="smallBold" themeColor="textSecondary">
+            <ThemedText type="small" themeColor="textSecondary" style={styles.count}>
               {shown.length} of {list.length}
             </ThemedText>
           )}
@@ -154,43 +154,35 @@ export function ClubMembersPanel() {
             hint={list.length ? 'Try a membership number or last name.' : 'Paste the club’s member list above.'}
           />
         ) : (
-          <BoxGrid min={280} minHeight={170}>
-            {shown.slice(0, 200).map((m) => {
-              const name = [m.firstName, m.lastName].filter(Boolean).join(' ');
-              const active = m.status === 'active';
-              return (
-                <Box key={m.memberId}>
-                  <View style={styles.boxTop}>
-                    <Avatar size={44} name={name || m.memberId} label={name} />
-                    <View style={{ flex: 1 }}>
-                      <ThemedText type="smallBold" style={styles.name} numberOfLines={1}>
-                        {name}
-                      </ThemedText>
-                      <ThemedText type="small" themeColor="textSecondary">
-                        #{m.memberId}
-                      </ThemedText>
-                    </View>
-                    <Tag label={active ? 'Active' : 'Inactive'} tone={active ? 'done' : 'neutral'} />
-                  </View>
-                  <Fact label="Type" value={m.membershipType} />
-                  <Fact label="Email" value={m.email} />
-                  <Fact label="App" value={m.registered ? 'Signed up' : 'Not yet'} />
-                  <View style={{ flex: 1 }} />
-                  <View style={[styles.switchRow, styles.boxFoot, { borderTopColor: theme.backgroundSelected }]}>
-                    <ThemedText type="small" style={{ flex: 1 }}>
-                      Can sign up and book
-                    </ThemedText>
-                    <Toggle
-                      value={active}
-                      disabled={!!busy}
-                      accessibilityLabel={`${m.memberId} active`}
-                      onChange={(on) => void run(m.memberId, () => setClubMemberStatus(m.memberId, on ? 'active' : 'inactive'))}
-                    />
-                  </View>
-                </Box>
-              );
-            })}
-          </BoxGrid>
+          <RecordBoxes
+            label="Club members"
+            rows={shown.slice(0, 200)}
+            rowKey={(m) => m.memberId}
+            rowName={fullName}
+            fields={[
+              { title: 'Name', cell: fullName },
+              { title: 'Number', cell: (m) => m.memberId },
+              { title: 'Membership', cell: (m) => m.membershipType ?? '' },
+              { title: 'Email', cell: (m) => m.email ?? '' },
+              { title: 'App account', cell: (m) => (m.registered ? 'Signed up' : 'Not yet') },
+              {
+                title: 'Status',
+                corner: true,
+                cell: (m) => <Tag label={m.status === 'active' ? 'Active' : 'Inactive'} tone={m.status === 'active' ? 'done' : 'neutral'} />,
+              },
+              {
+                title: 'Can book',
+                cell: (m) => (
+                  <Toggle
+                    value={m.status === 'active'}
+                    disabled={!!busy}
+                    accessibilityLabel={`${m.memberId} can sign up and book`}
+                    onChange={(on) => void run(m.memberId, () => setClubMemberStatus(m.memberId, on ? 'active' : 'inactive'))}
+                  />
+                ),
+              },
+            ]}
+          />
         )}
         {shown.length > 200 && (
           <ThemedText type="small" themeColor="textSecondary">
@@ -204,11 +196,9 @@ export function ClubMembersPanel() {
 
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.three },
-  paste: { minHeight: 120, borderWidth: BorderWidth, borderRadius: Radius.input, padding: Spacing.three, fontSize: 15, textAlignVertical: 'top', ...font(400) },
+  paste: { minHeight: 120 },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   searchRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three },
-  searchCell: { flexGrow: 1, flexShrink: 1, flexBasis: 320, minWidth: 0 },
-  boxTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, marginBottom: Spacing.one },
-  name: { fontSize: 17, lineHeight: 22 },
-  boxFoot: { borderTopWidth: BorderWidth, paddingTop: Spacing.two, marginTop: Spacing.two },
+  count: { marginLeft: 'auto' },
+  searchCell: { flexGrow: 1, flexShrink: 1, flexBasis: 320, minWidth: 0, maxWidth: SEARCH_WIDTH },
 });

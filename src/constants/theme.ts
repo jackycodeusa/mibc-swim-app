@@ -30,6 +30,8 @@ const light = {
   backgroundSelected: '#E2E4EA',
   /** Borders of things you type into or tick: 3:1 against white, as WCAG asks of controls. */
   inputBorder: '#8A8F9C',
+  /** Outline of a secondary button. Lighter than an input's, since the label already says it's a button. */
+  controlBorder: '#CBCFD9',
   /** Club navy (mibeachclub.com), for button fills, headings and highlights. */
   tint: '#282B73',
   /** Hovered or pressed button fill. */
@@ -65,8 +67,9 @@ const dark: Record<keyof typeof light, string> = {
   backgroundElement: '#232735',
   backgroundSelected: '#2F3447',
   inputBorder: '#737A90',
-  tint: '#6167CE',
-  tintHover: '#5358BA',
+  controlBorder: '#434960',
+  tint: '#5D63AB',
+  tintHover: '#51579A',
   link: '#B4B9F8',
   tintSoft: '#282D4A',
   onTint: '#FFFFFF',
@@ -79,35 +82,39 @@ const dark: Record<keyof typeof light, string> = {
 };
 
 /**
- * Lesson status colours as quiet badges: dark text on a pale fill, every pair
- * at least 4.5:1. `bar` is the stronger colour for a thin edge or a dot.
+ * Lesson statuses as soft pastels of the club navy: the further along a lesson
+ * is, the deeper the tint. Nothing here is a solid block of colour. A muted red
+ * is only for a denial or a problem. Every `text` on `fill` is at least 4.5:1.
+ * `bar` is for a thin edge or a small dot, `box` tints a whole box, and
+ * `boxHover` is that box a little deeper under the mouse.
  */
 const lightStatus = {
-  open: { text: '#282B73', fill: '#EDEEF5', bar: '#4A4FA8' },
-  pending: { text: '#8A5A00', fill: '#FBF3E0', bar: '#C98A12' },
-  // Blue-green, so it reads apart from navy Open and green Booked, for colour-blind eyes too.
-  approved: { text: '#155E75', fill: '#E3F3F7', bar: '#0F87A8' },
-  confirmed: { text: '#2F6B4F', fill: '#E7F2EC', bar: '#3F8F67' },
-  cancelled: { text: '#5B5F6B', fill: '#F0F1F3', bar: '#9AA0AC' },
-  denied: { text: '#9E3A2F', fill: '#FBECE9', bar: '#C4594B' },
-  neutral: { text: '#4F5466', fill: '#F0F1F5', bar: '#9AA0AC' },
+  open: { text: '#4A4E78', fill: '#EBEEF9', bar: '#C3C7E0', box: '#F5F7FD', boxHover: '#E9EDFA' },
+  pending: { text: '#3F4373', fill: '#DDE1F3', bar: '#9EA4CE', box: '#ECEFFA', boxHover: '#DFE4F5' },
+  approved: { text: '#3A3E6E', fill: '#CFD5ED', bar: '#7A80B6', box: '#E6EAF8', boxHover: '#D8DEF3' },
+  confirmed: { text: '#333769', fill: '#BFC7E6', bar: '#565C9A', box: '#DEE3F5', boxHover: '#CFD6EF' },
+  cancelled: { text: '#5B5F6B', fill: '#F0F1F3', bar: '#9AA0AC', box: '#F7F7F9', boxHover: '#EEEFF2' },
+  denied: { text: '#8C433A', fill: '#F8EFED', bar: '#C98F86', box: '#FCF6F5', boxHover: '#F8EDEB' },
+  neutral: { text: '#4F5466', fill: '#F0F1F5', bar: '#9AA0AC', box: '#F7F7F9', boxHover: '#EEEFF2' },
 } as const;
 export type StatusKey = keyof typeof lightStatus;
 export interface StatusColor {
   text: string;
   fill: string;
   bar: string;
+  box: string;
+  boxHover: string;
 }
 
-/** The same badges for dark mode: pale text on a deep fill of the same hue. */
+/** The same steps for dark mode, where further along means brighter. */
 const darkStatus: Record<StatusKey, StatusColor> = {
-  open: { text: '#BDC1FA', fill: '#282D4A', bar: '#8088EC' },
-  pending: { text: '#F2C56B', fill: '#3A2F18', bar: '#D99A24' },
-  approved: { text: '#A5F3E6', fill: '#16383A', bar: '#A5F3E6' },
-  confirmed: { text: '#8FD6B2', fill: '#1B3529', bar: '#4FAE80' },
-  cancelled: { text: '#B4B8C5', fill: '#2A2D38', bar: '#7E8494' },
-  denied: { text: '#F7A99E', fill: '#432420', bar: '#DB7061' },
-  neutral: { text: '#B3B8C8', fill: '#282C3A', bar: '#7E8494' },
+  open: { text: '#B9BDD6', fill: '#212434', bar: '#565B7E', box: '#1E2130', boxHover: '#272B3E' },
+  pending: { text: '#C6CAE2', fill: '#2A2E44', bar: '#7B81AC', box: '#232739', boxHover: '#2D3249' },
+  approved: { text: '#D3D6EA', fill: '#343955', bar: '#9DA3CC', box: '#282D43', boxHover: '#333955' },
+  confirmed: { text: '#E0E2F2', fill: '#414768', bar: '#C6CAE6', box: '#2F354F', boxHover: '#3A4160' },
+  cancelled: { text: '#B4B8C5', fill: '#2A2D38', bar: '#7E8494', box: '#1F222C', boxHover: '#292D39' },
+  denied: { text: '#E8B4AC', fill: '#3A2624', bar: '#B57A71', box: '#2B1F20', boxHover: '#382728' },
+  neutral: { text: '#B3B8C8', fill: '#282C3A', bar: '#7E8494', box: '#1F222C', boxHover: '#292D39' },
 };
 
 /** Read these with useTheme() and useStatusColors(), so a screen follows the Appearance setting. */
@@ -181,8 +188,11 @@ export const BorderWidth = 1;
 /** Menus, popups and sheets that float above the page. */
 export const FloatingShadow = '0px 12px 32px rgba(16, 24, 40, 0.12), 0px 2px 6px rgba(16, 24, 40, 0.06)';
 
-/** Cards: a hairline border does the work; this only lifts them a touch off the page. */
-export const CardShadow = '0px 1px 2px rgba(16, 24, 40, 0.05)';
+/** Small boxes: just enough to stand off the page. */
+export const BoxShadow = '0px 1px 3px rgba(16, 24, 40, 0.08)';
+
+/** A clickable box while the mouse is over it. */
+export const LiftShadow = '0px 10px 22px rgba(16, 24, 40, 0.16), 0px 2px 6px rgba(16, 24, 40, 0.08)';
 
 /** Animation timings (ms). Quick and calm: no springs, nothing that reads as lag. */
 export const Motion = {
@@ -190,28 +200,28 @@ export const Motion = {
   press: 110,
   /** Menus, popovers and folding sections. */
   menu: 160,
+  /** A box rising under the mouse and settling back. */
+  lift: 180,
   /** Drawers and sheets. */
   sheet: 200,
 } as const;
 
 /**
- * The type scale. Headings are sentence case, weight 600 at most, in club navy
- * or ink. `display` is the serif used only for the home greeting and sign-in.
+ * The type scale. Headings are sentence case, weight 600 at most.
  */
 export const Type = {
-  display: { fontSize: 34, lineHeight: 40, letterSpacing: -0.3 },
-  h1: { fontSize: 26, lineHeight: 32, fontWeight: 600, letterSpacing: -0.4 },
-  h2: { fontSize: 18, lineHeight: 26, fontWeight: 600, letterSpacing: -0.15 },
+  h1: { fontSize: 24, lineHeight: 32, fontWeight: 600, letterSpacing: -0.4 },
+  h2: { fontSize: 16, lineHeight: 24, fontWeight: 600, letterSpacing: -0.15 },
   /** The name at the top of a card. */
-  cardTitle: { fontSize: 16, lineHeight: 22, fontWeight: 600, letterSpacing: -0.1 },
+  cardTitle: { fontSize: 15, lineHeight: 22, fontWeight: 600, letterSpacing: -0.1 },
   /** Status and tag badges. */
-  badge: { fontSize: 13, lineHeight: 20, fontWeight: 600 },
-  stat: { fontSize: 24, lineHeight: 30, fontWeight: 600, letterSpacing: -0.3 },
-  label: { fontSize: 12, lineHeight: 16, fontWeight: 600, letterSpacing: 0.6, textTransform: 'uppercase' },
+  badge: { fontSize: 12, lineHeight: 18, fontWeight: 500 },
+  stat: { fontSize: 20, lineHeight: 28, fontWeight: 600, letterSpacing: -0.3 },
+  /** Small headings: a group in the menu, a table column, a weekday. */
+  label: { fontSize: 12, lineHeight: 16, fontWeight: 500 },
 } as const;
 
 /** How far below the top of the window the bell and account menus open: just under the header. */
 export const HEADER_MENU_TOP = Platform.OS === 'web' ? 68 : 96;
 
-export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;

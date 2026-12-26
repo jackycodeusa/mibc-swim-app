@@ -1,21 +1,18 @@
 import { useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import { StyleSheet, View } from 'react-native';
 
 import { Button, Card, List, ListRow, Section, StatRow, StatTile } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
-import { FadeInSoft } from '@/components/motion';
-import { font, Radius, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { addNote, getFamilies, getInstructors, getNotes, getRequests, getSwimmers, type NoteFilter } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { SelectMenu } from '@/components/controls';
 import { Chips } from '@/features/lesson-records/chips';
-import { ErrorText } from '@/features/manager/field';
+import { ErrorText, TextBox } from '@/features/manager/field';
 import { LoadError } from '@/features/records/load-error';
 import { setupUnfinished } from '@/features/setup/checks';
 import { Tag } from '@/features/vouchers/tag';
 import { useAction } from '@/hooks/use-action';
-import { useTheme } from '@/hooks/use-theme';
 import type { Note, NoteKind } from '@/types/booking';
 
 // A note's kind is a label, not a status, so every tag is the same quiet grey.
@@ -41,13 +38,12 @@ function Composer({
   placeholder: string;
   onSent?: () => void;
 }) {
-  const theme = useTheme();
   const [body, setBody] = useState('');
   const [sent, setSent] = useState(false);
   const { busy, error, run } = useAction();
   return (
     <View style={styles.composer}>
-      <TextInput
+      <TextBox
         multiline
         value={body}
         onChangeText={(t) => {
@@ -55,9 +51,7 @@ function Composer({
           setSent(false);
         }}
         placeholder={placeholder}
-        placeholderTextColor={theme.textSecondary}
         maxLength={2000}
-        style={[styles.input, { color: theme.text, borderColor: theme.inputBorder }]}
       />
       <ThemedText type="small" themeColor="textSecondary">
         {NOTE_KIND[kind].who}
@@ -82,15 +76,13 @@ function Composer({
 export function NoteList({ notes, empty, names }: { notes: Note[]; empty: string; names?: (n: Note) => string }) {
   return (
     <List empty={empty}>
-      {notes.map((n, i) => (
-        <Animated.View key={n.id} entering={FadeInSoft}>
+      {notes.map((n) => (
           <ListRow
-            first={i === 0}
+            key={n.id}
             title={names ? names(n) : n.authorName}
             detail={`${n.body}\n${when(n.createdAt)}`}
             right={<Tag label={NOTE_KIND[n.kind].label} tone={NOTE_KIND[n.kind].tone} />}
           />
-        </Animated.View>
       ))}
     </List>
   );
@@ -299,5 +291,4 @@ const styles = StyleSheet.create({
   // Two filters side by side on a computer, each full width on a phone.
   filters: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: Spacing.two, maxWidth: 576 },
   filter: { flexGrow: 1, flexBasis: 220 },
-  input: { minHeight: 84, borderWidth: 1, borderRadius: Radius.input, padding: Spacing.three, fontSize: 15, textAlignVertical: 'top', ...font(400) },
 });

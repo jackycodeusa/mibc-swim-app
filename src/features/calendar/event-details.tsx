@@ -3,7 +3,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } f
 import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
 
 import { Avatar } from '@/components/avatar';
-import { PressScale } from '@/components/motion';
+import { CloseButton } from '@/components/close-button';
 import { ThemedText } from '@/components/themed-text';
 import { BorderWidth, FloatingShadow, Motion, Radius, Spacing, Type } from '@/constants/theme';
 import { dollars, LESSON_TYPE_LABEL, lessonPrice } from '@/features/payments/price';
@@ -101,16 +101,7 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
                   <KindBadge event={event} />
                   <ThemedText style={styles.title}>{event.title}</ThemedText>
                 </View>
-                <PressScale
-                  accessibilityRole="button"
-                  accessibilityLabel="Close"
-                  onPress={onClose}
-                  hitSlop={10}
-                  style={({ hovered }) => [styles.close, hovered && { backgroundColor: theme.backgroundElement }]}>
-                  <ThemedText themeColor="textSecondary" style={styles.closeText}>
-                    ×
-                  </ThemedText>
-                </PressScale>
+                <CloseButton onPress={onClose} />
               </View>
 
               <View style={[styles.block, { backgroundColor: theme.backgroundElement }]}>

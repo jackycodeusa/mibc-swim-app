@@ -1,13 +1,15 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { Button, Card, EmptyState, Section } from '@/components/basics';
+import { Button, EmptyState, Section } from '@/components/basics';
+import { Box, BoxGrid } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
-import { Radius, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { disputeLessonRecord, getInstructors, getLessonRecords, getSwimmers } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { formatLongDate } from '@/features/calendar/dates';
+import { TextBox } from '@/features/manager/field';
 import { useTheme } from '@/hooks/use-theme';
 import type { LessonRecord } from '@/types/booking';
 
@@ -54,28 +56,32 @@ export function LessonsToSign({ familyId, emptyText }: { familyId: string; empty
     <>
       {unsigned.length > 0 && (
         <Section title={ownPage ? undefined : 'Lessons to sign'}>
-          {unsigned.map((x) => (
-            <Card key={x.id}>
-              <ThemedText type="smallBold">
-                {swimmer(x)}, {formatLongDate(x.lessonAt)}
-              </ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                With {coach(x)}
-                {x.skills.length ? `, ${x.skills.slice(0, 3).join(', ')}${x.skills.length > 3 ? '…' : ''}` : ''}
-              </ThemedText>
-              <Button
-                title="Review and sign"
-                onPress={() => router.push({ pathname: '/family/sign-lesson', params: { recordId: x.id } })}
-              />
-            </Card>
-          ))}
+          <BoxGrid min={260}>
+            {unsigned.map((x) => (
+              <Box key={x.id}>
+                <ThemedText type="smallBold">
+                  {swimmer(x)}, {formatLongDate(x.lessonAt)}
+                </ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  With {coach(x)}
+                  {x.skills.length ? `, ${x.skills.slice(0, 3).join(', ')}${x.skills.length > 3 ? '…' : ''}` : ''}
+                </ThemedText>
+                <Button
+                  title="Review and sign"
+                  onPress={() => router.push({ pathname: '/family/sign-lesson', params: { recordId: x.id } })}
+                />
+              </Box>
+            ))}
+          </BoxGrid>
         </Section>
       )}
       {atPool.length > 0 && (
         <Section title="Signed at the pool" hint="Signed on your instructor’s phone. If one wasn’t you, tap Not me.">
-          {atPool.map((x) => (
-            <SignedAtPool key={x.id} record={x} swimmerName={swimmer(x)} coachName={coach(x)} />
-          ))}
+          <BoxGrid min={260}>
+            {atPool.map((x) => (
+              <SignedAtPool key={x.id} record={x} swimmerName={swimmer(x)} coachName={coach(x)} />
+            ))}
+          </BoxGrid>
         </Section>
       )}
     </>
@@ -102,7 +108,7 @@ function SignedAtPool({ record, swimmerName, coachName }: { record: LessonRecord
   }
 
   return (
-    <Card>
+    <Box>
       <ThemedText type="smallBold">
         {swimmerName}, {formatLongDate(record.lessonAt)}
       </ThemedText>
@@ -115,14 +121,12 @@ function SignedAtPool({ record, swimmerName, coachName }: { record: LessonRecord
         </ThemedText>
       ) : reporting ? (
         <View style={styles.report}>
-          <TextInput
+          <TextBox
             value={reason}
             onChangeText={setReason}
             placeholder="What happened? (optional)"
-            placeholderTextColor={theme.textSecondary}
             maxLength={500}
             accessibilityLabel="What happened"
-            style={[styles.input, { color: theme.text, borderColor: theme.inputBorder, backgroundColor: theme.background }]}
           />
           <Button title={busy ? 'Sending…' : 'Report: this wasn’t me'} disabled={busy} onPress={report} />
           <Button
@@ -144,17 +148,10 @@ function SignedAtPool({ record, swimmerName, coachName }: { record: LessonRecord
       ) : (
         <Button title="Not me" variant="secondary" onPress={() => setReporting(true)} />
       )}
-    </Card>
+    </Box>
   );
 }
 
 const styles = StyleSheet.create({
   report: { gap: Spacing.two },
-  input: {
-    borderWidth: 1,
-    borderRadius: Radius.input,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    fontSize: 16,
-  },
 });

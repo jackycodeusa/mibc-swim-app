@@ -120,9 +120,9 @@ export function useInstructorNav(): NavGroup[] {
       items: [
         { key: 'schedule', section: 'schedule', label: 'My schedule', icon: 'calendar' },
         { key: 'weekly', section: 'weekly', label: 'Weekly lessons', icon: 'repeat' },
-        { key: 'slot', href: '/instructor/slot-editor', label: 'Open a time slot', icon: 'plus' },
+        { key: 'slot', href: '/instructor/slot-editor', label: 'Open a time slot', icon: 'calendar-plus' },
         { key: 'trades', section: 'trades', label: 'Trading board', icon: 'swap', count: onBoard },
-        { key: 'points', section: 'points', label: 'My points', icon: 'trophy' },
+        { key: 'points', section: 'points', label: 'My points', icon: 'award' },
       ],
     },
     {
@@ -139,7 +139,7 @@ export function useInstructorNav(): NavGroup[] {
       items: [
         { key: 'requests', section: 'requests', label: 'Requests', icon: 'inbox', count: pending },
         { key: 'families', section: 'families', alsoSections: ['search-families'], label: 'Families', icon: 'people' },
-        { key: 'feedback', section: 'feedback', label: 'Feedback and notes', icon: 'star' },
+        { key: 'feedback', section: 'feedback', label: 'Feedback and notes', icon: 'feedback' },
       ],
     },
   ];
@@ -158,23 +158,23 @@ export function useFamilyNav(): NavGroup[] {
         { key: 'home', section: 'home', label: 'Overview', icon: 'home' },
         { key: 'book', section: 'book', label: 'Book a lesson', icon: 'calendar' },
         { key: 'instructors', section: 'instructors', alsoSections: ['search-instructors'], label: 'Instructors', icon: 'people' },
-        { key: 'programs', section: 'programs', label: 'Group programs', icon: 'sun' },
+        { key: 'programs', section: 'programs', label: 'Group programs', icon: 'waves' },
       ],
     },
     {
       title: 'My swimmers',
       items: [
-        { key: 'swimmers', section: 'swimmers', label: 'My swimmers', icon: 'swimmer' },
+        { key: 'swimmers', section: 'swimmers', label: 'My swimmers', icon: 'person' },
         { key: 'past', section: 'past', label: 'Previous lessons', icon: 'history' },
-        { key: 'to-sign', section: 'to-sign', label: 'Lessons to sign', icon: 'pen', count: toSign },
+        { key: 'to-sign', section: 'to-sign', label: 'Lessons to sign', icon: 'sign', count: toSign },
       ],
     },
     {
       title: 'Requests and payments',
       items: [
         { key: 'requests', section: 'requests', label: 'My requests', icon: 'inbox', count: waiting },
-        { key: 'account', section: 'account', label: 'Member account', icon: 'receipt' },
-        { key: 'feedback', section: 'feedback', label: 'Praise and feedback', icon: 'star' },
+        { key: 'account', section: 'account', label: 'Member account', icon: 'account' },
+        { key: 'feedback', section: 'feedback', label: 'Praise and feedback', icon: 'feedback' },
       ],
     },
   ];
@@ -205,16 +205,16 @@ export function useManagerNav(): NavGroup[] {
       title: 'Requests',
       items: [
         { key: 'requests', section: 'requests', label: 'Waiting for review', icon: 'inbox', count: pending },
-        { key: 'decided', section: 'decided', label: 'Decided requests', icon: 'check' },
+        { key: 'decided', section: 'decided', label: 'Decided requests', icon: 'decided' },
       ],
     },
     {
       title: 'Scheduling',
       items: [
         { key: 'calendar', section: 'calendar', label: 'All lessons', icon: 'calendar' },
-        { key: 'waitlist', section: 'waitlist', label: 'Waitlist', icon: 'list' },
-        { key: 'offers', section: 'offers', label: 'Offers', icon: 'gift' },
-        { key: 'programs', section: 'programs', label: 'Group programs', icon: 'sun', count: programsToApprove },
+        { key: 'waitlist', section: 'waitlist', label: 'Waitlist', icon: 'waitlist' },
+        { key: 'offers', section: 'offers', label: 'Offers', icon: 'offer' },
+        { key: 'programs', section: 'programs', label: 'Group programs', icon: 'waves', count: programsToApprove },
         { key: 'trades', section: 'trades', label: 'Instructor trades', icon: 'swap', count: claimed },
       ],
     },
@@ -222,21 +222,21 @@ export function useManagerNav(): NavGroup[] {
       title: 'Records and pay',
       items: [
         { key: 'vouchers', section: 'vouchers', label: 'Instructor pay', icon: 'wallet', count: turnedIn },
-        { key: 'billing', section: 'billing', label: 'Member billing', icon: 'receipt', count: toBill },
-        { key: 'records', section: 'records', label: 'All records', icon: 'chart' },
-        { key: 'feedback', section: 'feedback', label: 'Feedback and notes', icon: 'star', count: newFeedback },
+        { key: 'billing', section: 'billing', label: 'Member billing', icon: 'account', count: toBill },
+        { key: 'records', section: 'records', label: 'All records', icon: 'spreadsheet' },
+        { key: 'feedback', section: 'feedback', label: 'Feedback and notes', icon: 'feedback', count: newFeedback },
       ],
     },
     {
       title: 'Staff and settings',
       items: [
-        { key: 'staff', section: 'staff', alsoSections: ['search-coaches'], label: 'Staff', icon: 'people' },
-        { key: 'search-families', section: 'search-families', label: 'Families', icon: 'search', count: toConfirm },
-        { key: 'members', section: 'members', label: 'Club members', icon: 'id-card' },
-        { key: 'deleted', section: 'deleted', label: 'Deleted accounts', icon: 'history', count: restorable },
-        { key: 'points', section: 'points', label: 'Instructor points', icon: 'trophy' },
+        { key: 'staff', section: 'staff', alsoSections: ['search-coaches'], label: 'Staff', icon: 'id-card' },
+        { key: 'search-families', section: 'search-families', label: 'Families', icon: 'people', count: toConfirm },
+        { key: 'members', section: 'members', label: 'Club members', icon: 'directory' },
+        { key: 'deleted', section: 'deleted', label: 'Deleted accounts', icon: 'restore', count: restorable },
+        { key: 'points', section: 'points', label: 'Instructor points', icon: 'award' },
         // Resetting only makes sense for the in-memory sample data.
-        ...(BACKEND === 'sample' ? [{ key: 'test-data', section: 'test-data' as const, label: 'Test data', icon: 'gear' as const }] : []),
+        ...(BACKEND === 'sample' ? [{ key: 'test-data', section: 'test-data' as const, label: 'Test data', icon: 'test-data' as const }] : []),
       ],
     },
   ];

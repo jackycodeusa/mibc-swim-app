@@ -1,7 +1,7 @@
-# Team priorities: what was built and where it saves
+# Member billing, trading board, notes and notifications
 
-This covers the features the team picked before the presentation (Dec 14, 2026).
-Every screen still calls only `src/data/api.ts`. In sample mode the data lives in memory;
+What each feature does and which table or database function it saves through.
+Every screen calls only `src/data/api.ts`. In sample mode the data lives in memory;
 with Supabase connected, every write below goes through a database function that checks the role first.
 
 ## One-time setup on the shared Supabase
@@ -31,13 +31,3 @@ with Supabase connected, every write below goes through a database function that
 | **Instructor filters for families** | Gender, level, experience (2+, 5+, 10+ years) and "teaches my swimmer's age". | Reads instructor profiles |
 | **Quotes** | Rotating Michael Phelps and ocean/STEM quotes on the login and loading screens and in the sidebar. | No data |
 | **Press animation** | Every button and calendar item shrinks slightly when pressed; cards fade in. | No data |
-
-## How this was checked
-
-- The SQL ran on a local Postgres 16 with a Supabase stand-in, twice in a row, followed by `sample-data.sql`: approve sends a notification, a 9-week series makes 9 charges split over 3 months, a trade moves the lesson after approval, and sign-up refuses a wrong last name and inactive members.
-- The cloud workspace can't reach the shared Supabase, so it has not been run there yet. Run step 1 above and sign in as 01 to try it.
-- The whole app was clicked through in a browser in sample mode as a manager, two instructors and a family, with no errors.
-
-## Compared with the build plan
-
-From [instructor-actions.md](instructor-actions.md), this work covers *Leave private feedback about a family that only managers can see*, *Add swimmer notes for staff* and *Read praise and feedback families leave about them*. Still open from the plan: a lesson recap the family sees (the lesson record covers skills worked on, but there's no separate recap view yet). If the Google Doc plan has anything else, add it here.

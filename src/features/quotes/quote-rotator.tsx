@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
-import { Radius, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { Spacing } from '@/constants/theme';
 
 import { QUOTES } from './quotes';
 
@@ -26,7 +25,6 @@ export function QuoteRotator({ compact, align = 'center' }: { compact?: boolean;
   const opacity = useSharedValue(0);
   const style = useAnimatedStyle(() => ({
     opacity: opacity.get(),
-    transform: [{ translateY: (1 - opacity.get()) * 6 }],
   }));
 
   useEffect(() => {
@@ -46,7 +44,7 @@ export function QuoteRotator({ compact, align = 'center' }: { compact?: boolean;
     // few seconds would talk over screen reader users on every page.
     <View style={[styles.box, compact && styles.compact]}>
       <Animated.View style={style}>
-        <ThemedText type={compact ? 'small' : 'default'} style={[styles.text, { textAlign }]}>
+        <ThemedText type={compact ? 'small' : 'default'} style={{ textAlign }}>
           “{q.text}”
         </ThemedText>
         <ThemedText type="small" themeColor="textSecondary" style={{ textAlign, marginTop: Spacing.one }}>
@@ -60,43 +58,4 @@ export function QuoteRotator({ compact, align = 'center' }: { compact?: boolean;
 const styles = StyleSheet.create({
   box: { minHeight: 96, justifyContent: 'center', paddingHorizontal: Spacing.three },
   compact: { minHeight: 80, paddingHorizontal: 0 },
-  text: { fontStyle: 'italic' },
-});
-
-/**
- * The rotating quote in a quiet card, for the top of an Overview page: a navy
- * edge on the left and a large opening quote mark, nothing louder.
- */
-export function QuoteCard() {
-  const theme = useTheme();
-  // Room for the longest quote on a phone, so the page below stays put as quotes change.
-  const { width } = useWindowDimensions();
-  const minHeight = width < 360 ? 168 : width < 600 ? 128 : undefined;
-  return (
-    <View
-      style={[cardStyles.card, { backgroundColor: theme.background, borderColor: theme.backgroundSelected, borderLeftColor: theme.tint }]}>
-      <ThemedText aria-hidden style={[cardStyles.mark, { color: theme.tintSoft }]}>
-        “
-      </ThemedText>
-      <View style={[cardStyles.body, { minHeight }]}>
-        <QuoteRotator compact align="left" />
-      </View>
-    </View>
-  );
-}
-
-const cardStyles = StyleSheet.create({
-  card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.three,
-    borderWidth: 1,
-    borderLeftWidth: 4,
-    borderRadius: Radius.card,
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.three + Spacing.one,
-    overflow: 'hidden',
-  },
-  mark: { fontSize: 64, lineHeight: 64, fontWeight: 800, marginTop: Spacing.three },
-  body: { flex: 1, justifyContent: 'center' },
 });

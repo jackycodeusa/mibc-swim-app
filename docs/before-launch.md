@@ -9,7 +9,7 @@ Tick items off in a pull request when they're done.
 
 - [ ] **Run `supabase/launch.sql`, then `scale-200.sql`** (safe to re-run, no booking changes). Until then the new buttons say the database needs an update. It adds:
   - **Cancel a booked lesson.** A family cancels from the lesson's details. More than 24 hours ahead the charge comes off; closer than that it stays. When the club cancels, nobody pays. Managers get **Refund needed** for money already in.
-  - **Passwords.** *Settings → Change password*; **Reset password…** for managers on each family, instructor and manager card; **Forgot password?** on the sign-in page (needs the next step).
+  - **Passwords.** *Settings → Change password*; **Reset password…** for managers, in each person's row under *Staff* and *Families*; **Forgot password?** on the sign-in page (needs the next step).
   - **Group programs on the member account.** Approving a signup adds the program's price, on the statement for the month it starts. Leaving before the first day takes it off. Signups approved before this update aren't charged: add those by hand.
   - **Add a manager**, under *Staff*. Have two managers before handover, so one can reset the other's password.
   - **Deleted accounts are erased daily** once their 30 days are over. This turns on Supabase's `pg_cron` extension. Check it with `select jobname, schedule, active from cron.job;`.

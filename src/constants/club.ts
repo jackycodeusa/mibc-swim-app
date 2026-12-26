@@ -15,7 +15,6 @@ export const CLUB_CONTACT_EMAIL = 'swimlessons@mibeachclub.com';
 export const CLUB_PHONE = '(206) 232-3125';
 export const CLUB_PHONE_TEL = 'tel:+12062323125';
 export const CLUB_ADDRESS = '8326 Avalon Dr., Mercer Island, WA 98040';
-export const CLUB_WEBSITE = 'https://www.mibeachclub.com/';
 
 /**
  * How long before a lesson a family must cancel (the club confirmed 24 hours).
@@ -33,9 +32,8 @@ export const SITE_NAME = 'MIBC Swim';
 export const SITE_DESCRIPTION =
   'Book swim lessons, follow your swimmers’ progress and manage the lesson schedule at the Mercer Island Beach Club.';
 
-/** Brand colours for the browser chrome, icons and splash. */
+/** Brand colour for the browser chrome, icons and splash. */
 export const BRAND_NAVY = '#282B73';
-export const BRAND_SOFT_BLUE = '#E6E7F2';
 
 /** A mailto: link to the club contact, with an optional subject, or a call to the club when there's no email yet. */
 export function contactMailto(subject?: string, body?: string) {

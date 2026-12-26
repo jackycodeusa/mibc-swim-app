@@ -58,6 +58,6 @@ export function RemoveFamily({ familyId, name }: { familyId: string; name: strin
 }
 
 const styles = StyleSheet.create({
-  ask: { gap: Spacing.two, marginTop: Spacing.two },
+  ask: { gap: Spacing.two, marginTop: Spacing.two, maxWidth: '100%' },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, marginTop: Spacing.two },
 });

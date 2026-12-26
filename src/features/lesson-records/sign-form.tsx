@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
-import { Radius, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { instructorSignLessonRecord, signLessonRecord } from '@/data/api';
+import { TextBox } from '@/features/manager/field';
 import { useTheme } from '@/hooks/use-theme';
 
 import { SignaturePad } from './signature-pad';
@@ -67,13 +68,12 @@ export function SignForm({
       <ThemedText type="small" themeColor="textSecondary">
         {signer === 'instructor' ? 'Your name' : 'Member (parent or guardian) name'}
       </ThemedText>
-      <TextInput
+      <TextBox
         value={name}
         onChangeText={setName}
         maxLength={100}
         accessibilityLabel={signer === 'instructor' ? 'Your name' : "Parent or guardian's name"}
         autoComplete="name"
-        style={[styles.input, { color: theme.text, borderColor: theme.inputBorder, backgroundColor: theme.background }]}
       />
       <Button
         title={busy ? 'Signing…' : signer === 'instructor' ? 'Sign as instructor' : 'Sign and confirm'}
@@ -96,11 +96,4 @@ export function SignForm({
 
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.two },
-  input: {
-    borderWidth: 1,
-    borderRadius: Radius.input,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    fontSize: 16,
-  },
 });

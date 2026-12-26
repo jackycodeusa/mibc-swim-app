@@ -3,9 +3,10 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { Avatar } from '@/components/avatar';
+import { useBoxStyle, useLift } from '@/components/lift-box';
 import { FadeInSoft, PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, CardShadow, Radius, Spacing } from '@/constants/theme';
+import { BorderWidth, Radius, Spacing } from '@/constants/theme';
 import { fromKey, pacificToday } from '@/features/calendar/dates';
 import { useTheme } from '@/hooks/use-theme';
 import type { AvailabilityWindow, Weekday } from '@/types/booking';
@@ -44,9 +45,11 @@ export function slotFits(day: Weekday, start: string, windows: AvailabilityWindo
 
 /** Below this tile width "Today" would be cut off, so the tile shows the short day name instead. */
 const TODAY_FITS = 42;
+/** Widest a day box gets, so the week never stretches into a bar across the page. */
+const DAY_MAX = 88;
 
 /**
- * Seven day buttons that fill the row, each with how many people are free
+ * Seven small day boxes, each with how many people are free
  * that day. `label` says once, above the strip, what the numbers count.
  */
 export function DayPicker({
@@ -66,11 +69,10 @@ export function DayPicker({
   /** What the count is, singular and plural, for screen readers: ["instructor", "instructors"]. */
   noun?: [string, string];
 }) {
-  const theme = useTheme();
   const windowWidth = useWindowDimensions().width;
   const [rowWidth, setRowWidth] = useState<number>();
   // Before the row is measured, guess from the window (phones have about 32px of page padding).
-  const tileWidth = ((rowWidth ?? windowWidth - Spacing.three * 2) - Spacing.one * 6) / 7;
+  const tileWidth = ((rowWidth ?? windowWidth - Spacing.three * 2) - (Spacing.one + Spacing.half) * 6) / 7;
   const todayFits = tileWidth >= TODAY_FITS;
   return (
     <View style={styles.dayStrip}>
@@ -85,32 +87,43 @@ export function DayPicker({
           const count = countFor(d);
           const day = WEEKDAYS.find((w) => w.value === d)!;
           return (
-            <PressScale
+            <DayBox
               key={d}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: on }}
-              aria-selected={on}
-              accessibilityLabel={`${i === 0 ? 'Today, ' : ''}${day.long}, ${count} ${count === 1 ? noun[0] : noun[1]}`}
+              name={i === 0 && todayFits ? 'Today' : day.short}
+              label={`${i === 0 ? 'Today, ' : ''}${day.long}, ${count} ${count === 1 ? noun[0] : noun[1]}`}
+              today={i === 0}
+              on={on}
+              count={count}
               onPress={() => onChange(d)}
-              containerStyle={styles.dayBox}
-              style={({ hovered }) => [
-                styles.day,
-                { borderColor: on ? theme.tint : theme.backgroundSelected, backgroundColor: on ? theme.tint : theme.background },
-                hovered && !on && { backgroundColor: theme.backgroundElement },
-              ]}>
-              <ThemedText
-                numberOfLines={1}
-                style={[styles.dayName, i === 0 && styles.dayNameToday, { color: on ? theme.onTint : theme.textSecondary }]}>
-                {i === 0 && todayFits ? 'Today' : day.short}
-              </ThemedText>
-              <ThemedText style={[styles.dayCount, { color: on ? theme.onTint : count ? theme.text : theme.textSecondary }]}>
-                {count}
-              </ThemedText>
-            </PressScale>
+            />
           );
         })}
       </View>
     </View>
+  );
+}
+
+function DayBox({ name, label, today, on, count, onPress }: { name: string; label: string; today: boolean; on: boolean; count: number; onPress: () => void }) {
+  const theme = useTheme();
+  const base = useBoxStyle();
+  const { handlers, moving } = useLift();
+  return (
+    <PressScale
+      accessibilityRole="tab"
+      accessibilityState={{ selected: on }}
+      aria-selected={on}
+      accessibilityLabel={label}
+      onPress={onPress}
+      {...handlers}
+      containerStyle={styles.dayBox}
+      style={styles.dayTarget}>
+      <Animated.View style={[base, styles.day, on && { borderColor: theme.tint, backgroundColor: theme.tintSoft }, moving]}>
+        <ThemedText numberOfLines={1} style={[styles.dayName, today && styles.dayNameToday, { color: on ? theme.link : theme.textSecondary }]}>
+          {name}
+        </ThemedText>
+        <ThemedText style={[styles.dayCount, { color: on ? theme.link : count ? theme.text : theme.textSecondary }]}>{count}</ThemedText>
+      </Animated.View>
+    </PressScale>
   );
 }
 
@@ -152,11 +165,9 @@ export function PersonCard({
   about?: string;
   children: ReactNode;
 }) {
-  const theme = useTheme();
+  const base = useBoxStyle();
   return (
-    <Animated.View
-      entering={FadeInSoft}
-      style={[styles.card, { backgroundColor: theme.background, borderColor: theme.backgroundSelected, boxShadow: CardShadow }]}>
+    <Animated.View entering={FadeInSoft} style={[base, styles.card]}>
       <View style={styles.cardTop}>
         <Avatar photo={photo} size={44} name={name} label={name} />
         <View style={styles.cardText}>
@@ -182,11 +193,10 @@ export function useFirstBusyDay(days: Weekday[], countFor: (d: Weekday) => numbe
 
 const styles = StyleSheet.create({
   dayStrip: { gap: Spacing.two },
-  days: { flexDirection: 'row', gap: Spacing.one },
-  dayBox: { flex: 1, minWidth: 0 },
+  days: { flexDirection: 'row', gap: Spacing.one + Spacing.half },
+  dayBox: { flex: 1, minWidth: 0, maxWidth: DAY_MAX },
+  dayTarget: { borderRadius: Radius.card },
   day: {
-    borderWidth: BorderWidth,
-    borderRadius: Radius.small,
     paddingVertical: Spacing.two,
     paddingHorizontal: 0,
     minHeight: 44,
@@ -198,7 +208,7 @@ const styles = StyleSheet.create({
   dayCount: { fontSize: 18, fontWeight: 600, lineHeight: 22, fontVariant: ['tabular-nums'] },
   slots: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   slot: { borderWidth: BorderWidth, borderRadius: Radius.small, paddingHorizontal: Spacing.two + 2, paddingVertical: Spacing.one },
-  card: { flex: 1, borderWidth: BorderWidth, borderRadius: Radius.card, padding: Spacing.three, gap: Spacing.three },
+  card: { flex: 1, gap: Spacing.three },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   cardText: { flex: 1, gap: 2 },
   cardName: { fontSize: 17, fontWeight: 600 },

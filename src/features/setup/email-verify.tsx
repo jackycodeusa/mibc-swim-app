@@ -7,9 +7,8 @@ import { Spacing } from '@/constants/theme';
 import { sendEmailCode, verifyEmailCode } from '@/data/api';
 import { CODE_MINUTES, looksLikeEmail, normalizeEmail } from '@/features/auth/email';
 import { updateSession, useSession } from '@/features/auth/session';
-import { useStatusColors, useTheme } from '@/hooks/use-theme';
-
-import { TextBox } from './wizard';
+import { Field } from '@/features/manager/field';
+import { useTheme } from '@/hooks/use-theme';
 
 /** True when this email is the one the signed-in person already verified. */
 export function useEmailVerified(email: string) {
@@ -31,7 +30,6 @@ export function EmailVerify({
   onChangeEmail: (email: string) => void;
 }) {
   const theme = useTheme();
-  const badge = useStatusColors();
   const session = useSession();
   const verified = useEmailVerified(email);
   /** The email the last code went to, and the code itself when no real email was sent. */
@@ -73,7 +71,7 @@ export function EmailVerify({
 
   return (
     <View style={styles.wrap}>
-      <TextBox
+      <Field
         label={label}
         value={email}
         onChangeText={onChangeEmail}
@@ -85,7 +83,7 @@ export function EmailVerify({
         maxLength={254}
       />
       {verified ? (
-        <ThemedText type="smallBold" style={{ color: badge.confirmed.text }} accessibilityLiveRegion="polite">
+        <ThemedText type="smallBold" style={{ color: theme.link }} accessibilityLiveRegion="polite">
           Email verified
         </ThemedText>
       ) : waitingForCode ? (
@@ -95,7 +93,7 @@ export function EmailVerify({
               ? `We emailed a 6-digit code to ${sentTo.email}. It works for ${CODE_MINUTES} minutes. Check your spam folder if it isn’t there.`
               : `Test mode: no email was sent. Your code is ${sentTo?.testCode}.`}
           </ThemedText>
-          <TextBox
+          <Field
             label="6-digit code"
             value={code}
             onChangeText={(t) => setCode(t.replace(/\D/g, ''))}

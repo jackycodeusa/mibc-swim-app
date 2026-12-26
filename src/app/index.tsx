@@ -5,10 +5,9 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import { Button, Screen } from '@/components/basics';
 import { ClubLogo } from '@/components/club-logo';
 import { TickBox } from '@/components/controls';
-import { useDisplayFont } from '@/components/display-font';
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { CardShadow, font, Radius, Spacing } from '@/constants/theme';
+import { font, Radius, Spacing, Type } from '@/constants/theme';
 import { BACKEND, SHOW_TEST_ACCOUNTS, signIn } from '@/data/api';
 import { saveLastMember, setRememberMe, useRememberedOnDevice } from '@/data/remember';
 import { finishSignIn, hideSigningIn, showSigningIn } from '@/features/auth/session';
@@ -33,7 +32,6 @@ const TEST_IDS = [
  */
 export default function Login() {
   const theme = useTheme();
-  const display = useDisplayFont();
   // The last member who signed in on this device: their ID is filled in, and
   // "Sign in as Pat" signs them in with one tap.
   const device = useRememberedOnDevice();
@@ -88,7 +86,7 @@ export default function Login() {
 
       <View style={styles.form}>
         <View style={styles.titleBlock}>
-          <ThemedText role="heading" aria-level={1} themeColor="text" style={[styles.heading, display]}>
+          <ThemedText role="heading" aria-level={1} themeColor="text" style={styles.heading}>
             {saved ? 'Welcome back' : 'Sign in'}
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary" style={styles.center}>
@@ -242,11 +240,10 @@ const styles = StyleSheet.create({
     borderRadius: Radius.sheet,
     paddingHorizontal: Spacing.four + Spacing.two,
     paddingVertical: Spacing.five,
-    boxShadow: CardShadow,
     marginTop: Spacing.four,
   },
   titleBlock: { gap: Spacing.one, marginBottom: Spacing.two },
-  heading: { fontSize: 32, lineHeight: 38, letterSpacing: -0.3, textAlign: 'center' },
+  heading: { ...Type.h1, textAlign: 'center' },
   center: { textAlign: 'center' },
   form: { gap: Spacing.three, marginTop: Spacing.four + Spacing.two },
   field: { gap: Spacing.one + Spacing.half },

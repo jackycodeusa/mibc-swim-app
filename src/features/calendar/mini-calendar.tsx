@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
+import { ArrowButton } from '@/components/arrow-button';
 import { CloseButton } from '@/components/close-button';
 import { FadeInSoft, PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, CardShadow, Radius, Spacing } from '@/constants/theme';
+import { BorderWidth, BoxShadow, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { addMonths, dateKey, formatLongDate, fromKey, monthGrid, pacificToday, rangeLabel, step } from './dates';
@@ -35,25 +36,6 @@ export function MiniCalendar({
   const lastOfPrevious = dateKey(new Date(month.getFullYear(), month.getMonth(), 0));
   const atStart = !!min && lastOfPrevious < min;
 
-  const arrow = (dir: -1 | 1) => {
-    const off = dir < 0 && atStart;
-    return (
-      <PressScale
-        accessibilityRole="button"
-        accessibilityLabel={dir < 0 ? 'Previous month' : 'Next month'}
-        disabled={off}
-        onPress={() => setMonth((m) => step(m, 'month', dir))}
-        style={({ hovered }) => [
-          styles.arrow,
-          { width: size, height: size },
-          hovered && !off && { backgroundColor: theme.backgroundElement },
-          off && styles.off,
-        ]}>
-        <ThemedText style={styles.arrowText}>{dir < 0 ? '‹' : '›'}</ThemedText>
-      </PressScale>
-    );
-  };
-
   return (
     <Animated.View
       entering={FadeInSoft}
@@ -61,11 +43,11 @@ export function MiniCalendar({
       aria-label={`${label}: calendar`}
       style={[styles.sheet, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
       <View style={styles.head}>
-        {arrow(-1)}
+        <ArrowButton bare dir={-1} label="Previous month" disabled={atStart} onPress={() => setMonth((m) => step(m, 'month', -1))} />
         <ThemedText style={styles.month} aria-live="polite">
           {rangeLabel(month, 'month')}
         </ThemedText>
-        {arrow(1)}
+        <ArrowButton bare dir={1} label="Next month" onPress={() => setMonth((m) => step(m, 'month', 1))} />
         <View style={styles.close}>
           <CloseButton label="Close calendar" onPress={onClose} />
         </View>
@@ -117,14 +99,11 @@ const styles = StyleSheet.create({
     padding: Spacing.two,
     borderRadius: Radius.card,
     borderWidth: BorderWidth,
-    boxShadow: CardShadow,
+    boxShadow: BoxShadow,
   },
   head: { flexDirection: 'row', alignItems: 'center' },
   month: { flex: 1, textAlign: 'center', fontSize: 15, lineHeight: 22, fontWeight: 600 },
   close: { paddingHorizontal: Spacing.two },
-  arrow: { borderRadius: Radius.button, alignItems: 'center', justifyContent: 'center' },
-  arrowText: { fontSize: 24, lineHeight: 28 },
-  off: { opacity: 0.3 },
   week: { flexDirection: 'row' },
   weekday: { flex: 1, textAlign: 'center', fontSize: 12 },
   cell: { flex: 1 },

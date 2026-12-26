@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Card, EmptyState, formatWhen, Section } from '@/components/basics';
+import { Button, EmptyState, formatWhen, Section } from '@/components/basics';
+import { Box, BoxGrid } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { getInstructor, getRequests, getSlots, getSwimmers, pickUpRequest } from '@/data/api';
@@ -36,7 +37,9 @@ export function OpenRequests({ instructorId }: { instructorId: string }) {
       ) : eligible.length === 0 ? (
         <EmptyState title="Nothing waiting that matches the levels you teach." />
       ) : (
-        eligible.map(({ r, swimmer }) => <PickUpCard key={r.id} request={r} swimmer={swimmer} slots={slots ?? []} />)
+        <BoxGrid min={300} hug>
+          {eligible.map(({ r, swimmer }) => <PickUpCard key={r.id} request={r} swimmer={swimmer} slots={slots ?? []} />)}
+        </BoxGrid>
       )}
     </Section>
   );
@@ -69,7 +72,7 @@ function PickUpCard({ request, swimmer, slots }: { request: Request; swimmer: Sw
   }
 
   return (
-    <Card>
+    <Box>
       <ThemedText type="smallBold">
         {swimmer.name}, age {swimmer.age}, {LEVEL_LABEL[matchLevel(swimmer)]}
         {swimmer.assessedLevel ? ' (assessed)' : ''}
@@ -109,6 +112,6 @@ function PickUpCard({ request, swimmer, slots }: { request: Request; swimmer: Sw
           {error}
         </ThemedText>
       )}
-    </Card>
+    </Box>
   );
 }

@@ -1,12 +1,10 @@
 import { useState } from 'react';
-import { StyleSheet, TextInput } from 'react-native';
 
 import { Button } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
-import { font, Radius, Spacing } from '@/constants/theme';
 import { approveRequest, denyRequest, getSwimmers } from '@/data/api';
 import { useData } from '@/data/use-data';
-import { useTheme } from '@/hooks/use-theme';
+import { TextBox } from '@/features/manager/field';
 import { CancelForFamily, CancelLessonForEveryone } from '@/features/calendar/cancel-lesson';
 import { CancelOpenTime } from '@/features/calendar/cancel-open-time';
 import { pacificNow } from '@/features/calendar/dates';
@@ -14,7 +12,6 @@ import type { CalendarEvent } from '@/features/calendar/events';
 
 /** Approve or deny (with a reason the family sees), or cancel a booked lesson, from its details on the calendar. */
 export function ManagerCalendarActions({ event }: { event: CalendarEvent }) {
-  const theme = useTheme();
   const { data: swimmers } = useData(() => getSwimmers());
   const [denying, setDenying] = useState(false);
   const [reason, setReason] = useState('');
@@ -62,14 +59,12 @@ export function ManagerCalendarActions({ event }: { event: CalendarEvent }) {
   return (
     <>
       <ThemedText type="smallBold">Reason for the family (required)</ThemedText>
-      <TextInput
+      <TextBox
         value={reason}
         onChangeText={setReason}
         placeholder="The instructor is full that week"
-        placeholderTextColor={theme.textSecondary}
         maxLength={500}
         multiline
-        style={[styles.input, { color: theme.text, borderColor: theme.inputBorder, backgroundColor: theme.background }]}
       />
       <Button
         title={busy ? 'Denying…' : 'Deny request'}
@@ -87,7 +82,3 @@ export function ManagerCalendarActions({ event }: { event: CalendarEvent }) {
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  input: { borderWidth: 1, borderRadius: Radius.input, padding: Spacing.two, minHeight: 64, fontSize: 16, ...font(500) },
-});

@@ -3,6 +3,7 @@ import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { font, Radius, Spacing } from '@/constants/theme';
+import { useControlHeight } from '@/hooks/use-dense';
 import { useTheme } from '@/hooks/use-theme';
 
 /** One question on a form: its label, the control under it, then a quiet hint. Every form uses this, so they all line up. */
@@ -20,22 +21,31 @@ export function Labeled({ label, hint, children }: { label: string; hint?: strin
   );
 }
 
-/** Labelled text box used on the forms. */
-export function Field({ label, ...props }: TextInputProps & { label: string }) {
+/** The app's text box, the same height as the dropdowns and buttons beside it. */
+export function TextBox(props: TextInputProps) {
   const theme = useTheme();
+  const minHeight = useControlHeight();
   return (
-    <Labeled label={label}>
-      <TextInput
-        {...props}
-        accessibilityLabel={label}
-        placeholderTextColor={theme.textSecondary}
-        style={[
-          styles.input,
-          props.multiline && styles.multiline,
-          { color: theme.text, borderColor: theme.inputBorder, backgroundColor: theme.background },
-          props.style,
-        ]}
-      />
+    <TextInput
+      placeholderTextColor={theme.textSecondary}
+      {...props}
+      style={[
+        styles.input,
+        { minHeight },
+        minHeight < 44 && styles.dense,
+        props.multiline && styles.multiline,
+        { color: theme.text, borderColor: theme.inputBorder, backgroundColor: theme.background },
+        props.style,
+      ]}
+    />
+  );
+}
+
+/** Labelled text box used on the forms. */
+export function Field({ label, hint, ...props }: TextInputProps & { label: string; hint?: string }) {
+  return (
+    <Labeled label={label} hint={hint}>
+      <TextBox {...props} accessibilityLabel={label} />
     </Labeled>
   );
 }
@@ -52,12 +62,13 @@ export function ErrorText({ children }: { children?: string }) {
 const styles = StyleSheet.create({
   group: { gap: Spacing.one },
   multiline: { minHeight: 88, textAlignVertical: 'top' },
+  dense: { fontSize: 14 },
   input: {
-    minHeight: 44,
     borderWidth: 1,
     borderRadius: Radius.input,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
-    fontSize: 16, ...font(500),
+    fontSize: 16,
+    ...font(400),
   },
 });

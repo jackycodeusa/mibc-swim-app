@@ -75,6 +75,6 @@ export function ResetPassword({ accountId, name }: { accountId: string; name: st
 }
 
 const styles = StyleSheet.create({
-  ask: { gap: Spacing.two, marginTop: Spacing.two },
+  ask: { gap: Spacing.two, marginTop: Spacing.two, maxWidth: '100%' },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, marginTop: Spacing.two },
 });

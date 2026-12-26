@@ -51,6 +51,7 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
     borderWidth: BorderWidth,
     borderRadius: Radius.card,
+    maxWidth: 440,
   },
   text: { flex: 1, minWidth: 0, gap: Spacing.one },
 });
