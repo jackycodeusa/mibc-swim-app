@@ -68,8 +68,8 @@ const dark: Record<keyof typeof light, string> = {
   backgroundSelected: '#2F3447',
   inputBorder: '#737A90',
   controlBorder: '#434960',
-  tint: '#6167CE',
-  tintHover: '#5358BA',
+  tint: '#5D63AB',
+  tintHover: '#51579A',
   link: '#B4B9F8',
   tintSoft: '#282D4A',
   onTint: '#FFFFFF',
@@ -82,18 +82,18 @@ const dark: Record<keyof typeof light, string> = {
 };
 
 /**
- * Lesson statuses in shades of the club navy: the further along a lesson is,
- * the deeper the navy, from a pale Open to a solid Booked. Red is only for a
- * denial or a problem. Every `text` on `fill` is at least 4.5:1; `text` is
- * only readable on its own `fill`. `bar` is for a thin edge or a dot.
+ * Lesson statuses as soft pastels of the club navy: the further along a lesson
+ * is, the deeper the tint. Nothing here is a solid block of colour. A muted red
+ * is only for a denial or a problem. Every `text` on `fill` is at least 4.5:1.
+ * `bar` is for a thin edge or a small dot.
  */
 const lightStatus = {
-  open: { text: '#282B73', fill: '#EDEEF5', bar: '#A3A8D6' },
-  pending: { text: '#282B73', fill: '#CFD2EC', bar: '#6D73BA' },
-  approved: { text: '#FFFFFF', fill: '#5A5EA6', bar: '#4A4E9C' },
-  confirmed: { text: '#FFFFFF', fill: '#282B73', bar: '#1E2058' },
+  open: { text: '#4A4E78', fill: '#F3F4F9', bar: '#C3C7E0' },
+  pending: { text: '#3F4373', fill: '#E6E8F4', bar: '#9EA4CE' },
+  approved: { text: '#3A3E6E', fill: '#D9DCEE', bar: '#7A80B6' },
+  confirmed: { text: '#333769', fill: '#C9CEE7', bar: '#565C9A' },
   cancelled: { text: '#5B5F6B', fill: '#F0F1F3', bar: '#9AA0AC' },
-  denied: { text: '#9E3A2F', fill: '#FBECE9', bar: '#C4594B' },
+  denied: { text: '#8C433A', fill: '#F8EFED', bar: '#C98F86' },
   neutral: { text: '#4F5466', fill: '#F0F1F5', bar: '#9AA0AC' },
 } as const;
 export type StatusKey = keyof typeof lightStatus;
@@ -105,12 +105,12 @@ export interface StatusColor {
 
 /** The same steps for dark mode, where further along means brighter. */
 const darkStatus: Record<StatusKey, StatusColor> = {
-  open: { text: '#B4B9F8', fill: '#20243C', bar: '#5D63A8' },
-  pending: { text: '#D5D8FF', fill: '#363C70', bar: '#868CE0' },
-  approved: { text: '#FFFFFF', fill: '#4B509F', bar: '#A9AEF5' },
-  confirmed: { text: '#FFFFFF', fill: '#6167CE', bar: '#DFE1FF' },
+  open: { text: '#B9BDD6', fill: '#212434', bar: '#565B7E' },
+  pending: { text: '#C6CAE2', fill: '#2A2E44', bar: '#7B81AC' },
+  approved: { text: '#D3D6EA', fill: '#343955', bar: '#9DA3CC' },
+  confirmed: { text: '#E0E2F2', fill: '#414768', bar: '#C6CAE6' },
   cancelled: { text: '#B4B8C5', fill: '#2A2D38', bar: '#7E8494' },
-  denied: { text: '#F7A99E', fill: '#432420', bar: '#DB7061' },
+  denied: { text: '#E8B4AC', fill: '#3A2624', bar: '#B57A71' },
   neutral: { text: '#B3B8C8', fill: '#282C3A', bar: '#7E8494' },
 };
 

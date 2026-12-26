@@ -117,11 +117,11 @@ function DayBox({ name, label, today, on, count, onPress }: { name: string; labe
       {...handlers}
       containerStyle={styles.dayBox}
       style={styles.dayTarget}>
-      <Animated.View style={[base, styles.day, on && { borderColor: theme.tint, backgroundColor: theme.tint }, moving]}>
-        <ThemedText numberOfLines={1} style={[styles.dayName, today && styles.dayNameToday, { color: on ? theme.onTint : theme.textSecondary }]}>
+      <Animated.View style={[base, styles.day, on && { borderColor: theme.tint, backgroundColor: theme.tintSoft }, moving]}>
+        <ThemedText numberOfLines={1} style={[styles.dayName, today && styles.dayNameToday, { color: on ? theme.link : theme.textSecondary }]}>
           {name}
         </ThemedText>
-        <ThemedText style={[styles.dayCount, { color: on ? theme.onTint : count ? theme.text : theme.textSecondary }]}>{count}</ThemedText>
+        <ThemedText style={[styles.dayCount, { color: on ? theme.link : count ? theme.text : theme.textSecondary }]}>{count}</ThemedText>
       </Animated.View>
     </PressScale>
   );

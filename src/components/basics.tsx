@@ -163,7 +163,7 @@ export function StatTile({
 }: {
   value: string | number;
   label: string;
-  /** Tints the box with a lesson status colour, the same one the calendar uses for those lessons. */
+  /** Adds a small dot in a lesson status colour, the same one the calendar uses for those lessons. */
   tone?: StatusKey;
   /** Opens the page behind the figure. The label then shows a small arrow. */
   onPress?: () => void;
@@ -177,18 +177,19 @@ export function StatTile({
       onPress={onPress}
       label={`${label}: ${value}`}
       containerStyle={phone ? styles.statPhone : styles.stat}
-      style={[styles.statBox, color && { backgroundColor: color.fill, borderColor: `${color.bar}66` }]}>
+      style={styles.statBox}>
       <View style={styles.statLabelRow}>
-        <ThemedText type="small" themeColor="textSecondary" style={[styles.statLabel, color && { color: color.text }]}>
+        {color && <View style={[styles.statDot, { backgroundColor: color.bar }]} />}
+        <ThemedText type="small" themeColor="textSecondary" style={styles.statLabel}>
           {label}
         </ThemedText>
-        {onPress && <Icon name="chevron-right" size={14} color={color?.text ?? theme.textSecondary} />}
+        {onPress && <Icon name="chevron-right" size={14} color={theme.textSecondary} />}
       </View>
       {value === '…' ? (
         // Still loading: a quiet placeholder the size of a figure, not a row of dots.
         <View accessibilityLabel="Loading" style={[styles.statLoading, { backgroundColor: theme.backgroundElement }]} />
       ) : (
-        <ThemedText style={[styles.statValue, color && { color: color.text }]}>{value}</ThemedText>
+        <ThemedText style={styles.statValue}>{value}</ThemedText>
       )}
     </LiftBox>
   );
@@ -388,6 +389,7 @@ const styles = StyleSheet.create({
   statPhone: { flexGrow: 1, flexBasis: '45%', maxWidth: '49%' },
   statBox: { gap: Spacing.half, justifyContent: 'space-between' },
   statLabelRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.half, flexShrink: 1 },
+  statDot: { width: 8, height: 8, borderRadius: 4, marginRight: Spacing.one },
   statLabel: { flexShrink: 1 },
   statValue: { ...Type.stat, fontVariant: ['tabular-nums'] },
   statLoading: { width: 56, height: 20, borderRadius: 4, marginVertical: 5 },
