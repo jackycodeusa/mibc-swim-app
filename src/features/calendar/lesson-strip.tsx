@@ -9,7 +9,7 @@ import { Motion, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { formatShortTime, pacificNow } from './dates';
-import { shortName, type CalendarEvent, type EventKind } from './events';
+import { shortName, useKindColors, type CalendarEvent, type EventKind } from './events';
 
 /** Fits "Waiting for review" and "with Coach Rowan Tide" on one line each. */
 const CARD_W = 208;
@@ -57,6 +57,7 @@ export function LessonStrip({
   const theme = useTheme();
   // Lesson starts are Pacific wall-clock times, so "now" is too.
   const [nowKey] = useState(() => pacificNow().slice(0, 16));
+  const kindColors = useKindColors();
   const scroller = useRef<ScrollViewInstance>(null);
   const [boxW, setBoxW] = useState(0);
   const [contentW, setContentW] = useState(0);
@@ -130,6 +131,7 @@ export function LessonStrip({
             <Animated.View key={e.id} entering={FadeIn.duration(Motion.menu)}>
               <LiftBox
                 onPress={onPress && (() => onPress(e))}
+                color={past ? undefined : kindColors[e.kind]}
                 containerStyle={{ flexGrow: 1 }}
                 style={[styles.card, past && { backgroundColor: theme.page }]}>
                 <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>

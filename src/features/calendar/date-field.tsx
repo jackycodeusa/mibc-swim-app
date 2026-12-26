@@ -1,25 +1,22 @@
-import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, TextInput, View, type ViewStyle } from 'react-native';
-import Animated, { FadeInUp } from 'react-native-reanimated';
+import { useRef, useState, type ComponentRef } from 'react';
+import { Keyboard, Platform, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
-import { useAnchor } from '@/components/anchor';
-import { ArrowButton } from '@/components/arrow-button';
-import { CloseButton } from '@/components/close-button';
 import { FOCUS_RING } from '@/components/focus-ring';
 import { Icon } from '@/components/icons';
 import { PressScale } from '@/components/motion';
+import { useReveal } from '@/components/reveal';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, FloatingShadow, font, Radius, Spacing } from '@/constants/theme';
+import { font, Radius, Spacing } from '@/constants/theme';
 import { isoFromUsDate, isRealDate, typeUsDate, usFromIsoDate } from '@/features/instructor/slot-form';
 import { useControlHeight } from '@/hooks/use-dense';
 import { useTheme } from '@/hooks/use-theme';
 
-import { addMonths, dateKey, formatLongDate, fromKey, monthGrid, pacificToday, rangeLabel, step } from './dates';
-
-const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+import { formatLongDate } from './dates';
+import { MiniCalendar } from './mini-calendar';
 
 /**
- * A date box: type month/day/year, or tap the calendar and pick the day.
+ * A date box: tap it and a small calendar opens right under it. Pick the day
+ * there, or keep typing month/day/year; both work at the same time.
  *
  * `value` is "2027-01-16" once the date is complete, or whatever has been
  * typed so far ("01/1"), so a form's own check can say what is missing.
@@ -37,25 +34,58 @@ export function DateField({
   min?: string;
 }) {
   const theme = useTheme();
-  const { ref, measure, style: position } = useAnchor(352);
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
+  const field = useRef<ComponentRef<typeof View>>(null);
   const [open, setOpen] = useState(false);
+  useReveal(field, open);
+  /** Set while focus goes back to the box after a pick, so that doesn't open the calendar again. */
+  const returning = useRef(false);
+  const computer = useWindowDimensions().width >= 600 && Platform.OS === 'web';
   const real = isRealDate(value);
-
   const height = useControlHeight();
+
   function type(text: string) {
     const typed = typeUsDate(text);
     const iso = isoFromUsDate(typed);
-    onChange(isRealDate(iso) ? iso : typed);
+    const done = isRealDate(iso);
+    onChange(done ? iso : typed);
+    // A finished date needs no calendar. One that is too early keeps it open, to show which days are left.
+    const finished = done && !(min && iso < min);
+    setOpen(!finished);
+    // The number pad has no Done key, so put it away too.
+    if (finished && !computer) input.current?.blur();
+  }
+
+  function close() {
+    setOpen(false);
+    if (computer) {
+      // The pressed day is gone, so keep a keyboard user's place in the form.
+      returning.current = true;
+      input.current?.focus();
+      returning.current = false;
+    } else {
+      input.current?.blur();
+      Keyboard.dismiss();
+    }
   }
 
   return (
-    <View style={styles.wrap}>
+    <View ref={field} style={styles.wrap}>
       <ThemedText type="smallBold">{label}</ThemedText>
-      <View ref={ref} {...FOCUS_RING} style={[styles.box, { borderColor: theme.inputBorder, backgroundColor: theme.background }]}>
+      <View {...FOCUS_RING} style={[styles.box, { borderColor: theme.inputBorder, backgroundColor: theme.background }]}>
         <TextInput
+          ref={input}
           style={[styles.input, { color: theme.text, minHeight: height - 2 }, height < 44 && styles.dense]}
           value={real ? usFromIsoDate(value) : value}
           onChangeText={type}
+          onFocus={() => {
+            if (!returning.current) setOpen(true);
+          }}
+          // Web: a click on the box when it already has focus opens the calendar again.
+          {...(Platform.OS === 'web' ? ({ onClick: () => setOpen(true) } as object) : undefined)}
+          onKeyPress={(e) => {
+            if (e.nativeEvent.key === 'Escape') setOpen(false);
+          }}
           placeholder="MM/DD/YYYY"
           placeholderTextColor={theme.textSecondary}
           keyboardType="number-pad"
@@ -65,10 +95,12 @@ export function DateField({
         />
         <PressScale
           accessibilityRole="button"
-          accessibilityLabel={`${label}: pick from a calendar`}
+          accessibilityLabel={`${label}: ${open ? 'close the' : 'pick from a'} calendar`}
+          aria-expanded={open}
           onPress={() => {
-            measure();
-            setOpen(true);
+            // Picking instead of typing: put the phone's keyboard away.
+            Keyboard.dismiss();
+            setOpen(!open);
           }}
           style={({ hovered }) => [styles.open, { height: height - 2 }, hovered && { backgroundColor: theme.tintSoft }]}>
           <Icon name="calendar" size={18} color={theme.textSecondary} />
@@ -79,110 +111,19 @@ export function DateField({
           {formatLongDate(value)}
         </ThemedText>
       )}
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <View style={[styles.backdrop, { backgroundColor: theme.scrim }]}>
-          <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Close calendar" onPress={() => setOpen(false)} />
-          {open && (
-            <DaySheet
-              label={label}
-              value={real ? value : undefined}
-              min={min}
-              onPick={(d) => {
-                onChange(d);
-                setOpen(false);
-              }}
-              onClose={() => setOpen(false)}
-              position={position && Number(position.maxHeight) >= MONTH_ROOM ? position : undefined}
-            />
-          )}
-        </View>
-      </Modal>
+      {open && (
+        <MiniCalendar
+          label={label}
+          value={real ? value : undefined}
+          min={min}
+          onPick={(d) => {
+            onChange(d);
+            close();
+          }}
+          onClose={close}
+        />
+      )}
     </View>
-  );
-}
-
-/** A six-week month needs this much height. With less room beside the date box, the calendar opens centred. */
-const MONTH_ROOM = 400;
-
-function DaySheet({
-  label,
-  value,
-  min,
-  onPick,
-  onClose,
-  position,
-}: {
-  label: string;
-  value?: string;
-  min?: string;
-  onPick: (key: string) => void;
-  onClose: () => void;
-  /** Under the date box on a computer; centred otherwise. */
-  position?: ViewStyle;
-}) {
-  const theme = useTheme();
-  const today = pacificToday();
-  const [month, setMonth] = useState(() => addMonths(fromKey(value ?? (min && min > today ? min : today)), 0));
-  const lastOfPrevious = dateKey(new Date(month.getFullYear(), month.getMonth(), 0));
-  const atStart = !!min && lastOfPrevious < min;
-
-  return (
-    <Animated.View
-      entering={FadeInUp.duration(180)}
-      role="dialog"
-      aria-modal
-      aria-label={label}
-      style={[styles.sheet, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }, position, position && styles.anchored]}>
-      <View style={styles.head}>
-        <ThemedText type="smallBold" style={styles.headLabel}>
-          {label}
-        </ThemedText>
-        <CloseButton onPress={onClose} />
-      </View>
-      <View style={styles.head}>
-        <ArrowButton bare dir={-1} label="Previous month" disabled={atStart} onPress={() => setMonth((m) => step(m, 'month', -1))} />
-        <ThemedText style={styles.month} aria-live="polite">
-          {rangeLabel(month, 'month')}
-        </ThemedText>
-        <ArrowButton bare dir={1} label="Next month" onPress={() => setMonth((m) => step(m, 'month', 1))} />
-      </View>
-      <View style={styles.week}>
-        {WEEKDAYS.map((d) => (
-          <ThemedText key={d} type="small" themeColor="textSecondary" style={styles.weekday}>
-            {d}
-          </ThemedText>
-        ))}
-      </View>
-      {monthGrid(month).map((week, w) => (
-        <View key={w} style={styles.week}>
-          {week.map((day, i) => {
-            if (!day) return <View key={i} style={styles.cell} />;
-            const key = dateKey(day);
-            const on = key === value;
-            const off = !!min && key < min;
-            return (
-              <PressScale
-                key={i}
-                accessibilityRole="button"
-                accessibilityLabel={formatLongDate(key)}
-                accessibilityState={{ selected: on, disabled: off }}
-                disabled={off}
-                onPress={() => onPick(key)}
-                containerStyle={styles.cell}
-                style={({ hovered }) => [
-                  styles.day,
-                  { borderColor: key === today ? theme.tint : 'transparent' },
-                  on ? { backgroundColor: theme.tint } : hovered && !off && { backgroundColor: theme.tintSoft },
-                ]}>
-                <ThemedText style={[styles.dayText, { color: on ? theme.onTint : off ? theme.inputBorder : theme.text }]}>
-                  {day.getDate()}
-                </ThemedText>
-              </PressScale>
-            );
-          })}
-        </View>
-      ))}
-    </Animated.View>
   );
 }
 
@@ -192,24 +133,4 @@ const styles = StyleSheet.create({
   input: { flex: 1, minWidth: 0, paddingHorizontal: Spacing.three, fontSize: 16, ...font(400) },
   dense: { fontSize: 14 },
   open: { width: 44, alignItems: 'center', justifyContent: 'center' },
-  backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.three },
-  sheet: {
-    width: 352,
-    maxWidth: '100%',
-    padding: Spacing.three,
-    gap: Spacing.half,
-    borderRadius: Radius.card,
-    borderWidth: BorderWidth,
-    boxShadow: FloatingShadow,
-  },
-  anchored: { width: 352 },
-  head: { flexDirection: 'row', alignItems: 'center' },
-  headLabel: { flex: 1 },
-  month: { flex: 1, textAlign: 'center', fontSize: 17, lineHeight: 24, fontWeight: 600 },
-  off: { opacity: 0.3 },
-  week: { flexDirection: 'row' },
-  weekday: { flex: 1, textAlign: 'center', fontSize: 12 },
-  cell: { flex: 1 },
-  day: { height: 44, borderWidth: 1, borderRadius: Radius.button, alignItems: 'center', justifyContent: 'center' },
-  dayText: { fontSize: 15, lineHeight: 20, fontWeight: 500, fontVariant: ['tabular-nums'] },
 });

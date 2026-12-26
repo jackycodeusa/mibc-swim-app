@@ -1,4 +1,4 @@
-import { Children, createContext, useContext, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { Children, createContext, useCallback, useContext, useImperativeHandle, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import Animated from 'react-native-reanimated';
@@ -7,6 +7,7 @@ import { BoxGrid } from '@/components/controls';
 import { Icon } from '@/components/icons';
 import { LiftBox } from '@/components/lift-box';
 import { Chevron, FadeInSoft, FadeOutSoft, PressScale } from '@/components/motion';
+import { RevealContext, type ViewRef } from '@/components/reveal';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BorderWidth, MaxContentWidth, Radius, Spacing, Type, type StatusKey } from '@/constants/theme';
@@ -30,16 +31,26 @@ export function Screen({
   scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
 }) {
   const dense = useDense();
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const content = useRef<ViewRef>(null);
+  useImperativeHandle(scrollRef, () => scroll.current!, []);
+  const reveal = useCallback((view: ViewRef | null) => {
+    if (!view || !content.current) return;
+    view.measureLayout(content.current, (_x, y) => scroll.current?.scrollTo({ y: Math.max(0, y - Spacing.two), animated: true }));
+  }, []);
   return (
     <ThemedView type="page" role="main" style={styles.fill}>
       <ScrollView
-        ref={scrollRef}
+        ref={scroll}
+        innerViewRef={content}
         contentContainerStyle={[styles.content, wide && styles.contentWide, !narrow && dense && styles.contentDocked, narrow && styles.contentNarrow]}
         contentInsetAdjustmentBehavior="automatic"
         // iPhone: scroll the field being typed in above the keyboard, and let one tap press a button while it's open.
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled">
-        <FillButtons value={!!narrow}>{children}</FillButtons>
+        <RevealContext value={reveal}>
+          <FillButtons value={!!narrow}>{children}</FillButtons>
+        </RevealContext>
       </ScrollView>
     </ThemedView>
   );
@@ -163,23 +174,24 @@ export function StatTile({
 }: {
   value: string | number;
   label: string;
-  /** Adds a small dot in a lesson status colour, the same one the calendar uses for those lessons. */
+  /** Tints the box and adds a small dot in a lesson status colour, the same one the calendar uses for those lessons. */
   tone?: StatusKey;
   /** Opens the page behind the figure. The label then shows a small arrow. */
   onPress?: () => void;
 }) {
   const theme = useTheme();
   const status = useStatusColors();
-  const color = tone && status[tone];
+  const color = status[tone ?? 'open'];
   const phone = useWindowDimensions().width < 600;
   return (
     <LiftBox
       onPress={onPress}
+      color={color}
       label={`${label}: ${value}`}
       containerStyle={phone ? styles.statPhone : styles.stat}
       style={styles.statBox}>
       <View style={styles.statLabelRow}>
-        {color && <View style={[styles.statDot, { backgroundColor: color.bar }]} />}
+        {tone && <View style={[styles.statDot, { backgroundColor: color.bar }]} />}
         <ThemedText type="small" themeColor="textSecondary" style={styles.statLabel}>
           {label}
         </ThemedText>
@@ -385,7 +397,7 @@ const styles = StyleSheet.create({
   contentDocked: { alignSelf: 'flex-start', paddingHorizontal: Spacing.four, paddingTop: Spacing.four },
   contentNarrow: { maxWidth: 440, paddingTop: Spacing.five },
   header: { gap: Spacing.one },
-  stat: { width: 208 },
+  stat: { width: 236 },
   statPhone: { flexGrow: 1, flexBasis: '45%', maxWidth: '49%' },
   statBox: { gap: Spacing.half, justifyContent: 'space-between' },
   statLabelRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.half, flexShrink: 1 },

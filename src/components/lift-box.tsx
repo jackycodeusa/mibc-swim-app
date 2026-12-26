@@ -3,19 +3,19 @@ import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'reac
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { EASE, PressScale } from '@/components/motion';
-import { BorderWidth, BoxShadow, LiftShadow, Motion, Radius, Spacing } from '@/constants/theme';
+import { BorderWidth, BoxShadow, LiftShadow, Motion, Radius, Spacing, type StatusColor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 const timing = { duration: Motion.lift, easing: EASE, reduceMotion: ReduceMotion.System };
 
 /**
  * The motion of a box that does something when clicked: it rises under the
- * mouse, dips while pressed, and settles back when the mouse leaves. Put
+ * mouse and its colour deepens a little to `hoverFill`, it dips while pressed, and settles back when the mouse leaves. Put
  * `handlers` on a pressable that stays still and `moving` on the box drawn
  * inside it: if the pressable itself moved, its bottom edge would slip out
  * from under the mouse and the box would flicker.
  */
-export function useLift(enabled = true) {
+export function useLift(enabled = true, hoverFill?: string) {
   const theme = useTheme();
   const [hovered, setHovered] = useState(false);
   const [pressed, setPressed] = useState(false);
@@ -37,7 +37,7 @@ export function useLift(enabled = true) {
       onPressIn: () => setPressed(true),
       onPressOut: () => setPressed(false),
     },
-    moving: [styles.eased, up && { borderColor: theme.link, boxShadow: LiftShadow }, motion],
+    moving: [styles.eased, up && { borderColor: theme.link, backgroundColor: hoverFill ?? theme.tintSoft, boxShadow: LiftShadow }, motion],
   };
 }
 
@@ -51,6 +51,7 @@ export function useBoxStyle(): StyleProp<ViewStyle> {
 export function LiftBox({
   children,
   onPress,
+  color,
   style,
   containerStyle,
   role = 'button',
@@ -58,6 +59,8 @@ export function LiftBox({
 }: {
   children: ReactNode;
   onPress?: () => void;
+  /** Tints the box softly in a lesson status colour. White without it. */
+  color?: StatusColor;
   /** Extra style for the drawn box. */
   style?: StyleProp<ViewStyle>;
   /** Size and place of the box among its neighbours. */
@@ -66,8 +69,8 @@ export function LiftBox({
   /** A fuller name for screen readers. */
   label?: string;
 }) {
-  const base = useBoxStyle();
-  const { handlers, moving } = useLift(!!onPress);
+  const base = [useBoxStyle(), color && { backgroundColor: color.box, borderColor: `${color.bar}80` }];
+  const { handlers, moving } = useLift(!!onPress, color?.boxHover);
   if (!onPress) {
     return (
       <View style={containerStyle}>
@@ -95,6 +98,6 @@ const styles = StyleSheet.create({
   target: { borderRadius: Radius.card },
   eased:
     Platform.OS === 'web'
-      ? ({ transitionProperty: 'border-color, box-shadow', transitionDuration: `${Motion.lift}ms`, transitionTimingFunction: 'ease-out' } as ViewStyle)
+      ? ({ transitionProperty: 'border-color, background-color, box-shadow', transitionDuration: `${Motion.lift}ms`, transitionTimingFunction: 'ease-out' } as ViewStyle)
       : {},
 });

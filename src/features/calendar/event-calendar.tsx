@@ -749,6 +749,7 @@ function DayAgenda({
 }
 
 function EventBox({ event, onOpen, own }: { event: CalendarEvent; onOpen: (e: CalendarEvent) => void; own: boolean }) {
+  const color = useKindColors()[event.kind];
   const split = event.title.indexOf(' with ');
   const who = split > 0 ? event.title.slice(0, split) : event.title;
   const withWhom = split > 0 && !own ? event.title.slice(split + 1) : '';
@@ -756,6 +757,7 @@ function EventBox({ event, onOpen, own }: { event: CalendarEvent; onOpen: (e: Ca
     <LiftBox
       label={`${formatShortTime(event.start)}, ${event.title}. Open details`}
       onPress={() => onOpen(event)}
+      color={color}
       containerStyle={styles.eventBox}
       style={styles.eventBody}>
       <View style={styles.eventTop}>

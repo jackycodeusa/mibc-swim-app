@@ -85,33 +85,36 @@ const dark: Record<keyof typeof light, string> = {
  * Lesson statuses as soft pastels of the club navy: the further along a lesson
  * is, the deeper the tint. Nothing here is a solid block of colour. A muted red
  * is only for a denial or a problem. Every `text` on `fill` is at least 4.5:1.
- * `bar` is for a thin edge or a small dot.
+ * `bar` is for a thin edge or a small dot, `box` tints a whole box, and
+ * `boxHover` is that box a little deeper under the mouse.
  */
 const lightStatus = {
-  open: { text: '#4A4E78', fill: '#F3F4F9', bar: '#C3C7E0' },
-  pending: { text: '#3F4373', fill: '#E6E8F4', bar: '#9EA4CE' },
-  approved: { text: '#3A3E6E', fill: '#D9DCEE', bar: '#7A80B6' },
-  confirmed: { text: '#333769', fill: '#C9CEE7', bar: '#565C9A' },
-  cancelled: { text: '#5B5F6B', fill: '#F0F1F3', bar: '#9AA0AC' },
-  denied: { text: '#8C433A', fill: '#F8EFED', bar: '#C98F86' },
-  neutral: { text: '#4F5466', fill: '#F0F1F5', bar: '#9AA0AC' },
+  open: { text: '#4A4E78', fill: '#EBEEF9', bar: '#C3C7E0', box: '#F5F7FD', boxHover: '#E9EDFA' },
+  pending: { text: '#3F4373', fill: '#DDE1F3', bar: '#9EA4CE', box: '#ECEFFA', boxHover: '#DFE4F5' },
+  approved: { text: '#3A3E6E', fill: '#CFD5ED', bar: '#7A80B6', box: '#E6EAF8', boxHover: '#D8DEF3' },
+  confirmed: { text: '#333769', fill: '#BFC7E6', bar: '#565C9A', box: '#DEE3F5', boxHover: '#CFD6EF' },
+  cancelled: { text: '#5B5F6B', fill: '#F0F1F3', bar: '#9AA0AC', box: '#F7F7F9', boxHover: '#EEEFF2' },
+  denied: { text: '#8C433A', fill: '#F8EFED', bar: '#C98F86', box: '#FCF6F5', boxHover: '#F8EDEB' },
+  neutral: { text: '#4F5466', fill: '#F0F1F5', bar: '#9AA0AC', box: '#F7F7F9', boxHover: '#EEEFF2' },
 } as const;
 export type StatusKey = keyof typeof lightStatus;
 export interface StatusColor {
   text: string;
   fill: string;
   bar: string;
+  box: string;
+  boxHover: string;
 }
 
 /** The same steps for dark mode, where further along means brighter. */
 const darkStatus: Record<StatusKey, StatusColor> = {
-  open: { text: '#B9BDD6', fill: '#212434', bar: '#565B7E' },
-  pending: { text: '#C6CAE2', fill: '#2A2E44', bar: '#7B81AC' },
-  approved: { text: '#D3D6EA', fill: '#343955', bar: '#9DA3CC' },
-  confirmed: { text: '#E0E2F2', fill: '#414768', bar: '#C6CAE6' },
-  cancelled: { text: '#B4B8C5', fill: '#2A2D38', bar: '#7E8494' },
-  denied: { text: '#E8B4AC', fill: '#3A2624', bar: '#B57A71' },
-  neutral: { text: '#B3B8C8', fill: '#282C3A', bar: '#7E8494' },
+  open: { text: '#B9BDD6', fill: '#212434', bar: '#565B7E', box: '#1E2130', boxHover: '#272B3E' },
+  pending: { text: '#C6CAE2', fill: '#2A2E44', bar: '#7B81AC', box: '#232739', boxHover: '#2D3249' },
+  approved: { text: '#D3D6EA', fill: '#343955', bar: '#9DA3CC', box: '#282D43', boxHover: '#333955' },
+  confirmed: { text: '#E0E2F2', fill: '#414768', bar: '#C6CAE6', box: '#2F354F', boxHover: '#3A4160' },
+  cancelled: { text: '#B4B8C5', fill: '#2A2D38', bar: '#7E8494', box: '#1F222C', boxHover: '#292D39' },
+  denied: { text: '#E8B4AC', fill: '#3A2624', bar: '#B57A71', box: '#2B1F20', boxHover: '#382728' },
+  neutral: { text: '#B3B8C8', fill: '#282C3A', bar: '#7E8494', box: '#1F222C', boxHover: '#292D39' },
 };
 
 /** Read these with useTheme() and useStatusColors(), so a screen follows the Appearance setting. */

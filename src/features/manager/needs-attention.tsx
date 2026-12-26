@@ -6,7 +6,7 @@ import { useNavItems } from '@/components/sidebar';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { openSection } from '@/features/navigation/go';
-import { useTheme } from '@/hooks/use-theme';
+import { useStatusColors, useTheme } from '@/hooks/use-theme';
 
 /** What each menu count means, in words. Anything not listed here isn't work waiting on a manager. */
 const TODO: Record<string, [one: string, many: string]> = {
@@ -25,6 +25,7 @@ const TODO: Record<string, [one: string, many: string]> = {
  */
 export function NeedsAttention() {
   const theme = useTheme();
+  const status = useStatusColors();
   const items = useNavItems().filter((i) => i.count && i.section && i.section in TODO);
   if (items.length === 0) return null;
   return (
@@ -35,6 +36,7 @@ export function NeedsAttention() {
           <LiftBox
             key={i.key}
             role="link"
+            color={status.pending}
             onPress={() => openSection('/manager', i.section!, '/manager')}
             containerStyle={styles.cell}
             style={styles.item}>
