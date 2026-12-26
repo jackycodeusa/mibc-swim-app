@@ -127,7 +127,7 @@ export function parseSlotForm(
   const dateMatch = DATE_RE.exec(values.date.trim());
   let validDate = false;
   if (!dateMatch) {
-    errors.date = 'Type the date as month/day/year, like 01/16/2027.';
+    errors.date = 'Pick a date, or type it as month/day/year, like 01/16/2027.';
   } else {
     const [, y, m, d] = dateMatch.map(Number);
     const check = new Date(y, m - 1, d);
@@ -161,7 +161,7 @@ export function parseSlotForm(
   const endDate = (values.endDate ?? '').trim();
   if (weekly) {
     const m = DATE_RE.exec(endDate);
-    if (!m) errors.endDate = 'Type the last lesson date as month/day/year, like 03/10/2027.';
+    if (!m) errors.endDate = 'Pick the last lesson date, or type it as month/day/year, like 03/10/2027.';
     else if (!isRealDate(endDate)) errors.endDate = 'That date does not exist.';
     else if (dateMatch && endDate < values.date.trim()) errors.endDate = 'The last lesson is before the first one.';
     else if (validDate && endDate > addDaysTo(`${values.date.trim()}T00:00:00`, 7 * (MAX_SERIES_WEEKS - 1)).slice(0, 10)) {
