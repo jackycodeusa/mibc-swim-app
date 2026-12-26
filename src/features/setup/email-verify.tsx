@@ -8,7 +8,7 @@ import { sendEmailCode, verifyEmailCode } from '@/data/api';
 import { CODE_MINUTES, looksLikeEmail, normalizeEmail } from '@/features/auth/email';
 import { updateSession, useSession } from '@/features/auth/session';
 import { Field } from '@/features/manager/field';
-import { useStatusColors, useTheme } from '@/hooks/use-theme';
+import { useTheme } from '@/hooks/use-theme';
 
 /** True when this email is the one the signed-in person already verified. */
 export function useEmailVerified(email: string) {
@@ -30,7 +30,6 @@ export function EmailVerify({
   onChangeEmail: (email: string) => void;
 }) {
   const theme = useTheme();
-  const badge = useStatusColors();
   const session = useSession();
   const verified = useEmailVerified(email);
   /** The email the last code went to, and the code itself when no real email was sent. */
@@ -84,7 +83,7 @@ export function EmailVerify({
         maxLength={254}
       />
       {verified ? (
-        <ThemedText type="smallBold" style={{ color: badge.confirmed.text }} accessibilityLiveRegion="polite">
+        <ThemedText type="smallBold" style={{ color: theme.link }} accessibilityLiveRegion="polite">
           Email verified
         </ThemedText>
       ) : waitingForCode ? (

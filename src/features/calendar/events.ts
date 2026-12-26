@@ -1,4 +1,4 @@
-import { Colors, StatusColors, type ColorScheme, type StatusColor } from '@/constants/theme';
+import { StatusColors, type ColorScheme, type StatusColor } from '@/constants/theme';
 import { useScheme } from '@/features/settings/appearance';
 import { capacity, occurrences, type Occurrence } from '@/features/scheduling/series';
 import type { Family, Instructor, Request, Slot, Swimmer, Weekday } from '@/types/booking';
@@ -29,8 +29,8 @@ const kindColors = (scheme: ColorScheme): Record<EventKind, StatusColor> => {
     approved: c.approved,
     booked: c.confirmed,
     cancelled: c.cancelled,
-    // Neutral badge with an accent bar, so it reads apart from the lighter "Open" bar.
-    trade: { ...c.neutral, bar: scheme === 'dark' ? Colors.dark.link : Colors.light.tint },
+    // Grey, so it reads apart from the navy steps beside it on the trading board.
+    trade: { ...c.neutral, bar: c.neutral.text },
   };
 };
 const KIND_COLORS = { light: kindColors('light'), dark: kindColors('dark') };

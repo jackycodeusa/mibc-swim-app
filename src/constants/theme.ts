@@ -82,15 +82,16 @@ const dark: Record<keyof typeof light, string> = {
 };
 
 /**
- * Lesson status colours as quiet badges: dark text on a pale fill, every pair
- * at least 4.5:1. `bar` is the stronger colour for a thin edge or a dot.
+ * Lesson statuses in shades of the club navy: the further along a lesson is,
+ * the deeper the navy, from a pale Open to a solid Booked. Red is only for a
+ * denial or a problem. Every `text` on `fill` is at least 4.5:1; `text` is
+ * only readable on its own `fill`. `bar` is for a thin edge or a dot.
  */
 const lightStatus = {
-  open: { text: '#282B73', fill: '#EDEEF5', bar: '#4A4FA8' },
-  pending: { text: '#8A5A00', fill: '#FBF3E0', bar: '#C98A12' },
-  // Blue-green, so it reads apart from navy Open and green Booked, for colour-blind eyes too.
-  approved: { text: '#155E75', fill: '#E3F3F7', bar: '#0F87A8' },
-  confirmed: { text: '#2F6B4F', fill: '#E7F2EC', bar: '#3F8F67' },
+  open: { text: '#282B73', fill: '#EDEEF5', bar: '#A3A8D6' },
+  pending: { text: '#282B73', fill: '#CFD2EC', bar: '#6D73BA' },
+  approved: { text: '#FFFFFF', fill: '#5A5EA6', bar: '#4A4E9C' },
+  confirmed: { text: '#FFFFFF', fill: '#282B73', bar: '#1E2058' },
   cancelled: { text: '#5B5F6B', fill: '#F0F1F3', bar: '#9AA0AC' },
   denied: { text: '#9E3A2F', fill: '#FBECE9', bar: '#C4594B' },
   neutral: { text: '#4F5466', fill: '#F0F1F5', bar: '#9AA0AC' },
@@ -102,12 +103,12 @@ export interface StatusColor {
   bar: string;
 }
 
-/** The same badges for dark mode: pale text on a deep fill of the same hue. */
+/** The same steps for dark mode, where further along means brighter. */
 const darkStatus: Record<StatusKey, StatusColor> = {
-  open: { text: '#BDC1FA', fill: '#282D4A', bar: '#8088EC' },
-  pending: { text: '#F2C56B', fill: '#3A2F18', bar: '#D99A24' },
-  approved: { text: '#A5F3E6', fill: '#16383A', bar: '#A5F3E6' },
-  confirmed: { text: '#8FD6B2', fill: '#1B3529', bar: '#4FAE80' },
+  open: { text: '#B4B9F8', fill: '#20243C', bar: '#5D63A8' },
+  pending: { text: '#D5D8FF', fill: '#363C70', bar: '#868CE0' },
+  approved: { text: '#FFFFFF', fill: '#4B509F', bar: '#A9AEF5' },
+  confirmed: { text: '#FFFFFF', fill: '#6167CE', bar: '#DFE1FF' },
   cancelled: { text: '#B4B8C5', fill: '#2A2D38', bar: '#7E8494' },
   denied: { text: '#F7A99E', fill: '#432420', bar: '#DB7061' },
   neutral: { text: '#B3B8C8', fill: '#282C3A', bar: '#7E8494' },

@@ -11,7 +11,7 @@ import { LessonSlip, slipMembers, slipNotes, slipSignatures, type SlipMember } f
 import { useData } from '@/data/use-data';
 import { useSession } from '@/features/auth/session';
 import { formatLongDate, formatShortTime, lessonStarted } from '@/features/calendar/dates';
-import { LEVEL_LABEL, useKindColors } from '@/features/calendar/events';
+import { LEVEL_LABEL } from '@/features/calendar/events';
 import { Chips } from '@/features/lesson-records/chips';
 import { defaultLessonDate, lessonDates } from '@/features/lesson-records/occurrences';
 import { bookedSince, bookingCovers } from '@/features/lesson-records/slips';
@@ -170,7 +170,6 @@ function RecordForDate({
   members: SlipMember[];
 }) {
   const theme = useTheme();
-  const { booked } = useKindColors();
   const instructorName = instructor?.name;
   const record = records.find((x) => x.lessonAt === date);
   const last = records.find((x) => x.lessonAt < date);
@@ -227,7 +226,7 @@ function RecordForDate({
   if (record?.signedAt && record.instructorSignedAt) {
     return (
       <>
-        <ThemedText type="smallBold" style={{ color: booked.text }}>
+        <ThemedText type="smallBold" style={{ color: theme.link }}>
           Signed by both sides and complete
         </ThemedText>
         {slip()}

@@ -179,10 +179,10 @@ export function StatTile({
       containerStyle={phone ? styles.statPhone : styles.stat}
       style={[styles.statBox, color && { backgroundColor: color.fill, borderColor: `${color.bar}66` }]}>
       <View style={styles.statLabelRow}>
-        <ThemedText type="small" themeColor="textSecondary" style={styles.statLabel}>
+        <ThemedText type="small" themeColor="textSecondary" style={[styles.statLabel, color && { color: color.text }]}>
           {label}
         </ThemedText>
-        {onPress && <Icon name="chevron-right" size={14} color={theme.textSecondary} />}
+        {onPress && <Icon name="chevron-right" size={14} color={color?.text ?? theme.textSecondary} />}
       </View>
       {value === '…' ? (
         // Still loading: a quiet placeholder the size of a figure, not a row of dots.
