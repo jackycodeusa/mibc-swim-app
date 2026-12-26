@@ -4,6 +4,7 @@ import { Keyboard, Platform, StyleSheet, TextInput, useWindowDimensions, View } 
 import { FOCUS_RING } from '@/components/focus-ring';
 import { Icon } from '@/components/icons';
 import { PressScale } from '@/components/motion';
+import { useReveal } from '@/components/reveal';
 import { ThemedText } from '@/components/themed-text';
 import { font, Radius, Spacing } from '@/constants/theme';
 import { isoFromUsDate, isRealDate, typeUsDate, usFromIsoDate } from '@/features/instructor/slot-form';
@@ -33,7 +34,9 @@ export function DateField({
 }) {
   const theme = useTheme();
   const input = useRef<ComponentRef<typeof TextInput>>(null);
+  const field = useRef<ComponentRef<typeof View>>(null);
   const [open, setOpen] = useState(false);
+  useReveal(field, open);
   /** Set while focus goes back to the box after a pick, so that doesn't open the calendar again. */
   const returning = useRef(false);
   const computer = useWindowDimensions().width >= 600 && Platform.OS === 'web';
@@ -45,7 +48,10 @@ export function DateField({
     const done = isRealDate(iso);
     onChange(done ? iso : typed);
     // A finished date needs no calendar. One that is too early keeps it open, to show which days are left.
-    setOpen(!done || (!!min && iso < min));
+    const finished = done && !(min && iso < min);
+    setOpen(!finished);
+    // The number pad has no Done key, so put it away too.
+    if (finished && !computer) input.current?.blur();
   }
 
   function close() {
@@ -62,7 +68,7 @@ export function DateField({
   }
 
   return (
-    <View style={styles.wrap}>
+    <View ref={field} style={styles.wrap}>
       <ThemedText type="smallBold">{label}</ThemedText>
       <View {...FOCUS_RING} style={[styles.box, { borderColor: theme.inputBorder, backgroundColor: theme.background }]}>
         <TextInput

@@ -1,4 +1,4 @@
-import { useState, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { useCallback, useImperativeHandle, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import Animated from 'react-native-reanimated';
@@ -6,6 +6,7 @@ import Animated from 'react-native-reanimated';
 import { Box, BoxGrid } from '@/components/controls';
 import { useDisplayFont } from '@/components/display-font';
 import { Chevron, FadeInSoft, FadeOutSoft, PressScale, SlidingHighlight, useFrames } from '@/components/motion';
+import { RevealContext, type ViewRef } from '@/components/reveal';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BorderWidth, CardShadow, MaxContentWidth, Radius, Spacing, Type, type StatusKey } from '@/constants/theme';
@@ -24,16 +25,24 @@ export function Screen({
   /** For a page that opens scrolled to one part. */
   scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
 }) {
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const content = useRef<ViewRef>(null);
+  useImperativeHandle(scrollRef, () => scroll.current!, []);
+  const reveal = useCallback((view: ViewRef | null) => {
+    if (!view || !content.current) return;
+    view.measureLayout(content.current, (_x, y) => scroll.current?.scrollTo({ y: Math.max(0, y - Spacing.two), animated: true }));
+  }, []);
   return (
     <ThemedView type="page" role="main" style={styles.fill}>
       <ScrollView
-        ref={scrollRef}
+        ref={scroll}
+        innerViewRef={content}
         contentContainerStyle={[styles.content, wide && styles.contentWide, narrow && styles.contentNarrow]}
         contentInsetAdjustmentBehavior="automatic"
         // iPhone: scroll the field being typed in above the keyboard, and let one tap press a button while it's open.
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled">
-        {children}
+        <RevealContext value={reveal}>{children}</RevealContext>
       </ScrollView>
     </ThemedView>
   );
