@@ -5,6 +5,12 @@ Tick items off in a pull request when they're done.
 
 ## Must do
 
+### Ready for 100,000 families (December 27)
+
+- [ ] **Run `supabase/team-features.sql`, `launch.sql`, `security-update-dec20.sql`, `scale-200.sql`, then `scale-100k.sql`**, in that order (all safe to re-run; no saved rows change). `scale-100k.sql` always goes last. The app works without it, only slower.
+- [ ] **Redeploy** `npx supabase functions deploy google-sync --no-verify-jwt` and `npx supabase functions deploy live-excel --no-verify-jwt`.
+- [ ] **Check the Supabase plan before a big launch:** database computer size, Realtime connections and messages, and sign-in limits. See the load test in [backend.md](backend.md).
+
 ### Cancelling, passwords, program billing and managers (December 22)
 
 - [ ] **Run `supabase/launch.sql`, then `scale-200.sql`** (safe to re-run, no booking changes). Until then the new buttons say the database needs an update. It adds:
@@ -40,7 +46,7 @@ Run `npm run check:launch`. It fails until every placeholder and draft below is 
 
 ### 200 people at once (December 21)
 
-- [ ] **`supabase/scale-200.sql` always goes last**, after the files at the top of this page.
+- [ ] **`supabase/scale-200.sql`, then `supabase/scale-100k.sql`, always go last**, after the files at the top of this page.
 - [ ] **Supabase Pro plan, and a higher sign-in limit.** See "Many people at once" in [backend.md](backend.md).
 - [ ] **Try it with real phones before sign-up day.** The load test ran on a copy, not on Supabase's own computers. Have 10 to 20 people on the club's Wi-Fi sign in and book in the same minute.
 

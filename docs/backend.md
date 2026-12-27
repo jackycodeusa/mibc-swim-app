@@ -58,8 +58,43 @@ database:
 - **A busy sign-in tries once more** by itself after a few seconds.
 - **Read rules:** in a Row Level Security policy write `(select public.my_role())`,
   not `public.my_role()`. The first runs once per read, the second once per row.
-  `supabase/scale-200.sql` does this for every table; run it last, and again
-  after re-running `schema.sql`, `team-features.sql` or `launch.sql`.
+  `supabase/scale-200.sql` does this for every table. Run it near the end, then
+  `supabase/scale-100k.sql` last of all, and both again after re-running
+  `schema.sql`, `team-features.sql`, `club-programs.sql` or `launch.sql`.
+- **Lists come one page at a time.** The staff searches, counts, decided requests,
+  the calendar and the family's open times ask the database for what's on the
+  screen (`src/data/queries.ts`, functions in `supabase/scale-100k.sql`) and grow
+  while scrolling (`src/components/grow.tsx`). Never add a screen that calls
+  `getFamilies()`, `getRequests()` or `getSlots()` without a filter. Without
+  `scale-100k.sql` the app still works, but reads the whole lists.
+- **Google and the live Excel link have a ceiling.** Above 5,000 families or
+  bookings (`isBigClub` in `supabase/functions/_shared/load-records.ts`) one Edge
+  Function call can't copy everything. The calendar then gets each new booking
+  or change by itself, the Google Sheet stops updating, and the live Excel link
+  says to use **Download Excel** in the app, which still has every row.
+
+### Load test (Dec 27): 100,000 families
+
+A throwaway copy on 4 CPU cores with 100,000 families, 133,000 swimmers, 500
+instructors, 225,000 bookings, 245,000 lesson times and
+600,000 notifications.
+
+| | Before | After |
+|---|---|---|
+| Manager signs in and the home screen settles | not finished after 75 s (932 requests) | 1.6 s (13 requests) |
+| Instructor | 4.1 s | 1.6 s |
+| Family | 8.8 s (54 requests) | 4.4 s (21 requests) |
+| Data downloaded by those three | 432 MB | about 4 MB |
+
+- Every section of every role then opens in about a second or less.
+- With 200 people opening the family home at the same instant, over and over,
+  nothing failed; the copy served about 37 opens a second, and the slowest took
+  about 8 seconds. A bigger database computer raises that.
+- **Download Excel** with every record: about 80 seconds and 64 MB.
+- What this couldn't measure: Supabase's own limits on your plan. Each open app
+  holds one live connection, so check **Realtime** connections and messages, and
+  the database computer size, before a launch that big. When live updates run
+  out, the app checks for changes about once a minute instead.
 
 ### Load test (Dec 22)
 
@@ -171,7 +206,8 @@ Changed `src/data/sample-data.ts`? Run `npm run db:sample-sql` to regenerate
    of `supabase/schema.sql`, and click **Run**.
 3. Click **New query** again, paste all of `supabase/team-features.sql`, and click **Run**.
    Always run it after `schema.sql`: it also sets which functions the app may call.
-   Then do the same with `supabase/sample-data.sql`.
+   Then do the same, in this order, with `supabase/sample-data.sql` (test projects
+   only), `club-programs.sql`, `launch.sql`, `scale-200.sql` and `scale-100k.sql`.
 4. Open **Project Settings → API Keys**. Copy the **Project URL** and the
    **Publishable key** (it starts with `sb_publishable_`). Both are safe to share.
 5. Create a file named `.env` in the repo folder (see `.env.example`):
@@ -187,4 +223,4 @@ Changed `src/data/sample-data.ts`? Run `npm run db:sample-sql` to regenerate
 6. Restart the app (`npm run ios`). The login screen should say *Connected to the shared test database*.
 
 Running `supabase/schema.sql` again wipes the app's tables and starts over.
-Run `supabase/team-features.sql` and then `supabase/sample-data.sql` after it.
+Run the other files after it, in the same order as step 3.

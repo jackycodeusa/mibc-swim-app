@@ -134,7 +134,7 @@ Use the club's Google account.
    - Optional `CLUB_LOCATION`: the pool's address, shown on every event.
 7. Sign in as a manager and tap **Sync Google now** in the *Records* card. It reports how many events it wrote. After that, it runs by itself after every change.
 
-Who can run the sync: a manager (or the server, after a payment) syncs the whole calendar and the sheet, and a full sync also removes events whose booking was deleted. A family or instructor's app only asks to update the one booking they just changed (calendar only). Skipped weeks of a series are left out of the repeating event, and moved weeks show at their new time.
+Who can run the sync: a manager (or the server, after a payment) syncs the whole calendar and the sheet, and a full sync also removes events whose booking was deleted. A family or instructor's app only asks to update the one booking they just changed (calendar only). Above 5,000 families or bookings one sync can't copy everything: the calendar still gets each new booking or change, the sheet is no longer rewritten, and **Download Excel** in the app has the full list. Skipped weeks of a series are left out of the repeating event, and moved weeks show at their new time.
 
 If Google says key creation is disabled, the Google account belongs to an
 organization that blocks service account keys; use the club's own Google
