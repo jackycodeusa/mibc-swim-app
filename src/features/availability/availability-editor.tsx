@@ -76,7 +76,7 @@ export function AvailabilityEditor({
               <ThemedText style={[Type.cardTitle, !on && { color: theme.textSecondary }]}>{d.long}</ThemedText>
             </PressScale>
             {on ? (
-              <View style={styles.windows}>
+              <View style={[styles.windows, stack && styles.windowsStacked]}>
                 {windows.map((w, i) => (
                   <Animated.View key={i} entering={FadeInSoft} style={[styles.window, stack && styles.windowTight]}>
                     <View style={styles.time}>
@@ -149,6 +149,7 @@ const styles = StyleSheet.create({
   dayHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, minHeight: 40 },
   off: { alignSelf: 'center' },
   windows: { flexGrow: 1, flexShrink: 1, maxWidth: '100%', gap: Spacing.two },
+  windowsStacked: { alignSelf: 'stretch' },
   window: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   windowTight: { gap: Spacing.one },
   time: { flexGrow: 1, flexShrink: 1, flexBasis: 96, maxWidth: 136 },
