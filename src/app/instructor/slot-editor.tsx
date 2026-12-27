@@ -231,6 +231,6 @@ export default function SlotEditor() {
 
 const styles = StyleSheet.create({
   pair: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
-  form: { gap: Spacing.three },
+  form: { gap: Spacing.four },
   half: { flexGrow: 1, flexBasis: 220, gap: Spacing.one },
 });

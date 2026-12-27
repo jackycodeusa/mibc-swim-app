@@ -36,6 +36,7 @@ export function Screen({
   children,
   wide,
   narrow,
+  form,
   hero,
   overlap,
   scrollRef,
@@ -43,6 +44,8 @@ export function Screen({
   children: ReactNode;
   wide?: boolean;
   narrow?: boolean;
+  /** A page of settings or questions: room for each Section's name beside its boxes (Section `aside`). */
+  form?: boolean;
   /** Full width opening: a Hero, or anything that takes its ink from useHeroColors. */
   hero?: ReactNode;
   /** Pulls the first box up over the hero's bottom edge. Only for a first child that is a box, not text. */
@@ -113,6 +116,8 @@ export function Screen({
             !narrow && dense && styles.contentDocked,
             wide && docked && styles.contentWideDocked,
             narrow && styles.contentNarrow,
+            form && styles.contentForm,
+            form && !docked && styles.contentCentered,
             !hero && { marginTop: underHeader },
             !!hero && overlap && styles.contentOverlap,
           ]}>
@@ -132,11 +137,24 @@ export function Screen({
  * A block of a page with an optional heading. Leave `title` out when the top
  * bar already names the page, so the same words don't show twice.
  */
-export function Section({ title, hint, children }: { title?: string; hint?: string; children: ReactNode }) {
+export function Section({
+  title,
+  hint,
+  aside,
+  children,
+}: {
+  title?: string;
+  hint?: string;
+  /** On a computer, the heading sits in its own column to the left. For a Screen with `form`. */
+  aside?: boolean;
+  children: ReactNode;
+}) {
+  const beside = useDense() && !!aside;
+  const untitled = !title && !hint;
   return (
-    <View style={styles.section}>
+    <View style={[styles.section, beside && styles.sectionBeside]}>
       {(title || hint) && (
-        <View style={styles.sectionHead}>
+        <View style={[styles.sectionHead, beside && styles.sectionHeadBeside]}>
           {title && (
             <ThemedText role="heading" aria-level={2} style={styles.sectionTitle}>
               {title}
@@ -149,7 +167,7 @@ export function Section({ title, hint, children }: { title?: string; hint?: stri
           )}
         </View>
       )}
-      {children}
+      {aside ? <View style={[styles.sectionBody, beside && styles.sectionBodyBeside, beside && untitled && styles.sectionBodyAlone]}>{children}</View> : children}
     </View>
   );
 }
@@ -478,6 +496,8 @@ const styles = StyleSheet.create({
   /** Fills a computer window to the same right edge as the account menu. */
   contentWideDocked: { maxWidth: 1600 },
   contentNarrow: { maxWidth: 448 },
+  contentForm: { maxWidth: 1040, gap: Spacing.hero },
+  contentCentered: { alignSelf: 'center' },
   /** Room for the hero's edge to show above the box that overlaps it. */
   contentOverlap: { marginTop: -HERO_OVERLAP, paddingTop: 0 },
   header: { gap: Spacing.one },
@@ -525,7 +545,13 @@ const styles = StyleSheet.create({
   // Badges and buttons line up along the bottom of boxes in the same line.
   listFoot: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two, marginTop: 'auto' },
   section: { gap: Spacing.three },
+  sectionBeside: { flexDirection: 'row', gap: Spacing.hero },
   sectionHead: { gap: Spacing.one },
+  sectionHeadBeside: { width: 240 },
+  sectionBody: { gap: Spacing.four },
+  /** No heading (the save button): still lines up with the fields above. */
+  sectionBodyAlone: { marginLeft: 240 + Spacing.hero },
+  sectionBodyBeside: { flex: 1, maxWidth: 640 },
   sectionTitle: { ...Type.h2 },
   card: {
     borderWidth: BorderWidth,

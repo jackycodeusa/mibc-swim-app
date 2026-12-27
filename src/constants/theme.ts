@@ -245,6 +245,8 @@ export const Motion = {
   lift: 180,
   /** Drawers and sheets. */
   sheet: 200,
+  /** A form or a warning sliding open under its row. */
+  expand: 240,
 } as const;
 
 /**

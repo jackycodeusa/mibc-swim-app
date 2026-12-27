@@ -7,6 +7,10 @@ import Bell from 'lucide-react-native/icons/bell';
 import BookUser from 'lucide-react-native/icons/book-user';
 import Calendar from 'lucide-react-native/icons/calendar';
 import CalendarPlus from 'lucide-react-native/icons/calendar-plus';
+import CircleAlert from 'lucide-react-native/icons/circle-alert';
+import Eye from 'lucide-react-native/icons/eye';
+import EyeOff from 'lucide-react-native/icons/eye-off';
+import Plus from 'lucide-react-native/icons/plus';
 import Check from 'lucide-react-native/icons/check';
 import ChevronDown from 'lucide-react-native/icons/chevron-down';
 import ChevronLeft from 'lucide-react-native/icons/chevron-left';
@@ -52,6 +56,10 @@ const ICONS = {
   'chevron-down': ChevronDown,
   'chevron-left': ChevronLeft,
   'arrow-right': ArrowRight,
+  alert: CircleAlert,
+  eye: Eye,
+  'eye-off': EyeOff,
+  plus: Plus,
   'chevron-right': ChevronRight,
   close: X,
   decided: CircleCheck,

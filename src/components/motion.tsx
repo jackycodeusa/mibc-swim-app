@@ -61,7 +61,7 @@ export function PressScale({
   feel?: boolean;
   /** Kept for older callers; pressing now dims instead of shrinking. */
   scaleTo?: number;
-  children?: ReactNode;
+  children?: ReactNode | ((state: { pressed: boolean; hovered?: boolean }) => ReactNode);
 }) {
   const { scaleTo: _ignored, ...pressable } = rest as typeof rest & { scaleTo?: number };
   const role = pressable.role ?? pressable.accessibilityRole;
@@ -98,8 +98,14 @@ export function PressScale({
       </Pressable>
   );
   return (
-    <View style={containerStyle} {...follow}>
-      {feel ? <Animated.View style={lean}>{button}</Animated.View> : button}
+    <View style={containerStyle}>
+      {feel ? (
+        <View {...follow}>
+          <Animated.View style={lean}>{button}</Animated.View>
+        </View>
+      ) : (
+        button
+      )}
     </View>
   );
 }
@@ -228,6 +234,33 @@ export function TabPanel({ index, children }: { index: number; children: ReactNo
   );
 }
 
+/** Content that slides open under the row that owns it, and shut again. Closed, it isn't on the page at all. */
+export function Expand({ open, children }: { open: boolean; children: ReactNode }) {
+  const [shown, setShown] = useState(open);
+  const height = useSharedValue(0);
+  const progress = useSharedValue(open ? 1 : 0);
+  if (open && !shown) setShown(true);
+  useEffect(() => {
+    progress.set(withTiming(open ? 1 : 0, TIMING(Motion.expand)));
+    if (open) return;
+    const gone = setTimeout(() => setShown(false), Motion.expand);
+    return () => clearTimeout(gone);
+  }, [open, progress]);
+  // Fully open it takes its own height, so what's inside can still grow (an error, say).
+  const animated = useAnimatedStyle(() => ({
+    height: progress.get() === 1 ? 'auto' : height.get() * progress.get(),
+    opacity: progress.get(),
+  }));
+  if (!shown) return null;
+  return (
+    <Animated.View style={[styles.expand, animated]}>
+      <View style={styles.expandInner} onLayout={(e) => height.set(e.nativeEvent.layout.height)}>
+        {children}
+      </View>
+    </Animated.View>
+  );
+}
+
 /** A small arrow that turns when a section opens. */
 export function Chevron({ open, color }: { open: boolean; color: string }) {
   const turn = useSharedValue(open ? 1 : 0);
@@ -250,6 +283,9 @@ const styles = StyleSheet.create({
   highlight: { position: 'absolute', top: Spacing.one, bottom: Spacing.one, left: 0 },
   /** Blocks inside a tab (a search box, a calendar bar, a grid) never touch. */
   panel: { gap: Spacing.five },
+  // The focus halo of a text box reaches 4 past it, so the clipping edge sits that far out.
+  expand: { overflow: 'hidden', margin: -Spacing.one },
+  expandInner: { flexShrink: 0, padding: Spacing.one },
   chevronBox: {
     width: 14,
     height: 14,
