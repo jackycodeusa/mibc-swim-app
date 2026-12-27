@@ -18,7 +18,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { strToU8, zipSync } from 'npm:fflate@0.8';
 
 import { env, failed, json, sameSecret, serve } from '../_shared/http.ts';
-import { loadRecordSources } from '../_shared/load-records.ts';
+import { isBigClub, loadRecordSources } from '../_shared/load-records.ts';
 import { buildRecordTables } from '../_shared/records.ts';
 import { xlsxParts } from '../_shared/xlsx-parts.ts';
 
@@ -30,6 +30,9 @@ serve(async (req) => {
     const secret = secrets?.records_link_token as string | undefined;
     if (!secret || !token || !sameSecret(token, secret)) {
       return json({ error: 'This link is not valid any more. Copy the newest one from the app (Manager > Records).' }, 403);
+    }
+    if (await isBigClub(admin)) {
+      return json({ error: 'There are too many records for the live link now. In the app, use Download Excel (Manager > Records).' }, 413);
     }
     const tables = buildRecordTables(await loadRecordSources(admin));
     const parts = xlsxParts(tables);

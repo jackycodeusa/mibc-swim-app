@@ -326,7 +326,7 @@ async function allPages(query: (from: number, to: number) => PromiseLike<{ data:
     more = pages[pages.length - 1].length === PAGE;
   }
   // A row added while the pages were coming in moves the others along: the same one can arrive twice.
-  return [...new Map(all.map((r) => [r.id, r])).values()];
+  return [...new Map(all.map((r) => [r.id ?? r.trade_id, r])).values()];
 }
 
 /** The first `limit` rows, newest first as the query has them, or all of them. */
@@ -861,10 +861,12 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
   let googleTimer: ReturnType<typeof setTimeout> | undefined;
   let googleOff = false;
   // Families and instructors may only sync the bookings they just changed;
-  // a manager syncs everything (calendar and sheet).
+  // a manager syncs everything (calendar and sheet), and names the bookings
+  // that changed, which is all a very big club's sync has room for.
   const googlePending = new Set<string>();
-  async function runGoogleSync(requestId?: string): Promise<GoogleSyncResult> {
-    const { data, error } = await supabase.functions.invoke('google-sync', { body: requestId ? { requestId } : {} });
+  async function runGoogleSync(requestId?: string, changed?: string[]): Promise<GoogleSyncResult> {
+    const body = requestId ? { requestId } : changed?.length ? { changed } : {};
+    const { data, error } = await supabase.functions.invoke('google-sync', { body });
     if (error) {
       const status = error?.context?.status;
       if (status === 404) {
@@ -877,7 +879,7 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
   }
   function scheduleGoogleSync(result: unknown, queued = false) {
     if (googleOff) return;
-    if (myRole !== 'manager') {
+    if (!queued) {
       // The booking this write touched: a request, or the request behind a lesson record.
       const r = (result ?? {}) as Row;
       const id = typeof r.requestId === 'string' ? r.requestId : r.swimmerId && r.path ? r.id : undefined;
@@ -892,16 +894,16 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
             for (const x of (data ?? []) as Row[]) googlePending.add(x.id);
             if (data?.length) scheduleGoogleSync(undefined, true);
           });
-        return;
-      } else if (!queued) return;
+        if (myRole !== 'manager') return;
+      } else if (myRole !== 'manager') return;
     }
     clearTimeout(googleTimer);
     googleTimer = setTimeout(() => {
       // background; the manager can "Sync now" to see errors
-      if (myRole === 'manager') runGoogleSync().catch(() => {});
+      const ids = [...googlePending];
+      googlePending.clear();
+      if (myRole === 'manager') runGoogleSync(undefined, ids).catch(() => {});
       else {
-        const ids = [...googlePending];
-        googlePending.clear();
         for (const id of ids) runGoogleSync(id).catch(() => {});
       }
     }, 3000);
@@ -1262,12 +1264,14 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
       const trades = (await allPages((from, to) => supabase.from('shift_trades').select('*').order('created_at', { ascending: false }).order('id').range(from, to))).map(toTrade);
       // The booked swimmers' levels on live trades (instructors can't read other
       // instructors' bookings), so the board can tell who can take each one.
-      const { data, error } = await supabase.rpc('trade_swimmer_levels');
-      if (error) {
+      let rows: Row[];
+      try {
+        rows = await allPages((from, to) => supabase.rpc('trade_swimmer_levels').order('trade_id').range(from, to));
+      } catch {
         cache.forget('getTrades');
         return trades;
       }
-      const levels = new Map(((data ?? []) as Row[]).map((r) => [r.trade_id as string, (r.levels ?? []) as SwimLevel[]]));
+      const levels = new Map(rows.map((r) => [r.trade_id as string, (r.levels ?? []) as SwimLevel[]]));
       return trades.map((t) => (levels.has(t.id) ? { ...t, swimmerLevels: levels.get(t.id) } : t));
     },
     postTrade: (input) => rpc<ShiftTrade>('post_trade', { p_slot_id: input.slotId, p_kind: input.kind, p_note: input.note ?? null }),
