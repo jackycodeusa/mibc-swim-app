@@ -16,7 +16,7 @@ export const QUOTES: Quote[] = [
   // Marchand: swimmingworldmagazine.com (with home Olympics calling) · McIntosh: olympics.com exclusive before Paris 2024
   // Steffens: olympics.com (secret to American dominance) · Johnson: olympics.com exclusive Q&A
   // Azevedo: swimmingworldmagazine.com (catching up with Tony Azevedo)
-  // Phelps: swimmingworldmagazine.com (4 Michael Phelps quotes) · Manuel: si.com AP, Aug 12 2016
+  // Phelps: sports.yahoo.com after his eighth gold in Beijing, Aug 2008 · Manuel: npr.org, Aug 12 2016
   // Spitz: aarp.org 1972 Olympics interview
 
   // Today's swimmers.
@@ -38,14 +38,10 @@ export const QUOTES: Quote[] = [
   { text: 'You can’t just jump in and let your talent take over. You have to work.', by: 'Tony Azevedo, water polo' },
   { text: 'I don’t just love water polo; it’s in my blood!', by: 'Tony Azevedo, water polo' },
   // Legends.
-  { text: 'You can’t put a limit on anything. The more you dream, the farther you get.', by: 'Michael Phelps' },
+  { text: 'The biggest thing is nothing is impossible. All it takes is an imagination.', by: 'Michael Phelps' },
+  { text: 'When you put your mind to a certain thing, it can happen.', by: 'Michael Phelps' },
   {
-    text: 'I think goals should never be easy. They should force you to work, even if they are uncomfortable at the time.',
-    by: 'Michael Phelps',
-  },
-  { text: 'If you want to be the best, you have to do things that other people aren’t willing to do.', by: 'Michael Phelps' },
-  {
-    text: 'I hope I’m an inspiration for others to get out there and try swimming. They might be pretty good at it.',
+    text: 'The gold medal wasn’t just for me. It was for people that came before me and inspired me to stay in the sport.',
     by: 'Simone Manuel',
   },
   { text: 'That’s what this is all about: challenging yourself.', by: 'Mark Spitz' },
