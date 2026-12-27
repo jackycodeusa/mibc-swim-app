@@ -872,7 +872,11 @@ begin
     'public.cancel_booking(text)', 'public.change_my_password(text, text)', 'public.reset_account_password(text, text)',
     'public.create_manager_account(text, text)', 'public.get_managers()',
     'public.finish_password_reset(text, text, text)',
-    'public.my_instructor_family_ids()' -- scale-200.sql: the read rules use it
+    'public.my_instructor_family_ids()', -- scale-200.sql: the read rules use it
+    'public.manager_counts()', 'public.instructor_people(text[], text[])', 'public.search_families(text, text, int)', -- scale-100k.sql
+    'public.families_free(text, int)', 'public.decided_requests(text, int, int)', 'public.search_club_members(text, int)',
+    'public.club_members_by_id(text[])', 'public.billing_months()', 'public.note_counts()', 'public.open_times()',
+    'public.lesson_calendar(date, date, text, int)'
   ] loop
     if to_regprocedure(f) is not null then
       execute format('grant execute on function %s to authenticated', f);

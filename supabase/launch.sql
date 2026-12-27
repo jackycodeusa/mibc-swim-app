@@ -333,9 +333,7 @@ begin
   if d.role <> 'family' and (
        exists (select 1 from public.profiles where upper(member_id) = upper(member))
     or exists (select 1 from auth.users where email = public.member_email(member) and id <> d.user_id)) then
-    select lpad((coalesce(max(n), 0) + 1)::text, 2, '0') into member from (
-      select member_id::int as n from public.profiles where member_id ~ '^\d+$'
-      union all select member_id::int from public.deleted_accounts where member_id ~ '^\d+$') m;
+    member := public.next_staff_member_id();
   end if;
   if exists (select 1 from auth.users where email = public.member_email(member) and id <> d.user_id) then
     raise exception 'Another sign-in already uses member number %. Ask for help in the Supabase dashboard.', member
@@ -2069,12 +2067,7 @@ begin
     raise exception 'Enter the manager''s name.' using errcode = '22023';
   end if;
   perform public.check_new_password(p_password);
-  perform pg_advisory_xact_lock(hashtext('staff member id')); -- two added at once get two numbers
-  -- Next free two-digit member ID, like create_instructor_account. Deleted staff keep
-  -- theirs while they can be restored.
-  select lpad((coalesce(max(n), 0) + 1)::text, 2, '0') into member from (
-    select member_id::int as n from public.profiles where member_id ~ '^\d{1,6}$'
-    union all select member_id::int from public.deleted_accounts where role <> 'family' and member_id ~ '^\d{1,6}$') m;
+  member := public.next_staff_member_id();
   uid := public.make_login(public.member_email(member), p_password);
   -- They fill in their own details on first sign-in.
   insert into public.profiles (user_id, member_id, role, display_name, needs_setup)
@@ -2094,6 +2087,70 @@ begin
 end $$;
 revoke all on function public.create_manager_account(text, text), public.get_managers() from public, anon;
 grant execute on function public.create_manager_account(text, text), public.get_managers() to authenticated;
+
+-- Staff numbers: the next free number for an instructor or manager to sign in with. Families
+-- sign in with their club number, so a staff number is never one the club has
+-- on its member list, and never one after the highest club number.
+create or replace function public.next_staff_member_id() returns text
+language plpgsql security definer set search_path = public as $$
+declare n int; member text;
+begin
+  perform pg_advisory_xact_lock(hashtext('staff member id')); -- two added at once get two numbers
+  select coalesce(max(x.member_id::int), 0) into n from (
+    select p.member_id from public.profiles p where p.role <> 'family' and p.member_id ~ '^\d{1,6}$'
+    -- Deleted staff keep theirs while they can be restored.
+    union all select d.member_id from public.deleted_accounts d where d.role <> 'family' and d.member_id ~ '^\d{1,6}$') x;
+  loop
+    n := n + 1;
+    member := case when n < 100 then lpad(n::text, 2, '0') else n::text end;
+    exit when not exists (select 1 from public.profiles where upper(member_id) = member)
+      and not exists (select 1 from public.families where upper(member_id) = member)
+      and not exists (select 1 from public.club_members where member_id = member)
+      and not exists (select 1 from public.deleted_accounts where upper(member_id) = member)
+      and not exists (select 1 from auth.users where email = public.member_email(member));
+  end loop;
+  return member;
+end $$;
+revoke all on function public.next_staff_member_id() from public, anon, authenticated;
+
+-- Same as in schema.sql, with the number from above. The old version stopped
+-- working once any club number had more than 9 digits, and took the number
+-- after the highest one a family signed up with.
+create or replace function public.create_instructor_account(
+  p_name text, p_password text, p_gender text default 'unspecified',
+  p_years_experience int default 0, p_bio text default '',
+  p_levels_taught text[] default '{beginner}',
+  p_preferred_age_min int default 3, p_preferred_age_max int default 17,
+  p_tier text default 'junior'
+) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare ins public.instructors; member text; uid uuid;
+begin
+  perform public.require_role('manager');
+  if length(trim(coalesce(p_name, ''))) not between 1 and 100 then
+    raise exception 'Enter the instructor''s name.' using errcode = '22023';
+  end if;
+  if length(coalesce(p_password, '')) < 8 then
+    raise exception 'The password needs at least 8 characters.' using errcode = '22023';
+  end if;
+  -- Passwords are stored with bcrypt, which ignores anything past 72 bytes.
+  if octet_length(p_password) > 72 then
+    raise exception 'The password can be at most 72 characters.' using errcode = '22023';
+  end if;
+  member := public.next_staff_member_id();
+  insert into public.instructors (name, gender, years_experience, bio, levels_taught,
+    preferred_age_min, preferred_age_max, tier)
+  values (trim(p_name), p_gender, p_years_experience, coalesce(p_bio, ''), p_levels_taught,
+    p_preferred_age_min, p_preferred_age_max, coalesce(p_tier, 'junior'))
+  returning * into ins;
+  uid := public.make_login(public.member_email(member), p_password);
+  -- They fill in their own profile and weekly availability on first sign-in.
+  insert into public.profiles (user_id, member_id, role, instructor_id, display_name, needs_setup)
+  values (uid, member, 'instructor', ins.id, ins.name, true);
+  return jsonb_build_object('memberId', member, 'instructorId', ins.id);
+end $$;
+revoke all on function public.create_instructor_account(text, text, text, int, text, text[], int, int, text) from public, anon;
+grant execute on function public.create_instructor_account(text, text, text, int, text, text[], int, int, text) to authenticated;
 
 -- f. Erase deleted accounts on time, every day at 10:17 UTC (early morning in Seattle).
 -- Before, it only happened when a manager opened the Deleted accounts page. Needs the
