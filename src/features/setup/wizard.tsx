@@ -10,7 +10,8 @@ import { Avatar } from '@/components/avatar';
 import { ThemedText } from '@/components/themed-text';
 import { Scale, Spacing } from '@/constants/theme';
 import { signOut, useSession } from '@/features/auth/session';
-import { pickAndSaveProfilePhoto, useProfilePhotos } from '@/features/profile/photo';
+import { usePhotoLookup } from '@/data/lookup';
+import { pickAndSaveProfilePhoto } from '@/features/profile/photo';
 import { useTheme } from '@/hooks/use-theme';
 
 export interface WizardStep {
@@ -194,10 +195,10 @@ export function Wizard({
 export function PhotoPicker({ hint }: { hint: string }) {
   const theme = useTheme();
   const session = useSession();
-  const photos = useProfilePhotos();
+  const photoOf = usePhotoLookup();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const photo = session ? photos[session.accountId] : undefined;
+  const photo = session ? photoOf(session.accountId) : undefined;
 
   async function pick() {
     setError(undefined);

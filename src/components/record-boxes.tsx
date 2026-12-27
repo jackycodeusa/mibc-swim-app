@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { BoxGrid } from '@/components/controls';
+import { useGrowing } from '@/components/grow';
 import { Icon } from '@/components/icons';
 import { useBoxStyle, useLift } from '@/components/lift-box';
 import { FadeInSoft, PressScale } from '@/components/motion';
@@ -39,6 +40,7 @@ export function RecordBoxes<Row>({
   detail,
   startOpen,
   min = 260,
+  onMore,
 }: {
   /** What the boxes list, for screen readers. */
   label: string;
@@ -53,15 +55,18 @@ export function RecordBoxes<Row>({
   startOpen?: (row: Row) => boolean;
   /** Narrowest a box gets before there are fewer side by side. */
   min?: number;
+  /** There are more rows on the server: called when the end is near. */
+  onMore?: () => void;
 }) {
+  const grow = useGrowing(rows.length, onMore);
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
-  const items = rows.map((row) => {
+  const items = rows.slice(0, grow.count).map((row) => {
     const more = detail?.(row) || undefined;
     return { row, key: rowKey(row), more, open: !!more && (toggled[rowKey(row)] ?? startOpen?.(row) ?? false) };
   });
   return (
     // While one is open the others keep their own height instead of stretching to match it.
-    <BoxGrid min={min} label={label} hug={items.some((i) => i.open)}>
+    <BoxGrid min={min} label={label} hug={items.some((i) => i.open)} grow={grow}>
       {items.map(({ row, key, more, open }) => (
         <RecordBox
           key={key}

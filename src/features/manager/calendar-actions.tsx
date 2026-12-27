@@ -2,8 +2,8 @@ import { useState } from 'react';
 
 import { Button } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
-import { approveRequest, denyRequest, getSwimmers } from '@/data/api';
-import { useData } from '@/data/use-data';
+import { approveRequest, denyRequest } from '@/data/api';
+import { useSwimmerLookup } from '@/data/lookup';
 import { TextBox } from '@/features/manager/field';
 import { CancelForFamily, CancelLessonForEveryone } from '@/features/calendar/cancel-lesson';
 import { CancelOpenTime } from '@/features/calendar/cancel-open-time';
@@ -12,7 +12,7 @@ import type { CalendarEvent } from '@/features/calendar/events';
 
 /** Approve or deny (with a reason the family sees), or cancel a booked lesson, from its details on the calendar. */
 export function ManagerCalendarActions({ event }: { event: CalendarEvent }) {
-  const { data: swimmers } = useData(() => getSwimmers());
+  const swimmerOf = useSwimmerLookup();
   const [denying, setDenying] = useState(false);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -27,7 +27,7 @@ export function ManagerCalendarActions({ event }: { event: CalendarEvent }) {
     return (
       <>
         {booked.map((r) => (
-          <CancelForFamily key={r.id} request={r} slot={event.slot} name={swimmers?.find((s) => s.id === r.swimmerId)?.name.split(' ')[0] ?? 'this swimmer'} />
+          <CancelForFamily key={r.id} request={r} slot={event.slot} name={swimmerOf(r.swimmerId)?.name.split(' ')[0] ?? 'this swimmer'} />
         ))}
         <CancelLessonForEveryone slot={event.slot} />
       </>

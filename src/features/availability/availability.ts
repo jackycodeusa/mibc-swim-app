@@ -74,3 +74,19 @@ export function describeAvailability(windows: AvailabilityWindow[] | undefined):
     return `${day} ${formatTime(w.from)} to ${formatTime(w.to)}`;
   });
 }
+
+/** The 30-minute start times inside a day's windows, e.g. ["15:30", "16:00"]. */
+export function slotsOn(day: Weekday, windows: AvailabilityWindow[] | undefined): string[] {
+  const out: string[] = [];
+  for (const w of windows ?? []) {
+    if (w.weekday !== day) continue;
+    for (let t = toMinutes(w.from); t + 30 <= toMinutes(w.to); t += 30) out.push(fromMinutes(t));
+  }
+  return [...new Set(out)].sort();
+}
+
+/** Is a 30-minute slot starting at `start` inside one of these windows? */
+export function slotFits(day: Weekday, start: string, windows: AvailabilityWindow[] | undefined) {
+  const s = toMinutes(start);
+  return !!windows?.some((w) => w.weekday === day && toMinutes(w.from) <= s && s + 30 <= toMinutes(w.to));
+}

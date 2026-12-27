@@ -38,14 +38,18 @@ const WANTS: Record<WaitlistEntry['wants'], string> = {
  */
 export function WaitlistPanel() {
   const { data: entries, error: loadError } = useData(() => getWaitlist());
-  const { data: members } = useData(() => getClubMembers());
+  const numbers = [...new Set((entries ?? []).flatMap((e) => e.memberId?.trim().toUpperCase() || []))].sort();
+  const { data: members, error: membersError } = useData(
+    () => (entries ? getClubMembers(numbers) : Promise.resolve(undefined)),
+    [!entries, numbers],
+  );
   const { data: rules } = useData(() => getMembershipRules());
   const { busy, error, run } = useAction();
   const [message, setMessage] = useState<string>();
   /** The entry just removed, and its status before, so Undo can put it back. */
   const [removed, setRemoved] = useState<{ id: string; name: string; status: WaitlistEntry['status'] }>();
 
-  const ranked = rankWaitlist(entries ?? [], members ?? [], rules ?? []);
+  const ranked = rankWaitlist((members && entries) ?? [], members ?? [], rules ?? []);
   const inLine = ranked.filter((r) => r.canJoin);
   const cantJoin = ranked.filter((r) => !r.canJoin);
 
@@ -123,9 +127,9 @@ export function WaitlistPanel() {
             />
           </View>
         )}
-        {!entries ? (
-          loadError ? (
-            <LoadError what="The waitlist" error={loadError} />
+        {!entries || !members ? (
+          (loadError ?? membersError) ? (
+            <LoadError what="The waitlist" error={(loadError ?? membersError)!} />
           ) : (
             <ThemedText type="small" themeColor="textSecondary">
               Loading…

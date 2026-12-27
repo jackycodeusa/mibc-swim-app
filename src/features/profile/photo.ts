@@ -1,8 +1,7 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 
-import { getProfilePhotos, setMyPhoto } from '@/data/api';
-import { useData } from '@/data/use-data';
+import { setMyPhoto } from '@/data/api';
 
 /** Profile pictures are shrunk to this many pixels square before saving. */
 const SIZE = 256;
@@ -38,9 +37,4 @@ export async function pickAndSaveProfilePhoto(): Promise<boolean> {
 
 export function removeProfilePhoto() {
   return setMyPhoto(null);
-}
-
-/** Everyone's profile pictures, keyed by account id. Refreshes when anyone changes theirs. */
-export function useProfilePhotos(): Record<string, string> {
-  return useData(() => getProfilePhotos()).data ?? {};
 }

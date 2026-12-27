@@ -11,6 +11,7 @@ import {
   Section,
   StatusPill,
 } from '@/components/basics';
+import { useGrowing } from '@/components/grow';
 import { Hero } from '@/components/hero';
 import { RecordBoxes } from '@/components/record-boxes';
 import { matchesSearch, SearchBox } from '@/components/controls';
@@ -22,17 +23,18 @@ import {
   approveRequest,
   BACKEND,
   denyRequest,
+  getDecidedRequests,
   getInstructors,
   getRequests,
-  getSlots,
-  getSwimmers,
   resetSampleData,
 } from '@/data/api';
+import { useSlotLookup, useSwimmerLookup } from '@/data/lookup';
 import { useData } from '@/data/use-data';
+import { useSettled } from '@/data/use-settled';
 import { EventCalendar } from '@/features/calendar/event-calendar';
 import { LEVEL_LABEL } from '@/features/calendar/events';
 import { GoogleCalendarBar } from '@/features/google/calendar-bar';
-import { useCalendarEvents } from '@/features/calendar/use-calendar-events';
+import { useClubCalendar } from '@/features/calendar/use-calendar-events';
 import { ManagerCalendarActions } from '@/features/manager/calendar-actions';
 import { ErrorText, Field } from '@/features/manager/field';
 import { ManagerList } from '@/features/manager/manager-list';
@@ -58,7 +60,7 @@ import { MANAGER_SECTIONS, type ManagerSection } from '@/features/navigation/rol
 import { Tag } from '@/features/vouchers/tag';
 import { setupUnfinished } from '@/features/setup/checks';
 import { useTheme } from '@/hooks/use-theme';
-import type { Instructor, Request } from '@/types/booking';
+import type { Request } from '@/types/booking';
 
 /**
  * Manager home. The sidebar keeps one job on screen at a time: the request
@@ -66,76 +68,20 @@ import type { Instructor, Request } from '@/types/booking';
  * lesson on a calendar, coach vouchers, records, staff and test data.
  */
 export default function ManagerHome() {
-  const { data: requests, loading } = useData(() => getRequests());
   const { data: instructors } = useData(() => getInstructors());
-  const { data: swimmers } = useData(() => getSwimmers());
-  const { data: slots } = useData(() => getSlots());
-  const { events, loading: eventsLoading } = useCalendarEvents('manager', '');
   const tab = useSection<ManagerSection>('requests', MANAGER_SECTIONS);
   const [resetting, setResetting] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [resetDone, setResetDone] = useState(false);
   const [resetError, setResetError] = useState<string>();
 
-  const name = (list: { id: string; name: string }[] | undefined, id?: string) =>
-    list?.find((x) => x.id === id)?.name ?? 'Any instructor';
-  const when = (r: Request) => {
-    const slot = slots?.find((s) => s.id === r.slotId);
-    return slot ? formatWhen(slot.start) : 'No set time';
-  };
-  const extra = (r: Request) =>
-    [
-      `${r.lengthMinutes} min ${r.lessonType === 'semi-private' ? 'semi-private' : 'private'}, ${r.bookingType === 'recurring' ? 'every week' : 'one time'}`,
-      r.pickedUpAt && `Picked up by ${name(instructors, r.instructorId)}`,
-      !r.slotId && r.preferredTimes && `Works for them: ${r.preferredTimes}`,
-    ]
-      .filter(Boolean)
-      .join('\n');
   // Each page keeps its own search, so a search typed on one page never hides things on another.
   const [queries, setQueries] = useState<Partial<Record<ManagerSection, string>>>({});
   const query = queries[tab] ?? '';
   const setQuery = (q: string) => setQueries((all) => ({ ...all, [tab]: q }));
 
-  const pending = requests?.filter((r) => r.status === 'pending') ?? [];
-  const decided = requests?.filter((r) => r.status !== 'pending') ?? [];
-
-  const found = splitRequests(
-    decided.filter((r) => matchesSearch(query, name(swimmers, r.swimmerId), name(instructors, r.instructorId))),
-    slots,
-    pacificNow(),
-  );
-  const decidedBoxes = (label: string, rows: TimedRequest[]) => (
-    <RecordBoxes
-      label={label}
-      rows={rows}
-      rowKey={(t) => t.request.id}
-      rowName={(t) => name(swimmers, t.request.swimmerId)}
-      fields={[
-        { title: 'Swimmer', cell: (t) => name(swimmers, t.request.swimmerId) },
-        { title: 'Instructor', cell: (t) => name(instructors, t.request.instructorId) },
-        { title: 'When', cell: (t) => (t.when ? formatWhen(t.when) : 'No set time') },
-        { title: 'Lesson', cell: (t) => extra(t.request) },
-        { title: 'Reason', cell: (t) => t.request.denialReason ?? '' },
-        { title: 'Status', corner: true, cell: (t) => <StatusPill status={t.status} /> },
-      ]}
-    />
-  );
-
-  // One card per instructor with their waiting requests, busiest first, then
-  // a card for requests any eligible instructor can take (if there are any).
-  const groups = [
-    ...(instructors ?? []).map((instructor) => ({
-      instructor: instructor as Instructor | undefined,
-      items: pending.filter((r) => r.instructorId === instructor.id),
-    })),
-    { instructor: undefined, items: pending.filter((r) => !r.instructorId) },
-  ]
-    // Brand-new instructors still doing first-time setup only show once they have requests.
-    // Only cards with something to decide; the Instructors page lists everyone.
-    .filter((g) => g.items.length)
-    // The search box only shows with more than 3 requests; with fewer, nothing is filtered.
-    .filter((g) => pending.length <= 3 || matchesSearch(query, g.instructor?.name ?? 'Any instructor', ...g.items.map((r) => name(swimmers, r.swimmerId))))
-    .sort((a, b) => b.items.length - a.items.length);
+  const requests = useWaiting(tab === 'requests');
+  const pending = requests?.length ?? 0;
 
   async function reset() {
     setResetError(undefined);
@@ -158,11 +104,11 @@ export default function ManagerHome() {
       hero={
         tab === 'requests' && (
           <Hero
-            title={!requests ? 'Lesson requests' : pending.length ? `${pending.length} request${pending.length === 1 ? '' : 's'} to review` : 'All caught up'}
+            title={!requests ? 'Lesson requests' : pending ? `${pending} request${pending === 1 ? '' : 's'} to review` : 'All caught up'}
             subtitle={
               !requests
                 ? undefined
-                : pending.length
+                : pending
                   ? 'Approve a time, or deny it with a reason. The family hears either way.'
                   : 'New lesson requests show up here.'
             }
@@ -186,71 +132,14 @@ export default function ManagerHome() {
         {tab === 'requests' && (
           <>
             <NeedsAttention />
-            {loading && !requests && <ThemedText themeColor="textSecondary">Loading…</ThemedText>}
-            {pending.length > 3 && (
-              <SearchBox value={query} onChange={setQuery} placeholder="Search instructors or swimmers" />
-            )}
-            {!(loading && !requests) && pending.length === 0 && (
-              <EmptyState title="Nothing to review." hint="Requests you’ve already answered are under Decided requests." />
-            )}
-            {pending.length > 0 && groups.length === 0 && (
-              <ThemedText type="small" themeColor="textSecondary">
-                Nothing matches “{query}”.
-              </ThemedText>
-            )}
-            {!(loading && !requests) && (
-              <CardGrid>
-                {groups.map(({ instructor, items }) => (
-                  <InstructorCard key={instructor?.id ?? 'any'} instructor={instructor} waiting={items.length}>
-                    {items.map((r, i) => (
-                      <PendingRow
-                        key={r.id}
-                        first={i === 0}
-                        request={r}
-                        title={name(swimmers, r.swimmerId)}
-                        detail={`${when(r)}\n${extra(r)}`}
-                      />
-                    ))}
-                  </InstructorCard>
-                ))}
-              </CardGrid>
-            )}
+            <WaitingRequests requests={requests} query={query} setQuery={setQuery} />
           </>
         )}
 
-        {tab === 'decided' && (
-          <Section>
-            {decided.length > 0 && (
-              <SearchBox value={query} onChange={setQuery} placeholder="Search swimmers or instructors" />
-            )}
-            {requests && decided.length === 0 && (
-              <EmptyState title="Nothing decided yet." hint="Requests you approve or deny are listed here." />
-            )}
-            {decided.length > 0 &&
-              found.ahead.length + found.over.length === 0 && (
-                <ThemedText type="small" themeColor="textSecondary">
-                  Nothing matches “{query}”.
-                </ThemedText>
-              )}
-            {!!found.ahead.length && decidedBoxes('Decided requests', found.ahead)}
-            {!!found.over.length && (
-              <Section title="Past and cancelled">
-                {decidedBoxes('Past and cancelled requests', found.over)}
-              </Section>
-            )}
-          </Section>
-        )}
+        {tab === 'decided' && <DecidedRequests query={query} setQuery={setQuery} />}
 
         {tab === 'calendar' && <GoogleCalendarBar />}
-        {tab === 'calendar' && (
-          <EventCalendar
-            events={events}
-            loading={eventsLoading}
-            pickInstructor
-            showPeople={() => true}
-            actions={(e) => <ManagerCalendarActions event={e} />}
-          />
-        )}
+        {tab === 'calendar' && <ClubCalendar />}
 
         {tab === 'vouchers' && <ManagerVouchers />}
 
@@ -334,6 +223,176 @@ export default function ManagerHome() {
         )}
       </TabPanel>
     </Screen>
+  );
+}
+
+/** Requests waiting for a manager, loaded while their page is open. */
+function useWaiting(open: boolean) {
+  return useData(() => (open ? getRequests({ status: 'pending' }) : Promise.resolve(undefined)), [open]).data;
+}
+
+const ANY = 'Any instructor';
+
+/** How long, what kind, who picked it up, and what times suit the family. */
+function aboutRequest(r: Request, coach: (id?: string) => string) {
+  return [
+    `${r.lengthMinutes} min ${r.lessonType === 'semi-private' ? 'semi-private' : 'private'}, ${r.bookingType === 'recurring' ? 'every week' : 'one time'}`,
+    r.pickedUpAt && `Picked up by ${coach(r.instructorId)}`,
+    !r.slotId && r.preferredTimes && `Works for them: ${r.preferredTimes}`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+function useCoachName() {
+  const { data: instructors } = useData(() => getInstructors());
+  const names = new Map(instructors?.map((i) => [i.id, i.name]));
+  return { instructors, coach: (id?: string) => names.get(id ?? '') ?? ANY };
+}
+
+interface SearchProps {
+  query: string;
+  setQuery: (query: string) => void;
+}
+
+/**
+ * One card per instructor with their waiting requests, busiest first, then
+ * a card for requests any eligible instructor can take (if there are any).
+ */
+function WaitingRequests({ requests, query, setQuery }: SearchProps & { requests?: Request[] }) {
+  const { instructors, coach } = useCoachName();
+  const swimmerOf = useSwimmerLookup();
+  const pending = requests ?? [];
+  // The search box only shows with more than 3 requests; with fewer, nothing is filtered.
+  const searching = pending.length > 3 && !!query.trim();
+  const waiting = new Map<string | undefined, Request[]>();
+  for (const r of pending) {
+    const list = waiting.get(r.instructorId);
+    if (list) list.push(r);
+    else waiting.set(r.instructorId, [r]);
+  }
+  // Only cards with something to decide; the Instructors page lists everyone.
+  const groups = [...(instructors ?? []), undefined]
+    .map((instructor) => ({ instructor, items: waiting.get(instructor?.id) ?? [] }))
+    .filter((g) => g.items.length)
+    .filter((g) => !searching || matchesSearch(query, g.instructor?.name ?? ANY, ...g.items.map((r) => swimmerOf(r.swimmerId)?.name ?? ANY)))
+    .sort((a, b) => b.items.length - a.items.length);
+
+  if (!requests) return <ThemedText themeColor="textSecondary">Loading…</ThemedText>;
+  return (
+    <>
+      {pending.length > 3 && <SearchBox value={query} onChange={setQuery} placeholder="Search instructors or swimmers" />}
+      {pending.length === 0 && (
+        <EmptyState title="Nothing to review." hint="Requests you’ve already answered are under Decided requests." />
+      )}
+      {pending.length > 0 && !!instructors && groups.length === 0 && (
+        <ThemedText type="small" themeColor="textSecondary">
+          Nothing matches “{query}”.
+        </ThemedText>
+      )}
+      <CardGrid>
+        {groups.map(({ instructor, items }) => (
+          <InstructorCard key={instructor?.id ?? 'any'} instructor={instructor} waiting={items.length}>
+            <PendingRows items={items} coach={coach} />
+          </InstructorCard>
+        ))}
+      </CardGrid>
+    </>
+  );
+}
+
+function PendingRows({ items, coach }: { items: Request[]; coach: (id?: string) => string }) {
+  const { count, attach, onLayout } = useGrowing(items.length);
+  const swimmerOf = useSwimmerLookup();
+  const slotOf = useSlotLookup();
+  const when = (r: Request) => {
+    const slot = slotOf(r.slotId);
+    return slot ? formatWhen(slot.start) : 'No set time';
+  };
+  return (
+    <View ref={attach} onLayout={onLayout} style={styles.items}>
+      {items.slice(0, count).map((r, i) => (
+        <PendingRow
+          key={r.id}
+          first={i === 0}
+          request={r}
+          title={swimmerOf(r.swimmerId)?.name ?? ANY}
+          detail={`${when(r)}\n${aboutRequest(r, coach)}`}
+        />
+      ))}
+    </View>
+  );
+}
+
+const PAGE = 60;
+
+/** Requests already answered: what's ahead, then what's past or cancelled, a page at a time. */
+function DecidedRequests({ query, setQuery }: SearchProps) {
+  const { coach } = useCoachName();
+  const search = useSettled(query);
+  const [limit, setLimit] = useState({ search, ahead: PAGE, over: PAGE });
+  const { ahead, over } = limit.search === search ? limit : { ahead: PAGE, over: PAGE };
+  const { data: page } = useData(() => getDecidedRequests({ query: search, ahead, over }), [search, ahead, over]);
+  const swimmers = new Map(page?.swimmers.map((s) => [s.id, s.name]));
+  const name = (t: TimedRequest) => swimmers.get(t.request.swimmerId) ?? ANY;
+  const found = splitRequests(page?.requests ?? [], page?.slots, pacificNow());
+  const boxes = (label: string, rows: TimedRequest[], onMore?: () => void) => (
+    <RecordBoxes
+      label={label}
+      rows={rows}
+      onMore={onMore}
+      rowKey={(t) => t.request.id}
+      rowName={name}
+      fields={[
+        { title: 'Swimmer', cell: name },
+        { title: 'Instructor', cell: (t) => coach(t.request.instructorId) },
+        { title: 'When', cell: (t) => (t.when ? formatWhen(t.when) : 'No set time') },
+        { title: 'Lesson', cell: (t) => aboutRequest(t.request, coach) },
+        { title: 'Reason', cell: (t) => t.request.denialReason ?? '' },
+        { title: 'Status', corner: true, cell: (t) => <StatusPill status={t.status} /> },
+      ]}
+    />
+  );
+  return (
+    <Section>
+      {page?.any && <SearchBox value={query} onChange={setQuery} placeholder="Search swimmers or instructors" />}
+      {page && !page.any && <EmptyState title="Nothing decided yet." hint="Requests you approve or deny are listed here." />}
+      {page?.any && found.ahead.length + found.over.length === 0 && (
+        <ThemedText type="small" themeColor="textSecondary">
+          Nothing matches “{query}”.
+        </ThemedText>
+      )}
+      {!!found.ahead.length &&
+        boxes(
+          'Decided requests',
+          found.ahead,
+          page && page.aheadTotal > ahead ? () => setLimit({ search, ahead: ahead * 2, over }) : undefined,
+        )}
+      {!!found.over.length && (
+        <Section title="Past and cancelled">
+          {boxes(
+            'Past and cancelled requests',
+            found.over,
+            page && page.overTotal > over ? () => setLimit({ search, ahead, over: over * 2 }) : undefined,
+          )}
+        </Section>
+      )}
+    </Section>
+  );
+}
+
+/** Every lesson time from every instructor. */
+function ClubCalendar() {
+  const { events, loading, paging } = useClubCalendar('manager', '');
+  return (
+    <EventCalendar
+      events={events}
+      loading={loading}
+      paging={paging}
+      pickInstructor
+      showPeople={() => true}
+      actions={(e) => <ManagerCalendarActions event={e} />}
+    />
   );
 }
 
@@ -435,6 +494,7 @@ function PendingRow({
 
 const styles = StyleSheet.create({
   item: { gap: Spacing.one, paddingTop: Spacing.three },
+  items: { gap: Spacing.two },
   actions: { flexDirection: 'row', gap: Spacing.two, justifyContent: 'flex-end', marginTop: Spacing.two },
   searchRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three, alignItems: 'center' },
   addButtons: { flexDirection: 'row', gap: Spacing.two, marginLeft: 'auto' },

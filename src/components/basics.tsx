@@ -1,6 +1,7 @@
 import { Children, createContext, useCallback, useContext, useImperativeHandle, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { Platform, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
+import { ScrollContext } from '@/components/grow';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -62,6 +63,15 @@ export function Screen({
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const content = useRef<ViewRef>(null);
   useImperativeHandle(scrollRef, () => scroll.current!, []);
+  // Long lists add their next boxes while the page scrolls.
+  const [scrolled] = useState(() => new Set<() => void>());
+  const onScrolled = useCallback(
+    (listener: () => void) => {
+      scrolled.add(listener);
+      return () => void scrolled.delete(listener);
+    },
+    [scrolled],
+  );
   const reveal = useCallback(
     (view: ViewRef | null) => {
       if (!view || !content.current) return;
@@ -77,6 +87,8 @@ export function Screen({
       <ScrollView
         ref={scroll}
         innerViewRef={content}
+        onScroll={() => scrolled.forEach((listener) => listener())}
+        scrollEventThrottle={100}
         // Web: tabbing to something keeps it out from under the glass top bar.
         style={{ scrollPaddingTop: underHeader + Spacing.two } as ViewStyle}
         contentInsetAdjustmentBehavior={underClock ? 'never' : 'automatic'}
@@ -105,7 +117,9 @@ export function Screen({
             !!hero && overlap && styles.contentOverlap,
           ]}>
           <RevealContext value={reveal}>
-            <FillButtons value={!!narrow}>{children}</FillButtons>
+            <ScrollContext value={onScrolled}>
+              <FillButtons value={!!narrow}>{children}</FillButtons>
+            </ScrollContext>
           </RevealContext>
         </View>
         </View>
@@ -339,18 +353,21 @@ export function List({
   children,
   empty,
   emptyHint,
+  onMore,
 }: {
   children?: ReactNode;
   empty?: string;
   /** One line of guidance under the empty message. */
   emptyHint?: string;
+  /** There's more on the server: called when the end is near. */
+  onMore?: () => void;
 }) {
   const items = Children.toArray(children);
   if (items.length === 0) {
     return empty ? <EmptyState title={empty} hint={emptyHint} /> : null;
   }
   return (
-    <BoxGrid min={240} label="">
+    <BoxGrid min={240} label="" onMore={onMore}>
       {items}
     </BoxGrid>
   );

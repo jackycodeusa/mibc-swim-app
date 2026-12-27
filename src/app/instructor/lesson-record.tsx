@@ -57,7 +57,6 @@ export default function LessonRecordScreen() {
   const { data: requests, error } = useData(() => getRequests({ instructorId }), [instructorId]);
   const request = requests?.find((r) => r.id === requestId);
   const { data: slots } = useData(() => getSlots({ instructorId }), [instructorId]);
-  const { data: swimmers } = useData(() => getSwimmers());
   const { data: instructors } = useData(() => getInstructors());
   const { data: family } = useData(() => (request ? getFamily(request.familyId) : Promise.resolve(undefined)), [request?.familyId]);
   const { data: records } = useData(() => getLessonRecords({ requestId }), [requestId]);
@@ -69,6 +68,11 @@ export default function LessonRecordScreen() {
         (r) => r.slotId === request?.slotId && ['pending', 'approved', 'confirmed'].includes(r.status),
       ),
     [requests, request?.slotId],
+  );
+  const swimmerIds = [...new Set([...(request ? [request] : []), ...together].map((r) => r.swimmerId))].sort();
+  const { data: swimmers } = useData(
+    () => (swimmerIds.length ? getSwimmers({ ids: swimmerIds }) : Promise.resolve(undefined)),
+    [swimmerIds],
   );
   const familyIds = [...new Set(together.map((r) => r.familyId))].join(',');
   const { data: families } = useData(

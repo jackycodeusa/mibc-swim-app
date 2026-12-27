@@ -66,12 +66,23 @@ export function monthGrid(anchor: Date): (Date | null)[][] {
   return weeks;
 }
 
+/** The first and last day of the full weeks a month is drawn with. */
+export function monthRange(anchor: Date): [string, string] {
+  const last = new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0);
+  return [
+    dateKey(startOfWeek(new Date(anchor.getFullYear(), anchor.getMonth(), 1))),
+    dateKey(addDays(startOfWeek(last), 6)),
+  ];
+}
+
 /** Items grouped by date key, each day sorted by start time. */
 export function groupByDay<T extends { start: string }>(items: T[]): Map<string, T[]> {
   const map = new Map<string, T[]>();
   for (const item of [...items].sort((a, b) => a.start.localeCompare(b.start))) {
     const key = startDateKey(item);
-    map.set(key, [...(map.get(key) ?? []), item]);
+    const day = map.get(key);
+    if (day) day.push(item);
+    else map.set(key, [item]);
   }
   return map;
 }

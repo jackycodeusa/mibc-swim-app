@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import type { NavGroup } from '@/components/sidebar';
-import { BACKEND, getDeletedAccounts, getFamilies, getLessonRecords, getMemberCharges, getNotes, getProgramSignups, getRequests, getSlots, getTrades, getVouchers } from '@/data/api';
+import { BACKEND, getLessonRecords, getManagerCounts, getRequests, getSlots, getTrades } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { useSession } from '@/features/auth/session';
 import { savedSlips, slipsToWrite } from '@/features/lesson-records/slips';
@@ -181,30 +181,12 @@ export function useFamilyNav(): NavGroup[] {
 }
 
 export function useManagerNav(): NavGroup[] {
-  const { data: requests } = useData(() => getRequests());
-  const { data: vouchers } = useData(() => getVouchers());
-  const pending = requests?.filter((r) => r.status === 'pending').length ?? 0;
-  const turnedIn = vouchers?.filter((v) => v.status === 'turned-in').length ?? 0;
-  const { data: trades } = useData(() => getTrades().catch(() => []));
-  const { data: charges } = useData(() => getMemberCharges().catch(() => []));
-  const { data: notes } = useData(() => getNotes().catch(() => []));
-  // Older databases without supabase/launch.sql have no deleted-accounts list yet.
-  const { data: deleted } = useData(() => getDeletedAccounts().catch(() => []));
-  const { data: programSignups } = useData(() => getProgramSignups().catch(() => []));
-  const programsToApprove = programSignups?.filter((s) => s.status === 'pending').length ?? 0;
-  const { data: families } = useData(() => getFamilies());
-  // New sign-ups waiting for a manager to confirm the membership (not removed families).
-  const toConfirm = families?.filter((f) => !f.membershipConfirmed && !f.memberId.startsWith('deleted-')).length ?? 0;
-  const restorable = deleted?.filter((d) => !d.restoredAt && !d.problem).length ?? 0;
-  const claimed = trades?.filter((t) => t.status === 'claimed').length ?? 0;
-  const toBill = new Set(charges?.filter((c) => c.status === 'pending').map((c) => c.memberId)).size;
-  const [weekAgo] = useState(() => new Date(Date.now() - 7 * 86_400_000).toISOString());
-  const newFeedback = notes?.filter((n) => (n.kind === 'feedback' || n.kind === 'family-note') && n.createdAt > weekAgo).length ?? 0;
+  const { data: counts } = useData(() => getManagerCounts());
   return [
     {
       title: 'Requests',
       items: [
-        { key: 'requests', section: 'requests', label: 'Waiting for review', icon: 'inbox', count: pending },
+        { key: 'requests', section: 'requests', label: 'Waiting for review', icon: 'inbox', count: counts?.pending },
         { key: 'decided', section: 'decided', label: 'Decided requests', icon: 'decided' },
       ],
     },
@@ -214,26 +196,26 @@ export function useManagerNav(): NavGroup[] {
         { key: 'calendar', section: 'calendar', label: 'All lessons', icon: 'calendar' },
         { key: 'waitlist', section: 'waitlist', label: 'Waitlist', icon: 'waitlist' },
         { key: 'offers', section: 'offers', label: 'Offers', icon: 'offer' },
-        { key: 'programs', section: 'programs', label: 'Group programs', icon: 'waves', count: programsToApprove },
-        { key: 'trades', section: 'trades', label: 'Instructor trades', icon: 'swap', count: claimed },
+        { key: 'programs', section: 'programs', label: 'Group programs', icon: 'waves', count: counts?.programsToApprove },
+        { key: 'trades', section: 'trades', label: 'Instructor trades', icon: 'swap', count: counts?.claimedTrades },
       ],
     },
     {
       title: 'Records and pay',
       items: [
-        { key: 'vouchers', section: 'vouchers', label: 'Instructor pay', icon: 'wallet', count: turnedIn },
-        { key: 'billing', section: 'billing', label: 'Member billing', icon: 'account', count: toBill },
+        { key: 'vouchers', section: 'vouchers', label: 'Instructor pay', icon: 'wallet', count: counts?.turnedIn },
+        { key: 'billing', section: 'billing', label: 'Member billing', icon: 'account', count: counts?.toBill },
         { key: 'records', section: 'records', label: 'All records', icon: 'spreadsheet' },
-        { key: 'feedback', section: 'feedback', label: 'Feedback and notes', icon: 'feedback', count: newFeedback },
+        { key: 'feedback', section: 'feedback', label: 'Feedback and notes', icon: 'feedback', count: counts?.newNotes },
       ],
     },
     {
       title: 'Staff and settings',
       items: [
         { key: 'staff', section: 'staff', alsoSections: ['search-coaches'], label: 'Staff', icon: 'id-card' },
-        { key: 'search-families', section: 'search-families', label: 'Families', icon: 'people', count: toConfirm },
+        { key: 'search-families', section: 'search-families', label: 'Families', icon: 'people', count: counts?.familiesToConfirm },
         { key: 'members', section: 'members', label: 'Club members', icon: 'directory' },
-        { key: 'deleted', section: 'deleted', label: 'Deleted accounts', icon: 'restore', count: restorable },
+        { key: 'deleted', section: 'deleted', label: 'Deleted accounts', icon: 'restore', count: counts?.restorable },
         { key: 'points', section: 'points', label: 'Instructor points', icon: 'award' },
         // Resetting only makes sense for the in-memory sample data.
         ...(BACKEND === 'sample' ? [{ key: 'test-data', section: 'test-data' as const, label: 'Test data', icon: 'test-data' as const }] : []),

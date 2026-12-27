@@ -9,7 +9,8 @@ import { ThemedText } from '@/components/themed-text';
 import { GlassLayer } from '@/components/glass';
 import { BorderWidth, font, HEADER_MENU_TOP, Radius, Spacing } from '@/constants/theme';
 import { signOut, useSession } from '@/features/auth/session';
-import { pickAndSaveProfilePhoto, removeProfilePhoto, useProfilePhotos } from '@/features/profile/photo';
+import { usePhotoLookup } from '@/data/lookup';
+import { pickAndSaveProfilePhoto, removeProfilePhoto } from '@/features/profile/photo';
 import { useControlHeight, useDense } from '@/hooks/use-dense';
 import { useShadows, useTheme } from '@/hooks/use-theme';
 
@@ -28,12 +29,12 @@ export function ProfileMenu() {
   const session = useSession();
   const theme = useTheme();
   const shadows = useShadows();
-  const photos = useProfilePhotos();
+  const photoOf = usePhotoLookup();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   if (!session) return null;
-  const photo = photos[session.accountId];
+  const photo = photoOf(session.accountId);
 
   async function changePhoto(action: () => Promise<unknown>) {
     setError(undefined);

@@ -61,10 +61,11 @@ export function suggestMatches({
   busy?: (slot: Slot) => boolean;
 }): Match[] {
   const level = matchLevel(swimmer);
+  const coach = new Map(instructors.map((i) => [i.id, i]));
   const out: Match[] = [];
   for (const slot of slots) {
     if (slot.status !== 'open' || slot.bookingType !== bookingType) continue;
-    const instructor = instructors.find((i) => i.id === slot.instructorId);
+    const instructor = coach.get(slot.instructorId);
     if (!instructor || !isEligible(instructor, swimmer) || busy(slot)) continue;
 
     let score = 50;

@@ -46,17 +46,18 @@ export function slipsToWrite(
     if ((r.status !== 'confirmed' && !r.cancelledAt) || !r.slotId) continue;
     bySlot.set(r.slotId, [...(bySlot.get(r.slotId) ?? []), r]);
   }
+  const slotOf = new Map(slots.map((s) => [s.id, s]));
+  const written = new Set(records.map((x) => `${x.requestId}@${x.lessonAt}`));
   const due: SlipToWrite[] = [];
   const upcoming: SlipToWrite[] = [];
   for (const [slotId, group] of bySlot) {
-    const slot = slots.find((s) => s.id === slotId);
+    const slot = slotOf.get(slotId);
     if (!slot) continue;
-    const ids = new Set(group.map((r) => r.id));
     for (const date of lessonDates(slot, now)) {
       // Only the swimmers whose booking covers this date.
       const booked = group.filter((r) => bookingCovers(r, date));
       if (!booked.length) continue;
-      const done = records.some((x) => ids.has(x.requestId) && x.lessonAt === date);
+      const done = group.some((r) => written.has(`${r.id}@${date}`));
       if (!done) (date > nowKey ? upcoming : due).push({ slotId, date, requests: booked });
     }
   }

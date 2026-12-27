@@ -4,7 +4,8 @@ import { View } from 'react-native';
 
 import { Button, ButtonRow, List, ListRow, Section } from '@/components/basics';
 import { Spacing } from '@/constants/theme';
-import { getLessonRecords, getSwimmers, getVouchers, turnInVoucher } from '@/data/api';
+import { getLessonRecords, getVouchers, turnInVoucher } from '@/data/api';
+import { useSwimmerLookup } from '@/data/lookup';
 import { useData } from '@/data/use-data';
 import { formatLongDate } from '@/features/calendar/dates';
 import { ErrorText } from '@/features/manager/field';
@@ -23,7 +24,7 @@ const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en-US', { w
 export function CoachVoucher({ instructorId }: { instructorId: string }) {
   const { data: records } = useData(() => getLessonRecords({ instructorId }), [instructorId]);
   const { data: vouchers } = useData(() => getVouchers({ instructorId }), [instructorId]);
-  const { data: swimmers } = useData(() => getSwimmers());
+  const swimmerOf = useSwimmerLookup();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -31,7 +32,7 @@ export function CoachVoucher({ instructorId }: { instructorId: string }) {
   const needsMine = records?.filter((x) => !x.instructorSignedAt && !x.voucherId) ?? [];
   const unsigned = records?.filter((x) => !x.signedAt && x.instructorSignedAt) ?? [];
   const reported = records?.filter((x) => x.disputedAt && !x.voucherId) ?? [];
-  const name = (x: LessonRecord) => swimmers?.find((s) => s.id === x.swimmerId)?.name ?? 'Swimmer';
+  const name = (x: LessonRecord) => swimmerOf(x.swimmerId)?.name ?? 'Swimmer';
   const row = (x: LessonRecord, right?: React.ReactNode) => (
     <ListRow
       key={x.id}

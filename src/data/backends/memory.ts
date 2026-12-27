@@ -43,7 +43,18 @@ import {
   type Voucher,
 } from '@/types/booking';
 
-import type { DataBackend, DeletedAccount, RestoreResult, SignedInAccount } from '../api-types';
+import { UNSIGNED_AFTER_MS, type DataBackend, type DeletedAccount, type RestoreResult, type SignedInAccount } from '../api-types';
+import {
+  calendarPage,
+  clubMemberSearch,
+  decidedRequests,
+  familiesFree,
+  familySearch,
+  managerCounts,
+  openTimes,
+  requestInList,
+  slotInList,
+} from '../queries';
 import { sampleSignIn } from '../remember';
 import {
   sampleClubMembers,
@@ -620,7 +631,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
     return trade.slotId === slot.id ? trade.fromInstructorId : trade.takenByInstructorId;
   }
 
-  return {
+  const backend: DataBackend = {
     async signIn(memberId, password) {
       // Member IDs aren't case-sensitive (Supabase lower-cases them into the sign-in email).
       const login = logins.find((l) => l.memberId.toUpperCase() === memberId.trim().toUpperCase());
@@ -1047,9 +1058,9 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       return reply(family);
     },
 
-    async getFamilies() {
+    async getFamilies(filter) {
       const who = requireRole('family', 'instructor', 'manager');
-      return reply(db.families.filter((f) => who.role !== 'family' || f.id === who.accountId));
+      return reply(db.families.filter((f) => (who.role !== 'family' || f.id === who.accountId) && (!filter.ids || filter.ids.includes(f.id))));
     },
 
     getSwimmers: async (filter) => {
@@ -1070,7 +1081,13 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         db.offers.some((o) => o.instructorId === ins && o.swimmerIds.some((id) => db.swimmers.find((w) => w.id === id)?.familyId === familyId));
       return reply(
         db.swimmers
-          .filter((s) => !filter.familyId || s.familyId === filter.familyId)
+          .filter(
+            (s) =>
+              (!filter.familyId || s.familyId === filter.familyId) &&
+              (!filter.ids || filter.ids.includes(s.id)) &&
+              (!filter.instructorId || s.assignedInstructorId === filter.instructorId) &&
+              (!filter.onWaitlist || s.onWaitlist),
+          )
           .map((s) => (!ins || !s.notes || worksWith(s.familyId) ? s : { ...s, notes: undefined })),
       );
     },
@@ -1099,8 +1116,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
     async getSlots(filter) {
       return reply(
         db.slots
-          .filter((s) => !filter.instructorId || s.instructorId === filter.instructorId)
-          .filter((s) => !filter.status || s.status === filter.status)
+          .filter((s) => slotInList(filter, s))
           .sort((a, b) => a.start.localeCompare(b.start))
           .map((s) => ({ ...s, placesTaken: liveOn(s.id).length })),
       );
@@ -1150,10 +1166,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
     async getRequests(filter) {
       return reply(
         db.requests
-          .filter((r) => !filter.familyId || r.familyId === filter.familyId)
-          .filter((r) => !filter.instructorId || r.instructorId === filter.instructorId)
-          .filter((r) => !filter.status || r.status === filter.status)
-          .filter((r) => !filter.openToAny || (r.status === 'pending' && !r.slotId && !r.instructorId))
+          .filter((r) => requestInList(filter, r))
           .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
       );
     },
@@ -1345,6 +1358,8 @@ export function createMemoryBackend(notify: () => void): DataBackend {
           .filter((x) => !filter.familyId || x.familyId === filter.familyId)
           .filter((x) => !filter.instructorId || x.instructorId === filter.instructorId)
           .filter((x) => !filter.requestId || x.requestId === filter.requestId)
+          .filter((x) => !filter.voucherId || x.voucherId === filter.voucherId)
+          .filter((x) => !filter.toFollowUp || !!x.disputedAt || (!x.signedAt && Date.now() - Date.parse(x.filledAt) > UNSIGNED_AFTER_MS))
           .sort((a, b) => b.lessonAt.localeCompare(a.lessonAt)),
       );
     },
@@ -1696,7 +1711,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       return reply(o);
     },
 
-    getProfilePhotos: async () => reply({ ...photos }, 0),
+    getProfilePhotos: async (ids) => reply(Object.fromEntries(ids.filter((id) => photos[id]).map((id) => [id, photos[id]])), 0),
 
     async setMyPhoto(photoUrl) {
       const who = requireRole('family', 'instructor', 'manager');
@@ -1735,7 +1750,8 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       return reply(
         db.vouchers
           .filter((v) => !filter.instructorId || v.instructorId === filter.instructorId)
-          .sort((a, b) => b.turnedInAt.localeCompare(a.turnedInAt)),
+          .sort((a, b) => b.turnedInAt.localeCompare(a.turnedInAt))
+          .slice(0, filter.limit),
       );
     },
 
@@ -1857,6 +1873,49 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       return setStatus(r, 'confirmed');
     },
 
+    async getManagerCounts() {
+      requireRole('manager');
+      purgeDeleted();
+      return reply(
+        managerCounts({
+          ...db,
+          signups: db.programSignups,
+          deleted: deleted.map((d) => ({ ...d.info, problem: d.info.restoredAt ? undefined : restoreProblem(d) })),
+        }),
+      );
+    },
+
+    async searchFamilies(search) {
+      const who = requireRole('instructor', 'manager');
+      return reply(familySearch(db.families, await backend.getSwimmers({}), search, who.role === 'manager'), 0);
+    },
+
+    async getFamiliesFree(day, limit) {
+      const who = requireRole('instructor');
+      return reply(familiesFree(db.families, await backend.getSwimmers({}), db.instructors.find((i) => i.id === who.accountId), day, limit), 0);
+    },
+
+    async getDecidedRequests(search) {
+      requireRole('manager');
+      return reply(decidedRequests({ ...db, requests: await backend.getRequests({}) }, search), 0);
+    },
+
+    async getBillingMonths() {
+      requireRole('manager');
+      return reply([...new Set(db.charges.map((c) => c.billingMonth))].sort().reverse());
+    },
+
+    async getOpenTimes() {
+      const who = requireRole('family', 'instructor', 'manager');
+      return reply(openTimes(db.slots, db.requests, who.role === 'family' ? who.accountId : undefined));
+    },
+
+    async getCalendar(search) {
+      const who = requireRole('family', 'manager');
+      const [slots, requests] = await Promise.all([backend.getSlots({}), backend.getRequests({})]);
+      return reply(calendarPage({ ...db, slots, requests }, search, who.role === 'family' ? who.accountId : undefined), 0);
+    },
+
     async getMemberCharges(filter) {
       const who = requireRole('family', 'manager');
       const familyId = who.role === 'family' ? who.accountId : filter.familyId;
@@ -1876,9 +1935,15 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       return reply(due.length);
     },
 
-    async getClubMembers() {
+    async getClubMembers(memberIds) {
       requireRole('manager');
-      return reply([...db.clubMembers].sort((a, b) => a.memberId.localeCompare(b.memberId)));
+      const ids = new Set(memberIds.map((id) => id.trim().toUpperCase()));
+      return reply(db.clubMembers.filter((m) => ids.has(m.memberId.toUpperCase())));
+    },
+
+    async searchClubMembers(search) {
+      requireRole('manager');
+      return reply(clubMemberSearch([...db.clubMembers].sort((a, b) => a.memberId.localeCompare(b.memberId)), search));
     },
 
     async saveClubMembers(rows, replace) {
@@ -2113,8 +2178,16 @@ export function createMemoryBackend(notify: () => void): DataBackend {
         db.notes
           .filter(canRead)
           .filter((n) => (!filter.kind || n.kind === filter.kind) && (!filter.instructorId || n.instructorId === filter.instructorId) && (!filter.familyId || n.familyId === filter.familyId) && (!filter.swimmerId || n.swimmerId === filter.swimmerId))
-          .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+          .slice(0, filter.limit),
       );
+    },
+
+    async getNoteCounts() {
+      requireRole('manager');
+      const counts: Partial<Record<Note['kind'], number>> = {};
+      for (const n of db.notes) counts[n.kind] = (counts[n.kind] ?? 0) + 1;
+      return reply(counts);
     },
 
     async addNote(input) {
@@ -2350,4 +2423,5 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       notify();
     },
   };
+  return backend;
 }

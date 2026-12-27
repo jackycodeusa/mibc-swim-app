@@ -8,7 +8,7 @@ import { ThemedText } from '@/components/themed-text';
 import { GlassLayer } from '@/components/glass';
 import { BorderWidth, Motion, Radius, Scale, Spacing, Type } from '@/constants/theme';
 import { dollars, LESSON_TYPE_LABEL, lessonPrice } from '@/features/payments/price';
-import { useProfilePhotos } from '@/features/profile/photo';
+import { usePhotoLookup } from '@/data/lookup';
 import { useShadows, useStatusColors, useTheme } from '@/hooks/use-theme';
 
 import { formatLongDate, formatTimeRange, pacificNow } from './dates';
@@ -83,7 +83,7 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
   const shadows = useShadows();
   const { width } = useWindowDimensions();
   const wide = width >= 640;
-  const photos = useProfilePhotos();
+  const photoOf = usePhotoLookup();
 
   return (
     <Modal visible={!!event} transparent animationType="fade" onRequestClose={onClose}>
@@ -137,7 +137,7 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
                 <PersonCard
                   role="Instructor"
                   name={event.instructor.name}
-                  photo={photos[event.instructor.id] ?? event.instructor.photoUrl}>
+                  photo={photoOf(event.instructor.id) ?? event.instructor.photoUrl}>
                   <ThemedText type="small" themeColor="textSecondary">
                     {event.instructor.bio}
                   </ThemedText>
@@ -187,7 +187,7 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
                         key={family!.id}
                         role="Parent or guardian"
                         name={family!.guardianName}
-                        photo={photos[family!.id] ?? family!.photoUrl}>
+                        photo={photoOf(family!.id) ?? family!.photoUrl}>
                         <Detail label="Phone" value={family!.phone} />
                         <Detail label="Email" value={family!.email} />
                       </PersonCard>

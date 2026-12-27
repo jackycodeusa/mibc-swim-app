@@ -6,8 +6,7 @@ import { RecordBoxes } from '@/components/record-boxes';
 import { Box, BoxGrid, Fact } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing, Type } from '@/constants/theme';
-import { decideTrade, getInstructors, getRequests, getSlots, getSwimmers, getTrades, withdrawTrade } from '@/data/api';
-import { useData } from '@/data/use-data';
+import { decideTrade, withdrawTrade } from '@/data/api';
 import { ErrorText, Field } from '@/features/manager/field';
 import { LoadError } from '@/features/records/load-error';
 import { Tag } from '@/features/vouchers/tag';
@@ -17,6 +16,7 @@ import type { Instructor, Request, ShiftTrade, Slot, Swimmer } from '@/types/boo
 
 import { SosButton } from './sos-button';
 import { cantTeachReason, slotLevels, swimmerNames, TRADE_KIND, TRADE_STATUS } from './trade-text';
+import { useTrades } from './use-trades';
 
 /**
  * Manager: trades instructors agreed on, waiting for approval. Approving
@@ -24,14 +24,9 @@ import { cantTeachReason, slotLevels, swimmerNames, TRADE_KIND, TRADE_STATUS } f
  * bookings move with it. Denying puts it back on the board.
  */
 export function ManagerTrades() {
-  const { data: trades, error: tradesError } = useData(() => getTrades());
-  const { data: slots, error: slotsError } = useData(() => getSlots());
-  const { data: requests } = useData(() => getRequests());
-  const { data: swimmers } = useData(() => getSwimmers());
-  const { data: instructors, error: instructorsError } = useData(() => getInstructors());
-  if (!trades || !slots || !instructors) {
+  const { data, error: failed } = useTrades();
+  if (!data) {
     // A quiet line while loading; if a load fails, say so with a Try again button instead of waiting forever.
-    const failed = tradesError ?? slotsError ?? instructorsError;
     return failed ? (
       <LoadError what="Trades" error={failed} />
     ) : (
@@ -40,7 +35,8 @@ export function ManagerTrades() {
       </ThemedText>
     );
   }
-  const ctx = { slots, requests: requests ?? [], swimmers: swimmers ?? [], instructors };
+  const { trades, ...ctx } = data;
+  const { slots, instructors } = ctx;
   const waiting = trades.filter((t) => t.status === 'claimed');
   const open = trades.filter((t) => t.status === 'open');
   const done = trades.filter((t) => t.status === 'approved' || t.status === 'withdrawn').slice(0, 15);

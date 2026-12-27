@@ -28,7 +28,9 @@ export default function Checkout() {
   const { requestId } = useLocalSearchParams<{ requestId: string }>();
   const familyId = useSession()?.accountId ?? '';
   const { data: requests, error: loadError } = useData(() => getRequests({ familyId }), [familyId]);
-  const { data: slots } = useData(() => getSlots());
+  const request = requests?.find((r) => r.id === requestId);
+  const slotId = request?.slotId;
+  const { data: slots } = useData(() => (requests ? getSlots({ ids: slotId ? [slotId] : [] }) : Promise.resolve(undefined)), [!requests, slotId]);
   const { data: swimmers } = useData(() => getSwimmers({ familyId }), [familyId]);
   const { data: instructors } = useData(() => getInstructors());
   const { data: settings } = useData(() => getSettings());
@@ -37,7 +39,6 @@ export default function Checkout() {
   const [outcome, setOutcome] = useState<CheckoutOutcome>();
   const [error, setError] = useState<string>();
 
-  const request = requests?.find((r) => r.id === requestId);
   const slot = slots?.find((s) => s.id === request?.slotId);
   const swimmer = swimmers?.find((s) => s.id === request?.swimmerId);
   const instructor = instructors?.find((i) => i.id === (request?.instructorId ?? slot?.instructorId));

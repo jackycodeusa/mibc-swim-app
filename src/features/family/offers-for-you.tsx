@@ -22,7 +22,8 @@ import type { Instructor, Offer, Slot, Swimmer } from '@/types/booking';
 export function OffersForYou({ familyId }: { familyId: string }) {
   const { data: offers } = useData(() => getOffers({ familyId }), [familyId]);
   const { data: swimmers } = useData(() => getSwimmers({ familyId }), [familyId]);
-  const { data: slots } = useData(() => getSlots());
+  const offered = (offers ?? []).flatMap((o) => (o.status === 'open' ? [...o.slotIds, ...o.fallbackSlotIds] : [])).join();
+  const { data: slots } = useData(() => getSlots({ ids: offered ? offered.split(',') : [] }), [offered]);
   const { data: instructors } = useData(() => getInstructors());
 
   const waiting = (offers ?? []).flatMap((o) =>

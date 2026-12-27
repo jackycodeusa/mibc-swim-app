@@ -7,7 +7,8 @@ import { Button, ButtonRow, EmptyState, Section, StatRow, StatTile } from '@/com
 import { SelectMenu } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
-import { getFamilies, getMemberCharges, markChargesBilled } from '@/data/api';
+import { getBillingMonths, getFamilies, getMemberCharges, markChargesBilled } from '@/data/api';
+import { useFamilyLookup } from '@/data/lookup';
 import { useData } from '@/data/use-data';
 import { ErrorText } from '@/features/manager/field';
 import { billingMonthOf, monthName, totalCents } from '@/features/payments/member-billing';
@@ -36,10 +37,13 @@ const MONTHS_AHEAD = 12;
  * adds other charges to the monthly member statement), then mark it billed.
  */
 export function ManagerBilling() {
-  const { data: charges, error: loadError } = useData(() => getMemberCharges());
-  const { data: families } = useData(() => getFamilies());
   const thisMonth = billingMonthOf(new Date().toISOString());
   const [month, setMonthState] = useState(thisMonth);
+  const { data: loaded, error: loadError } = useData(async () => ({ month, charges: await getMemberCharges({ billingMonth: month }) }), [month]);
+  // Never another month's charges under this month's name.
+  const charges = loaded?.month === month ? loaded.charges : undefined;
+  const { data: billed } = useData(() => getBillingMonths());
+  const familyOf = useFamilyLookup();
   const firstMonth = shiftMonth(thisMonth, -MONTHS_BACK);
   const lastMonth = shiftMonth(thisMonth, MONTHS_AHEAD);
   const { busy, error, run } = useAction();
@@ -50,23 +54,29 @@ export function ManagerBilling() {
     setMessage(undefined);
   };
 
-  const all = charges ?? [];
-  const months = [...new Set([thisMonth, month, ...all.map((c) => c.billingMonth)])].sort().reverse();
-  const rows = all.filter((c) => c.billingMonth === month);
+  const months = [...new Set([thisMonth, month, ...(billed ?? [])])].sort().reverse();
+  const rows = charges ?? [];
   const pending = rows.filter((c) => c.status === 'pending');
   const byMember = new Map<string, MemberCharge[]>();
-  for (const c of rows) byMember.set(c.memberId, [...(byMember.get(c.memberId) ?? []), c]);
-  const familyName = (id: string) => families?.find((f) => f.id === id)?.guardianName ?? '';
+  for (const c of rows) {
+    const list = byMember.get(c.memberId);
+    if (list) list.push(c);
+    else byMember.set(c.memberId, [c]);
+  }
+  const familyName = (id: string) => familyOf(id)?.guardianName ?? '';
 
   async function download() {
     const name = `MIBC-swim-charges-${month}.xlsx`;
+    const families = await getFamilies({ ids: [...new Set(rows.map((c) => c.familyId))] });
+    const names = new Map(families.map((f) => [f.id, f.guardianName]));
+    const nameOf = (id: string) => names.get(id) ?? '';
     const file = buildXlsx([
       {
         name: 'By member',
         header: ['Member ID', 'Family', 'Charges', 'Total ($)', 'Billing'],
         rows: [...byMember.entries()].map(([memberId, list]) => [
           memberId,
-          familyName(list[0].familyId),
+          nameOf(list[0].familyId),
           list.length,
           totalCents(list) / 100,
           list.every((c) => c.status === 'billed') ? 'On statement' : 'To bill',
@@ -76,7 +86,7 @@ export function ManagerBilling() {
       {
         name: 'Each charge',
         header: ['Member ID', 'Family', 'Charge', 'Amount ($)', 'Billing', 'Booking ID'],
-        rows: rows.map((c) => [c.memberId, familyName(c.familyId), c.description, c.amountCents / 100, c.status === 'billed' ? 'On statement' : 'To bill', c.requestId]),
+        rows: rows.map((c) => [c.memberId, nameOf(c.familyId), c.description, c.amountCents / 100, c.status === 'billed' ? 'On statement' : 'To bill', c.requestId]),
         widths: [12, 22, 60, 10, 13, 12],
       },
     ]);

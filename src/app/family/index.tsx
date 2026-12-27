@@ -21,16 +21,16 @@ import { TabPanel } from '@/components/motion';
 import { useSection } from '@/components/sidebar';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
-import { createRequest, getInstructors, getRequests, getSlots, getSwimmers } from '@/data/api';
+import { createRequest, getInstructors, getOpenTimes, getRequests, getSlots, getSwimmers } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { FamilyPrograms } from '@/features/programs/programs';
 import { QuoteRotator } from '@/features/quotes/quote-rotator';
 import { useSession } from '@/features/auth/session';
 import { CancelMyLesson } from '@/features/calendar/cancel-lesson';
 import { pacificNow } from '@/features/calendar/dates';
-import { EventCalendar } from '@/features/calendar/event-calendar';
+import { EventCalendar, type EventCalendarProps } from '@/features/calendar/event-calendar';
 import { shortName, type CalendarEvent } from '@/features/calendar/events';
-import { useCalendarEvents } from '@/features/calendar/use-calendar-events';
+import { useCalendarEvents, useClubCalendar } from '@/features/calendar/use-calendar-events';
 import { openInGoogleCalendar } from '@/features/google/calendar-link';
 import { InstructorDirectory } from '@/features/directory/directory';
 import { AskAnyInstructor } from '@/features/family/ask-any-instructor';
@@ -70,10 +70,16 @@ export default function FamilyHome() {
   const { instructor: chosenInstructor } = useLocalSearchParams<{ instructor?: string }>();
   const familyId = session?.accountId ?? '';
   const { data: swimmers } = useData(() => getSwimmers({ familyId }), [familyId]);
-  const { data: allSlots } = useData(() => getSlots());
   const { data: instructors } = useData(() => getInstructors());
   const { data: myRequests } = useData(() => getRequests({ familyId }), [familyId]);
-  const { events, loading, loaded } = useCalendarEvents('family', familyId);
+  const slotIds = [...new Set((myRequests ?? []).flatMap((r) => r.slotId ?? []))].join();
+  const { data: mySlots } = useData(
+    () => (myRequests ? getSlots({ ids: slotIds ? slotIds.split(',') : [] }) : Promise.resolve(undefined)),
+    [!myRequests, slotIds],
+  );
+  const { events, loaded } = useCalendarEvents('family', familyId);
+  /** Each instructor's open times, for the Instructors page. */
+  const { data: openTimes } = useData(() => getOpenTimes(), [familyId]);
   const tab = useSection<FamilySection>('home', FAMILY_SECTIONS);
   /** A new sign-up waiting for a manager to confirm the membership: a notice in place of booking buttons. */
   const unconfirmed = useMembershipWaiting(familyId);
@@ -90,13 +96,10 @@ export default function FamilyHome() {
   const nextLesson = events
     .filter((e) => e.mine && e.kind === 'booked' && e.start >= nowKey)
     .sort((a, b) => a.start.localeCompare(b.start))[0];
-  const { ahead, over } = splitRequests(myRequests ?? [], allSlots, nowKey);
+  const { ahead, over } = splitRequests(myRequests ?? [], mySlots, nowKey);
   const waiting = ahead.filter((t) => t.request.status === 'pending').length;
-  const openTimes = new Map(events.filter((e) => e.kind === 'open').map((e) => [e.slot.id, e.slot.instructorId]));
-  const openCount = openTimes.size;
-  /** Each instructor's open times, for the Instructors page. */
-  const openBy = new Map<string, number>();
-  for (const id of openTimes.values()) openBy.set(id, (openBy.get(id) ?? 0) + 1);
+  const openCount = Object.values(openTimes ?? {}).reduce((sum, n) => sum + n, 0);
+  const openBy = openTimes && new Map(Object.entries(openTimes));
   const go = (section: FamilySection, instructor?: string) => openSection('/family', section, '/family', instructor);
 
   return (
@@ -126,12 +129,12 @@ export default function FamilyHome() {
           {unconfirmed && <MembershipNotice />}
           <StatRow>
             <StatTile value={myRequests ? waiting : '…'} label="Waiting for review" tone="pending" onPress={() => go('requests')} />
-            <StatTile value={loaded ? openCount : '…'} label="Open times" tone="open" onPress={() => go('book')} />
+            <StatTile value={openTimes ? openCount : '…'} label="Open times" tone="open" onPress={() => go('book')} />
           </StatRow>
           {/* The docked sidebar already shows one. */}
           {!docked && <QuoteRotator compact align="left" />}
           <LessonStrip
-            events={events.filter((e) => e.mine)}
+            events={events}
             who="both"
             // An approved lesson goes straight to checkout; the others open My requests.
             onPress={(e) =>
@@ -147,11 +150,8 @@ export default function FamilyHome() {
             <LessonsToSign familyId={familyId} />
             <OffersForYou familyId={familyId} />
             <Section title="Calendar" hint="Your lessons and the open times. Open one to see it or ask for it.">
-              <EventCalendar
-                events={events}
-                loading={loading}
-                kinds={['open', 'pending', 'approved', 'booked']}
-                showPeople={(e) => !!e.mine}
+              <FamilyCalendar
+                familyId={familyId}
                 actions={(e, close) => (
                   <FamilyActions event={e} swimmers={swimmers ?? []} swimmerId={swimmer?.id} onRequest={request} close={close} unconfirmed={unconfirmed} />
                 )}
@@ -166,7 +166,7 @@ export default function FamilyHome() {
           <FamilyFeedback familyId={familyId} />
         ) : tab === 'instructors' || tab === 'search-instructors' ? (
           <>
-            <InstructorMatches familyId={familyId} openBy={loaded ? openBy : undefined} onSeeTimes={(id) => go('book', id)} />
+            <InstructorMatches familyId={familyId} openBy={openBy} onSeeTimes={(id) => go('book', id)} />
             <Disclosure title="Search all instructors">
               <InstructorDirectory />
             </Disclosure>
@@ -193,14 +193,11 @@ export default function FamilyHome() {
                 {partial}
               </ThemedText>
             )}
-            <EventCalendar
+            <FamilyCalendar
               key={chosenInstructor}
+              familyId={familyId}
               pickInstructor
               initialInstructorId={chosenInstructor}
-              events={events}
-              loading={loading}
-              kinds={['open', 'pending', 'approved', 'booked']}
-              showPeople={(e) => !!e.mine}
               actions={(e, close) => (
                 <FamilyActions event={e} swimmers={swimmers ?? []} swimmerId={swimmer?.id} onRequest={request} close={close} unconfirmed={unconfirmed} />
               )}
@@ -304,6 +301,21 @@ export default function FamilyHome() {
       }
     }
   }
+}
+
+/** The open times anyone can request and the family's own lessons. */
+function FamilyCalendar({ familyId, ...calendar }: { familyId: string } & Pick<EventCalendarProps, 'pickInstructor' | 'initialInstructorId' | 'actions'>) {
+  const { events, loading, paging } = useClubCalendar('family', familyId, calendar.initialInstructorId);
+  return (
+    <EventCalendar
+      {...calendar}
+      events={events}
+      loading={loading}
+      paging={paging}
+      kinds={['open', 'pending', 'approved', 'booked']}
+      showPeople={(e) => !!e.mine}
+    />
+  );
 }
 
 function FamilyActions({

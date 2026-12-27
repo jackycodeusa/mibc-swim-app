@@ -21,11 +21,13 @@ import type { Request, Slot, Swimmer } from '@/types/booking';
 export function OpenRequests({ instructorId }: { instructorId: string }) {
   const { data: requests } = useData(() => getRequests({ openToAny: true }));
   const { data: me } = useData(() => getInstructor(instructorId), [instructorId]);
-  const { data: swimmers } = useData(() => getSwimmers());
+  const ids = requests && [...new Set(requests.map((r) => r.swimmerId))].sort();
+  const { data: swimmers } = useData(() => (ids ? getSwimmers({ ids }) : Promise.resolve(undefined)), [ids]);
+  const swimmerOf = new Map(swimmers?.map((s) => [s.id, s]));
   const { data: slots } = useData(() => getSlots({ instructorId, status: 'open' }), [instructorId]);
 
   const eligible = (requests ?? [])
-    .map((r) => ({ r, swimmer: swimmers?.find((s) => s.id === r.swimmerId) }))
+    .map((r) => ({ r, swimmer: swimmerOf.get(r.swimmerId) }))
     .filter((x): x is { r: Request; swimmer: Swimmer } => !!x.swimmer && !!me && isEligible(me, x.swimmer));
 
   return (

@@ -10,6 +10,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
+import { useGrowing, type Growing } from '@/components/grow';
 import { useAnchor } from '@/components/anchor';
 import { CloseButton } from '@/components/close-button';
 import { FOCUS_RING } from '@/components/focus-ring';
@@ -458,6 +459,8 @@ export function BoxGrid({
   minHeight,
   label,
   hug,
+  grow,
+  onMore,
 }: {
   children: ReactNode;
   min?: number;
@@ -466,20 +469,30 @@ export function BoxGrid({
   label?: string;
   /** Let each box keep its own height. */
   hug?: boolean;
+  /** Set when the children are already only the ones to draw. */
+  grow?: Growing;
+  /** There's more on the server: called when the end is near. */
+  onMore?: () => void;
 }) {
   const [width, setWidth] = useState(0);
   const gap = Spacing.three;
   const cols = width ? Math.max(1, Math.floor((width + gap) / (min + gap))) : 1;
   const cell = width ? Math.min(BOX_MAX, (width - gap * (cols - 1)) / cols) : undefined;
   const items = (Array.isArray(children) ? children.flat() : [children]).filter(Boolean) as ReactNode[];
+  const own = useGrowing(grow ? 0 : items.length, grow ? undefined : onMore);
+  const { attach, onLayout: onGrew } = grow ?? own;
   const list = label !== undefined;
   return (
     <View
+      ref={attach}
       role={list ? 'list' : undefined}
       aria-label={label || undefined}
       style={[styles.grid, hug && { alignItems: 'flex-start' }]}
-      onLayout={(e: LayoutChangeEvent) => setWidth(Math.floor(e.nativeEvent.layout.width))}>
-      {items.map((child, i) => (
+      onLayout={(e: LayoutChangeEvent) => {
+        setWidth(Math.floor(e.nativeEvent.layout.width));
+        onGrew();
+      }}>
+      {(grow ? items : items.slice(0, own.count)).map((child, i) => (
         <Animated.View
           key={(child as { key?: string }).key ?? i}
           role={list ? 'listitem' : undefined}

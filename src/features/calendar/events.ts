@@ -58,7 +58,12 @@ export function kindHelp(e: CalendarEvent, now: string) {
 
 /** "2 lessons, 1 open time": open times aren't lessons yet, so they're counted apart. */
 export function daySummary(events: CalendarEvent[]) {
-  const count = (kinds: EventKind[]) => events.filter((e) => kinds.includes(e.kind)).length;
+  return summaryOf((kind) => events.filter((e) => e.kind === kind).length);
+}
+
+/** The same, from how many there are of each kind. */
+export function summaryOf(howMany: (kind: EventKind) => number) {
+  const count = (kinds: EventKind[]) => kinds.reduce((sum, k) => sum + howMany(k), 0);
   const say = (n: number, one: string, many: string) => (n ? `${n} ${n === 1 ? one : many}` : '');
   return (
     [
@@ -132,6 +137,9 @@ export function buildEvents({ slots, requests = [], instructors = [], swimmers =
   for (const r of requests) {
     if (r.slotId && LIVE_REQUEST.has(r.status)) liveBySlot.set(r.slotId, [...(liveBySlot.get(r.slotId) ?? []), r]);
   }
+  const instructorOf = new Map(instructors.map((i) => [i.id, i]));
+  const swimmerOf = new Map(swimmers.map((s) => [s.id, s]));
+  const familyOf = new Map(families.map((f) => [f.id, f]));
 
   return slots.flatMap((slot) => {
     const live = (liveBySlot.get(slot.id) ?? []).sort(
@@ -149,13 +157,13 @@ export function buildEvents({ slots, requests = [], instructors = [], swimmers =
 
   function eventFor(slot: Slot, live: Request[]): CalendarEvent {
     const request = live[0];
-    const instructor = instructors.find((i) => i.id === slot.instructorId);
-    const swimmer = request ? swimmers.find((s) => s.id === request.swimmerId) : undefined;
-    const family = request ? families.find((f) => f.id === request.familyId) : undefined;
+    const instructor = instructorOf.get(slot.instructorId);
+    const swimmer = request ? swimmerOf.get(request.swimmerId) : undefined;
+    const family = request ? familyOf.get(request.familyId) : undefined;
     const people = live.map((r) => ({
       request: r,
-      swimmer: swimmers.find((s) => s.id === r.swimmerId),
-      family: families.find((f) => f.id === r.familyId),
+      swimmer: swimmerOf.get(r.swimmerId),
+      family: familyOf.get(r.familyId),
       theirs: !!myFamilyId && r.familyId !== myFamilyId,
     }));
     // A family sees only its own requests; placesTaken counts everyone's.

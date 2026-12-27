@@ -1,24 +1,22 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/basics';
 import { BoxGrid, Fact } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
-import { getFamilies, getInstructor, getSwimmers } from '@/data/api';
+import { getFamiliesFree, getInstructor } from '@/data/api';
+import { usePhotoLookup } from '@/data/lookup';
 import { useData } from '@/data/use-data';
 import { WEEKDAYS } from '@/features/availability/availability';
-import { DayPicker, PersonCard, slotFits, slotsOn, TimeSlots, useFirstBusyDay, weekFromToday } from '@/features/availability/day-view';
+import { DayPicker, PersonCard, slotFits, slotsOn, TimeSlots, weekFromToday } from '@/features/availability/day-view';
 import { LEVEL_LABEL } from '@/features/calendar/events';
-import { useProfilePhotos } from '@/features/profile/photo';
+import { familyName } from '@/features/directory/names';
 import { matchLevel } from '@/features/scheduling/matching';
 import type { Family, Swimmer, Weekday } from '@/types/booking';
 
-/** "Pat Morgan" -> "Morgan family". */
-export function familyName(f: Family) {
-  const last = f.guardianName.trim().split(/\s+/).pop();
-  return last ? `${last} family` : 'Family';
-}
+const PAGE = 60;
 
 /**
  * Families for an instructor, one day at a time: pick a day, then one card per
@@ -27,23 +25,26 @@ export function familyName(f: Family) {
  */
 export function FamilyMatches({ instructorId }: { instructorId: string }) {
   const { data: me } = useData(() => getInstructor(instructorId), [instructorId]);
-  const { data: families } = useData(() => getFamilies());
-  const { data: swimmers } = useData(() => getSwimmers());
-  const photos = useProfilePhotos();
+  const photoOf = usePhotoLookup();
   const days = weekFromToday();
-  const kidsOf = (f: Family) => (swimmers ?? []).filter((s) => s.familyId === f.id);
-  const freeOn = (d: Weekday) =>
-    (families ?? []).filter((f) => kidsOf(f).length > 0 && slotsOn(d, f.preferredTimes).length > 0);
-  const [day, setDay] = useFirstBusyDay(days, (d) => freeOn(d).length, !!families && !!swimmers);
+  const [picked, setPicked] = useState<Weekday>();
+  const [limit, setLimit] = useState(PAGE);
+  // Until they pick a day: the first one (from today) that has anyone free, so the page never opens empty.
+  const { data: page } = useData(async () => {
+    const first = await getFamiliesFree(picked ?? days[0], limit);
+    const busy = picked ?? days.find((d) => first.counts[d]) ?? days[0];
+    return { day: busy, limit, ...(busy === (picked ?? days[0]) ? first : await getFamiliesFree(busy, limit)) };
+  }, [picked, days[0], limit]);
 
-  if (!me || !families || !swimmers) return <ThemedText themeColor="textSecondary">Loading…</ThemedText>;
+  if (!me || !page) return <ThemedText themeColor="textSecondary">Loading…</ThemedText>;
 
   const mine = me.availability ?? [];
+  const { day, families: list } = page;
+  const free = page.counts[day] ?? 0;
   const dayName = WEEKDAYS.find((w) => w.value === day)!.long;
-  const fitCount = (f: Family) => slotsOn(day, f.preferredTimes).filter((t) => slotFits(day, t, mine)).length;
-  const list = freeOn(day).sort((a, b) => fitCount(b) - fitCount(a));
+  const kidsOf = (f: Family) => page.swimmers.filter((s) => s.familyId === f.id);
   // No family has posted any weekly times at all: one line instead of a row of zeros.
-  const nonePosted = days.every((d) => freeOn(d).length === 0);
+  const nonePosted = days.every((d) => !page.counts[d]);
 
   const kidLine = (s: Swimmer) => {
     const level = matchLevel(s);
@@ -69,21 +70,24 @@ export function FamilyMatches({ instructorId }: { instructorId: string }) {
         <>
           <DayPicker
             days={days}
-            value={day}
-            onChange={setDay}
-            countFor={(d) => freeOn(d).length}
+            value={picked ?? day}
+            onChange={(d) => {
+              setPicked(d);
+              setLimit(PAGE);
+            }}
+            countFor={(d) => page.counts[d] ?? 0}
             label="Families free each day"
             noun={['family', 'families']}
           />
 
           <ThemedText type="smallBold" themeColor="textSecondary" style={styles.heading}>
-            {list.length ? `${list.length} famil${list.length === 1 ? 'y' : 'ies'} free on ${dayName}` : `No families free on ${dayName}`}
+            {free ? `${free} famil${free === 1 ? 'y' : 'ies'} free on ${dayName}` : `No families free on ${dayName}`}
           </ThemedText>
 
-          <BoxGrid min={260}>
+          <BoxGrid min={260} onMore={list.length < free && page.limit === limit ? () => setLimit(limit * 2) : undefined}>
             {list.map((f) => (
               <View key={`${day}-${f.id}`} style={{ flex: 1 }}>
-                <PersonCard name={familyName(f)} photo={photos[f.id]} about={`Parent: ${f.guardianName}`}>
+                <PersonCard name={familyName(f)} photo={photoOf(f.id)} about={`Parent: ${f.guardianName}`}>
                   <View style={styles.kids}>
                     {kidsOf(f).map((s) => (
                       <View key={s.id} style={styles.kids}>
