@@ -128,7 +128,7 @@ export function DateField({
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: Spacing.one },
+  wrap: { gap: Spacing.two },
   box: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: Radius.input, overflow: 'hidden' },
   input: { flex: 1, minWidth: 0, paddingHorizontal: Spacing.three, ...Scale.body, ...font(400) },
   dense: { ...Scale.small },

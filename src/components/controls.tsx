@@ -39,8 +39,8 @@ export interface Option<T extends string> {
 
 /**
  * A few choices in one bar. The selected one slides over. When the bar is too
- * narrow for every label (a phone), the choices wrap into a grid of square
- * boxes (2 x 2 for four) instead of cutting the words off.
+ * narrow for every label (a phone), the choices become plain radio buttons in
+ * columns instead of cutting the words off.
  */
 export function Segmented<T extends string>({
   options,
@@ -77,17 +77,13 @@ export function Segmented<T extends string>({
               key={o.value}
               accessibilityRole="radio"
               accessibilityState={{ checked: on, disabled }}
+              aria-checked={on}
               disabled={disabled}
               onPress={() => onChange(o.value)}
-              containerStyle={{ width: `${100 / cols - 2}%` as `${number}%`, flexGrow: 1 }}
-              style={({ hovered }) => [
-                styles.segmentBox,
-                {
-                  borderColor: on ? theme.tint : theme.backgroundSelected,
-                  backgroundColor: on ? theme.tintSoft : hovered ? theme.backgroundElement : theme.background,
-                },
-              ]}>
-              <ThemedText type="smallBold" style={[styles.segmentText, { color: on ? theme.link : theme.text }]}>
+              containerStyle={{ width: `${100 / cols}%` as `${number}%` }}
+              style={({ hovered }) => [styles.choice, { minHeight: minHeight + Spacing.one }, hovered && { backgroundColor: theme.backgroundElement }]}>
+              <RadioDot on={on} />
+              <ThemedText type="small" style={styles.checkLabel}>
                 {o.label}
               </ThemedText>
             </PressScale>
@@ -194,9 +190,25 @@ export function TickBox({ on, size = 20 }: { on: boolean; size?: number }) {
     <View
       style={[
         styles.tick,
-        { width: size, height: size, borderColor: on ? theme.tint : theme.textSecondary, backgroundColor: on ? theme.tint : 'transparent' },
+        { width: size, height: size, borderColor: on ? theme.tint : theme.inputBorder, backgroundColor: on ? theme.tint : 'transparent' },
       ]}>
       {on && <Icon name="check" size={size - 5} strokeWidth={3} color={theme.onTint} />}
+    </View>
+  );
+}
+
+/** A round button for one of several. */
+export function RadioDot({ on }: { on: boolean }) {
+  const theme = useTheme();
+  const reduce = useReducedMotion();
+  const p = useSharedValue(on ? 1 : 0);
+  useEffect(() => {
+    p.set(reduce ? (on ? 1 : 0) : withTiming(on ? 1 : 0, { duration: Motion.menu }));
+  }, [on, reduce, p]);
+  const dot = useAnimatedStyle(() => ({ opacity: p.get(), transform: [{ scale: 0.4 + p.get() * 0.6 }] }));
+  return (
+    <View style={[styles.radio, { borderColor: on ? theme.tint : theme.inputBorder }]}>
+      <Animated.View style={[styles.radioDot, { backgroundColor: theme.tint }, dot]} />
     </View>
   );
 }
@@ -204,7 +216,7 @@ export function TickBox({ on, size = 20 }: { on: boolean; size?: number }) {
 /** Narrowest a tick box gets before the row drops to fewer columns. */
 const CHECK_MIN = 160;
 
-/** Square tick boxes for picking several from a short list. */
+/** Tick boxes for picking several from a short list: a box and its label in even columns, with no frame around each. */
 export function CheckBoxes<T extends string>({
   options,
   values,
@@ -217,10 +229,11 @@ export function CheckBoxes<T extends string>({
   disabled?: boolean;
 }) {
   const theme = useTheme();
+  const minHeight = useControlHeight();
   // Whole columns of equal boxes, so a last one on its own line isn't stretched across.
   const [width, setWidth] = useState(0);
   const cols = Math.max(1, Math.min(options.length, Math.floor((width + Spacing.two) / (CHECK_MIN + Spacing.two))));
-  const cell = width ? { width: Math.floor((width - Spacing.two * (cols - 1)) / cols) } : styles.checkCell;
+  const cell = width ? { width: Math.floor((width + Spacing.two - Spacing.two * (cols - 1)) / cols) } : styles.checkCell;
   return (
     <View style={styles.checkGrid} onLayout={(e) => setWidth(Math.floor(e.nativeEvent.layout.width))}>
       {options.map((o) => {
@@ -234,15 +247,9 @@ export function CheckBoxes<T extends string>({
             disabled={disabled}
             onPress={() => onChange(o.value)}
             containerStyle={cell}
-            style={({ hovered }) => [
-              styles.checkItem,
-              {
-                borderColor: on ? theme.tint : theme.backgroundSelected,
-                backgroundColor: on ? theme.tintSoft : hovered ? theme.backgroundElement : theme.background,
-              },
-            ]}>
+            style={({ hovered }) => [styles.choice, { minHeight }, hovered && { backgroundColor: theme.backgroundElement }]}>
             <TickBox on={on} />
-            <ThemedText type={on ? 'smallBold' : 'small'} style={styles.checkLabel}>
+            <ThemedText type="small" style={styles.checkLabel}>
               {o.label}
             </ThemedText>
           </PressScale>
@@ -251,6 +258,9 @@ export function CheckBoxes<T extends string>({
     </View>
   );
 }
+
+/** Narrowest a dropdown's list gets. */
+const MENU_MIN = 240;
 
 /** Widest a search box gets. */
 export const SEARCH_WIDTH = 480;
@@ -334,7 +344,9 @@ export function SelectMenu<T extends string>({
   const summary =
     picked.length === 0 ? placeholder : picked.length <= 2 ? picked.map((o) => o.label).join(', ') : `${picked.length} selected`;
 
-  const { ref, measure, style: position } = useAnchor(300);
+  const { ref, measure, style: position } = useAnchor(MENU_MIN);
+  /** On a computer the list hangs from its box like any dropdown. A phone gets a sheet with a title over a dimmed page. */
+  const hangs = !!position;
   const close = () => {
     setOpen(false);
     setQuery('');
@@ -351,11 +363,11 @@ export function SelectMenu<T extends string>({
             measure();
             setOpen(true);
           }}
-          scaleTo={0.98}
+          aria-expanded={open}
           style={({ hovered }) => [
             styles.field,
             { minHeight },
-            { borderColor: hovered ? theme.tint : theme.inputBorder, backgroundColor: theme.background },
+            { borderColor: open ? theme.link : hovered ? theme.textSecondary : theme.inputBorder, backgroundColor: theme.background },
             disabled && { opacity: 0.5 },
           ]}>
           <ThemedText numberOfLines={1} style={[styles.fieldText, dense && styles.dense]} themeColor={picked.length ? 'text' : 'textSecondary'}>
@@ -365,55 +377,56 @@ export function SelectMenu<T extends string>({
         </PressScale>
       </View>
 
-      <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
-        <View style={[styles.backdrop, { backgroundColor: theme.scrim }]}>
+      <Modal visible={open} transparent animationType={hangs ? 'none' : 'fade'} onRequestClose={close}>
+        <View style={[styles.backdrop, !hangs && { backgroundColor: theme.scrim }]}>
           {/* Tapping outside the list closes it. A sibling, not a parent, so taps inside the list (its search box) don't close it. */}
           <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Close list" onPress={close} />
           <Animated.View
-            entering={FadeInUp.duration(180)}
+            entering={FadeInUp.duration(Motion.menu).withInitialValues({ transform: [{ translateY: -Spacing.one }] })}
             role="dialog"
             aria-modal
             aria-label={title ?? placeholder}
-            style={[styles.sheet, { borderColor: theme.glassBorder, boxShadow: shadows.floating }, position]}>
+            style={[styles.sheet, { borderColor: theme.glassBorder, boxShadow: shadows.floating }, position, hangs && styles.menu]}>
             <GlassLayer />
-            <View style={styles.sheetHead}>
-              <ThemedText type="smallBold" style={{ flex: 1 }}>
-                {title ?? placeholder}
-              </ThemedText>
-              <CloseButton onPress={close} />
-            </View>
-            {options.length > 5 && (
-              <View style={styles.sheetSearch}>
+            {!hangs && (
+              <View style={styles.sheetHead}>
+                <ThemedText type="smallBold" style={{ flex: 1 }}>
+                  {title ?? placeholder}
+                </ThemedText>
+                <CloseButton onPress={close} />
+              </View>
+            )}
+            {options.length > 7 && (
+              <View style={[styles.sheetSearch, hangs && styles.menuSearch]}>
                 <SearchBox value={query} onChange={setQuery} placeholder={searchPlaceholder ?? 'Search'} autoFocus />
               </View>
             )}
-            <ScrollView style={styles.sheetList} keyboardShouldPersistTaps="handled">
+            <ScrollView style={styles.sheetList} contentContainerStyle={styles.sheetOptions} keyboardShouldPersistTaps="handled">
               {shown.length === 0 && (
                 <ThemedText type="small" themeColor="textSecondary" style={styles.sheetEmpty}>
                   Nothing matches “{query}”.
                 </ThemedText>
               )}
-              {shown.map((o, i) => {
+              {shown.map((o) => {
                 const on = multi ? values.includes(o.value) : o.value === value;
                 return (
-                  <Animated.View key={o.value} entering={FadeIn.duration(Motion.press)}>
                     <PressScale
+                      key={o.value}
                       accessibilityRole={multi ? 'checkbox' : 'radio'}
                       accessibilityState={{ checked: on }}
                       aria-checked={on}
-                      scaleTo={0.98}
                       onPress={() => {
                         onChange(o.value);
                         if (!multi) close();
                       }}
                       style={({ hovered }) => [
                         styles.option,
-                        { borderTopColor: theme.backgroundSelected },
+                        { minHeight },
                         (hovered || on) && { backgroundColor: on ? theme.tintSoft : theme.backgroundElement },
                       ]}>
                       {multi && <TickBox on={on} />}
                       <View style={{ flex: 1 }}>
-                        <ThemedText type={on ? 'smallBold' : 'small'}>{o.label}</ThemedText>
+                        <ThemedText type="small" style={on && font(500)}>{o.label}</ThemedText>
                         {!!o.detail && (
                           <ThemedText type="small" themeColor="textSecondary">
                             {o.detail}
@@ -422,7 +435,6 @@ export function SelectMenu<T extends string>({
                       </View>
                       {!multi && on && <Icon name="check" color={theme.link} />}
                     </PressScale>
-                  </Animated.View>
                 );
               })}
             </ScrollView>
@@ -528,31 +540,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   segmentText: { textAlign: 'center' },
-  segmentGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  segmentBox: {
-    minHeight: 48,
-    borderWidth: BorderWidth,
-    borderRadius: Radius.small,
-    paddingHorizontal: Spacing.two,
-    paddingVertical: Spacing.two,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  segmentGrid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -Spacing.two },
+  /** One radio button or tick box with its label. Its hover patch reaches past the text, so the box itself lines up with the field above. */
+  choice: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderRadius: Radius.small, paddingHorizontal: Spacing.two, paddingVertical: Spacing.one },
+  radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  radioDot: { width: 10, height: 10, borderRadius: 5 },
   toggleHit: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   toggle: { width: 44, height: 26, borderRadius: 13, borderWidth: 1, padding: 2, justifyContent: 'center' },
   knob: { width: 20, height: 20, borderRadius: 10, backgroundColor: '#ffffff', boxShadow: '0px 1px 2px rgba(16, 24, 40, 0.2)' },
   tick: { borderWidth: 1.5, borderRadius: 4, alignItems: 'center', justifyContent: 'center' },
-  checkGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  checkGrid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.two, marginHorizontal: -Spacing.two },
   checkCell: { flexGrow: 1, flexBasis: CHECK_MIN },
-  checkItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-    borderWidth: BorderWidth,
-    borderRadius: Radius.button,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-  },
   checkLabel: { flexShrink: 1 },
   search: {
     width: '100%',
@@ -588,21 +586,24 @@ const styles = StyleSheet.create({
   sheetHead: { flexDirection: 'row', alignItems: 'center', padding: Spacing.three, paddingBottom: Spacing.two },
   sheetSearch: { paddingHorizontal: Spacing.three, paddingBottom: Spacing.two },
   sheetList: { flexGrow: 0 },
+  sheetOptions: { padding: Spacing.two },
+  menu: { borderRadius: Radius.input + Spacing.one },
+  menuSearch: { padding: Spacing.two, paddingBottom: 0 },
   sheetEmpty: { padding: Spacing.three },
   option: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    borderTopWidth: 1,
+    paddingHorizontal: Spacing.two,
+    paddingVertical: Spacing.one,
+    borderRadius: Radius.small,
   },
   sheetFoot: { padding: Spacing.three, borderTopWidth: 1 },
   done: { borderRadius: Radius.button, paddingVertical: Spacing.two, alignItems: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three, alignItems: 'stretch' },
   gridCell: { flexDirection: 'column' },
   box: { padding: Spacing.four },
-  fact: { flexDirection: 'row', gap: Spacing.two },
+  fact: { flexDirection: 'row', gap: Spacing.three, paddingVertical: 0 },
   // The label keeps its column however long the value is, and a long email wraps instead of pushing it.
   factLabel: { width: 96, flexShrink: 0 },
   factValue: { flex: 1, minWidth: 0, fontWeight: 500 },
