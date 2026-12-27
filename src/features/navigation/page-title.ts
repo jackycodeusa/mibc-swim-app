@@ -4,6 +4,7 @@ const SCREENS: Record<string, string> = {
   '/': 'Sign in',
   '/sign-up': 'Create your account',
   '/forgot-password': 'Reset your password',
+  '/settings': 'Settings',
   '/privacy': 'Privacy Policy',
   '/health-data': 'Consumer Health Data Privacy Policy',
   '/terms': 'Terms of Use',
