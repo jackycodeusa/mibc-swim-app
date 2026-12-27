@@ -12,7 +12,7 @@ import {
   StatusPill,
 } from '@/components/basics';
 import { useGrowing } from '@/components/grow';
-import { Hero } from '@/components/hero';
+import { Hero, HeroPanel } from '@/components/hero';
 import { RecordBoxes } from '@/components/record-boxes';
 import { matchesSearch, SearchBox } from '@/components/controls';
 import { TabPanel } from '@/components/motion';
@@ -33,10 +33,13 @@ import { useData } from '@/data/use-data';
 import { useSettled } from '@/data/use-settled';
 import { EventCalendar } from '@/features/calendar/event-calendar';
 import { LEVEL_LABEL } from '@/features/calendar/events';
+import { LessonStrip } from '@/features/calendar/lesson-strip';
+import { lessonTime } from '@/features/calendar/next-lesson';
 import { GoogleCalendarBar } from '@/features/google/calendar-bar';
 import { useClubCalendar } from '@/features/calendar/use-calendar-events';
 import { ManagerCalendarActions } from '@/features/manager/calendar-actions';
 import { ErrorText, Field } from '@/features/manager/field';
+import { useClubNextLessons } from '@/features/manager/club-next-lessons';
 import { ManagerList } from '@/features/manager/manager-list';
 import { NeedsAttention } from '@/features/manager/needs-attention';
 import { pacificNow } from '@/features/calendar/dates';
@@ -59,6 +62,7 @@ import { openSection } from '@/features/navigation/go';
 import { MANAGER_SECTIONS, type ManagerSection } from '@/features/navigation/role-nav';
 import { Tag } from '@/features/vouchers/tag';
 import { setupUnfinished } from '@/features/setup/checks';
+import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme';
 import { nextStart } from '@/features/scheduling/series';
 import type { Request } from '@/types/booking';
@@ -83,6 +87,11 @@ export default function ManagerHome() {
 
   const requests = useWaiting(tab === 'requests');
   const pending = requests?.length ?? 0;
+  const now = useNow();
+  const { lessons } = useClubNextLessons(tab === 'requests', now);
+  const nextLesson = lessons[0];
+
+  const seeAllLessons = () => openSection('/manager', 'calendar', '/manager');
 
   async function reset() {
     setResetError(undefined);
@@ -113,7 +122,12 @@ export default function ManagerHome() {
                   ? 'Approve a time, or deny it with a reason. The family hears either way.'
                   : 'New lesson requests show up here.'
             }
-            action={{ label: 'See all lessons', onPress: () => openSection('/manager', 'calendar', '/manager') }}
+            action={{ label: 'See all lessons', onPress: seeAllLessons }}
+            panel={
+              nextLesson && (
+                <HeroPanel label="Next lesson" value={lessonTime(nextLesson, now)} detail={nextLesson.title} onPress={seeAllLessons} />
+              )
+            }
           />
         )
       }>
@@ -133,6 +147,7 @@ export default function ManagerHome() {
         {tab === 'requests' && (
           <>
             <NeedsAttention />
+            <LessonStrip events={lessons} now={now} who="both" onPress={seeAllLessons} />
             <WaitingRequests requests={requests} query={query} setQuery={setQuery} />
           </>
         )}

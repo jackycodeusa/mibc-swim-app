@@ -48,9 +48,11 @@ import { MemberAccount } from '@/features/billing/member-account';
 import { ErrorText } from '@/features/manager/field';
 import { splitRequests, type TimedRequest } from '@/features/scheduling/request-timing';
 import { useAction } from '@/hooks/use-action';
+import { useNow } from '@/hooks/use-now';
 import { useDense } from '@/hooks/use-dense';
 import { useTheme } from '@/hooks/use-theme';
 import { LessonStrip } from '@/features/calendar/lesson-strip';
+import { bookedAhead, lessonTime, nextLessonTitle, timeUntil } from '@/features/calendar/next-lesson';
 import { FamilyFeedback } from '@/features/notes/notes';
 import type { Swimmer } from '@/types/booking';
 import { openSection } from '@/features/navigation/go';
@@ -92,10 +94,9 @@ export default function FamilyHome() {
   const instructorName = (id?: string) => instructors?.find((i) => i.id === id)?.name ?? 'Any instructor';
 
   // Lesson starts are Pacific wall-clock times.
-  const nowKey = pacificNow().slice(0, 16);
-  const nextLesson = events
-    .filter((e) => e.mine && e.kind === 'booked' && e.start >= nowKey)
-    .sort((a, b) => a.start.localeCompare(b.start))[0];
+  const nowKey = useNow();
+  const [nextLesson, afterThat] = bookedAhead(events, nowKey);
+  const about = (e: CalendarEvent) => [e.label, e.instructor?.name].filter(Boolean).join(' with ');
   const { ahead, over } = splitRequests(myRequests ?? [], mySlots, nowKey);
   const waiting = ahead.filter((t) => t.request.status === 'pending').length;
   const openCount = Object.values(openTimes ?? {}).reduce((sum, n) => sum + n, 0);
@@ -108,15 +109,21 @@ export default function FamilyHome() {
       hero={
         tab === 'home' && (
           <Hero
-            title={swimmers?.length ? `Lessons for ${swimmers.map((s) => s.name.split(' ')[0]).join(' and ')}` : 'Your lessons'}
-            subtitle={loaded && !nextLesson && !unconfirmed ? 'No lesson booked yet. Pick a time that suits you.' : undefined}
+            title={nextLesson ? nextLessonTitle(nextLesson, nowKey) : swimmers?.length ? `Lessons for ${swimmers.map((s) => s.name.split(' ')[0]).join(' and ')}` : 'Your lessons'}
+            subtitle={
+              nextLesson
+                ? [timeUntil(nextLesson.start, nowKey), about(nextLesson), `${nextLesson.lengthMinutes}\u00a0minutes`].filter(Boolean).join(', ')
+                : loaded && !unconfirmed
+                  ? 'No lesson coming up. Pick a time that suits you.'
+                  : undefined
+            }
             action={unconfirmed ? undefined : { label: 'Book a lesson', onPress: () => go('book') }}
             panel={
-              nextLesson && (
+              afterThat && (
                 <HeroPanel
-                  label="Next lesson"
-                  value={formatWhen(nextLesson.start)}
-                  detail={[shortName(nextLesson.swimmer?.name), nextLesson.instructor?.name].filter(Boolean).join(' with ')}
+                  label="After that"
+                  value={lessonTime(afterThat, nowKey)}
+                  detail={about(afterThat)}
                   onPress={() => go('requests')}
                 />
               )
@@ -135,7 +142,9 @@ export default function FamilyHome() {
           {!docked && <QuoteRotator compact align="left" />}
           <LessonStrip
             events={events}
+            now={nowKey}
             who="both"
+            onPast={() => go('past')}
             // An approved lesson goes straight to checkout; the others open My requests.
             onPress={(e) =>
               e.kind === 'approved' && e.request && e.start >= nowKey && !unconfirmed ? goToCheckout(e.request.id) : go('requests')

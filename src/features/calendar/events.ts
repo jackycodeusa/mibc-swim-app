@@ -1,6 +1,6 @@
 import { StatusColors, type ColorScheme, type StatusColor } from '@/constants/theme';
 import { useScheme } from '@/features/settings/appearance';
-import { capacity, occurrences, type Occurrence } from '@/features/scheduling/series';
+import { addMinutesTo, capacity, occurrences, type Occurrence } from '@/features/scheduling/series';
 import type { Family, Instructor, Request, Slot, Swimmer, Weekday } from '@/types/booking';
 
 /**
@@ -47,8 +47,11 @@ const MY_HELP: Partial<Record<EventKind, string>> = {
   trade: 'You put this lesson up for trade. Another instructor can take it, and a manager approves the trade.',
 };
 
-/** Has a booked lesson already started? Then it reads "Done" instead of "Booked". */
-export const isDone = (e: CalendarEvent, now: string) => e.kind === 'booked' && e.start < now;
+/** Has this time ended? A lesson that's still going isn't over. */
+export const isOver = (e: Pick<CalendarEvent, 'start' | 'lengthMinutes'>, now: string) => addMinutesTo(e.start, e.lengthMinutes) <= now.padEnd(19, ':00');
+
+/** Has a booked lesson ended? Then it reads "Done" instead of "Booked". */
+export const isDone = (e: CalendarEvent, now: string) => e.kind === 'booked' && isOver(e, now);
 
 /** One line on what a lesson's status means to the person looking at it. */
 export function kindHelp(e: CalendarEvent, now: string) {

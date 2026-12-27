@@ -23,9 +23,9 @@ import { InstructorPoints } from '@/features/points/points';
 import { useSession } from '@/features/auth/session';
 import { CancelLessonForEveryone } from '@/features/calendar/cancel-lesson';
 import { CancelOpenTime } from '@/features/calendar/cancel-open-time';
-import { formatLongDate, formatShortTime, lessonStarted, pacificNow } from '@/features/calendar/dates';
+import { formatLongDate, formatShortTime, lessonStarted } from '@/features/calendar/dates';
 import { EventCalendar } from '@/features/calendar/event-calendar';
-import { type CalendarEvent } from '@/features/calendar/events';
+import { isOver, type CalendarEvent } from '@/features/calendar/events';
 import { useCalendarEvents } from '@/features/calendar/use-calendar-events';
 import { openInGoogleCalendar } from '@/features/google/calendar-link';
 import { FamilyDirectory } from '@/features/directory/directory';
@@ -38,8 +38,11 @@ import { OpenRequests } from '@/features/instructor/open-requests';
 import { WeeklySeries } from '@/features/instructor/weekly-series';
 import { CoachVoucher } from '@/features/vouchers/coach-voucher';
 import { LessonStrip } from '@/features/calendar/lesson-strip';
+import { bookedAhead, lessonTime, nextLessonTitle, timeUntil } from '@/features/calendar/next-lesson';
+import { TaughtLessons } from '@/features/instructor/taught-lessons';
 import { InstructorNotes } from '@/features/notes/notes';
 import { TradeBoard } from '@/features/trades/trade-board';
+import { useNow } from '@/hooks/use-now';
 
 /**
  * Instructor home. The sidebar picks the section: the calendar of lesson times
@@ -55,15 +58,14 @@ export default function InstructorHome() {
   const swimmerOf = useSwimmerLookup();
   const tab = useSection<InstructorSection>('schedule', INSTRUCTOR_SECTIONS);
 
-  // Count lessons by slot (a weekly series is one lesson time, not one per week).
+  const nowKey = useNow();
+  // Count what's ahead by slot (a weekly series is one lesson time, not one per week).
   const count = (kind: CalendarEvent['kind']) =>
-    loaded ? new Set(events.filter((e) => e.kind === kind).map((e) => e.slot.id)).size : '…';
-  const nowKey = pacificNow().slice(0, 16);
-  const nextLesson = events
-    .filter((e) => e.kind === 'booked' && e.start >= nowKey)
-    .sort((a, b) => a.start.localeCompare(b.start))[0];
+    loaded ? new Set(events.filter((e) => e.kind === kind && !isOver(e, nowKey)).map((e) => e.slot.id)).size : '…';
+  const [nextLesson, afterThat] = bookedAhead(events, nowKey);
+  const swimmersOn = (e: CalendarEvent) => e.people.map((p) => p.swimmer?.name).filter(Boolean).join(' and ');
   const requests = myRequests ?? [];
-  const { ahead, over } = splitRequests(requests, mySlots, pacificNow());
+  const { ahead, over } = splitRequests(requests, mySlots, nowKey);
   const go = (section: InstructorSection) => openSection('/instructor', section, '/instructor');
 
   return (
@@ -72,17 +74,25 @@ export default function InstructorHome() {
       hero={
         tab === 'schedule' && (
           <Hero
-            title={`Hello, ${(session?.displayName ?? '').replace(/^Coach\s+/i, '').split(' ')[0] || 'coach'}`}
-            subtitle={loaded && !nextLesson ? 'No lessons booked yet. Open a time and families can ask for it.' : undefined}
+            title={
+              nextLesson
+                ? nextLessonTitle(nextLesson, nowKey)
+                : `Hello, ${(session?.displayName ?? '').replace(/^Coach\s+/i, '').split(' ')[0] || 'coach'}`
+            }
+            subtitle={
+              nextLesson
+                ? [timeUntil(nextLesson.start, nowKey), swimmersOn(nextLesson), `${nextLesson.lengthMinutes}\u00a0minutes`].filter(Boolean).join(', ')
+                : loaded
+                  ? 'No lessons coming up. Open a time and families can ask for it.'
+                  : undefined
+            }
             action={{ label: 'Open a time slot', onPress: () => router.push('/instructor/slot-editor') }}
             panel={
-              nextLesson && (
+              afterThat && (
                 <HeroPanel
-                  label="Next lesson"
-                  value={formatWhen(nextLesson.start)}
-                  detail={[nextLesson.people.map((p) => p.swimmer?.name).filter(Boolean).join(' and '), `${nextLesson.lengthMinutes} minutes`]
-                    .filter(Boolean)
-                    .join(', ')}
+                  label="After that"
+                  value={lessonTime(afterThat, nowKey)}
+                  detail={[swimmersOn(afterThat), `${afterThat.lengthMinutes} minutes`].filter(Boolean).join(', ')}
                 />
               )
             }
@@ -96,7 +106,7 @@ export default function InstructorHome() {
             <StatTile value={count('pending')} label="Waiting for a manager" tone="pending" onPress={() => go('requests')} />
             <StatTile value={count('open')} label="Open times" tone="open" />
           </StatRow>
-          <LessonStrip events={events} who="swimmer" />
+          <LessonStrip events={events} now={nowKey} who="swimmer" onPast={() => go('past')} />
         </>
       )}
 
@@ -118,6 +128,8 @@ export default function InstructorHome() {
           <CoachVoucher instructorId={instructorId} />
         ) : tab === 'weekly' ? (
           <WeeklySeries instructorId={instructorId} />
+        ) : tab === 'past' ? (
+          <TaughtLessons instructorId={instructorId} />
         ) : tab === 'new-slip' ? (
           <NewSlips instructorId={instructorId} />
         ) : tab === 'saved-slips' ? (
