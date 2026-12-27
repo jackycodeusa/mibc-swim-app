@@ -18,7 +18,7 @@ Checked against Apple's and Expo's pages on December 21, 2026. Never put a passw
 2. The club approves the privacy, health data and terms pages; set `POLICIES_APPROVED` in `src/constants/club.ts`.
 3. The privacy policy is at a public web address.
 4. Everything in [before-launch.md](before-launch.md) that concerns the real database is done, including
-   `launch.sql` (Delete account) and real emails (`RESEND_API_KEY`, `EMAIL_TEST_CODES=off`).
+   `launch.sql` (Delete account) and real emails (the club's mailbox or Resend).
 5. `npm run check:launch` has nothing left under "Must fix".
 
 ## Build and submit (Windows is fine, no Mac needed)
