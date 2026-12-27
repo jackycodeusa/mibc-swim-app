@@ -3,6 +3,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { ClipPath, Defs, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { useSvgId } from '@/components/glass';
+import { Icon } from '@/components/icons';
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { BRAND_NAVY } from '@/constants/club';
@@ -19,26 +20,24 @@ const WHITE = '#FFFFFF';
  */
 const HERO = {
   light: {
-    surface: '#D6DFF9',
-    middle: '#E4EAFB',
-    deep: '#ECF1FC',
+    surface: '#D8E4F7',
+    middle: '#E5EDFA',
+    deep: '#EDF3FC',
     light: WHITE,
-    ray: 0.16,
-    text: '#16182B',
-    quiet: '#474C60',
+    text: '#161D2B',
+    quiet: '#474F60',
     action: BRAND_NAVY,
     actionHover: '#1E2058',
     onAction: WHITE,
     panel: 'rgba(255, 255, 255, 0)',
     panelHover: 'rgba(255, 255, 255, 0.4)',
-    panelBorder: 'rgba(40, 43, 115, 0.32)',
+    panelBorder: 'rgba(40, 64, 115, 0.32)',
   },
   dark: {
-    surface: '#33408F',
+    surface: '#2F4A8F',
     middle: BRAND_NAVY,
     deep: '#20235F',
     light: '#9CCBFF',
-    ray: 0.05,
     text: WHITE,
     quiet: 'rgba(255, 255, 255, 0.92)',
     action: WHITE,
@@ -59,6 +58,8 @@ export function useHeroColors() {
 const SWELL = Spacing.one;
 /** Below this width the hero stacks and its headline is a size smaller. */
 const NARROW = 720;
+/** From this width the headline fits on one line at its largest beside the panel. */
+const ROOMY = 1400;
 
 /**
  * The full width opening of a role's first page: still water with a
@@ -79,12 +80,13 @@ export function Hero({
 }) {
   const docked = useDense();
   const c = useHeroColors();
-  const narrow = useWindowDimensions().width < NARROW;
+  const { width } = useWindowDimensions();
+  const narrow = width < NARROW;
   return (
     <View style={[styles.content, docked && styles.contentDocked, narrow && styles.contentNarrow]}>
       <View style={[styles.words, !narrow && styles.wordsWide]}>
         <View style={styles.lines}>
-          <ThemedText role="heading" aria-level={2} style={[narrow ? Type.h1 : Type.display, { color: c.text }]}>
+          <ThemedText role="heading" aria-level={2} style={[narrow ? Type.h1 : width < ROOMY ? Type.display : Type.shout, { color: c.text }]}>
             {title}
           </ThemedText>
           {subtitle && <ThemedText style={{ color: c.quiet }}>{subtitle}</ThemedText>}
@@ -93,9 +95,11 @@ export function Hero({
           <PressScale
             accessibilityRole="button"
             onPress={action.onPress}
+            feel
             containerStyle={styles.actionBox}
             style={({ hovered }) => [styles.action, { backgroundColor: hovered ? c.actionHover : c.action }]}>
             <ThemedText style={[styles.actionText, { color: c.onAction }]}>{action.label}</ThemedText>
+            <Icon name="arrow-right" size={20} color={c.onAction} />
           </PressScale>
         )}
       </View>
@@ -148,15 +152,14 @@ export function HeroPanel({
 }
 
 /**
- * The water itself, filling its parent: a deep-to-surface gradient, faint
- * light from the top right, and a gently wavy bottom edge the page shows through. A still drawing, so it costs nothing
+ * The water itself, filling its parent: a deep-to-surface gradient,
+ * soft light from the top right, and a gently wavy bottom edge the page shows through. A still drawing, so it costs nothing
  * while the page scrolls.
  */
 export function Water() {
   const id = useSvgId();
   const c = useHeroColors();
   const [{ width: w, height: h }, setSize] = useState({ width: 0, height: 0 });
-  const src = { x: w * 0.86, y: -h * 0.2 };
   return (
     <View
       pointerEvents="none"
@@ -174,15 +177,11 @@ export function Water() {
               <Stop offset="0.5" stopColor={c.middle} />
               <Stop offset="1" stopColor={c.deep} />
             </LinearGradient>
-            <RadialGradient id={`${id}sun`} cx={src.x} cy={0} r={Math.max(w * 0.4, h)} gradientUnits="userSpaceOnUse">
+            <RadialGradient id={`${id}sun`} cx={w * 0.86} cy={0} r={Math.max(w * 0.4, h)} gradientUnits="userSpaceOnUse">
               <Stop offset="0" stopColor={c.light} stopOpacity={0.24} />
               <Stop offset="0.4" stopColor={c.light} stopOpacity={0.08} />
               <Stop offset="1" stopColor={c.light} stopOpacity={0} />
             </RadialGradient>
-            <LinearGradient id={`${id}ray`} x1="0" y1="0" x2="0" y2={h} gradientUnits="userSpaceOnUse">
-              <Stop offset="0" stopColor={WHITE} stopOpacity={c.ray} />
-              <Stop offset="1" stopColor={WHITE} stopOpacity={0} />
-            </LinearGradient>
             <ClipPath id={`${id}edge`}>
               <Path d={waves(w, h - SWELL, SWELL, 0, 0)} />
             </ClipPath>
@@ -190,26 +189,12 @@ export function Water() {
           <G clipPath={`url(#${id}edge)`}>
             <Rect width={w} height={h} fill={`url(#${id}water)`} />
             <Rect width={w} height={h} fill={`url(#${id}sun)`} />
-            {RAYS.map(([from, to], i) => (
-              <Path
-                key={i}
-                d={`M${src.x} ${src.y} L${src.x + from * h} ${h * 1.2} L${src.x + to * h} ${h * 1.2} Z`}
-                fill={`url(#${id}ray)`}
-              />
-            ))}
           </G>
         </Svg>
       )}
     </View>
   );
 }
-
-/** Where each ray lands, as [left, right] in hero heights from the light. */
-const RAYS = [
-  [-2.6, -1.9],
-  [-1.2, -0.7],
-  [-0.1, 0.4],
-];
 
 /** A smooth line of swells across `w`, starting `shift` of the way through one. */
 function swells(w: number, y: number, swell: number, shift: number) {
@@ -248,10 +233,13 @@ const styles = StyleSheet.create({
   words: { gap: Spacing.four },
   wordsWide: { flex: 1, minWidth: 0 },
   lines: { gap: Spacing.two },
-  actionBox: { alignItems: 'flex-start' },
+  actionBox: { alignSelf: 'flex-start' },
   action: {
     minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'center',
+    gap: Spacing.two,
     paddingHorizontal: Spacing.four,
     borderRadius: Radius.button,
   },

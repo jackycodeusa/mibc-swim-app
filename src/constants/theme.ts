@@ -15,11 +15,11 @@ import { Platform, type TextStyle } from 'react-native';
 
 const light = {
   /** Ink body text. */
-  text: '#16182B',
+  text: '#161D2B',
   /** Quiet text. At least 4.5:1 on every fill below (page, element, tintSoft). */
-  textSecondary: '#474C60',
+  textSecondary: '#474F60',
   /** Faintest text allowed (hints, timestamps): still 4.5:1 on the page. */
-  textTertiary: '#4D5265',
+  textTertiary: '#4D5565',
   /** Cards, sheets, inputs. */
   background: '#FFFFFF',
   /** Cards and boxes. Only an outline by day; at night, glass that lets a little of the page's light through. */
@@ -27,16 +27,16 @@ const light = {
   /** The top bar, the sidebar, menus and sheets: thicker glass, blurred, that text stays easy to read on. */
   glassThick: 'rgba(255, 255, 255, 0.96)',
   /** The outline of a glass card. */
-  glassBorder: '#B4BBD6',
+  glassBorder: '#B4BFD6',
   /** A quieter patch in the glass: days outside the month, lessons already over. */
-  recessed: 'rgba(40, 43, 115, 0.025)',
+  recessed: 'rgba(40, 64, 115, 0.025)',
   /** Behind the cards on every screen: the club navy, let down to an almost white blue. */
-  page: '#F7F8FC',
+  page: '#F7F9FC',
   /** Faint light on the page: club blue from the top corner, water from the bottom one. */
-  glowTop: '#E3E8FA',
+  glowTop: '#E4EBF9',
   glowSide: '#E2F0F8',
   /** Quiet fills: segment controls, out-of-month days, hovered rows. */
-  backgroundElement: '#F0F1F5',
+  backgroundElement: '#F0F2F5',
   /** Hairline borders and dividers around cards. */
   backgroundSelected: '#E2E4EA',
   /** Borders of things you type into or tick: 3:1 against white, as WCAG asks of controls. */
@@ -49,11 +49,11 @@ const light = {
   tintHover: '#1E2058',
   /** Links and secondary buttons. */
   link: '#282B73',
-  tintSoft: '#EDEEF5',
+  tintSoft: '#EDF0F5',
   onTint: '#FFFFFF',
   /** Top bar. */
   header: '#FFFFFF',
-  onHeader: '#16182B',
+  onHeader: '#161D2B',
   /** Error text, and the outline of a destructive button. */
   danger: '#A31E14',
   /** Fill of a destructive button or a count badge, under white text. */
@@ -70,31 +70,31 @@ const light = {
  * white text and for edges; as text or an icon, the accent is `link`.
  */
 const dark: Record<keyof typeof light, string> = {
-  text: '#ECEEF5',
+  text: '#ECEFF5',
   textSecondary: '#B3B8C8',
   textTertiary: '#9DA3B5',
-  background: '#191C28',
-  glass: 'rgba(38, 43, 64, 0.6)',
-  glassThick: 'rgba(24, 27, 40, 0.86)',
-  glassBorder: 'rgba(180, 185, 248, 0.16)',
-  recessed: 'rgba(8, 9, 16, 0.4)',
-  page: '#0E101A',
-  glowTop: '#1F2454',
+  background: '#191E28',
+  glass: 'rgba(38, 46, 64, 0.6)',
+  glassThick: 'rgba(24, 29, 40, 0.86)',
+  glassBorder: 'rgba(189, 205, 239, 0.16)',
+  recessed: 'rgba(8, 11, 16, 0.4)',
+  page: '#0E121A',
+  glowTop: '#1F3054',
   glowSide: '#112B3C',
-  backgroundElement: '#232735',
-  backgroundSelected: '#2F3447',
+  backgroundElement: '#232935',
+  backgroundSelected: '#2F3747',
   inputBorder: '#737A90',
-  controlBorder: '#434960',
-  tint: '#5D63AB',
-  tintHover: '#51579A',
-  link: '#B4B9F8',
-  tintSoft: '#282D4A',
+  controlBorder: '#434c60',
+  tint: '#5D76AB',
+  tintHover: '#51689A',
+  link: '#BDCDEF',
+  tintSoft: '#28334A',
   onTint: '#FFFFFF',
-  header: '#191C28',
-  onHeader: '#ECEEF5',
+  header: '#191E28',
+  onHeader: '#ECEFF5',
   danger: '#FF9D92',
   dangerFill: '#C73A2E',
-  raised: '#3A4058',
+  raised: '#3A4358',
   scrim: 'rgba(0, 0, 0, 0.55)',
 };
 
@@ -107,13 +107,13 @@ const dark: Record<keyof typeof light, string> = {
  * `boxHover` is that box a little deeper under the mouse.
  */
 const lightStatus = {
-  open: { text: '#4A4E78', fill: '#EBEEF9', bar: '#939BCB', box: 'rgba(40, 43, 115, 0)', boxHover: '#E9EDFA' },
-  pending: { text: '#3F4373', fill: '#DDE1F3', bar: '#7179B3', box: 'rgba(40, 43, 115, 0.02)', boxHover: '#DFE4F5' },
-  approved: { text: '#3A3E6E', fill: '#CFD5ED', bar: '#51589A', box: 'rgba(40, 43, 115, 0.03)', boxHover: '#D8DEF3' },
-  confirmed: { text: '#333769', fill: '#BFC7E6', bar: '#282B73', box: 'rgba(40, 43, 115, 0.05)', boxHover: '#CFD6EF' },
-  cancelled: { text: '#5B5F6B', fill: '#F0F1F3', bar: '#9AA0AC', box: '#F7F7F9', boxHover: '#EEEFF2' },
+  open: { text: '#4A5978', fill: '#EBEFF9', bar: '#93A5CB', box: 'rgba(40, 64, 115, 0)', boxHover: '#E9EDFA' },
+  pending: { text: '#3F4F73', fill: '#DDE4F3', bar: '#7186B3', box: 'rgba(40, 64, 115, 0.02)', boxHover: '#DFE6F5' },
+  approved: { text: '#3A4A6E', fill: '#CFD8ED', bar: '#51689A', box: 'rgba(40, 64, 115, 0.03)', boxHover: '#D8E1F3' },
+  confirmed: { text: '#334469', fill: '#BFCBE6', bar: '#282B73', box: 'rgba(40, 64, 115, 0.05)', boxHover: '#CFD9EF' },
+  cancelled: { text: '#5B5F6B', fill: '#F0F1F3', bar: '#9AA0AC', box: '#F7F8F9', boxHover: '#EEEFF2' },
   denied: { text: '#8C433A', fill: '#F8EFED', bar: '#C98F86', box: '#FCF6F5', boxHover: '#F8EDEB' },
-  neutral: { text: '#4F5466', fill: '#F0F1F5', bar: '#9AA0AC', box: '#F7F7F9', boxHover: '#EEEFF2' },
+  neutral: { text: '#4F5666', fill: '#F0F2F5', bar: '#9AA0AC', box: '#F7F8F9', boxHover: '#EEEFF2' },
 } as const;
 export type StatusKey = keyof typeof lightStatus;
 export interface StatusColor {
@@ -126,13 +126,13 @@ export interface StatusColor {
 
 /** The same steps for dark mode, where further along means brighter. */
 const darkStatus: Record<StatusKey, StatusColor> = {
-  open: { text: '#B9BDD6', fill: '#212434', bar: '#565B7E', box: '#1E2130', boxHover: '#272B3E' },
-  pending: { text: '#C6CAE2', fill: '#2A2E44', bar: '#7B81AC', box: '#232739', boxHover: '#2D3249' },
-  approved: { text: '#D3D6EA', fill: '#343955', bar: '#9DA3CC', box: '#282D43', boxHover: '#333955' },
-  confirmed: { text: '#E0E2F2', fill: '#414768', bar: '#C6CAE6', box: '#2F354F', boxHover: '#3A4160' },
-  cancelled: { text: '#B4B8C5', fill: '#2A2D38', bar: '#7E8494', box: '#1F222C', boxHover: '#292D39' },
+  open: { text: '#B9C2D6', fill: '#212734', bar: '#56637E', box: '#1E2430', boxHover: '#272E3E' },
+  pending: { text: '#C6CFE2', fill: '#2A3244', bar: '#7B8BAC', box: '#232a39', boxHover: '#2D3649' },
+  approved: { text: '#D3DAEA', fill: '#343e55', bar: '#9DACCC', box: '#283143', boxHover: '#333e55' },
+  confirmed: { text: '#E0E6F2', fill: '#414d68', bar: '#C6D0E6', box: '#2F394F', boxHover: '#3A4660' },
+  cancelled: { text: '#B4B8C5', fill: '#2A2E38', bar: '#7E8494', box: '#1F232C', boxHover: '#292D39' },
   denied: { text: '#E8B4AC', fill: '#3A2624', bar: '#B57A71', box: '#2B1F20', boxHover: '#382728' },
-  neutral: { text: '#B3B8C8', fill: '#282C3A', bar: '#7E8494', box: '#1F222C', boxHover: '#292D39' },
+  neutral: { text: '#B3B8C8', fill: '#282E3A', bar: '#7E8494', box: '#1F232C', boxHover: '#292D39' },
 };
 
 /** Read these with useTheme() and useStatusColors(), so a screen follows the Appearance setting. */
@@ -248,7 +248,7 @@ export const Motion = {
 } as const;
 
 /**
- * The type scale: six sizes, each clearly bigger than the last, on line heights
+ * The type scale: seven sizes, each clearly bigger than the last, on line heights
  * that keep text on the grid. Text is one of these sizes and nothing between.
  * (The lesson slip is the exception: it copies the club's paper form.)
  */
@@ -259,6 +259,7 @@ export const Scale = {
   title: { fontSize: 20, lineHeight: 28, letterSpacing: -0.3 },
   headline: { fontSize: 28, lineHeight: 36, letterSpacing: -0.6 },
   display: { fontSize: 40, lineHeight: 48, letterSpacing: -1 },
+  shout: { fontSize: 56, lineHeight: 64, letterSpacing: -1.6 },
 } as const;
 
 /**
@@ -267,7 +268,9 @@ export const Scale = {
  * sentence case, weight 600 at most.
  */
 export const Type = {
-  /** The one line that matters most, in a hero. A phone uses h1 instead. */
+  /** The one line that matters most, in a hero on a wide window. */
+  shout: { ...Scale.shout, fontWeight: 600 },
+  /** That line in a smaller window. A phone uses h1 instead. */
   display: { ...Scale.display, fontWeight: 600 },
   h1: { ...Scale.headline, fontWeight: 600 },
   /** A figure in a StatTile. */

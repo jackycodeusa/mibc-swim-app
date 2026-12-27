@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react-native';
 import ArchiveRestore from 'lucide-react-native/icons/archive-restore';
 import ArrowLeftRight from 'lucide-react-native/icons/arrow-left-right';
+import ArrowRight from 'lucide-react-native/icons/arrow-right';
 import Award from 'lucide-react-native/icons/award';
 import Bell from 'lucide-react-native/icons/bell';
 import BookUser from 'lucide-react-native/icons/book-user';
@@ -50,6 +51,7 @@ const ICONS = {
   check: Check,
   'chevron-down': ChevronDown,
   'chevron-left': ChevronLeft,
+  'arrow-right': ArrowRight,
   'chevron-right': ChevronRight,
   close: X,
   decided: CircleCheck,

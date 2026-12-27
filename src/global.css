@@ -10,7 +10,7 @@
 
 html,
 body {
-  background-color: #f7f8fc;
+  background-color: #f7f9fc;
   color-scheme: light;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -18,7 +18,7 @@ body {
 
 html[data-theme='dark'],
 html[data-theme='dark'] body {
-  background-color: #0e101a;
+  background-color: #0e121a;
   color-scheme: dark;
 }
 
@@ -43,7 +43,7 @@ h2 {
 }
 
 html[data-theme='dark'] :focus-visible {
-  outline-color: #b4b9f8 !important;
+  outline-color: #bdcdef !important;
 }
 
 /* A box around an input and its icon takes the ring, not the input inside it. */
@@ -55,7 +55,7 @@ html[data-theme='dark'] :focus-visible {
   outline-offset: 2px;
 }
 html[data-theme='dark'] [data-ring]:has(input:focus-visible) {
-  outline-color: #b4b9f8;
+  outline-color: #bdcdef;
 }
 
 /* On a computer the top bar of a page without the sidebar (Settings, sign-up) blends into the page. */
@@ -65,11 +65,11 @@ html[data-theme='dark'] [data-ring]:has(input:focus-visible) {
   }
   [data-topbar] > [data-glass] {
     /* The light page and its glow (theme.ts: page, glowTop) as they fall along the top edge. */
-    background: linear-gradient(90deg, #f7f8fc 24%, #f1f3fb 56%, #e5eafa 88%) !important;
+    background: linear-gradient(90deg, #f7f9fc 24%, #f1f4fb 56%, #e5eafa 88%) !important;
     backdrop-filter: none !important;
   }
   html[data-theme='dark'] [data-topbar] > [data-glass] {
-    background: #0e101a !important;
+    background: #0e121a !important;
   }
 }
 
@@ -80,7 +80,7 @@ html[data-theme='dark'] [data-ring]:has(input:focus-visible) {
     background-color: #ffffff !important;
   }
   html[data-theme='dark'] [data-glass] {
-    background-color: #191c28 !important;
+    background-color: #191e28 !important;
   }
 }
 

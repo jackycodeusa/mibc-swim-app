@@ -102,7 +102,6 @@ export default function FamilyHome() {
   return (
     <Screen
       wide
-      overlap
       hero={
         tab === 'home' && (
           <Hero

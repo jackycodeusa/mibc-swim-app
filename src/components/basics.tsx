@@ -175,6 +175,7 @@ export function Button({
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
       disabled={disabled}
+      feel={!secondary}
       containerStyle={height < ControlHeight.touch && !fills ? styles.buttonHug : undefined}
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
         styles.button,

@@ -15,6 +15,7 @@ import Animated, {
   FadeOut,
   useAnimatedStyle,
   ReduceMotion,
+  useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
@@ -50,11 +51,14 @@ export function PressScale({
   children,
   containerStyle,
   disabled,
+  feel,
   ...rest
 }: Omit<PressableProps, 'style'> & {
   style?: PressStyle;
   /** Style for the outer box, e.g. `{ flex: 1 }` when the button should stretch. */
   containerStyle?: StyleProp<ViewStyle>;
+  /** Web, with a mouse: the button leans a few pixels toward the cursor. For a page's main actions. */
+  feel?: boolean;
   /** Kept for older callers; pressing now dims instead of shrinking. */
   scaleTo?: number;
   children?: ReactNode;
@@ -79,8 +83,8 @@ export function PressScale({
           }
         }
       : undefined;
-  return (
-    <View style={containerStyle}>
+  const { lean, follow } = useLean(!!feel && !disabled);
+  const button = (
       <Pressable
         {...pressable}
         {...(onKeyDown && ({ onKeyDown } as object))}
@@ -92,8 +96,39 @@ export function PressScale({
         ]}>
         {children}
       </Pressable>
+  );
+  return (
+    <View style={containerStyle} {...follow}>
+      {feel ? <Animated.View style={lean}>{button}</Animated.View> : button}
     </View>
   );
+}
+
+/** How far a button leans toward the cursor, sideways and up or down. */
+const LEAN = { x: 4, y: 3 };
+
+/** `follow` goes on a box that stays put, `lean` on the button inside it. */
+function useLean(on: boolean) {
+  const still = useReducedMotion();
+  const x = useSharedValue(0);
+  const y = useSharedValue(0);
+  const lean = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }, { translateY: y.get() }] }));
+  if (Platform.OS !== 'web' || !on || still) return { lean, follow: {} };
+  const moveTo = (nextX: number, nextY: number) => {
+    x.set(withTiming(nextX, TIMING(Motion.lift)));
+    y.set(withTiming(nextY, TIMING(Motion.lift)));
+  };
+  const follow = {
+    onPointerMove: (e: { nativeEvent: PointerEvent; currentTarget: unknown }) => {
+      if (e.nativeEvent.pointerType !== 'mouse') return;
+      const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
+      const across = (e.nativeEvent.clientX - box.left) / box.width - 0.5;
+      const down = (e.nativeEvent.clientY - box.top) / box.height - 0.5;
+      moveTo(across * 2 * LEAN.x, down * 2 * LEAN.y);
+    },
+    onPointerLeave: () => moveTo(0, 0),
+  };
+  return { lean, follow: follow as object };
 }
 
 /**

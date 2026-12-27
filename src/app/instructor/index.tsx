@@ -68,7 +68,6 @@ export default function InstructorHome() {
   return (
     <Screen
       wide
-      overlap
       hero={
         tab === 'schedule' && (
           <Hero

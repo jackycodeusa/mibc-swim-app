@@ -14,8 +14,8 @@ import { useTheme } from '@/hooks/use-theme';
  * same one.
  */
 const TONES = [
-  { fill: '#ECEDF5', ink: '#3A3E6E', dark: '#2A2E44' },
-  { fill: '#E2E5F1', ink: '#3A3E6E', dark: '#2F3450' },
+  { fill: '#ECEFF5', ink: '#3A4A6E', dark: '#2A3244' },
+  { fill: '#E2E7F1', ink: '#3A4A6E', dark: '#2F3950' },
 ] as const;
 
 /** Words that aren't part of anyone's initials. */
