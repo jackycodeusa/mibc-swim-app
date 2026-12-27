@@ -10,6 +10,7 @@ import { GlassLayer } from '@/components/glass';
 import { BorderWidth, font, HEADER_MENU_TOP, Radius, Spacing } from '@/constants/theme';
 import { signOut, useSession } from '@/features/auth/session';
 import { pickAndSaveProfilePhoto, removeProfilePhoto, useProfilePhotos } from '@/features/profile/photo';
+import { useControlHeight, useDense } from '@/hooks/use-dense';
 import { useShadows, useTheme } from '@/hooks/use-theme';
 
 /**
@@ -99,7 +100,7 @@ export function ProfileMenu() {
               <MenuItem label="Edit swimmer’s details" onPress={() => go(() => router.push('/family/student'))} />
             )}
             <MenuItem label="Settings" onPress={() => go(() => router.push('/settings'))} />
-            <MenuItem label="Sign out" onPress={() => go(signOut)} danger centered />
+            <MenuItem label="Sign out" onPress={() => go(signOut)} danger />
           </Animated.View>
         </View>
       </Modal>
@@ -107,19 +108,20 @@ export function ProfileMenu() {
   );
 }
 
-function MenuItem({ label, onPress, danger, centered }: { label: string; onPress: () => void; danger?: boolean; centered?: boolean }) {
+function MenuItem({ label, onPress, danger }: { label: string; onPress: () => void; danger?: boolean }) {
   const theme = useTheme();
+  const dense = useDense();
+  const minHeight = useControlHeight();
   return (
     <PressScale
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [
+      style={({ pressed, hovered }) => [
         styles.menuItem,
-        centered && styles.menuItemCentered,
-        { borderTopColor: theme.backgroundSelected },
-        pressed && { backgroundColor: theme.backgroundElement },
+        { minHeight, borderTopColor: theme.backgroundSelected },
+        (hovered || pressed) && { backgroundColor: theme.backgroundElement },
       ]}>
-      <ThemedText style={[{ color: danger ? theme.danger : theme.link, ...font(500) }, centered && styles.centeredLabel]}>{label}</ThemedText>
+      <ThemedText type={dense ? 'small' : 'default'} style={{ color: danger ? theme.danger : theme.link, ...font(500) }}>{label}</ThemedText>
     </PressScale>
   );
 }
@@ -131,7 +133,9 @@ const styles = StyleSheet.create({
     transformOrigin: 'top right',
     marginTop: HEADER_MENU_TOP,
     marginRight: Spacing.three,
-    width: 260,
+    width: 264,
+    // Keeps the last row clear of the round corners.
+    paddingBottom: Spacing.two,
     borderRadius: Radius.card,
     borderWidth: BorderWidth,
     overflow: 'hidden',
@@ -139,9 +143,5 @@ const styles = StyleSheet.create({
   menuHeader: { padding: Spacing.three, gap: Spacing.one },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   error: { paddingHorizontal: Spacing.three, paddingBottom: Spacing.two },
-  menuItem: { minHeight: 48, justifyContent: 'center', paddingVertical: Spacing.two, paddingHorizontal: Spacing.three, borderTopWidth: BorderWidth },
-  // Sign out, the last row: its label sits in the middle, with the same space
-  // above and below it and on both sides.
-  menuItemCentered: { alignItems: 'center', justifyContent: 'center', paddingVertical: Spacing.three },
-  centeredLabel: { textAlign: 'center' },
+  menuItem: { justifyContent: 'center', paddingVertical: Spacing.two, paddingHorizontal: Spacing.three, borderTopWidth: BorderWidth },
 });
