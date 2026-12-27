@@ -1,16 +1,17 @@
 import { router } from 'expo-router';
 import { getHeaderTitle, Header, HeaderBackButton } from 'expo-router/react-navigation';
 import type { ReactNode } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, View } from 'react-native';
 
 import { GlassLayer } from '@/components/glass';
 import { HeaderTitle } from '@/components/home-logo';
-import { FOLLOW_SIDEBAR, PANE_GAP, useSidebarInset } from '@/components/sidebar';
-import { font, Radius, Scale } from '@/constants/theme';
+import { useSidebarInset } from '@/components/sidebar';
+import { font, Scale } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
-import { useShadows, useTheme } from '@/hooks/use-theme';
+import { useTheme } from '@/hooks/use-theme';
 
 const WEB = Platform.OS === 'web';
+const TOP_BAR = { dataSet: { topbar: 'true' } };
 
 type HeaderOptions = { headerLeft?: unknown; headerBackVisible?: boolean };
 type HeaderProps = { options: object; route: { name: string }; back?: { title: string | undefined; href: string | undefined } };
@@ -24,21 +25,15 @@ function HomeBack() {
 }
 
 /**
- * The header's landmark: a pane of glass the page scrolls under (Screen leaves room for it), with a
- * hairline below. On a computer it floats beside the sidebar, as the same kind of pane.
+ * The header's landmark: a pane of glass the page scrolls under (Screen leaves
+ * room for it), with a hairline below. Beside the docked sidebar there is none:
+ * see PageBar. Other wide pages blend it into the page (src/global.css).
  */
 function Banner({ children }: { children: ReactNode }) {
   const theme = useTheme();
-  const shadows = useShadows();
-  const inset = useSidebarInset();
+  if (useSidebarInset()) return null;
   return (
-    <View
-      role="banner"
-      style={
-        inset
-          ? [FOLLOW_SIDEBAR, styles.pane, { marginLeft: inset + PANE_GAP, borderColor: theme.glassBorder, boxShadow: shadows.box }]
-          : { borderBottomWidth: 1, borderBottomColor: theme.glassBorder }
-      }>
+    <View role="banner" {...TOP_BAR} style={{ borderBottomWidth: 1, borderBottomColor: theme.glassBorder }}>
       <GlassLayer />
       {children}
     </View>
@@ -80,7 +75,3 @@ export function useStackOptions() {
     ...(WEB ? { header: webHeader, headerTransparent: true } : {}),
   } as const;
 }
-
-const styles = StyleSheet.create({
-  pane: { marginTop: PANE_GAP, marginRight: PANE_GAP, borderWidth: 1, borderRadius: Radius.card, overflow: 'hidden' },
-});

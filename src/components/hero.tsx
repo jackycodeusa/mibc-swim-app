@@ -10,23 +10,23 @@ import { BorderWidth, Radius, Spacing, Type } from '@/constants/theme';
 import { useDense } from '@/hooks/use-dense';
 
 /** Water at the surface, where the light comes in, and further down. */
-const SURFACE = '#384CA4';
-const DEEP = '#1B1D57';
+const SURFACE = '#33408F';
+const DEEP = '#20235F';
 const LIGHT = '#9CCBFF';
 const WHITE = '#FFFFFF';
 /** Quiet white text: at least 4.5:1 on the lightest water it sits on. */
 const ON_WATER = 'rgba(255, 255, 255, 0.92)';
 
 /** How far the waves at the bottom rise and fall. */
-const SWELL = Spacing.two;
+const SWELL = Spacing.one;
 /** Below this width the hero stacks and its headline is a size smaller. */
 const NARROW = 720;
 
 /**
- * The full width opening of a role's first page: club-navy water with light
- * falling through it, the one line that matters most, the main action, and
+ * The full width opening of a role's first page: club-navy water with a
+ * little light in it, the one line that matters most, the main action, and
  * (in `panel`) the next thing coming up on a pane of glass. Pass it to a
- * Screen's `hero`, which runs it edge to edge and up behind the top bar.
+ * Screen's `hero`, which runs it edge to edge and up behind the top bar where there is one.
  */
 export function Hero({
   title,
@@ -45,7 +45,7 @@ export function Hero({
     <View style={[styles.content, docked && styles.contentDocked, narrow && styles.contentNarrow]}>
       <View style={[styles.words, !narrow && styles.wordsWide]}>
         <View style={styles.lines}>
-          <ThemedText role="heading" aria-level={2} style={[narrow ? Type.h1 : Type.display, styles.title]}>
+          <ThemedText role="heading" aria-level={docked ? 1 : 2} style={[narrow ? Type.h1 : Type.display, styles.title]}>
             {title}
           </ThemedText>
           {subtitle && <ThemedText style={styles.subtitle}>{subtitle}</ThemedText>}
@@ -106,9 +106,8 @@ export function HeroPanel({
 }
 
 /**
- * The water itself, filling its parent: a deep-to-surface gradient, light
- * coming in at the top right with rays fanning down from it, and a wavy
- * bottom edge the page shows through. A still drawing, so it costs nothing
+ * The water itself, filling its parent: a deep-to-surface gradient, faint
+ * light from the top right, and a gently wavy bottom edge the page shows through. A still drawing, so it costs nothing
  * while the page scrolls.
  */
 export function Water() {
@@ -133,20 +132,18 @@ export function Water() {
               <Stop offset="1" stopColor={DEEP} />
             </LinearGradient>
             <RadialGradient id={`${id}sun`} cx={src.x} cy={0} r={Math.max(w * 0.4, h)} gradientUnits="userSpaceOnUse">
-              <Stop offset="0" stopColor={LIGHT} stopOpacity={0.44} />
-              <Stop offset="0.4" stopColor={LIGHT} stopOpacity={0.14} />
+              <Stop offset="0" stopColor={LIGHT} stopOpacity={0.24} />
+              <Stop offset="0.4" stopColor={LIGHT} stopOpacity={0.08} />
               <Stop offset="1" stopColor={LIGHT} stopOpacity={0} />
             </RadialGradient>
             <LinearGradient id={`${id}ray`} x1="0" y1="0" x2="0" y2={h} gradientUnits="userSpaceOnUse">
-              <Stop offset="0" stopColor={WHITE} stopOpacity={0.13} />
+              <Stop offset="0" stopColor={WHITE} stopOpacity={0.05} />
               <Stop offset="1" stopColor={WHITE} stopOpacity={0} />
             </LinearGradient>
             <ClipPath id={`${id}edge`}>
-              <Path d={waves(w, h - SWELL * 2, SWELL, 0, 0)} />
+              <Path d={waves(w, h - SWELL, SWELL, 0, 0)} />
             </ClipPath>
           </Defs>
-          {/* Two paler swells roll out from under the edge. */}
-          <Path d={waves(w, h - SWELL, SWELL, 0.55, h / 2)} fill={SURFACE} opacity={0.24} />
           <G clipPath={`url(#${id}edge)`}>
             <Rect width={w} height={h} fill={`url(#${id}water)`} />
             <Rect width={w} height={h} fill={`url(#${id}sun)`} />
@@ -157,9 +154,6 @@ export function Water() {
                 fill={`url(#${id}ray)`}
               />
             ))}
-            {/* Slow bands of deeper water near the floor. */}
-            <Path d={under(w, h, 0.62, 0.2)} fill={DEEP} opacity={0.24} />
-            <Path d={under(w, h, 0.78, 0.6)} fill={DEEP} opacity={0.32} />
           </G>
         </Svg>
       )}
@@ -169,12 +163,9 @@ export function Water() {
 
 /** Where each ray lands, as [left, right] in hero heights from the light. */
 const RAYS = [
-  [-3.1, -2.6],
-  [-2.2, -1.95],
-  [-1.55, -1.1],
-  [-0.8, -0.62],
-  [-0.3, 0.05],
-  [0.35, 0.5],
+  [-2.6, -1.9],
+  [-1.2, -0.7],
+  [-0.1, 0.4],
 ];
 
 /** A smooth line of swells across `w`, starting `shift` of the way through one. */
@@ -196,12 +187,6 @@ function waves(w: number, y: number, swell: number, shift: number, top: number) 
   return `M${d} L${end} ${top} L${-w} ${top} Z`;
 }
 
-/** Everything below a wavy line `at` of the way down. */
-function under(w: number, h: number, at: number, shift: number) {
-  const { d, end } = swells(w, h * at, h * 0.08, shift);
-  return `M${d} L${end} ${h} L${-w} ${h} Z`;
-}
-
 const styles = StyleSheet.create({
   content: {
     width: '100%',
@@ -212,10 +197,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: Spacing.five,
     paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.hero,
+    paddingVertical: Spacing.five,
   },
   /** Lines up with the page under it, beside the docked sidebar. */
-  contentDocked: { alignSelf: 'flex-start', paddingHorizontal: Spacing.four },
+  contentDocked: { alignSelf: 'flex-start', paddingHorizontal: Spacing.four, paddingTop: Spacing.two },
   contentNarrow: { flexDirection: 'column', alignItems: 'stretch', gap: Spacing.four, paddingVertical: Spacing.five },
   words: { gap: Spacing.four },
   wordsWide: { flex: 1, minWidth: 0 },
@@ -229,8 +214,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.four,
     borderRadius: Radius.button,
     backgroundColor: WHITE,
-    boxShadow: '0px 8px 24px rgba(12, 14, 56, 0.32)',
-  },
+      },
   actionHover: { backgroundColor: '#E9ECFF' },
   actionText: { ...Type.cardTitle, color: BRAND_NAVY },
   panel: {
@@ -238,11 +222,10 @@ const styles = StyleSheet.create({
     padding: Spacing.four,
     borderRadius: Radius.card,
     borderWidth: BorderWidth,
-    borderColor: 'rgba(255, 255, 255, 0.28)',
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
-    boxShadow: '0px 16px 40px rgba(12, 14, 56, 0.28), inset 0px 1px 0px rgba(255, 255, 255, 0.32)',
+    borderColor: 'rgba(255, 255, 255, 0.2)',
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
   },
-  panelHover: { backgroundColor: 'rgba(255, 255, 255, 0.2)' },
+  panelHover: { backgroundColor: 'rgba(255, 255, 255, 0.14)' },
   panelWide: { minWidth: 320, maxWidth: 440 },
   panelNarrow: { width: '100%' },
 });

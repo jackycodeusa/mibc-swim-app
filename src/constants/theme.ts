@@ -1,10 +1,10 @@
 /**
  * Colors, fonts and shapes for the whole app, on iPhone and web.
  *
- * Panes of glass over soft pool light: translucent cards on a page lit from
- * its corners, ink text, and the Mercer Island Beach Club navy (#282B73, from
+ * Quiet and clean: by day, white cards with hairline borders on a cool
+ * off-white page; at night, dark glass with a little light behind it. Ink text, and the Mercer Island Beach Club navy (#282B73, from
  * the club's logo) as the only accent. Each role's first page opens on a full
- * width hero of club-navy water. Dark mode is the same design at night.
+ * width hero of still, club-navy water.
  * Everything sits on an 8-point grid and one type scale. Change a value here
  * and every screen follows.
  */
@@ -22,19 +22,19 @@ const light = {
   textTertiary: '#565B6A',
   /** Cards, sheets, inputs. */
   background: '#FFFFFF',
-  /** Cards and boxes: glass that lets a little of the page's light through. */
-  glass: 'rgba(255, 255, 255, 0.72)',
+  /** Cards and boxes. Plain white by day; at night, glass that lets a little of the page's light through. */
+  glass: '#FFFFFF',
   /** The top bar, the sidebar, menus and sheets: thicker glass, blurred, that text stays easy to read on. */
-  glassThick: 'rgba(255, 255, 255, 0.86)',
+  glassThick: 'rgba(255, 255, 255, 0.96)',
   /** The outline of a glass card. */
-  glassBorder: 'rgba(40, 43, 115, 0.14)',
+  glassBorder: '#E1E4EB',
   /** A quieter patch in the glass: days outside the month, lessons already over. */
-  recessed: 'rgba(40, 43, 115, 0.05)',
+  recessed: '#F3F4F7',
   /** Behind the cards on every screen: a cool, quiet off-white, before the light falls on it. */
-  page: '#F6F7FB',
-  /** Pool light on the page: club blue from the top corner, water from the bottom one. */
-  glowTop: '#CDD5FF',
-  glowSide: '#C9EAF8',
+  page: '#F5F6F9',
+  /** Faint light on the page: club blue from the top corner, water from the bottom one. Barely there by day. */
+  glowTop: '#ECEFFA',
+  glowSide: '#F1F5F9',
   /** Quiet fills: segment controls, out-of-month days, hovered rows. */
   backgroundElement: '#F0F1F5',
   /** Hairline borders and dividers around cards. */
@@ -79,8 +79,8 @@ const dark: Record<keyof typeof light, string> = {
   glassBorder: 'rgba(180, 185, 248, 0.16)',
   recessed: 'rgba(8, 9, 16, 0.4)',
   page: '#0E101A',
-  glowTop: '#2B3178',
-  glowSide: '#123F57',
+  glowTop: '#1F2454',
+  glowSide: '#112B3C',
   backgroundElement: '#232735',
   backgroundSelected: '#2F3447',
   inputBorder: '#737A90',
@@ -213,8 +213,7 @@ export const Radius = {
 /** Card and box border width: a hairline. */
 export const BorderWidth = 1;
 
-/** The lit top edge of a pane of glass. */
-const GLASS_EDGE = 'inset 0px 1px 0px rgba(255, 255, 255, 0.5)';
+/** The lit top edge of a pane of glass at night. */
 const GLASS_EDGE_DARK = 'inset 0px 1px 0px rgba(255, 255, 255, 0.08)';
 
 /**
@@ -223,13 +222,13 @@ const GLASS_EDGE_DARK = 'inset 0px 1px 0px rgba(255, 255, 255, 0.08)';
  */
 export const Shadows: Record<ColorScheme, { box: string; lift: string; floating: string }> = {
   light: {
-    box: `0px 1px 2px rgba(30, 32, 88, 0.05), 0px 8px 24px rgba(30, 32, 88, 0.06), ${GLASS_EDGE}`,
-    lift: `0px 2px 4px rgba(30, 32, 88, 0.06), 0px 16px 32px rgba(30, 32, 88, 0.16), ${GLASS_EDGE}`,
-    floating: `0px 2px 8px rgba(30, 32, 88, 0.08), 0px 24px 64px rgba(30, 32, 88, 0.24), ${GLASS_EDGE}`,
+    box: `0px 1px 2px rgba(16, 24, 40, 0.05)`,
+    lift: `0px 1px 2px rgba(16, 24, 40, 0.05), 0px 8px 16px rgba(16, 24, 40, 0.1)`,
+    floating: `0px 2px 6px rgba(16, 24, 40, 0.06), 0px 16px 40px rgba(16, 24, 40, 0.14)`,
   },
   dark: {
-    box: `0px 8px 24px rgba(0, 0, 0, 0.24), ${GLASS_EDGE_DARK}`,
-    lift: `0px 16px 32px rgba(0, 0, 0, 0.44), ${GLASS_EDGE_DARK}`,
+    box: `0px 4px 12px rgba(0, 0, 0, 0.2), ${GLASS_EDGE_DARK}`,
+    lift: `0px 8px 24px rgba(0, 0, 0, 0.36), ${GLASS_EDGE_DARK}`,
     floating: `0px 24px 64px rgba(0, 0, 0, 0.56), ${GLASS_EDGE_DARK}`,
   },
 };

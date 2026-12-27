@@ -11,6 +11,7 @@ import { Water } from '@/components/hero';
 import { Icon } from '@/components/icons';
 import { LiftBox } from '@/components/lift-box';
 import { Chevron, FadeInSoft, FadeOutSoft, PressScale } from '@/components/motion';
+import { PageBar } from '@/components/page-bar';
 import { RevealContext, type ViewRef } from '@/components/reveal';
 import { FOLLOW_SIDEBAR, useSidebarInset } from '@/components/sidebar';
 import { ThemedText } from '@/components/themed-text';
@@ -53,7 +54,9 @@ export function Screen({
   const headerHeight = useHeaderHeight();
   // On the web the top bar is glass laid over the page, so the page starts below it.
   const paddingLeft = useSidebarInset();
-  const underHeader = Platform.OS === 'web' ? headerHeight : 0;
+  const docked = paddingLeft > 0;
+  // Beside the docked sidebar there is no top bar, only a PageBar on the page.
+  const underHeader = Platform.OS === 'web' && !docked ? headerHeight : 0;
   // With no top bar at all (signing in), a hero runs up behind the clock too.
   const underClock = hero && !headerHeight ? insets.top : 0;
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -83,10 +86,14 @@ export function Screen({
         {hero && (
           <View style={{ paddingTop: underHeader + underClock, paddingBottom: overlap ? HERO_OVERLAP + Spacing.three : Spacing.three }}>
             <Water />
-            <View style={[FOLLOW_SIDEBAR, { paddingLeft }]}>{hero}</View>
+            <View style={[FOLLOW_SIDEBAR, { paddingLeft }]}>
+              {docked && <PageBar onHero />}
+              {hero}
+            </View>
           </View>
         )}
         <View style={[FOLLOW_SIDEBAR, { paddingLeft }]}>
+        {docked && !hero && <PageBar onHero={false} />}
         <View
           style={[
             styles.content,
@@ -226,7 +233,7 @@ export function StatTile({
 }: {
   value: string | number;
   label: string;
-  /** Tints the box and adds a small dot in a lesson status colour, the same one the calendar uses for those lessons. */
+  /** Adds a small dot in a lesson status colour, the same one the calendar uses for those lessons. */
   tone?: StatusKey;
   /** Opens the page behind the figure. The value then shows a small arrow. */
   onPress?: () => void;
@@ -238,7 +245,6 @@ export function StatTile({
   return (
     <LiftBox
       onPress={onPress}
-      color={color}
       label={`${label}: ${value}`}
       // On a phone three counts share a line; amounts of money need the room of two.
       containerStyle={!phone ? styles.stat : typeof value === 'number' || value === '…' ? styles.statPhone : styles.statPhoneWide}

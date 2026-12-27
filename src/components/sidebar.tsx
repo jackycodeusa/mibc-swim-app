@@ -61,8 +61,8 @@ const EASE_OUT = Easing.bezier(0.2, 0, 0, 1);
 const EASE_IN = Easing.bezier(0.3, 0, 1, 1);
 const DOCKED_PANEL = 248;
 const RAIL_WIDTH = 56;
-/** The strip of page showing around the sidebar and the top bar on a computer. */
-export const PANE_GAP = Spacing.two;
+/** The strip of page showing around the docked sidebar. */
+const PANE_GAP = Spacing.two;
 const FOLD_KEY = 'mibc.sidebar.folded';
 
 interface SidebarState {
@@ -79,12 +79,12 @@ interface SidebarState {
 const SidebarContext = createContext<SidebarState | null>(null);
 
 /**
- * True while the sidebar shows the club logo itself (docked and not folded,
- * or the drawer is open), so the page header can leave its own logo out.
+ * True while the sidebar shows the club logo itself (docked, or the drawer
+ * is open), so the page header can leave its own logo out.
  */
 export function useSidebarShowsLogo() {
   const ctx = useContext(SidebarContext);
-  return !!ctx && ((ctx.docked && !ctx.folded) || (!ctx.docked && ctx.open));
+  return !!ctx && (ctx.docked || ctx.open);
 }
 
 /**
@@ -236,8 +236,7 @@ export function MenuButton() {
   const ctx = useContext(SidebarContext);
   const theme = useTheme();
   if (!ctx) return null;
-  // Docked: the sidebar is always showing. Leave the same margin the page content has, so the title lines up with it.
-  if (ctx.docked) return <View style={styles.dockedGap} />;
+  if (ctx.docked) return null; // The sidebar is always showing.
   return (
     <PressScale
       accessibilityRole="button"
@@ -389,17 +388,15 @@ function DockedPanel({ home, groups, defaultSection }: { home: string; groups: N
     <Animated.View style={[styles.docked, { borderColor: theme.glassBorder, boxShadow: shadows.box }, box]}>
       <GlassLayer />
       <View style={[styles.dockedTop, folded && styles.dockedTopFolded, { borderBottomColor: theme.backgroundSelected }]}>
-        {!folded && (
-          // The club logo goes back to the first page (Overview for families).
-          <PressScale
-            accessibilityRole="button"
-            accessibilityLabel={`Go to ${homeLabel}`}
-            scaleTo={0.97}
-            onPress={() => goHome()}
-            style={({ hovered }) => [styles.logoButton, styles.dockedLogo, hovered && { backgroundColor: theme.backgroundElement }]}>
-            <ClubLogo height={26} align="flex-start" />
-          </PressScale>
-        )}
+        {/* The club logo goes back to the first page (Overview for families). Folded, only its swirl fits. */}
+        <PressScale
+          accessibilityRole="button"
+          accessibilityLabel={`Go to ${homeLabel}`}
+          scaleTo={0.97}
+          onPress={() => goHome()}
+          style={({ hovered }) => [styles.logoButton, styles.dockedLogo, hovered && { backgroundColor: theme.backgroundElement }]}>
+          <ClubLogo height={24} swirl={folded} align="flex-start" />
+        </PressScale>
         <PressScale
           accessibilityRole="button"
           accessibilityLabel={folded ? 'Show menu labels' : 'Fold menu to icons'}
@@ -590,13 +587,12 @@ const styles = StyleSheet.create({
   // Room for the longest quote, so the divider above it stays put as quotes change.
   quote: { borderTopWidth: 1, justifyContent: 'center', paddingTop: Spacing.three, paddingBottom: Spacing.three, paddingHorizontal: Spacing.three },
   fill: { flex: 1 },
-  dockedGap: { width: Spacing.three },
   footer: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', borderTopWidth: 1, marginTop: Spacing.three, paddingTop: Spacing.two, paddingHorizontal: Spacing.one },
   footerLink: { paddingHorizontal: Spacing.one, minHeight: 32, justifyContent: 'center' },
   footerText: { ...Scale.caption },
   docked: { position: 'absolute', top: PANE_GAP, bottom: PANE_GAP, left: PANE_GAP, zIndex: 1, borderWidth: 1, borderRadius: Radius.card, overflow: 'hidden' },
   dockedTop: { height: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.one, paddingLeft: Spacing.three, paddingRight: Spacing.two, borderBottomWidth: 1 },
-  dockedTopFolded: { justifyContent: 'center', paddingLeft: 0, paddingRight: 0 },
+  dockedTopFolded: { height: 88, flexDirection: 'column', justifyContent: 'center', paddingLeft: 0, paddingRight: 0 },
   dockedLogo: { flexShrink: 1, minWidth: 0 },
   panel: {
     position: 'absolute',

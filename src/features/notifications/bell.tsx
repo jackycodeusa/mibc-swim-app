@@ -31,7 +31,7 @@ const KIND_ICON = { request: 'inbox', trade: 'swap', note: 'feedback', payment: 
  * and new praise or feedback. A red count shows what's unread; opening the
  * list marks everything read.
  */
-export function NotificationBell() {
+export function NotificationBell({ onHero = false }: { onHero?: boolean }) {
   const session = useSession();
   const theme = useTheme();
   const shadows = useShadows();
@@ -61,7 +61,7 @@ export function NotificationBell() {
         onPress={show}
         hitSlop={4}
         style={styles.button}>
-        <Icon name="bell" size={20} color={theme.textSecondary} />
+        <Icon name="bell" size={20} color={onHero ? theme.onTint : theme.textSecondary} />
         {unread > 0 && (
           <Animated.View key={unread} entering={FadeInSoft} style={[styles.badge, { backgroundColor: theme.dangerFill }]}>
             <ThemedText themeColor="onTint" style={styles.badgeText}>{unread > 9 ? '9+' : unread}</ThemedText>

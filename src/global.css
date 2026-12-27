@@ -10,7 +10,7 @@
 
 html,
 body {
-  background-color: #f6f7fb;
+  background-color: #f5f6f9;
   color-scheme: light;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -56,6 +56,20 @@ html[data-theme='dark'] :focus-visible {
 }
 html[data-theme='dark'] [data-ring]:has(input:focus-visible) {
   outline-color: #b4b9f8;
+}
+
+/* On a computer the top bar of a page without the sidebar (Settings, sign-up) blends into the page. */
+@media (min-width: 1024px) {
+  [data-topbar] {
+    border-bottom-color: transparent !important;
+  }
+  [data-topbar] > [data-glass] {
+    background-color: #f5f6f9 !important;
+    backdrop-filter: none !important;
+  }
+  html[data-theme='dark'] [data-topbar] > [data-glass] {
+    background-color: #0e101a !important;
+  }
 }
 
 /* People who ask their device for less transparency get solid panes instead of glass. */
