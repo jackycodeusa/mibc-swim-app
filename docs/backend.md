@@ -128,7 +128,12 @@ check the first lesson only) arrive with the recurring series work.
 
 ## Test logins
 
-Every test login uses the password `swim-test-2027`. These are fictional people only.
+With sample data, every test login uses the password `swim-test-2027`. These are fictional people only.
+
+That password is public in this repo, so on the club's Supabase project (the one in
+`.env`) logins 01 to 11 have a different, private one since December 27, 2026. Ask
+the project owner for it, and never commit it. Running `supabase/sample-data.sql`
+there would put the public one back.
 
 The login screen's quick buttons (and "leave the password blank") only appear
 with sample data, or when `.env` sets `EXPO_PUBLIC_SHOW_TEST_ACCOUNTS=1`. Turn
