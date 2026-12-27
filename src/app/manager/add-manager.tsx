@@ -38,11 +38,11 @@ export default function AddManager() {
     );
   }
   return (
-    <Screen>
-      <Section title="New manager">
-        <ThemedText type="small" themeColor="textSecondary">
-          A manager sees every family, lesson and charge, and can add or reset other accounts. Only add people the club trusts with that.
-        </ThemedText>
+    <Screen form>
+      <Section
+        aside
+        title="New manager"
+        hint="A manager sees every family, lesson and charge, and can add or reset other accounts. Only add people the club trusts with that.">
         <Field label="Name" value={name} onChangeText={setName} placeholder="First and last name" maxLength={NAME_MAX} autoCapitalize="words" />
         <Field
           label={`Password (at least ${PASSWORD_MIN} characters)`}
@@ -53,11 +53,13 @@ export default function AddManager() {
           autoComplete="new-password"
         />
       </Section>
-      <ErrorText>{error}</ErrorText>
-      <ButtonRow>
-        <Button title={busy ? 'Adding…' : 'Add manager'} disabled={!!busy} onPress={save} />
-        <Button title="Cancel" variant="secondary" disabled={!!busy} onPress={() => goBack('/manager?section=staff')} />
-      </ButtonRow>
+      <Section aside>
+        <ErrorText>{error}</ErrorText>
+        <ButtonRow>
+          <Button title={busy ? 'Adding…' : 'Add manager'} disabled={!!busy} onPress={save} />
+          <Button title="Cancel" variant="secondary" disabled={!!busy} onPress={() => goBack('/manager?section=staff')} />
+        </ButtonRow>
+      </Section>
     </Screen>
   );
 }

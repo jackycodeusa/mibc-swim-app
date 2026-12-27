@@ -271,17 +271,20 @@ export function SearchBox({
   onChange,
   placeholder = 'Search',
   autoFocus,
+  fill,
 }: {
   value: string;
   onChange: (text: string) => void;
   placeholder?: string;
   autoFocus?: boolean;
+  /** As wide as what it's in, for the top of a dropdown. */
+  fill?: boolean;
 }) {
   const theme = useTheme();
   const dense = useDense();
   const minHeight = useControlHeight();
   return (
-    <View {...FOCUS_RING} style={[styles.search, { minHeight }, { borderColor: theme.inputBorder, backgroundColor: theme.background }]}>
+    <View {...FOCUS_RING} style={[styles.search, fill && styles.searchFill, { minHeight }, { borderColor: theme.inputBorder, backgroundColor: theme.background }]}>
       <Icon name="search" size={18} color={theme.textSecondary} />
       <TextInput
         value={value}
@@ -321,6 +324,7 @@ export function SelectMenu<T extends string>({
   title,
   disabled,
   searchPlaceholder,
+  compact,
 }: {
   options: readonly Option<T>[];
   value?: T;
@@ -331,6 +335,8 @@ export function SelectMenu<T extends string>({
   title?: string;
   disabled?: boolean;
   searchPlaceholder?: string;
+  /** Less padding, for a short value like a time in a tight row. */
+  compact?: boolean;
 }) {
   const theme = useTheme();
   const shadows = useShadows();
@@ -366,6 +372,7 @@ export function SelectMenu<T extends string>({
           aria-expanded={open}
           style={({ hovered }) => [
             styles.field,
+            compact && styles.fieldCompact,
             { minHeight },
             { borderColor: open ? theme.link : hovered ? theme.textSecondary : theme.inputBorder, backgroundColor: theme.background },
             disabled && { opacity: 0.5 },
@@ -398,7 +405,7 @@ export function SelectMenu<T extends string>({
             )}
             {options.length > 7 && (
               <View style={[styles.sheetSearch, hangs && styles.menuSearch]}>
-                <SearchBox value={query} onChange={setQuery} placeholder={searchPlaceholder ?? 'Search'} autoFocus />
+                <SearchBox fill value={query} onChange={setQuery} placeholder={searchPlaceholder ?? 'Search'} autoFocus />
               </View>
             )}
             <ScrollView style={styles.sheetList} contentContainerStyle={styles.sheetOptions} keyboardShouldPersistTaps="handled">
@@ -562,6 +569,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.input,
     paddingHorizontal: Spacing.three,
   },
+  searchFill: { maxWidth: '100%' },
   searchInput: { flex: 1, minWidth: 0, paddingVertical: Spacing.two, ...Scale.body, ...font(400), outlineStyle: 'none' } as object,
   field: {
     flexDirection: 'row',
@@ -571,6 +579,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.input,
     paddingHorizontal: Spacing.three,
   },
+  fieldCompact: { paddingHorizontal: Spacing.two, gap: Spacing.one },
   fieldText: { flex: 1, ...Scale.body },
   /** 16px stops iPhone Safari zooming in on a focused input; a computer doesn't need it. */
   dense: { ...Scale.small, paddingVertical: 0 },

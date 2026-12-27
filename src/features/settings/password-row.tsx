@@ -4,11 +4,11 @@ import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/basics';
 import { Spacing } from '@/constants/theme';
 import { changeMyPassword } from '@/data/api';
+import { PASSWORD_MIN, passwordProblem } from '@/features/auth/password-rules';
 import { ErrorText, Field } from '@/features/manager/field';
-import { SettingsRow } from '@/features/settings/settings-list';
 import { useAction } from '@/hooks/use-action';
 
-import { PASSWORD_MIN, passwordProblem } from './password-rules';
+import { SettingsRow } from './settings-list';
 
 /** Settings: the password row. Its form slides open under it, and needs the current password. */
 export function PasswordRow() {

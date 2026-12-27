@@ -7,11 +7,11 @@ import { Button, Screen, Section } from '@/components/basics';
 import { HoldToConfirm } from '@/components/hold-button';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing, Type } from '@/constants/theme';
-import { PasswordRow } from '@/features/auth/change-password';
 import { deleteAccount, signOut, useSession } from '@/features/auth/session';
 import { ContactLink } from '@/features/legal/legal-page';
 import { ErrorText } from '@/features/manager/field';
 import { useProfilePhotos } from '@/features/profile/photo';
+import { PasswordRow } from '@/features/settings/password-row';
 import { SettingsPanel, SettingsRow } from '@/features/settings/settings-list';
 import { ThemePicker } from '@/features/settings/theme-picker';
 

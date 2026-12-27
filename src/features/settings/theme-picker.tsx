@@ -63,11 +63,13 @@ function Miniature({ scheme, half }: { scheme: ColorScheme; half?: boolean }) {
   const line = { backgroundColor: c.controlBorder };
   return (
     <View style={[styles.mini, { backgroundColor: c.page }]}>
-      <View style={[styles.miniSide, { borderColor: c.controlBorder }]}>
-        <View style={[styles.miniLine, { backgroundColor: c.tint }]} />
-        <View style={[styles.miniLine, line]} />
-        <View style={[styles.miniLine, line]} />
-      </View>
+      {!half && (
+        <View style={[styles.miniSide, { borderColor: c.controlBorder }]}>
+          <View style={[styles.miniLine, { backgroundColor: c.tint }]} />
+          <View style={[styles.miniLine, line]} />
+          <View style={[styles.miniLine, line]} />
+        </View>
+      )}
       <View style={styles.miniMain}>
         <View style={[styles.miniHead, { backgroundColor: c.text }]} />
         <View style={[styles.miniButton, { backgroundColor: c.tint }]} />

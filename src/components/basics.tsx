@@ -136,6 +136,7 @@ export function Section({
   children: ReactNode;
 }) {
   const beside = useDense() && !!aside;
+  const untitled = !title && !hint;
   return (
     <View style={[styles.section, beside && styles.sectionBeside]}>
       {(title || hint) && (
@@ -152,7 +153,7 @@ export function Section({
           )}
         </View>
       )}
-      {aside ? <View style={[styles.sectionBody, beside && styles.sectionBodyBeside]}>{children}</View> : children}
+      {aside ? <View style={[styles.sectionBody, beside && styles.sectionBodyBeside, beside && untitled && styles.sectionBodyAlone]}>{children}</View> : children}
     </View>
   );
 }
@@ -531,6 +532,8 @@ const styles = StyleSheet.create({
   sectionHead: { gap: Spacing.one },
   sectionHeadBeside: { width: 240 },
   sectionBody: { gap: Spacing.four },
+  /** No heading (the save button): still lines up with the fields above. */
+  sectionBodyAlone: { marginLeft: 240 + Spacing.hero },
   sectionBodyBeside: { flex: 1, maxWidth: 640 },
   sectionTitle: { ...Type.h2 },
   card: {

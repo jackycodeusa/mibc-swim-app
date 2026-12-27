@@ -2,7 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 
-import { Button, Card, Screen } from '@/components/basics';
+import { Button, Card, Screen, Section } from '@/components/basics';
 import Animated from 'react-native-reanimated';
 
 import { FadeInSoft, TabPanel } from '@/components/motion';
@@ -107,26 +107,25 @@ export function Wizard({
       }
     };
     return (
-      <Screen narrow scrollRef={scrollRef}>
+      <Screen form scrollRef={scrollRef}>
         {parts.map((x) => (
           <Animated.View
             key={x.title}
             entering={FadeInSoft}
-            style={styles.step}
             onLayout={part && x.id === part ? (e) => jumpTo(e.nativeEvent.layout.y) : undefined}>
-            <View style={styles.stepHead}>
-              <ThemedText style={styles.stepTitle}>{x.title}</ThemedText>
-              {x.hint && <ThemedText themeColor="textSecondary">{x.hint}</ThemedText>}
-            </View>
-            {x.content}
+            <Section aside title={x.title} hint={x.hint}>
+              {x.content}
+            </Section>
           </Animated.View>
         ))}
-        {error && (
-          <ThemedText type="small" style={{ color: theme.danger }} accessibilityRole="alert">
-            {error.message}
-          </ThemedText>
-        )}
-        <Button title={busy ? 'Saving…' : 'Save changes'} disabled={busy} onPress={saveAll} />
+        <Section aside>
+          {error && (
+            <ThemedText type="small" style={{ color: theme.danger }} accessibilityRole="alert">
+              {error.message}
+            </ThemedText>
+          )}
+          <Button title={busy ? 'Saving…' : 'Save changes'} disabled={busy} onPress={saveAll} />
+        </Section>
       </Screen>
     );
   }

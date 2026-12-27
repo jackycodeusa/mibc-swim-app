@@ -46,7 +46,7 @@ export function SettingsRow({
   return (
     <View style={styles.row}>
       <View style={[styles.line, stack && styles.lineStacked]}>
-        <View style={[styles.words, stack && styles.wordsStacked]}>
+        <View style={[styles.words, !!value && styles.wordsFixed, stack && styles.wordsStacked]}>
           <ThemedText style={Type.cardTitle}>{title}</ThemedText>
           {detail && (
             <ThemedText type="small" themeColor="textSecondary">
@@ -73,10 +73,12 @@ export function SettingsRow({
 const styles = StyleSheet.create({
   panel: { borderWidth: BorderWidth, borderRadius: Radius.card, overflow: 'hidden' },
   row: { paddingHorizontal: Spacing.four, paddingVertical: Spacing.three },
-  line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.four, minHeight: 40 },
+  line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.three, minHeight: 40 },
   lineStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: Spacing.three },
   words: { flexGrow: 1, flexShrink: 1, minWidth: 96 },
+  /** Beside a value, the title keeps to its own width and the value gets the rest. */
+  wordsFixed: { flexGrow: 0, flexShrink: 0, minWidth: 0 },
   wordsStacked: { flexGrow: 0 },
-  value: { flexShrink: 1, textAlign: 'right' },
+  value: { flex: 1, minWidth: 0, textAlign: 'right', overflowWrap: 'anywhere' } as object,
   more: { paddingTop: Spacing.four, paddingBottom: Spacing.two, maxWidth: 400 },
 });
