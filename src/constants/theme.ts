@@ -1,8 +1,8 @@
 /**
  * Colors, fonts and shapes for the whole app, on iPhone and web.
  *
- * Quiet and clean: by day, white cards with hairline borders on a cool
- * off-white page; at night, dark glass with a little light behind it. Ink text, and the Mercer Island Beach Club navy (#282B73, from
+ * Quiet and clean: by day, white cards on a soft page of the club's
+ * own blue; at night, dark glass with a little light behind it. Ink text, and the Mercer Island Beach Club navy (#282B73, from
  * the club's logo) as the only accent. Each role's first page opens on a full
  * width hero of still, club-navy water.
  * Everything sits on an 8-point grid and one type scale. Change a value here
@@ -17,9 +17,9 @@ const light = {
   /** Ink body text. */
   text: '#16182B',
   /** Quiet text. At least 4.5:1 on every fill below (page, element, tintSoft). */
-  textSecondary: '#4F5466',
+  textSecondary: '#474C60',
   /** Faintest text allowed (hints, timestamps): still 4.5:1 on the page. */
-  textTertiary: '#565B6A',
+  textTertiary: '#4D5265',
   /** Cards, sheets, inputs. */
   background: '#FFFFFF',
   /** Cards and boxes. Plain white by day; at night, glass that lets a little of the page's light through. */
@@ -27,14 +27,14 @@ const light = {
   /** The top bar, the sidebar, menus and sheets: thicker glass, blurred, that text stays easy to read on. */
   glassThick: 'rgba(255, 255, 255, 0.96)',
   /** The outline of a glass card. */
-  glassBorder: '#E1E4EB',
+  glassBorder: '#D5DAEB',
   /** A quieter patch in the glass: days outside the month, lessons already over. */
   recessed: '#F3F4F7',
-  /** Behind the cards on every screen: a cool, quiet off-white, before the light falls on it. */
-  page: '#F5F6F9',
-  /** Faint light on the page: club blue from the top corner, water from the bottom one. Barely there by day. */
-  glowTop: '#ECEFFA',
-  glowSide: '#F1F5F9',
+  /** Behind the cards on every screen: the club navy, let down to a soft blue that white cards stand out on. */
+  page: '#C9D9F1',
+  /** Faint light on the page: club blue from the top corner, water from the bottom one. */
+  glowTop: '#C2CFF0',
+  glowSide: '#BFE0F0',
   /** Quiet fills: segment controls, out-of-month days, hovered rows. */
   backgroundElement: '#F0F1F5',
   /** Hairline borders and dividers around cards. */
@@ -55,7 +55,7 @@ const light = {
   header: '#FFFFFF',
   onHeader: '#16182B',
   /** Error text, and the outline of a destructive button. */
-  danger: '#B42318',
+  danger: '#A31E14',
   /** Fill of a destructive button or a count badge, under white text. */
   dangerFill: '#B42318',
   /** The selected choice in a segmented control: lifted off its `backgroundElement` track. */
@@ -100,16 +100,17 @@ const dark: Record<keyof typeof light, string> = {
 
 /**
  * Lesson statuses as soft pastels of the club navy: the further along a lesson
- * is, the deeper the tint. Nothing here is a solid block of colour. A muted red
+ * is, the deeper the tint. By day the boxes stay near white, so they stand out
+ * on the blue page, and the edge carries the depth. Nothing here is a solid block of colour. A muted red
  * is only for a denial or a problem. Every `text` on `fill` is at least 4.5:1.
  * `bar` is for a thin edge or a small dot, `box` tints a whole box, and
  * `boxHover` is that box a little deeper under the mouse.
  */
 const lightStatus = {
-  open: { text: '#4A4E78', fill: '#EBEEF9', bar: '#C3C7E0', box: '#F5F7FD', boxHover: '#E9EDFA' },
-  pending: { text: '#3F4373', fill: '#DDE1F3', bar: '#9EA4CE', box: '#ECEFFA', boxHover: '#DFE4F5' },
-  approved: { text: '#3A3E6E', fill: '#CFD5ED', bar: '#7A80B6', box: '#E6EAF8', boxHover: '#D8DEF3' },
-  confirmed: { text: '#333769', fill: '#BFC7E6', bar: '#565C9A', box: '#DEE3F5', boxHover: '#CFD6EF' },
+  open: { text: '#4A4E78', fill: '#EBEEF9', bar: '#939BCB', box: '#FFFFFF', boxHover: '#E9EDFA' },
+  pending: { text: '#3F4373', fill: '#DDE1F3', bar: '#7179B3', box: '#FAFBFE', boxHover: '#DFE4F5' },
+  approved: { text: '#3A3E6E', fill: '#CFD5ED', bar: '#51589A', box: '#F6F7FD', boxHover: '#D8DEF3' },
+  confirmed: { text: '#333769', fill: '#BFC7E6', bar: '#282B73', box: '#F1F3FC', boxHover: '#CFD6EF' },
   cancelled: { text: '#5B5F6B', fill: '#F0F1F3', bar: '#9AA0AC', box: '#F7F7F9', boxHover: '#EEEFF2' },
   denied: { text: '#8C433A', fill: '#F8EFED', bar: '#C98F86', box: '#FCF6F5', boxHover: '#F8EDEB' },
   neutral: { text: '#4F5466', fill: '#F0F1F5', bar: '#9AA0AC', box: '#F7F7F9', boxHover: '#EEEFF2' },

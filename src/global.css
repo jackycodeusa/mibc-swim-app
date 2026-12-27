@@ -10,7 +10,7 @@
 
 html,
 body {
-  background-color: #f5f6f9;
+  background-color: #c9d9f1;
   color-scheme: light;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -64,11 +64,12 @@ html[data-theme='dark'] [data-ring]:has(input:focus-visible) {
     border-bottom-color: transparent !important;
   }
   [data-topbar] > [data-glass] {
-    background-color: #f5f6f9 !important;
+    /* The light page and its glow (theme.ts: page, glowTop) as they fall along the top edge. */
+    background: linear-gradient(90deg, #c9d9f1 24%, #c7d6f1 56%, #c3d0f0 88%) !important;
     backdrop-filter: none !important;
   }
   html[data-theme='dark'] [data-topbar] > [data-glass] {
-    background-color: #0e101a !important;
+    background: #0e101a !important;
   }
 }
 
