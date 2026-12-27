@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { AlertText } from '@/components/alert-text';
 import { Button, EmptyState, formatWhen, Section } from '@/components/basics';
 import { Box, BoxGrid, Fact } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
@@ -264,7 +265,6 @@ function ActionButton({
   disabled?: boolean;
   variant?: 'secondary';
 }) {
-  const theme = useTheme();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   return (
@@ -286,9 +286,7 @@ function ActionButton({
         }}
       />
       {error && (
-        <ThemedText type="small" style={{ color: theme.danger }}>
-          {error}
-        </ThemedText>
+        <AlertText>{error}</AlertText>
       )}
     </View>
   );

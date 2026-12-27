@@ -59,10 +59,10 @@ export function ManagerSetup({
           },
           content: (
             <>
-              <Field label="Your name" value={name} onChangeText={setName} placeholder="First and last name" autoCapitalize="words" maxLength={NAME_MAX} />
+              <Field label="Your name" value={name} onChangeText={setName} placeholder="First and last name" autoCapitalize="words" autoComplete="name" maxLength={NAME_MAX} />
               <Field label="Job title" value={title} onChangeText={setTitle} placeholder="Aquatics Director" autoCapitalize="words" />
               <EmailVerify label="Work email" email={email} onChangeEmail={setEmail} />
-              <Field label="Work phone (optional)" value={phone} onChangeText={setPhone} placeholder="206-555-0100" keyboardType="phone-pad" maxLength={25} />
+              <Field label="Work phone (optional)" value={phone} onChangeText={setPhone} placeholder="206-555-0100" keyboardType="phone-pad" autoComplete="tel" maxLength={25} />
               <PhotoPicker hint="Optional." />
             </>
           ),

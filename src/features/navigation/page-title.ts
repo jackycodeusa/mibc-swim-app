@@ -8,6 +8,7 @@ const SCREENS: Record<string, string> = {
   '/privacy': 'Privacy Policy',
   '/health-data': 'Consumer Health Data Privacy Policy',
   '/terms': 'Terms of Use',
+  '/accessibility': 'Accessibility',
   '/checkout-done': 'Payment',
   '/family/student': 'Swimmer’s details',
   '/family/checkout': 'Book a lesson',

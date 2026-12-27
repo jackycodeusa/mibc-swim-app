@@ -7,6 +7,7 @@ import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BoxGrid } from '@/components/controls';
+import { FieldLabelContext } from '@/components/field-label';
 import { AmbientLight } from '@/components/glass';
 import { Water } from '@/components/hero';
 import { Icon } from '@/components/icons';
@@ -167,7 +168,9 @@ export function Section({
           )}
         </View>
       )}
-      {aside ? <View style={[styles.sectionBody, beside && styles.sectionBodyBeside, beside && untitled && styles.sectionBodyAlone]}>{children}</View> : children}
+      <FieldLabelContext value={{ label: title }}>
+        {aside ? <View style={[styles.sectionBody, beside && styles.sectionBodyBeside, beside && untitled && styles.sectionBodyAlone]}>{children}</View> : children}
+      </FieldLabelContext>
     </View>
   );
 }
@@ -242,11 +245,11 @@ export function ButtonRow({ children }: { children: ReactNode }) {
   return <View style={styles.buttonRow}>{children}</View>;
 }
 
-/** Page heading with an optional line under it. */
+/** Page heading with an optional line under it. Level 2: the top bar already has the page's level 1. */
 export function PageHeader({ title, subtitle }: { title: string; subtitle?: string }) {
   return (
     <View style={styles.header}>
-      <ThemedText role="heading" aria-level={1} style={Type.h1}>
+      <ThemedText role="heading" aria-level={2} style={Type.h1}>
         {title}
       </ThemedText>
       {subtitle && <ThemedText themeColor="textSecondary">{subtitle}</ThemedText>}
@@ -279,13 +282,12 @@ export function StatTile({
   return (
     <LiftBox
       onPress={onPress}
-      label={`${label}: ${value}`}
       // On a phone three counts share a line; amounts of money need the room of two.
       containerStyle={!phone ? styles.stat : typeof value === 'number' || value === '…' ? styles.statPhone : styles.statPhoneWide}
       style={styles.statBox}>
       {value === '…' ? (
         // Still loading: a quiet placeholder the size of a figure, not a row of dots.
-        <View accessibilityLabel="Loading" style={[styles.statLoading, { backgroundColor: theme.backgroundElement }]} />
+        <View role="img" aria-label="Loading" style={[styles.statLoading, { backgroundColor: theme.backgroundElement }]} />
       ) : (
         <View style={styles.statValueRow}>
           <ThemedText style={styles.statValue}>{value}</ThemedText>

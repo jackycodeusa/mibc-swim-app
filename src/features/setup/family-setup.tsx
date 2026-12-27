@@ -123,9 +123,9 @@ export function FamilySetup({ family, swimmers, onDone }: { family: Family; swim
           },
           content: (
             <>
-              <Field label="Your name" value={guardianName} onChangeText={setGuardianName} placeholder="First and last name" autoCapitalize="words" maxLength={NAME_MAX} />
+              <Field label="Your name" value={guardianName} onChangeText={setGuardianName} placeholder="First and last name" autoCapitalize="words" autoComplete="name" maxLength={NAME_MAX} />
               <EmailVerify label="Email" email={email} onChangeEmail={setEmail} />
-              <Field label="Phone" value={phone} onChangeText={setPhone} placeholder="206-555-0100" keyboardType="phone-pad" maxLength={25} />
+              <Field label="Phone" value={phone} onChangeText={setPhone} placeholder="206-555-0100" keyboardType="phone-pad" autoComplete="tel" maxLength={25} />
               {memberId ? (
                 <Field
                   label="Club membership number"

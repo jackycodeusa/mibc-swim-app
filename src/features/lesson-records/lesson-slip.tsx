@@ -113,6 +113,7 @@ export function LessonSlip({
     <FixedScheme value="light">
       <View
         style={[styles.paper, { backgroundColor: colors.paper, borderColor: colors.edge }]}
+        role="group"
         accessibilityLabel={`${colors.label}: MIBC Private Swimming Lesson, Billing and Timecard`}>
         <View style={styles.head}>
           <Logo />
@@ -207,8 +208,8 @@ function Blank({
 
 function Box({ checked }: { checked: boolean }) {
   return (
-    <View style={styles.box} accessibilityRole="checkbox" accessibilityState={{ checked }} aria-checked={checked}>
-      {checked && <Text style={styles.check}>✓</Text>}
+    <View style={styles.box} accessible role="img" accessibilityLabel={checked ? 'Ticked' : 'Not ticked'}>
+      {checked && <Text aria-hidden style={styles.check}>✓</Text>}
     </View>
   );
 }
@@ -248,7 +249,7 @@ function SignatureLine({ label, signature, signHere }: { label: string; signatur
 /** The club's swirl mark, drawn simply. */
 function Logo() {
   return (
-    <Svg width={40} height={40} viewBox="0 0 40 40" accessibilityLabel="MIBC">
+    <Svg width={40} height={40} viewBox="0 0 40 40" aria-hidden>
       <Circle cx={20} cy={20} r={19} fill="#3E8DB5" />
       <Path
         d="M20 9 C 29 9, 32 19, 26 25 C 21 30, 13 27, 13 21 C 13 16, 18 14, 21 16 C 24 18, 23 22, 20 22"
@@ -299,7 +300,7 @@ const styles = StyleSheet.create({
   sigWrap: { flexGrow: 1, flexBasis: 240, gap: 4 },
   signed: { width: '100%', maxWidth: 360, aspectRatio: 300 / 120, borderBottomWidth: 1, borderBottomColor: LINE },
   signHere: { width: '100%' },
-  sigMeta: { color: LINE, fontSize: 12 },
+  sigMeta: { color: INK, fontSize: 12 },
 });
 
 /** What goes in the slip's Notes / Comments line: attendance, skills and the instructor's note. */

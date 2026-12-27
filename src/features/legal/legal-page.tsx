@@ -40,12 +40,12 @@ export function LegalPage({ title, children }: { title: string; children: ReactN
           {canBack ? 'Back' : session ? 'Back home' : 'Back to sign in'}
         </ThemedText>
       </Link>
-      <ThemedText role="heading" aria-level={1} themeColor="link" style={styles.title}>
+      <ThemedText role="heading" aria-level={2} themeColor="link" style={styles.title}>
         {title}
       </ThemedText>
       {!POLICIES_APPROVED && (
         <View style={[styles.draft, { borderColor: theme.backgroundSelected, backgroundColor: badge.pending.fill }]}>
-          <ThemedText role="heading" aria-level={2} type="smallBold" style={{ color: badge.pending.text }}>
+          <ThemedText role="heading" aria-level={3} type="smallBold" style={{ color: badge.pending.text }}>
             Draft for the club to review
           </ThemedText>
           <ThemedText type="small">
@@ -70,7 +70,7 @@ export function LegalPage({ title, children }: { title: string; children: ReactN
 export function LegalSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <View style={styles.section}>
-      <ThemedText role="heading" aria-level={2} style={styles.sectionTitle}>
+      <ThemedText role="heading" aria-level={3} style={styles.sectionTitle}>
         {title}
       </ThemedText>
       {children}
@@ -126,12 +126,13 @@ export function ContactLink({ subject, capital }: { subject?: string; capital?: 
   );
 }
 
-/** "Privacy  Health data  Terms  Contact", small and quiet, for the bottom of the sign-in, sign-up and checkout screens (matches the sidebar footer). */
+/** "Privacy  Health data  Terms  Accessibility  Contact", small and quiet, for the bottom of the sign-in, sign-up and checkout screens (matches the sidebar footer). */
 export function LegalFooter() {
   const links: { href: string; label: string }[] = [
     { href: '/privacy', label: 'Privacy' },
     { href: '/health-data', label: 'Health data' },
     { href: '/terms', label: 'Terms' },
+    { href: '/accessibility', label: 'Accessibility' },
     { href: contactMailto('MIBC Swim question'), label: 'Contact' },
   ];
   return (

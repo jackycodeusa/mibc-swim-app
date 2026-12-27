@@ -10,6 +10,8 @@ import CalendarPlus from 'lucide-react-native/icons/calendar-plus';
 import CircleAlert from 'lucide-react-native/icons/circle-alert';
 import Eye from 'lucide-react-native/icons/eye';
 import EyeOff from 'lucide-react-native/icons/eye-off';
+import Pause from 'lucide-react-native/icons/pause';
+import Play from 'lucide-react-native/icons/play';
 import Plus from 'lucide-react-native/icons/plus';
 import Check from 'lucide-react-native/icons/check';
 import ChevronDown from 'lucide-react-native/icons/chevron-down';
@@ -59,6 +61,8 @@ const ICONS = {
   alert: CircleAlert,
   eye: Eye,
   'eye-off': EyeOff,
+  pause: Pause,
+  play: Play,
   plus: Plus,
   'chevron-right': ChevronRight,
   close: X,

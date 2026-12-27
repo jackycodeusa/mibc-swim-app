@@ -328,13 +328,14 @@ function NavGroups({
   );
 }
 
-/** Privacy, Health data, Terms and Contact, small and quiet at the bottom of the menu. */
+/** Privacy, Health data, Terms, Accessibility and Contact, small and quiet at the bottom of the menu. */
 function FooterLinks() {
   const theme = useTheme();
   const links = [
     { label: 'Privacy', onPress: () => router.push('/privacy' as Href) },
     { label: 'Health data', onPress: () => router.push('/health-data' as Href) },
     { label: 'Terms', onPress: () => router.push('/terms' as Href) },
+    { label: 'Accessibility', onPress: () => router.push('/accessibility' as Href) },
     {
       label: 'Contact',
       // On the web, open mailto:/tel: in this tab: Linking would open a blank new tab first.
@@ -590,8 +591,8 @@ const styles = StyleSheet.create({
   // Room for the longest quote, so the divider above it stays put as quotes change.
   quote: { borderTopWidth: 1, justifyContent: 'center', paddingTop: Spacing.three, paddingBottom: Spacing.three, paddingHorizontal: Spacing.three },
   fill: { flex: 1 },
-  footer: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', borderTopWidth: 1, marginTop: Spacing.three, paddingTop: Spacing.two, paddingHorizontal: Spacing.one },
-  footerLink: { paddingHorizontal: Spacing.one, minHeight: 32, justifyContent: 'center' },
+  footer: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.two, borderTopWidth: 1, marginTop: Spacing.three, paddingTop: Spacing.two, paddingHorizontal: Spacing.one },
+  footerLink: { paddingHorizontal: Spacing.one, minHeight: 24, justifyContent: 'center' },
   footerText: { ...Scale.caption },
   docked: { position: 'absolute', top: PANE_GAP, bottom: PANE_GAP, left: PANE_GAP, zIndex: 1, borderWidth: 1, borderRadius: Radius.card, overflow: 'hidden' },
   dockedTop: { height: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.one, paddingLeft: Spacing.three, paddingRight: Spacing.two, borderBottomWidth: 1 },
@@ -634,11 +635,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.two,
     paddingHorizontal: Spacing.two,
-    height: 48,
+    minHeight: 48,
     borderRadius: Radius.small,
     overflow: 'hidden',
   },
-  rowDense: { height: 32 },
+  rowDense: { minHeight: 32 },
   rowFolded: { justifyContent: 'center', paddingHorizontal: 0, overflow: 'visible' },
   badge: {
     position: 'absolute',

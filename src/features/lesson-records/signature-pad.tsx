@@ -58,8 +58,9 @@ export function SignaturePad({ onChange }: { onChange: (path: string) => void })
     <View style={styles.wrap}>
       <View
         onLayout={(e: LayoutChangeEvent) => (width.current = e.nativeEvent.layout.width || BOX_W)}
-        style={[styles.box, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}
-        accessibilityLabel="Signature box. Sign with your finger."
+        style={[styles.box, { borderColor: theme.inputBorder, backgroundColor: theme.background }]}
+        role="img"
+        accessibilityLabel="Signature box, for signing with a finger or the mouse"
         {...handlers}>
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
           <Svg width="100%" height="100%" viewBox={`0 0 ${BOX_W} ${BOX_H}`}>
@@ -84,6 +85,19 @@ export function SignaturePad({ onChange }: { onChange: (path: string) => void })
   );
 }
 
+/** The same box with a signature already in it, made from the typed name. */
+export function SignaturePreview({ path }: { path: string }) {
+  const theme = Colors.light;
+  return (
+    <View aria-hidden style={[styles.box, { borderColor: theme.inputBorder, backgroundColor: theme.background }]}>
+      <Svg width="100%" height="100%" viewBox={`0 0 ${BOX_W} ${BOX_H}`}>
+        <Path d={`M 16 ${BOX_H - 26} L ${BOX_W - 16} ${BOX_H - 26}`} stroke={theme.backgroundSelected} strokeWidth={1} />
+        {!!path && <Path d={path} stroke={theme.text} strokeWidth={2.4} fill="none" strokeLinecap="round" strokeLinejoin="round" />}
+      </Svg>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.one },
   box: {
@@ -98,5 +112,5 @@ const styles = StyleSheet.create({
     userSelect: 'none',
   } as object,
   hint: { position: 'absolute', left: 18, bottom: 30 },
-  clear: { alignSelf: 'flex-start' },
+  clear: { alignSelf: 'flex-start', minHeight: 24, justifyContent: 'center' },
 });

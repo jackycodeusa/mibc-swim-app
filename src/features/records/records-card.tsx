@@ -2,13 +2,13 @@ import * as Linking from 'expo-linking';
 import { useState } from 'react';
 import { Platform, Share, StyleSheet, View } from 'react-native';
 
+import { AlertText } from '@/components/alert-text';
 import { Button } from '@/components/basics';
 import { Box, BoxGrid } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { BACKEND, getLiveRecordLinks, syncGoogle } from '@/data/api';
 import { useData } from '@/data/use-data';
-import { useTheme } from '@/hooks/use-theme';
 
 import { downloadRecordsWorkbook } from './export';
 import { isDevHint, isUnavailable, plainError } from './load-error';
@@ -21,7 +21,6 @@ const PLAIN = 'That didn’t work. Try again.';
  * Calendar and Google Sheet update by themselves after every change.
  */
 export function RecordsCard() {
-  const theme = useTheme();
   const [busy, setBusy] = useState<'excel' | 'google'>();
   const [message, setMessage] = useState<string>();
   const [error, setError] = useState<string>();
@@ -75,12 +74,10 @@ export function RecordsCard() {
         </View>
         {/* The live Excel link needs the shared database; with sample data, Download Excel is the way. */}
         {BACKEND === 'supabase' && <LiveLinks />}
-        {message && <ThemedText type="small">{message}</ThemedText>}
+        {message && <ThemedText role="status" type="small">{message}</ThemedText>}
         {error && (
           <View role="alert" style={styles.problem}>
-            <ThemedText type="small" style={{ color: theme.danger }}>
-              {error}
-            </ThemedText>
+            <AlertText>{error}</AlertText>
             {!busy && (
               <ThemedText type="linkPrimary" accessibilityRole="button" onPress={() => setError(undefined)}>
                 Dismiss

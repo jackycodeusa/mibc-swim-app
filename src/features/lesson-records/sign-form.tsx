@@ -1,17 +1,21 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { AlertText } from '@/components/alert-text';
 import { Button } from '@/components/basics';
+import { TickBox } from '@/components/controls';
+import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { instructorSignLessonRecord, signLessonRecord } from '@/data/api';
 import { TextBox } from '@/features/manager/field';
-import { useTheme } from '@/hooks/use-theme';
 
-import { SignaturePad } from './signature-pad';
+import { SignaturePad, SignaturePreview } from './signature-pad';
+import { typedSignature } from './typed-signature';
 
 /**
- * One side of the slip: a name (filled in) and a drawn signature.
+ * One side of the slip: a name (filled in) and a signature, drawn or made from
+ * the typed name for anyone who can't draw one.
  * - member: the parent confirms the lesson happened, on the instructor's
  *   phone at the pool or in the family app.
  * - instructor: the instructor signs their own side.
@@ -29,21 +33,22 @@ export function SignForm({
   onSigned?: () => void;
   signer?: 'member' | 'instructor';
 }) {
-  const theme = useTheme();
   // Until the signer types, follow defaultName (it can arrive after the form
   // shows, once the family's details load).
   const [typed, setName] = useState<string>();
   const name = typed ?? defaultName;
-  const [path, setPath] = useState('');
+  const [drawn, setDrawn] = useState('');
+  const [byName, setByName] = useState(false);
+  const path = byName ? typedSignature(name) : drawn;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
   // Say why the button can't be pressed yet.
   const missing =
-    !path && !name.trim()
+    !byName && !path && !name.trim()
       ? 'Sign in the box and type the name to continue.'
-      : !path
-        ? 'Sign in the box above to continue.'
+      : !byName && !path
+        ? 'Sign in the box above, or tick “Sign with my typed name”.'
         : !name.trim()
           ? 'Type the name to continue.'
           : undefined;
@@ -64,7 +69,19 @@ export function SignForm({
   return (
     <View style={styles.wrap}>
       {statement && <ThemedText type="small">{statement}</ThemedText>}
-      <SignaturePad onChange={setPath} />
+      {byName ? <SignaturePreview path={path} /> : <SignaturePad onChange={setDrawn} />}
+      <PressScale
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: byName }}
+        aria-checked={byName}
+        onPress={() => {
+          setByName(!byName);
+          setDrawn('');
+        }}
+        style={styles.byName}>
+        <TickBox on={byName} />
+        <ThemedText type="small">Sign with my typed name instead of drawing</ThemedText>
+      </PressScale>
       <ThemedText type="small" themeColor="textSecondary">
         {signer === 'instructor' ? 'Your name' : 'Member (parent or guardian) name'}
       </ThemedText>
@@ -86,9 +103,7 @@ export function SignForm({
         </ThemedText>
       )}
       {error && (
-        <ThemedText type="small" style={{ color: theme.danger }}>
-          {error}
-        </ThemedText>
+        <AlertText>{error}</AlertText>
       )}
     </View>
   );
@@ -96,4 +111,5 @@ export function SignForm({
 
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.two },
+  byName: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, minHeight: 48, alignSelf: 'flex-start' },
 });

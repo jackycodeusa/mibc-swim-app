@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeInUp, SlideInDown } from 'react-native-reanimated';
 
 import { Avatar } from '@/components/avatar';
+import { Backdrop } from '@/components/backdrop';
 import { CloseButton } from '@/components/close-button';
 import { ThemedText } from '@/components/themed-text';
 import { GlassLayer } from '@/components/glass';
@@ -86,9 +87,9 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
   const photoOf = usePhotoLookup();
 
   return (
-    <Modal visible={!!event} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible={!!event} transparent animationType="fade" onRequestClose={onClose} aria-label={event?.title}>
       <View style={[styles.backdrop, { backgroundColor: theme.scrim }, wide ? styles.backdropCenter : styles.backdropBottom]}>
-        <Pressable style={StyleSheet.absoluteFill} aria-hidden focusable={false} onPress={onClose} />
+        <Backdrop onPress={onClose} />
         {event && (
           <Animated.View
             entering={
@@ -106,7 +107,7 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
               <View style={styles.headerRow}>
                 <View style={{ flex: 1, gap: Spacing.one }}>
                   <KindBadge event={event} />
-                  <ThemedText style={styles.title}>{event.title}</ThemedText>
+                  <ThemedText role="heading" aria-level={2} style={styles.title}>{event.title}</ThemedText>
                 </View>
                 <CloseButton onPress={onClose} />
               </View>

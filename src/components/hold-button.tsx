@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
+import { Button } from '@/components/basics';
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Scale, Spacing } from '@/constants/theme';
@@ -13,10 +14,9 @@ const HOLD_MS = 1500;
  * A red button for something serious, like deleting an account. It only goes
  * ahead once it has been held down: a colour fills it from left to right while
  * it's held, and letting go early empties it again. A plain tap does nothing
- * but say "Keep holding". On phones, VoiceOver and TalkBack users can
- * activate it directly, since holding is hard with them. On the web, where
- * that isn't possible, put a plain alternative next to it (Settings shows the
- * club's email address).
+ * but say "Keep holding" and offer a second button, for anyone who can't hold
+ * one down (a tremor, a switch, a screen reader). On phones, VoiceOver and
+ * TalkBack users can also activate it directly.
  */
 export function HoldToConfirm({ title, onConfirm }: { title: string; onConfirm: () => void }) {
   const theme = useTheme();
@@ -86,8 +86,9 @@ export function HoldToConfirm({ title, onConfirm }: { title: string; onConfirm: 
         </ThemedText>
       </PressScale>
       <ThemedText type="small" themeColor="textSecondary" aria-live="polite" style={styles.hint}>
-        {hint ? 'Keep holding until the bar fills up.' : 'Press and hold to confirm.'}
+        {hint ? 'Keep holding until the bar fills up, or use the button below.' : 'Press and hold to confirm.'}
       </ThemedText>
+      {hint && <Button title="Confirm without holding" accessibilityLabel={`Confirm without holding: ${title}`} variant="danger" onPress={onConfirm} />}
     </View>
   );
 }

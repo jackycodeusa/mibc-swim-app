@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState, type ComponentProps } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
+import { AlertText } from '@/components/alert-text';
 import { Button, ButtonRow, Card, Screen } from '@/components/basics';
 import { SelectMenu } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
@@ -211,9 +212,7 @@ function StudentForm({ swimmer }: { swimmer: Swimmer }) {
         </View>
       </Card>
       {saveError && (
-        <ThemedText type="small" themeColor="danger">
-          {saveError}
-        </ThemedText>
+        <AlertText>{saveError}</AlertText>
       )}
       <ButtonRow>
         <Button title={saving ? 'Saving…' : 'Save details'} onPress={save} disabled={saving} />

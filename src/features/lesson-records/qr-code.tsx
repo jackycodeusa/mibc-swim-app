@@ -17,7 +17,7 @@ export function QrCode({ value, size = 220 }: { value: string; size?: number }) 
   }
   const total = n + margin * 2;
   return (
-    <View accessibilityLabel="QR code for the parent to scan" style={{ width: size, height: size }}>
+    <View role="img" accessibilityLabel="QR code for the parent to scan" style={{ width: size, height: size }}>
       <Svg width={size} height={size} viewBox={`0 0 ${total} ${total}`}>
         <Rect x={0} y={0} width={total} height={total} fill="#FFFFFF" />
         <Path d={d} fill="#000000" />

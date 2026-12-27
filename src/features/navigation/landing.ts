@@ -5,7 +5,7 @@ import { WEB_BASE } from '@/constants/web-base';
 import type { SignedInAccount } from '@/data/api';
 
 /** Pages anyone can open, signed in or out. */
-export const PUBLIC_PATHS = ['/privacy', '/health-data', '/terms', '/checkout-done'];
+export const PUBLIC_PATHS = ['/privacy', '/health-data', '/terms', '/accessibility', '/checkout-done'];
 
 /**
  * The address the app was opened at. Web: the address bar, including

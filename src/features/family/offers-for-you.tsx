@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { AlertText } from '@/components/alert-text';
 import { Button, formatWhen, Section } from '@/components/basics';
 import { Box, BoxGrid } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
@@ -10,7 +11,6 @@ import { useData } from '@/data/use-data';
 import { repeatText } from '@/features/calendar/events';
 import { dollars, lessonPrice } from '@/features/payments/price';
 import { lessonsAhead, nextStart, occurrences, shortDay } from '@/features/scheduling/series';
-import { useTheme } from '@/hooks/use-theme';
 import type { Instructor, Offer, Slot, Swimmer } from '@/types/booking';
 
 /**
@@ -53,7 +53,6 @@ export function OffersForYou({ familyId }: { familyId: string }) {
 }
 
 function OfferCard({ offer, swimmer, slots, instructor }: { offer: Offer; swimmer: Swimmer; slots: Slot[]; instructor?: Instructor }) {
-  const theme = useTheme();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const ids = [...offer.slotIds, ...(offer.fallbackReleasedAt ? offer.fallbackSlotIds : [])];
@@ -118,9 +117,7 @@ function OfferCard({ offer, swimmer, slots, instructor }: { offer: Offer; swimme
       </View>
       <Button title="No thanks" variant="secondary" disabled={busy} onPress={() => answer(null)} />
       {error && (
-        <ThemedText type="small" style={{ color: theme.danger }}>
-          {error}
-        </ThemedText>
+        <AlertText>{error}</AlertText>
       )}
     </Box>
   );

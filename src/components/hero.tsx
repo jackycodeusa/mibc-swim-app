@@ -15,22 +15,22 @@ const WHITE = '#FFFFFF';
 
 /**
  * The water at the surface, where the light comes in, and further down, and
- * what sits on it. By day it's a pale wash under ink text; at night, club navy
+ * what sits on it. By day it's a bright pool blue under ink text; at night, club navy
  * under white. `quiet` text is at least 4.5:1 on the water.
  */
 const HERO = {
   light: {
-    surface: '#D8E4F7',
-    middle: '#E5EDFA',
-    deep: '#EDF3FC',
+    surface: '#AFCDFD',
+    middle: '#CDE0FE',
+    deep: '#DFF0FD',
     light: WHITE,
     text: '#161D2B',
     quiet: '#474F60',
     action: BRAND_NAVY,
     actionHover: '#1E2058',
     onAction: WHITE,
-    panel: 'rgba(255, 255, 255, 0)',
-    panelHover: 'rgba(255, 255, 255, 0.4)',
+    panel: 'rgba(255, 255, 255, 0.5)',
+    panelHover: 'rgba(255, 255, 255, 0.72)',
     panelBorder: 'rgba(40, 64, 115, 0.32)',
   },
   dark: {
@@ -142,7 +142,6 @@ export function HeroPanel({
   return (
     <PressScale
       accessibilityRole="button"
-      accessibilityLabel={[label, value, detail].filter(Boolean).join(', ')}
       onPress={onPress}
       containerStyle={box}
       style={({ hovered }) => [styles.panel, pane, hovered && { backgroundColor: c.panelHover }]}>

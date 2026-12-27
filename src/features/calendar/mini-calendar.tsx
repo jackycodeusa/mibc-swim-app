@@ -73,6 +73,8 @@ export function MiniCalendar({
                 accessibilityRole="button"
                 accessibilityLabel={formatLongDate(key)}
                 accessibilityState={{ selected: on, disabled: off }}
+                aria-pressed={on}
+                {...({ 'aria-current': key === today ? 'date' : undefined } as object)}
                 disabled={off}
                 onPress={() => onPick(key)}
                 containerStyle={styles.cell}

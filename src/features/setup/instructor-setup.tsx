@@ -88,7 +88,7 @@ export function InstructorSetup({ instructor, onDone }: { instructor: Instructor
           },
           content: (
             <>
-              <Field label="Name families see" value={name} onChangeText={setName} placeholder="First and last name" autoCapitalize="words" maxLength={NAME_MAX} />
+              <Field label="Name families see" value={name} onChangeText={setName} placeholder="First and last name" autoCapitalize="words" autoComplete="name" maxLength={NAME_MAX} />
               <EmailVerify label="Email (managers use it to reach you)" email={email} onChangeEmail={setEmail} />
               <PhotoPicker hint="Optional. Families like to see who’s teaching." />
               <Field

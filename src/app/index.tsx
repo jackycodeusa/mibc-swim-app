@@ -2,6 +2,7 @@ import { router, type Href } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
+import { AlertText } from '@/components/alert-text';
 import { Button, Screen } from '@/components/basics';
 import { ClubLogo } from '@/components/club-logo';
 import { GlassLayer } from '@/components/glass';
@@ -15,6 +16,7 @@ import { saveLastMember, setRememberMe, useRememberedOnDevice } from '@/data/rem
 import { finishSignIn, hideSigningIn, showSigningIn } from '@/features/auth/session';
 import { landingFor, takeOpenedAddress } from '@/features/navigation/landing';
 import { LegalFooter } from '@/features/legal/legal-page';
+import { describedBy } from '@/features/manager/field';
 import { useShadows, useTheme } from '@/hooks/use-theme';
 
 const TEST_IDS = [
@@ -143,6 +145,7 @@ export default function Login() {
             onChangeText={setMemberId}
             placeholderTextColor={theme.textTertiary}
             aria-invalid={!!error}
+            {...describedBy(error && 'sign-in-error')}
             autoCapitalize="characters"
             autoCorrect={false}
             autoComplete="username"
@@ -163,6 +166,7 @@ export default function Login() {
             }
             placeholderTextColor={theme.textTertiary}
             aria-invalid={!!error}
+            {...describedBy(error && 'sign-in-error')}
             secureTextEntry
             autoCapitalize="none"
             autoCorrect={false}
@@ -174,9 +178,7 @@ export default function Login() {
         </View>
 
         {error && (
-          <ThemedText role="alert" aria-live="assertive" type="small" style={{ color: theme.danger }}>
-            {error}
-          </ThemedText>
+          <AlertText id="sign-in-error">{error}</AlertText>
         )}
         <PressScale
           accessibilityRole="checkbox"

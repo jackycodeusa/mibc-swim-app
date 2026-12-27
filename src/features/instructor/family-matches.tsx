@@ -75,7 +75,6 @@ export function FamilyMatches({ instructorId }: { instructorId: string }) {
             }}
             countFor={(d) => page.counts[d] ?? 0}
             label="Families free each day"
-            noun={['family', 'families']}
           />
 
           <ThemedText type="smallBold" themeColor="textSecondary" style={styles.heading}>

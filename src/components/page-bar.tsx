@@ -25,7 +25,7 @@ export function PageBar({ onHero }: { onHero: boolean }) {
   const home = `/${role}`;
   const goBack = () => (router.canGoBack() ? router.back() : router.replace(home as Href));
   return (
-    <View role="banner" style={styles.bar}>
+    <View style={styles.bar}>
       <View style={styles.name}>
         {pathname !== home && (
           <PressScale

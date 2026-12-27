@@ -61,7 +61,7 @@ function SearchBar({
       <View style={styles.barDay}>
         <SelectMenu title="Free on" options={DAY_OPTIONS} value={day} onChange={setDay} />
       </View>
-      <ThemedText type="smallBold" style={styles.count}>
+      <ThemedText role="status" type="smallBold" style={styles.count}>
         {count} {count === 1 ? noun[0] : noun[1]}
       </ThemedText>
     </View>

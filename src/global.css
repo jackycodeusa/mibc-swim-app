@@ -10,7 +10,7 @@
 
 html,
 body {
-  background-color: #f7f9fc;
+  background-color: #f6faff;
   color-scheme: light;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -99,7 +99,7 @@ html[data-theme='dark'] [data-ring]:has(input:focus) {
   }
   [data-topbar] > [data-glass] {
     /* The light page and its glow (theme.ts: page, glowTop) as they fall along the top edge. */
-    background: linear-gradient(90deg, #f7f9fc 24%, #f1f4fb 56%, #e5eafa 88%) !important;
+    background: linear-gradient(90deg, #f6faff 24%, #e6f0ff 56%, #c8ddff 88%) !important;
     backdrop-filter: none !important;
   }
   html[data-theme='dark'] [data-topbar] > [data-glass] {
@@ -123,4 +123,36 @@ html[data-theme='dark'] [data-ring]:has(input:focus) {
   [aria-label^='Mercer Island Beach Club'] img {
     filter: brightness(0);
   }
+}
+
+/* "Skip to main content" (page-access.web.tsx): out of sight until the keyboard reaches it. */
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 2000;
+  padding: 12px 24px;
+  border: 0;
+  border-radius: 8px;
+  background: #282b73;
+  color: #ffffff;
+  font: 600 16px/24px var(--font-display);
+  transform: translateY(-80px);
+}
+.skip-link:focus {
+  transform: none;
+}
+main:focus-visible,
+[role='main']:focus-visible {
+  outline: none !important;
+}
+
+/* Read out by screen readers, never seen. */
+.screen-reader-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

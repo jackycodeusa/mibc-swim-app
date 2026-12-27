@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { AlertText } from '@/components/alert-text';
 import { Button } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
 import { cancelMyRequest } from '@/data/api';
-import { useTheme } from '@/hooks/use-theme';
 import { Spacing } from '@/constants/theme';
 
 /**
@@ -13,7 +13,6 @@ import { Spacing } from '@/constants/theme';
  * other families until a manager denies it.
  */
 export function WithdrawRequest({ requestId, onDone }: { requestId: string; onDone?: () => void }) {
-  const theme = useTheme();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -46,9 +45,7 @@ export function WithdrawRequest({ requestId, onDone }: { requestId: string; onDo
         <Button title="Withdraw request" variant="secondary" onPress={() => setAsking(true)} />
       )}
       {error && (
-        <ThemedText type="small" accessibilityRole="alert" style={{ color: theme.danger }}>
-          {error}
-        </ThemedText>
+        <AlertText>{error}</AlertText>
       )}
     </View>
   );

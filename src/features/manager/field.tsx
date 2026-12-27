@@ -1,7 +1,9 @@
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import Animated from 'react-native-reanimated';
 
+import { AlertText } from '@/components/alert-text';
+import { FieldLabelContext, useFieldLabel } from '@/components/field-label';
 import { FOCUS_RING } from '@/components/focus-ring';
 import { Icon } from '@/components/icons';
 import { FadeInSoft, PressScale } from '@/components/motion';
@@ -12,12 +14,13 @@ import { useTheme } from '@/hooks/use-theme';
 
 /** One question on a form: its label, the control under it, then a quiet hint. Every form uses this, so they all line up. */
 export function Labeled({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  const hintId = useId();
   return (
     <View style={styles.group}>
       <Label>{label}</Label>
-      {children}
+      <FieldLabelContext value={{ label, hintId: hint ? hintId : undefined }}>{children}</FieldLabelContext>
       {hint && (
-        <ThemedText type="small" themeColor="textSecondary">
+        <ThemedText id={hintId} type="small" themeColor="textSecondary">
           {hint}
         </ThemedText>
       )}
@@ -49,13 +52,19 @@ function widthFor({ keyboardType, maxLength }: TextInputProps) {
   return undefined;
 }
 
+/** Ties a hint or an error to its box, so screen readers read it with the box (web; phones read it as the next line). */
+export const describedBy = (id?: string) => (id ? { 'aria-describedby': id } : {}) as object;
+
 /** The app's text box, the same height as the dropdowns and buttons beside it. */
 export function TextBox(props: TextInputProps) {
   const theme = useTheme();
   const minHeight = useControlHeight();
+  const { label, hintId } = useFieldLabel();
   return (
     <TextInput
       placeholderTextColor={theme.textSecondary}
+      accessibilityLabel={label}
+      {...describedBy(hintId)}
       {...props}
       style={[
         styles.input,
@@ -83,10 +92,12 @@ function PasswordBox(props: TextInputProps) {
   const theme = useTheme();
   const minHeight = useControlHeight();
   const [visible, setVisible] = useState(false);
+  const { hintId } = useFieldLabel();
   return (
     <View {...FOCUS_RING} style={[styles.password, { minHeight, borderColor: theme.inputBorder, backgroundColor: theme.background }]}>
       <TextInput
         placeholderTextColor={theme.textSecondary}
+        {...describedBy(hintId)}
         {...props}
         secureTextEntry={!visible}
         autoCorrect={false}
@@ -112,9 +123,7 @@ export function ErrorText({ children }: { children?: string }) {
       <View style={styles.errorIcon}>
         <Icon name="alert" size={16} color={theme.danger} />
       </View>
-      <ThemedText role="alert" aria-live="assertive" type="small" themeColor="danger" style={styles.errorText}>
-        {children}
-      </ThemedText>
+      <AlertText style={styles.errorText}>{children}</AlertText>
     </Animated.View>
   );
 }
