@@ -11,7 +11,7 @@
  * Both enforce the same rules: role checks, no overlapping slots, one live
  * request per slot, a reason for every denial, checkout only after approval.
  */
-import type { AppNotification, ClubMember, GroupProgram, MembershipRule, PointEntry, ProgramSignup, WaitlistEntry, MemberCharge, Note, ShiftTrade, Family, Instructor, LessonRecord, ManagerProfile, Offer, Request, Slot, Swimmer, Voucher } from '@/types/booking';
+import type { AppNotification, ClubMember, GroupProgram, MembershipRule, PointEntry, ProgramSignup, WaitlistEntry, MemberCharge, Note, ShiftTrade, Family, Instructor, LessonRecord, ManagerProfile, Offer, Request, Slot, Swimmer, Voucher, NoteKind, Weekday } from '@/types/booking';
 
 import type {
   GroupProgramInput,
@@ -44,6 +44,16 @@ import type {
   SignedInAccount,
   SlotFilter,
   SwimmerDetails,
+  CalendarPage,
+  CalendarSearch,
+  ClubMemberPage,
+  DecidedPage,
+  DecidedSearch,
+  FamiliesFree,
+  FamilyPage,
+  FamilySearch,
+  ManagerCounts,
+  SwimmerFilter,
 } from './api-types';
 import { createMemoryBackend } from './backends/memory';
 import { createSupabaseBackend } from './backends/supabase';
@@ -81,6 +91,16 @@ export type {
   SlotFilter,
   SwimmerDetails,
   SwimmerSetup,
+  CalendarPage,
+  CalendarSearch,
+  ClubMemberPage,
+  DecidedPage,
+  DecidedSearch,
+  FamiliesFree,
+  FamilyPage,
+  FamilySearch,
+  ManagerCounts,
+  SwimmerFilter,
 } from './api-types';
 
 // ---- change notifications ----------------------------------------------------
@@ -103,6 +123,14 @@ export function subscribe(listener: () => void): () => void {
 export function getVersion(): number {
   return version;
 }
+
+/** Called when someone else signs in or the person signs out: forget what was shown to them. */
+const accountListeners = new Set<() => void>();
+export function onAccountChange(listener: () => void): () => void {
+  accountListeners.add(listener);
+  return () => accountListeners.delete(listener);
+}
+const accountChanged = () => accountListeners.forEach((l) => l());
 
 // ---- backend choice ------------------------------------------------------------
 
@@ -154,17 +182,21 @@ function once<T>(name: string, args: unknown[], run: () => Promise<T>): Promise<
 export function signIn(memberId: string, password = ''): Promise<SignedInAccount | undefined> {
   const pw = password || (SHOW_TEST_ACCOUNTS ? TEST_PASSWORD : '');
   if (!pw) return Promise.resolve(undefined);
-  return once('signIn', [memberId.trim(), pw], () => backend.signIn(memberId, pw));
+  return once('signIn', [memberId.trim(), pw], () => {
+    accountChanged();
+    return backend.signIn(memberId, pw);
+  });
 }
 
 /** End the backend session. The app's signOut() in features/auth calls this. */
 export function signOutOfBackend(): Promise<void> {
+  accountChanged();
   return backend.signOut();
 }
 
 /** Delete the signed-in person's own account. `confirm` must be "DELETE". */
 export function deleteMyAccount(confirm: string): Promise<void> {
-  return backend.deleteMyAccount(confirm);
+  return backend.deleteMyAccount(confirm).then(accountChanged);
 }
 
 /** Manager: remove a family who left the club (restorable for 30 days). `confirm` must be "REMOVE". */
@@ -273,11 +305,13 @@ export function getFamily(id: string): Promise<Family | undefined> {
 }
 
 /** Every family. Staff only (a family account sees just its own). */
-export function getFamilies(): Promise<Family[]> {
-  return backend.getFamilies();
+/** Families by id. Without ids it's every family in the club: only for exports. */
+export function getFamilies(filter: { ids?: string[] } = {}): Promise<Family[]> {
+  return backend.getFamilies(filter);
 }
 
-export function getSwimmers(filter: { familyId?: string } = {}): Promise<Swimmer[]> {
+/** Swimmers by id, family or instructor. With no filter it's every swimmer in the club: only for exports. */
+export function getSwimmers(filter: SwimmerFilter = {}): Promise<Swimmer[]> {
   return backend.getSwimmers(filter);
 }
 
@@ -437,9 +471,9 @@ export function withdrawOffer(offerId: string): Promise<Offer> {
 
 // ---- profile pictures -----------------------------------------------------------
 
-/** Every account's profile picture, keyed by account id (fam-1, ins-1, mgr-03). */
-export function getProfilePhotos(): Promise<Record<string, string>> {
-  return backend.getProfilePhotos();
+/** Profile pictures of these accounts, keyed by account id (fam-1, ins-1, mgr-03). */
+export function getProfilePhotos(ids: string[]): Promise<Record<string, string>> {
+  return backend.getProfilePhotos(ids);
 }
 
 /** Set (or remove, with null) the signed-in person's own profile picture. */
@@ -449,7 +483,7 @@ export function setMyPhoto(photoUrl: string | null): Promise<void> {
 
 // ---- vouchers (turn-in for pay) ------------------------------------------------
 
-export function getVouchers(filter: { instructorId?: string } = {}): Promise<Voucher[]> {
+export function getVouchers(filter: { instructorId?: string; limit?: number } = {}): Promise<Voucher[]> {
   return backend.getVouchers(filter);
 }
 
@@ -474,6 +508,48 @@ export function syncGoogle(): Promise<GoogleSyncResult> {
   return once('syncGoogle', [], () => backend.syncGoogle());
 }
 
+// ---- one page at a time --------------------------------------------------------
+
+/** Manager: how much waits on each page, for the menu badges. */
+export function getManagerCounts(): Promise<ManagerCounts> {
+  return backend.getManagerCounts();
+}
+
+/** Staff: the families that match a search, one page, and how many there are. */
+export function searchFamilies(search: FamilySearch): Promise<FamilyPage> {
+  return backend.searchFamilies(search);
+}
+
+/** Instructor: families free on a weekday, the best fit first. */
+export function getFamiliesFree(day: Weekday, limit: number): Promise<FamiliesFree> {
+  return backend.getFamiliesFree(day, limit);
+}
+
+/** Manager: requests already answered, one page of what's ahead and of what's over. */
+export function getDecidedRequests(search: DecidedSearch): Promise<DecidedPage> {
+  return backend.getDecidedRequests(search);
+}
+
+/** Manager: the months with charges on them, newest first. */
+export function getBillingMonths(): Promise<string[]> {
+  return backend.getBillingMonths();
+}
+
+/** Manager: how many notes there are of each kind. */
+export function getNoteCounts(): Promise<Partial<Record<NoteKind, number>>> {
+  return backend.getNoteCounts();
+}
+
+/** How many lesson times each instructor has open that haven't started, by instructor id. */
+export function getOpenTimes(): Promise<Record<string, number>> {
+  return backend.getOpenTimes();
+}
+
+/** Family or manager: what the calendar shows between two dates. */
+export function getCalendar(search: CalendarSearch): Promise<CalendarPage> {
+  return backend.getCalendar(search);
+}
+
 // ---- testing -----------------------------------------------------------------
 
 /** Manager only: put every booking back to the sample data. */
@@ -494,7 +570,10 @@ export function restoreSession(): Promise<SignedInAccount | undefined> {
  * and active. Signs them in; they then go through first-time setup.
  */
 export function registerFamily(input: FamilySignUp): Promise<SignedInAccount> {
-  return once('registerFamily', [input.memberId], () => backend.registerFamily(input));
+  return once('registerFamily', [input.memberId], () => {
+    accountChanged();
+    return backend.registerFamily(input);
+  });
 }
 
 // ---- charge to member account ----------------------------------------------------
@@ -529,9 +608,14 @@ export function markChargesBilled(billingMonth: string, chargeIds: string[]): Pr
 
 // ---- club member list -------------------------------------------------------------
 
-/** Manager: every membership number on the club's list. */
-export function getClubMembers(): Promise<ClubMember[]> {
-  return backend.getClubMembers();
+/** Manager: the rows of the club's list with these membership numbers. */
+export function getClubMembers(memberIds: string[]): Promise<ClubMember[]> {
+  return backend.getClubMembers(memberIds);
+}
+
+/** Manager: one page of the club's list, with its totals. */
+export function searchClubMembers(search: { query: string; limit: number }): Promise<ClubMemberPage> {
+  return backend.searchClubMembers(search);
 }
 
 /** Manager: add or update members (from a pasted list or one at a time). Returns how many were saved. */

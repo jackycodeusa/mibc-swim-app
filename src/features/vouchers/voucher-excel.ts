@@ -1,3 +1,4 @@
+import { getFamilies, getInstructors, getLessonRecords, getSwimmers } from '@/data/api';
 import type { Voucher } from '@/types/booking';
 
 import {
@@ -8,12 +9,11 @@ import {
   type RecordSources,
   type RecordTable,
 } from '../../../supabase/functions/_shared/records';
-import { loadRecordSources } from '../records/export';
 import { saveFile } from '../records/save-file';
 import { buildXlsx } from '../records/xlsx';
 
 /** One voucher as a table: every lesson on it and how it was signed. */
-export function voucherTable(v: Voucher, src: RecordSources): RecordTable {
+export function voucherTable(v: Voucher, src: Pick<RecordSources, 'instructors' | 'lessonRecords' | 'swimmers' | 'families'>): RecordTable {
   const coach = src.instructors.find((i) => i.id === v.instructorId)?.name ?? v.instructorId;
   const rows = src.lessonRecords
     .filter((x) => v.recordIds.includes(x.id))
@@ -45,7 +45,11 @@ export function voucherTable(v: Voucher, src: RecordSources): RecordTable {
 
 /** Download one voucher as an Excel file to send to billing. */
 export async function downloadVoucher(v: Voucher): Promise<string> {
-  const src = await loadRecordSources();
+  // Only this voucher's lessons and people, not the whole club.
+  const [instructors, lessonRecords] = await Promise.all([getInstructors(), getLessonRecords({ voucherId: v.id })]);
+  const swimmers = await getSwimmers({ ids: [...new Set(lessonRecords.map((x) => x.swimmerId))] });
+  const families = await getFamilies({ ids: [...new Set(swimmers.map((s) => s.familyId))] });
+  const src = { instructors, lessonRecords, swimmers, families };
   const coach = src.instructors.find((i) => i.id === v.instructorId)?.name ?? 'coach';
   const name = `voucher-${coach.replace(/^Coach\s+/i, '').replace(/\s+/g, '-')}-${pacificDayKey(v.turnedInAt)}.xlsx`;
   await saveFile(name, buildXlsx([voucherTable(v, src)]), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');

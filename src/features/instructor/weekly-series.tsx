@@ -5,7 +5,8 @@ import { StyleSheet, View } from 'react-native';
 import { Button, EmptyState, StatusPill } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
-import { getRequests, getSlots, getSwimmers, moveOccurrence } from '@/data/api';
+import { getRequests, getSlots, moveOccurrence } from '@/data/api';
+import { useSwimmerLookup } from '@/data/lookup';
 import { useData } from '@/data/use-data';
 import { DateField } from '@/features/calendar/date-field';
 import { formatShortTime, pacificToday } from '@/features/calendar/dates';
@@ -27,7 +28,7 @@ const LIVE = ['pending', 'approved', 'confirmed'];
 export function WeeklySeries({ instructorId }: { instructorId: string }) {
   const { data: slots } = useData(() => getSlots({ instructorId }), [instructorId]);
   const { data: requests } = useData(() => getRequests({ instructorId }), [instructorId]);
-  const { data: swimmers } = useData(() => getSwimmers());
+  const swimmerOf = useSwimmerLookup();
   const weekly = (slots ?? []).filter((s) => s.bookingType === 'recurring' && s.status !== 'cancelled');
 
   if (!slots) {
@@ -52,7 +53,7 @@ export function WeeklySeries({ instructorId }: { instructorId: string }) {
       {weekly.map((slot) => {
         const who = (requests ?? [])
           .filter((r) => r.slotId === slot.id && LIVE.includes(r.status))
-          .map((r) => swimmers?.find((s) => s.id === r.swimmerId)?.name ?? 'Swimmer');
+          .map((r) => swimmerOf(r.swimmerId)?.name ?? 'Swimmer');
         return <SeriesCard key={slot.id} slot={slot} who={who} />;
       })}
     </BoxGrid>

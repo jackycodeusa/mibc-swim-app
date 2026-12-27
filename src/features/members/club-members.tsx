@@ -3,12 +3,13 @@ import { StyleSheet, View } from 'react-native';
 
 import { Button, Card, Disclosure, DisclosureGroup, EmptyState, Section, StatRow, StatTile } from '@/components/basics';
 import { RecordBoxes } from '@/components/record-boxes';
-import { matchesSearch, SEARCH_WIDTH, SearchBox, Toggle } from '@/components/controls';
+import { SEARCH_WIDTH, SearchBox, Toggle } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
-import { getClubMembers, saveClubMembers, setClubMemberStatus, type ClubMemberInput } from '@/data/api';
+import { saveClubMembers, searchClubMembers, setClubMemberStatus, type ClubMemberInput } from '@/data/api';
 import { splitTable } from '@/features/waitlist/google-form';
 import { useData } from '@/data/use-data';
+import { useSettled } from '@/data/use-settled';
 import { ErrorText, Field, TextBox } from '@/features/manager/field';
 import { LoadError } from '@/features/records/load-error';
 import { Tag } from '@/features/vouchers/tag';
@@ -38,6 +39,9 @@ export function parseMemberList(text: string): ClubMemberInput[] {
   return [...byNumber.values()];
 }
 
+/** How many members the list shows. */
+const SHOWN = 200;
+
 const fullName = (m: ClubMember) => [m.firstName, m.lastName].filter(Boolean).join(' ') || m.memberId;
 
 /**
@@ -46,25 +50,24 @@ const fullName = (m: ClubMember) => [m.firstName, m.lastName].filter(Boolean).jo
  * Paste the list from the club's member system, or add people one at a time.
  */
 export function ClubMembersPanel() {
-  const { data: members, error: loadError } = useData(() => getClubMembers());
   const [search, setSearch] = useState('');
+  const query = useSettled(search);
+  const { data: page, error: loadError } = useData(() => searchClubMembers({ query, limit: SHOWN }), [query]);
   const [one, setOne] = useState({ memberId: '', lastName: '', firstName: '', email: '', membershipType: '' });
   const [pasted, setPasted] = useState('');
   const [replace, setReplace] = useState(false);
   const [message, setMessage] = useState<string>();
   const { busy, error, run } = useAction();
 
-  const list = members ?? [];
-  const shown = list.filter((m) => matchesSearch(search, m.memberId, m.lastName, m.firstName, m.email, m.membershipType));
   const parsed = parseMemberList(pasted);
 
   return (
     <View style={styles.wrap}>
-      {list.length > 0 && (
+      {!!page?.total && (
         <StatRow>
-          <StatTile value={list.length} label="Members on the list" />
-          <StatTile value={list.filter((m) => m.status === 'active').length} label="Active" />
-          <StatTile value={list.filter((m) => m.registered).length} label="Signed up in the app" />
+          <StatTile value={page.total} label="Members on the list" />
+          <StatTile value={page.active} label="Active" />
+          <StatTile value={page.registered} label="Signed up in the app" />
         </StatRow>
       )}
       <ThemedText type="small" themeColor="textSecondary">
@@ -136,27 +139,27 @@ export function ClubMembersPanel() {
           <View style={styles.searchCell}>
             <SearchBox value={search} onChange={setSearch} placeholder="Search by number, name or email" />
           </View>
-          {members && (
+          {page && (
             <ThemedText type="small" themeColor="textSecondary" style={styles.count}>
-              {shown.length} of {list.length}
+              {page.matching} of {page.total}
             </ThemedText>
           )}
         </View>
-        {!members && loadError ? (
+        {!page && loadError ? (
           <LoadError what="The member list" error={loadError} />
-        ) : !members ? (
+        ) : !page ? (
           <ThemedText type="small" themeColor="textSecondary">
             Loading…
           </ThemedText>
-        ) : shown.length === 0 ? (
+        ) : page.matching === 0 ? (
           <EmptyState
-            title={list.length ? 'No members match.' : 'No members on the list yet.'}
-            hint={list.length ? 'Try a membership number or last name.' : 'Paste the club’s member list above.'}
+            title={page.total ? 'No members match.' : 'No members on the list yet.'}
+            hint={page.total ? 'Try a membership number or last name.' : 'Paste the club’s member list above.'}
           />
         ) : (
           <RecordBoxes
             label="Club members"
-            rows={shown.slice(0, 200)}
+            rows={page.members}
             rowKey={(m) => m.memberId}
             rowName={fullName}
             fields={[
@@ -184,9 +187,9 @@ export function ClubMembersPanel() {
             ]}
           />
         )}
-        {shown.length > 200 && (
+        {!!page && page.matching > SHOWN && (
           <ThemedText type="small" themeColor="textSecondary">
-            Showing the first 200. Search to find the others.
+            Showing the first {SHOWN}. Search to find the others.
           </ThemedText>
         )}
       </Section>

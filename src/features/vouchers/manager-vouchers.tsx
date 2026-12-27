@@ -5,7 +5,9 @@ import { Button, ButtonRow, EmptyState, Section } from '@/components/basics';
 import { RecordBoxes } from '@/components/record-boxes';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
-import { approveVoucher, getFamilies, getInstructors, getLessonRecords, getSwimmers, getVouchers } from '@/data/api';
+import { approveVoucher, getInstructors, getLessonRecords, getVouchers } from '@/data/api';
+import { UNSIGNED_AFTER_MS } from '@/data/api-types';
+import { useFamilyLookup, useSwimmerLookup } from '@/data/lookup';
 import { useData } from '@/data/use-data';
 import { formatLongDate } from '@/features/calendar/dates';
 import { useTheme } from '@/hooks/use-theme';
@@ -15,24 +17,23 @@ import { pacificDate } from '../../../supabase/functions/_shared/records';
 import { Tag } from './tag';
 import { downloadVoucher } from './voucher-excel';
 
-const TWO_DAYS = 48 * 3600 * 1000;
-
 /**
  * Manager: vouchers coaches turned in (approve, download for billing), lessons
  * still not signed 48 hours later, and signatures a parent reported.
  */
 export function ManagerVouchers() {
-  const { data: vouchers } = useData(() => getVouchers());
-  const { data: records } = useData(() => getLessonRecords());
+  const [limit, setLimit] = useState(60);
+  const { data: vouchers } = useData(() => getVouchers({ limit }), [limit]);
+  const { data: records } = useData(() => getLessonRecords({ toFollowUp: true }));
   const { data: instructors } = useData(() => getInstructors());
-  const { data: swimmers } = useData(() => getSwimmers());
-  const { data: families } = useData(() => getFamilies());
+  const swimmerOf = useSwimmerLookup();
+  const familyOf = useFamilyLookup();
   const [now] = useState(() => Date.now());
 
   const coach = (id?: string) => instructors?.find((i) => i.id === id)?.name ?? 'Instructor';
-  const swimmer = (x: LessonRecord) => swimmers?.find((s) => s.id === x.swimmerId);
-  const parent = (x: LessonRecord) => families?.find((f) => f.id === x.familyId);
-  const lateUnsigned = records?.filter((x) => !x.signedAt && now - new Date(x.filledAt).getTime() > TWO_DAYS) ?? [];
+  const swimmer = (x: LessonRecord) => swimmerOf(x.swimmerId);
+  const parent = (x: LessonRecord) => familyOf(x.familyId);
+  const lateUnsigned = records?.filter((x) => !x.signedAt && now - new Date(x.filledAt).getTime() > UNSIGNED_AFTER_MS) ?? [];
   const reported = records?.filter((x) => x.disputedAt) ?? [];
 
   return (
@@ -45,6 +46,7 @@ export function ManagerVouchers() {
           <RecordBoxes
             label="Slips turned in"
             rows={vouchers}
+            onMore={vouchers.length === limit ? () => setLimit(limit * 2) : undefined}
             rowKey={(v) => v.id}
             rowName={(v) => coach(v.instructorId)}
             fields={[

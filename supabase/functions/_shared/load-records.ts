@@ -12,6 +12,24 @@ type Row = Record<string, any>;
 const opt = <T>(v: T | null) => (v === null ? undefined : v);
 const wall = (v: unknown) => String(v).slice(0, 19).replace(' ', 'T');
 
+/** Above this many families or bookings, one call can't read and copy everything any more. */
+const BIG_CLUB = 5000;
+
+/**
+ * True when there are too many families or bookings to read and copy in one
+ * call (an Edge Function gets about two seconds of work and 256 MB).
+ */
+export async function isBigClub(admin: SupabaseClient) {
+  const counts = await Promise.all(
+    ['families', 'requests'].map(async (table) => {
+      const { count, error } = await admin.from(table).select('id', { count: 'exact', head: true });
+      if (error) throw new Error(`${table}: ${error.message}`);
+      return count ?? 0;
+    }),
+  );
+  return counts.some((n) => n > BIG_CLUB);
+}
+
 /**
  * With `requestId`, only the rows that one booking needs (the request, its
  * slot, swimmer, family, instructors, lesson records and charges), for a
@@ -37,19 +55,24 @@ export async function loadRecordSources(admin: SupabaseClient, requestId?: strin
       member_charges: ['request_id', ids(q?.id)],
     };
   }
-  // Supabase returns at most 1,000 rows per request, so read in pages.
+  // Supabase returns at most 1,000 rows per request, so read in pages, each
+  // starting after the last id of the one before (counting past the rows
+  // already read gets slower with every page).
   const PAGE = 1000;
   const pages = async (table: string) => {
     const rows: Row[] = [];
     const filter = only?.[table];
     if (filter && filter[1].length === 0) return { rows, error: null };
-    for (let from = 0; ; from += PAGE) {
+    let after: string | undefined;
+    for (;;) {
       let query = admin.from(table).select('*');
       if (filter) query = query.in(filter[0], filter[1]);
-      const { data, error } = await query.order('id').range(from, from + PAGE - 1);
+      if (after !== undefined) query = query.gt('id', after);
+      const { data, error } = await query.order('id').limit(PAGE);
       if (error) return { rows, error };
       rows.push(...(data as Row[]));
       if (!data || data.length < PAGE) return { rows, error: null };
+      after = String(data[data.length - 1].id);
     }
   };
   const all = async (table: string) => {

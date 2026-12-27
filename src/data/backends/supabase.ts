@@ -8,10 +8,40 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import { AppState } from 'react-native';
+
 import { NO_RESET_EMAIL } from '@/features/auth/email';
 import type { AppNotification, ClubMember, GroupProgram, MembershipRule, PointEntry, ProgramSignup, WaitlistEntry, MemberCharge, Note, ShiftTrade, Family, Instructor, LessonRecord, ManagerProfile, Offer, Request, Slot, Swimmer, SwimLevel, Voucher } from '@/types/booking';
 
-import type { AppSettings, DataBackend, DeletedAccount, EmailCodeSent, GoogleSyncResult, ManagerAccount, RequestFilter, RestoreResult, SignedInAccount, SlotFilter } from '../api-types';
+import {
+  UNSIGNED_AFTER_MS,
+  type AppSettings,
+  type CalendarPage,
+  type CalendarSearch,
+  type ClubMemberPage,
+  type DataBackend,
+  type DeletedAccount,
+  type EmailCodeSent,
+  type GoogleSyncResult,
+  type ManagerAccount,
+  type ManagerCounts,
+  type RequestFilter,
+  type RestoreResult,
+  type SignedInAccount,
+  type SlotFilter,
+} from '../api-types';
+import { createIdStore } from '../id-store';
+import {
+  calendarPage,
+  clubMemberSearch,
+  decidedRequests,
+  familiesFree,
+  familySearch,
+  managerCounts,
+  openTimes,
+  requestInList,
+  slotInList,
+} from '../queries';
 import { createReadCache } from '../read-cache';
 
 /** Keep in sync with public.member_email() in supabase/schema.sql. */
@@ -283,15 +313,37 @@ function check<T>(result: { data: T | null; error: { message: string; code?: str
 
 /** Supabase returns at most 1,000 rows per request: read every page. */
 const PAGE = 1000;
+/** Pages asked for at the same time once a list turns out to be long. */
+const PAGES_AT_ONCE = 4;
 async function allPages(query: (from: number, to: number) => PromiseLike<{ data: Row[] | null; error: any }>): Promise<Row[]> {
-  const rows: Row[] = [];
-  for (let from = 0; ; from += PAGE) {
-    const page = check(await query(from, from + PAGE - 1)) ?? [];
-    rows.push(...page);
-    if (page.length < PAGE) break;
+  const page = async (n: number) => check(await query(n * PAGE, n * PAGE + PAGE - 1)) ?? [];
+  const rows = await page(0);
+  if (rows.length < PAGE) return rows;
+  const all = [...rows];
+  for (let n = 1, more = true; more; n += PAGES_AT_ONCE) {
+    const pages = await Promise.all(Array.from({ length: PAGES_AT_ONCE }, (_, i) => page(n + i)));
+    for (const p of pages) for (const row of p) all.push(row);
+    more = pages[pages.length - 1].length === PAGE;
   }
   // A row added while the pages were coming in moves the others along: the same one can arrive twice.
-  return rows.length < PAGE ? rows : [...new Map(rows.map((r) => [r.id, r])).values()];
+  return [...new Map(all.map((r) => [r.id ?? r.trade_id, r])).values()];
+}
+
+/** The first `limit` rows, newest first as the query has them, or all of them. */
+const firstRows = async (limit: number | undefined, query: Parameters<typeof allPages>[0]) =>
+  limit && limit <= PAGE ? (check(await query(0, limit - 1)) ?? []) : (await allPages(query)).slice(0, limit);
+
+/** Ids go in the address, which can't be endless: ask in parts, a few at a time. */
+const IDS_AT_ONCE = 100;
+async function inParts(ids: readonly string[], load: (part: string[]) => Promise<Row[]>): Promise<Row[]> {
+  const parts: string[][] = [];
+  const unique = [...new Set(ids)];
+  for (let i = 0; i < unique.length; i += IDS_AT_ONCE) parts.push(unique.slice(i, i + IDS_AT_ONCE));
+  const out: Row[] = [];
+  for (let i = 0; i < parts.length; i += 6) {
+    for (const rows of await Promise.all(parts.slice(i, i + 6).map(load))) for (const row of rows) out.push(row);
+  }
+  return out;
 }
 
 /** The sign-in itself is bad (expired or revoked), not just a network or database hiccup. */
@@ -358,6 +410,14 @@ function liveTables(role: SignedInAccount['role'], accountId: string): { table: 
  */
 const WORKS_WITH = ['requests+', 'lesson_records', 'offers', 'shift_trades'];
 const READS = {
+  getManagerCounts: ['summary'],
+  searchFamilies: ['families', 'swimmers'],
+  getFamiliesFree: ['families', 'swimmers'],
+  getDecidedRequests: ['summary'],
+  getBillingMonths: ['member_charges'],
+  getNoteCounts: ['notes'],
+  getOpenTimes: ['calendar'],
+  getCalendar: ['calendar'],
   getInstructors: ['instructors'],
   getInstructor: ['instructors'],
   getManagerProfile: ['manager_profiles'],
@@ -379,7 +439,20 @@ const READS = {
 const INSTRUCTOR_READS: Partial<Record<keyof typeof READS, string[]>> = {
   getFamily: [...READS.getFamily, ...WORKS_WITH],
   getFamilies: [...READS.getFamilies, ...WORKS_WITH],
+  searchFamilies: [...READS.searchFamilies, ...WORKS_WITH],
+  getFamiliesFree: [...READS.getFamiliesFree, ...WORKS_WITH],
   getSwimmers: [...READS.getSwimmers, ...WORKS_WITH],
+};
+
+/**
+ * Counts, the decided requests and the calendar are worked out by the database
+ * from many rows, so they're read again a little after a change (in ms), not
+ * at every one: a busy club has a booking every second. What this person saves
+ * themselves shows right away, and so do a family's own bookings.
+ */
+const WORKED_OUT: Record<'summary' | 'calendar', Partial<Record<SignedInAccount['role'], number>>> = {
+  summary: { manager: 5_000 },
+  calendar: { manager: 3_000, family: 10_000 },
 };
 
 /** Supabase can't tell a family that one of its charges was taken off, so a change to its bookings counts. */
@@ -389,6 +462,8 @@ const FAMILY_READS: Partial<Record<keyof typeof READS, string[]>> = {
 
 /** What a booking, a slip or an offer can change besides the slots and requests themselves. Pictures and instructor profiles stay as they were. */
 const BOOKING_TABLES = [
+  'summary',
+  'calendar',
   'slots+',
   'requests+',
   'lesson_records',
@@ -427,6 +502,7 @@ const BOOKING_WRITES = new Set([
 const READS_NOT_LIVE = [
   'getSettings',
   'getClubMembers',
+  'searchClubMembers',
   'getDeletedAccounts',
   'getManagers',
   'getMembershipRules',
@@ -447,10 +523,14 @@ const NOT_LIVE_MAX_AGE = 30 * SECONDS;
  * I last asked?" this often. That answer is only a few rows.
  */
 const CATCH_UP_EVERY = 45 * SECONDS;
-/** Every so many of those, the other lists are read again too (each time while live changes are cut off). */
+/**
+ * Every so many of those, the other lists are read again too. While live changes
+ * are cut off (too many people for the Supabase plan) that's no sooner: everyone
+ * asking for everything at once is what would keep the server busy.
+ */
 const FULL_CHECK = 3;
 /** The other lists: what a missed message could leave out of date, without the pictures. */
-const OTHER_TABLES = ['families', 'swimmers', 'lesson_records', 'vouchers', 'offers', 'offer_replies', 'member_charges', 'shift_trades', 'notifications', 'notes'];
+const OTHER_TABLES = ['summary', 'calendar', 'families', 'swimmers', 'lesson_records', 'vouchers', 'offers', 'offer_replies', 'member_charges', 'shift_trades', 'notifications', 'notes'];
 /** A change can show up a little after the time written on it, so look back this much further. */
 const LOOK_BACK = 15 * SECONDS;
 
@@ -476,8 +556,6 @@ const bySlotTime = (a: Slot, b: Slot) => a.start.localeCompare(b.start) || a.id.
 const newestFirst = (a: Request, b: Request) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id);
 const latest = (rows: Row[]) =>
   rows.reduce<string | undefined>((max, r) => (r.updated_at && (!max || r.updated_at > max) ? r.updated_at : max), undefined);
-/** Lists for families start here: yesterday, so a lesson earlier today is never missing. */
-const listStart = () => new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
 
 export function createSupabaseBackend(supabase: SupabaseClient, notify: () => void): DataBackend {
   /** The signed-in account's role, set by loadAccount(). */
@@ -488,6 +566,66 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
   const cache = createReadCache();
   /** Whether live changes are arriving. */
   let live = false;
+
+  // Single rows by id. A row that didn't change isn't asked for again when a list is.
+  const swimmerStore = createIdStore<Swimmer>(async (ids) => {
+    // Instructors get other families' swimmers without the notes, which a read rule can't do for one column.
+    if (myRole === 'instructor') {
+      const people = await workedOut<{ swimmers: Row[] }>('instructor_people', { p_swimmer_ids: ids });
+      return people ? people.swimmers.map(toSwimmer) : (await backend.getSwimmers({})).filter((x) => ids.includes(x.id));
+    }
+    return (check(await supabase.from('swimmers').select('*').in('id', ids)) as Row[]).map(toSwimmer);
+  }, IDS_AT_ONCE);
+  const familyStore = createIdStore<Family>(async (ids) => {
+    if (myRole === 'instructor') {
+      const people = await workedOut<{ families: Row[] }>('instructor_people', { p_family_ids: ids });
+      return people ? people.families.map(toFamily) : (await backend.getFamilies({})).filter((x) => ids.includes(x.id));
+    }
+    return (check(await supabase.from('families').select('*, swimmers(id)').in('id', ids)) as Row[]).map(toFamily);
+  }, IDS_AT_ONCE);
+  const slotStore = createIdStore<Slot>(
+    async (ids) => (check(await supabase.from('slots').select('*').in('id', ids)) as Row[]).map(toSlot),
+    IDS_AT_ONCE,
+  );
+  const photoStore = createIdStore<{ id: string; url: string }>(async (ids) => {
+    const { data, error } = await supabase.from('account_photos').select('account_id, photo_url').in('account_id', ids);
+    // An older test database has no photos table yet: no pictures.
+    if (error && isOutdatedDatabase(error)) return [];
+    return (check({ data, error }) as Row[]).map((x) => ({ id: x.account_id, url: x.photo_url }));
+  }, 25);
+  /** Tables whose rows are kept by id. */
+  const STORES: Record<string, { drop: (id: string) => void; clear: () => void }[]> = {
+    swimmers: [swimmerStore, familyStore],
+    families: [familyStore],
+    account_photos: [photoStore],
+    slots: [slotStore],
+  };
+  function clearStores(tables: readonly string[] = Object.keys(STORES)) {
+    for (const t of tables) STORES[t]?.forEach((store) => store.clear());
+    // Whose contact details and notes an instructor may read depends on their bookings.
+    if (myRole === 'instructor' && tables.some((t) => WORKS_WITH.includes(t))) {
+      swimmerStore.clear();
+      familyStore.clear();
+    }
+  }
+
+  /** Read again, a while from now, what the database works out from many rows. */
+  const workedOutTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  function workedOutSoon(kind: keyof typeof WORKED_OUT) {
+    const wait = myRole && WORKED_OUT[kind][myRole];
+    if (!wait || workedOutTimers.has(kind)) return;
+    workedOutTimers.set(
+      kind,
+      setTimeout(
+        () => {
+          workedOutTimers.delete(kind);
+          refreshSoon([kind], 0);
+        },
+        // Not everyone in the same second.
+        wait * (0.5 + Math.random()),
+      ),
+    );
+  }
 
   // Changes made by others: note which tables, then refresh the screens once.
   const changedTables = new Set<string>();
@@ -511,10 +649,24 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
   const newest = new Map<string, string>();
   /** Up to when each list is complete: later changes are asked for by catchUp(). Set by the first read. */
   const completeTo: Partial<Record<'slots' | 'requests', string>> = {};
-  function firstRead(table: 'slots' | 'requests', rows: Row[]) {
-    // An empty list has no date to go by: a day back is early enough.
-    completeTo[table] ??= rows.length ? latest(rows) : new Date(Date.now() - 86_400_000).toISOString();
-    return rows;
+  const startingPoint: Partial<Record<'slots' | 'requests', Promise<void>>> = {};
+  /**
+   * With the first list of slots or requests, ask when the newest one in the
+   * club changed. The lists hold only what a screen shows, so they can't tell.
+   */
+  function startFrom(table: 'slots' | 'requests') {
+    startingPoint[table] ??= (async () => {
+      const who = myAccountId;
+      let q = supabase.from(table).select('updated_at').order('updated_at', { ascending: false }).limit(1);
+      if (table === 'requests' && myRole === 'family') q = q.eq('family_id', who);
+      const { data, error } = await q;
+      if (who !== myAccountId) return;
+      if (error) delete startingPoint[table];
+      // None yet: a day back is early enough.
+      else completeTo[table] ??= latest(data as Row[]) ?? new Date(Date.now() - 86_400_000).toISOString();
+    })().catch(() => {
+      delete startingPoint[table];
+    });
   }
 
   /** One row of a booking table, as Supabase Realtime sends it (or as catchUp() read it: 'CHECK'). */
@@ -551,22 +703,18 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
       // Supabase leaves out a large value that didn't change.
       if (row.booking_type === 'recurring' && !row.recurrence) return [table];
       const slot = gone ? undefined : toSlot(row);
+      const kept = slotStore.known(id);
+      if (!slot || !kept) slotStore.drop(id);
+      else if (!older(kept)) slotStore.put(slot);
       const different = cache.update('getSlots', ([filter], value) => {
         const list = value as Slot[];
         const known = list.find((s) => s.id === id);
         if (older(known)) return list;
         const f = (filter ?? {}) as SlotFilter;
-        const fits =
-          slot &&
-          (!f.instructorId || slot.instructorId === f.instructorId) &&
-          (!f.status || slot.status === f.status) &&
-          // Same rule as familySlots(). One already listed stays: it may be the family's own.
-          (myRole !== 'family' ||
-            !!known ||
-            (slot.status !== 'cancelled' && (slot.bookingType === 'recurring' || slot.start >= listStart())));
+        const fits = slot && slotInList(f, slot);
         return known || fits ? placeInList(list, id, fits ? slot : undefined, bySlotTime) : list;
       });
-      const marks = different ? ['slots+'] : [];
+      const marks = different || kept ? ['slots+'] : [];
       if (myRole === 'instructor' && slot) {
         // Nobody tells an instructor that a request is no longer theirs to see (a
         // colleague picked it up or took the lesson over). The slot shows it.
@@ -589,24 +737,45 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
       const known = list.find((q) => q.id === id);
       if (older(known)) return list;
       const f = (filter ?? {}) as RequestFilter;
-      const fits =
-        request &&
-        (!f.familyId || request.familyId === f.familyId) &&
-        (!f.instructorId || request.instructorId === f.instructorId) &&
-        (!f.status || request.status === f.status) &&
-        (!f.openToAny || (request.status === 'pending' && !request.slotId && !request.instructorId));
+      const fits = request && requestInList(f, request);
       return known || fits ? placeInList(list, id, fits ? request : undefined, newestFirst) : list;
     });
     return ['requests+'];
   }
+  /**
+   * Families hear about every lesson time that changes in the club. Only one
+   * on the days their calendar shows is worth asking about again.
+   */
+  function onMyCalendar(change: LiveChange) {
+    const row = change.new ?? {};
+    const day = String(row.start_at ?? '').slice(0, 10);
+    let shown = false;
+    cache.update('getCalendar', ([search], value) => {
+      const { from, to, instructorId } = search as CalendarSearch;
+      shown ||= (!day || row.booking_type === 'recurring' || (day >= from && day <= to)) && (!instructorId || instructorId === row.instructor_id);
+      return value;
+    });
+    return shown;
+  }
   function onLiveChange(table: string, change: LiveChange) {
     const marks = patchRow(table, change);
+    // One row changed: only that one is asked for again. (patchRow() did the slots.)
+    const row = { ...change.old, ...change.new };
+    if (table === 'swimmers') {
+      swimmerStore.drop(row.id);
+      if (row.family_id) familyStore.drop(row.family_id);
+      else familyStore.clear();
+    } else if (table === 'families') familyStore.drop(row.id);
+    else if (table === 'account_photos') photoStore.drop(row.account_id);
+    else clearStores([table].filter((t) => t !== 'slots'));
+    if (table === 'requests' || (table === 'slots' && (myRole !== 'family' || onMyCalendar(change)))) workedOutSoon('calendar');
+    if (table !== 'account_photos' && table !== 'instructors') workedOutSoon('summary');
     if (!marks.length) return;
     // 200 apps hearing of the same booking must not all ask at the same moment,
     // and a burst of bookings is one refresh: the wait is picked once, not cut
     // short by every new change. A family's own news still shows right away.
     const own = myRole === 'family' && !SHARED_TABLES.includes(table);
-    if (own) refreshSoon(marks, 100);
+    if (own) refreshSoon(table === 'requests' ? [...marks, 'calendar'] : marks, 100);
     else if (refreshAt < Infinity) marks.forEach((t) => changedTables.add(t));
     else if (myRole !== 'family') refreshSoon(marks, 500 + Math.random() * 1000);
     else refreshSoon(marks, marks.includes(table) ? 1000 + Math.random() * 4000 : 500 + Math.random() * 1000);
@@ -630,6 +799,11 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     if (!upTo || who !== myAccountId || !completeTo[table]) return [];
     if (upTo > completeTo[table]) completeTo[table] = upTo;
     if (rows.length >= PAGE) return upTo > since ? [table] : []; // more than fits: read it all, once
+    // While live changes are cut off, this is how the calendar and the counts hear of a booking.
+    if (upTo > since) {
+      workedOutSoon('calendar');
+      workedOutSoon('summary');
+    }
     return rows.flatMap((row) => patchRow(table, { eventType: 'CHECK', new: row, old: {} }));
   }
   async function checkForNews(fullCheck: boolean) {
@@ -637,6 +811,8 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     const [slots, requests] = await Promise.all([catchUp('slots'), catchUp('requests')]);
     const marks = [...(slots ?? (fullCheck ? ['slots'] : [])), ...(requests ?? (fullCheck ? ['requests'] : []))];
     if (fullCheck) marks.push(...OTHER_TABLES);
+    else if (!live) marks.push('notifications');
+    if (who === myAccountId) clearStores(marks);
     // A request that's no longer theirs to see isn't in what changed, so instructors read their short list again.
     if (fullCheck && myRole === 'instructor') marks.push('requests');
     if (marks.length && who === myAccountId) refreshSoon(marks, 0);
@@ -650,7 +826,12 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     newest.clear();
     delete completeTo.slots;
     delete completeTo.requests;
+    delete startingPoint.slots;
+    delete startingPoint.requests;
+    workedOutTimers.forEach((timer) => clearTimeout(timer));
+    workedOutTimers.clear();
     cache.clear();
+    clearStores();
   }
   /** This person saved something: show it right away. */
   async function saved(fn: string) {
@@ -663,8 +844,13 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
           new Promise<undefined>((done) => setTimeout(done, 3 * SECONDS, undefined)),
         ]);
       const [slots, requests] = await Promise.all([soon('slots'), soon('requests')]);
-      cache.changed([...BOOKING_TABLES, ...(slots ?? ['slots']), ...(requests ?? ['requests'])]);
-    } else cache.clear();
+      const changed = [...BOOKING_TABLES, ...(slots ?? ['slots']), ...(requests ?? ['requests'])];
+      clearStores(changed);
+      cache.changed(changed);
+    } else {
+      cache.clear();
+      clearStores();
+    }
     notify();
   }
 
@@ -675,10 +861,12 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
   let googleTimer: ReturnType<typeof setTimeout> | undefined;
   let googleOff = false;
   // Families and instructors may only sync the bookings they just changed;
-  // a manager syncs everything (calendar and sheet).
+  // a manager syncs everything (calendar and sheet), and names the bookings
+  // that changed, which is all a very big club's sync has room for.
   const googlePending = new Set<string>();
-  async function runGoogleSync(requestId?: string): Promise<GoogleSyncResult> {
-    const { data, error } = await supabase.functions.invoke('google-sync', { body: requestId ? { requestId } : {} });
+  async function runGoogleSync(requestId?: string, changed?: string[]): Promise<GoogleSyncResult> {
+    const body = requestId ? { requestId } : changed?.length ? { changed } : {};
+    const { data, error } = await supabase.functions.invoke('google-sync', { body });
     if (error) {
       const status = error?.context?.status;
       if (status === 404) {
@@ -691,7 +879,7 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
   }
   function scheduleGoogleSync(result: unknown, queued = false) {
     if (googleOff) return;
-    if (myRole !== 'manager') {
+    if (!queued) {
       // The booking this write touched: a request, or the request behind a lesson record.
       const r = (result ?? {}) as Row;
       const id = typeof r.requestId === 'string' ? r.requestId : r.swimmerId && r.path ? r.id : undefined;
@@ -706,16 +894,16 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
             for (const x of (data ?? []) as Row[]) googlePending.add(x.id);
             if (data?.length) scheduleGoogleSync(undefined, true);
           });
-        return;
-      } else if (!queued) return;
+        if (myRole !== 'manager') return;
+      } else if (myRole !== 'manager') return;
     }
     clearTimeout(googleTimer);
     googleTimer = setTimeout(() => {
       // background; the manager can "Sync now" to see errors
-      if (myRole === 'manager') runGoogleSync().catch(() => {});
+      const ids = [...googlePending];
+      googlePending.clear();
+      if (myRole === 'manager') runGoogleSync(undefined, ids).catch(() => {});
       else {
-        const ids = [...googlePending];
-        googlePending.clear();
         for (const id of ids) runGoogleSync(id).catch(() => {});
       }
     }, 3000);
@@ -751,36 +939,26 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
   }
   const read = async <T>(fn: string, args: Row = {}) => check(await supabase.rpc(fn, args)) as T;
 
+  /** Whether scale-100k.sql has been run. Undefined until a read needed it. */
+  let onePageReads: boolean | undefined;
   /**
-   * The lesson times a family's screens use: every time still ahead (and every
-   * weekly series), plus the ones its own swimmers are or were in. Other
-   * families' past lessons would only make the list longer every week.
+   * A read the database works out (scale-100k.sql). Without that file it gives
+   * undefined: read the whole lists and work it out here, as before.
    */
-  async function familySlots(): Promise<Slot[]> {
-    const [listed, requests] = await Promise.all([
-      allPages((from, to) =>
-        supabase
-          .from('slots')
-          .select('*')
-          .or(`start_at.gte.${listStart()},booking_type.eq.recurring`)
-          .order('start_at')
-          .order('id')
-          .range(from, to),
-      ),
-      backend.getRequests({ familyId: myAccountId }),
-    ]);
-    firstRead('slots', listed);
-    // Left out here, not in the question: a slot cancelled between two pages would move another one out of sight.
-    const ahead = listed.filter((row) => row.status !== 'cancelled');
-    // Row Level Security shows a family only its own requests: past and cancelled lessons come from there.
-    const have = new Set(ahead.map((row) => row.id as string));
-    const missing = [...new Set(requests.map((r) => r.slotId).filter((id): id is string => !!id && !have.has(id)))];
-    const own: Row[] = [];
-    // The ids go in the address, which can't be endless.
-    for (let i = 0; i < missing.length; i += 100) {
-      own.push(...((check(await supabase.from('slots').select('*').in('id', missing.slice(i, i + 100))) as Row[] | null) ?? []));
+  async function workedOut<T>(fn: string, args: Row = {}): Promise<T | undefined> {
+    if (onePageReads === false) return undefined;
+    const result = await supabase.rpc(fn, args);
+    if (result.error?.code === 'PGRST202') {
+      onePageReads = false;
+      console.warn(`${fn} is missing. In Supabase, open SQL Editor and run supabase/scale-100k.sql (it keeps all the data).`);
+      return undefined;
     }
-    return [...ahead, ...own].map(toSlot).sort(bySlotTime);
+    return check(result) as T;
+  }
+  const myRequests = () => backend.getRequests(myRole === 'family' ? { familyId: myAccountId } : {});
+  async function everyone() {
+    const [families, swimmers] = await Promise.all([backend.getFamilies({}), backend.getSwimmers({})]);
+    return { families, swimmers };
   }
 
   // removeAllChannels() is async and ends by closing the socket: if a new channel subscribed
@@ -790,6 +968,7 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
   let checking: ReturnType<typeof setInterval> | undefined;
   let checkTimer: ReturnType<typeof setTimeout> | undefined;
   let fullCheckDue = false;
+  let stopWaiting: (() => void) | undefined;
   /** Not everyone in the same second. */
   function checkWithin(ms: number, fullCheck: boolean) {
     fullCheckDue ||= fullCheck;
@@ -811,6 +990,7 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     clearInterval(checking);
     clearTimeout(checkTimer);
     fullCheckDue = false;
+    stopWaiting?.();
     live = false;
     await supabase.removeAllChannels();
   }
@@ -837,10 +1017,22 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     // Live changes can be refused (too many people for the Supabase plan) or drop
     // out. Then this check alone keeps the app up to date.
     let checks = 0;
+    let missed = false;
     checking = setInterval(() => {
+      // Nobody is looking (another tab, a locked phone): one check when they're back is enough.
+      if (AppState.currentState === 'background') {
+        missed = true;
+        return;
+      }
       checks++;
-      checkWithin(15 * SECONDS, !live || checks % FULL_CHECK === 0);
+      checkWithin(15 * SECONDS, checks % FULL_CHECK === 0);
     }, CATCH_UP_EVERY);
+    const back = AppState.addEventListener('change', (state) => {
+      if (state !== 'active' || !missed) return;
+      missed = false;
+      checkWithin(SECONDS, true);
+    });
+    stopWaiting = () => back.remove();
   }
 
   /** Who signed in, with their role (after a sign-in or a restored session). */
@@ -951,8 +1143,117 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     markChargesBilled: (month, chargeIds) =>
       rpc<number>('mark_charges_billed', { p_month: month, p_charge_ids: chargeIds }),
 
-    async getClubMembers() {
-      return check(await supabase.rpc('get_club_members')) as ClubMember[];
+    async getClubMembers(memberIds) {
+      const rows = await workedOut<ClubMember[]>('club_members_by_id', { p_ids: memberIds });
+      if (rows) return rows;
+      const ids = new Set(memberIds.map((id) => id.trim().toUpperCase()));
+      return (await read<ClubMember[]>('get_club_members')).filter((m) => ids.has(m.memberId.toUpperCase()));
+    },
+    async searchClubMembers(search) {
+      return (
+        (await workedOut<ClubMemberPage>('search_club_members', { p_query: search.query, p_limit: search.limit })) ??
+        clubMemberSearch(await read<ClubMember[]>('get_club_members'), search)
+      );
+    },
+
+    async getManagerCounts() {
+      const counts = await workedOut<ManagerCounts>('manager_counts');
+      if (counts) return counts;
+      const orNone = <T>(list: Promise<T[]>) => list.catch(() => [] as T[]);
+      const [requests, vouchers, trades, charges, notes, signups, families, deleted] = await Promise.all([
+        backend.getRequests({}),
+        backend.getVouchers({}),
+        orNone(backend.getTrades()),
+        orNone(backend.getMemberCharges({})),
+        orNone(backend.getNotes({})),
+        orNone(backend.getProgramSignups({})),
+        backend.getFamilies({}),
+        orNone(backend.getDeletedAccounts()),
+      ]);
+      return managerCounts({ requests, vouchers, trades, charges, notes, signups, families, deleted });
+    },
+
+    async searchFamilies(search) {
+      const page = await workedOut<{ total: number; families: Row[]; swimmers: Row[] }>('search_families', {
+        p_query: search.query,
+        p_day: search.day ?? null,
+        p_limit: search.limit,
+      });
+      if (page) return { total: page.total, families: page.families.map(toFamily), swimmers: page.swimmers.map(toSwimmer) };
+      const { families, swimmers } = await everyone();
+      return familySearch(families, swimmers, search, myRole === 'manager');
+    },
+
+    async getFamiliesFree(day, limit) {
+      const page = await workedOut<{ counts: Record<string, number>; families: Row[]; swimmers: Row[] }>('families_free', { p_day: day, p_limit: limit });
+      if (page) return { counts: page.counts, families: page.families.map(toFamily), swimmers: page.swimmers.map(toSwimmer) };
+      const [{ families, swimmers }, me] = await Promise.all([everyone(), backend.getInstructor(myAccountId)]);
+      return familiesFree(families, swimmers, me, day, limit);
+    },
+
+    async getDecidedRequests(search) {
+      const page = await workedOut<{ any: boolean; aheadTotal: number; overTotal: number; requests: Row[]; slots: Row[]; swimmers: Row[] }>(
+        'decided_requests',
+        { p_query: search.query, p_ahead: search.ahead, p_over: search.over },
+      );
+      if (page) return { ...page, requests: page.requests.map(toRequest), slots: page.slots.map(toSlot), swimmers: page.swimmers.map(toSwimmer) };
+      const [requests, slots, swimmers, instructors] = await Promise.all([
+        backend.getRequests({}),
+        backend.getSlots({}),
+        backend.getSwimmers({}),
+        backend.getInstructors(),
+      ]);
+      return decidedRequests({ requests, slots, swimmers, instructors }, search);
+    },
+
+    async getBillingMonths() {
+      return (
+        (await workedOut<string[]>('billing_months')) ??
+        [...new Set((await backend.getMemberCharges({})).map((c) => c.billingMonth))].sort().reverse()
+      );
+    },
+
+    async getNoteCounts() {
+      const known = await workedOut<Partial<Record<Note['kind'], number>>>('note_counts');
+      if (known) return known;
+      const counts: Partial<Record<Note['kind'], number>> = {};
+      for (const n of await backend.getNotes({})) counts[n.kind] = (counts[n.kind] ?? 0) + 1;
+      return counts;
+    },
+
+    async getOpenTimes() {
+      return (
+        (await workedOut<Record<string, number>>('open_times')) ??
+        openTimes(await backend.getSlots({ status: 'open' }), await myRequests(), myRole === 'family' ? myAccountId : undefined)
+      );
+    },
+
+    async getCalendar(search) {
+      type Rows = Omit<CalendarPage, 'slots' | 'requests' | 'families' | 'swimmers'> & Record<'slots' | 'requests' | 'families' | 'swimmers', Row[]>;
+      const page = await workedOut<Rows>('lesson_calendar', {
+        p_from: search.from,
+        p_to: search.to,
+        p_instructor_id: search.instructorId ?? null,
+        p_each: search.each,
+      });
+      if (page) {
+        return {
+          ...page,
+          firstUpcoming: opt(page.firstUpcoming),
+          kinds: opt(page.kinds),
+          slots: page.slots.map(toSlot),
+          requests: page.requests.map(toRequest),
+          families: page.families.map(toFamily),
+          swimmers: page.swimmers.map(toSwimmer),
+        };
+      }
+      const [slots, requests, { families, swimmers }, instructors] = await Promise.all([
+        backend.getSlots({}),
+        myRequests(),
+        everyone(),
+        backend.getInstructors(),
+      ]);
+      return calendarPage({ slots, requests, families, swimmers, instructors }, search, myRole === 'family' ? myAccountId : undefined);
     },
     saveClubMembers: (rows, replace) => rpc<number>('save_club_members', { p_rows: rows, p_replace: replace }),
     async setClubMemberStatus(memberId, status) {
@@ -963,12 +1264,14 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
       const trades = (await allPages((from, to) => supabase.from('shift_trades').select('*').order('created_at', { ascending: false }).order('id').range(from, to))).map(toTrade);
       // The booked swimmers' levels on live trades (instructors can't read other
       // instructors' bookings), so the board can tell who can take each one.
-      const { data, error } = await supabase.rpc('trade_swimmer_levels');
-      if (error) {
+      let rows: Row[];
+      try {
+        rows = await allPages((from, to) => supabase.rpc('trade_swimmer_levels').order('trade_id').range(from, to));
+      } catch {
         cache.forget('getTrades');
         return trades;
       }
-      const levels = new Map(((data ?? []) as Row[]).map((r) => [r.trade_id as string, (r.levels ?? []) as SwimLevel[]]));
+      const levels = new Map(rows.map((r) => [r.trade_id as string, (r.levels ?? []) as SwimLevel[]]));
       return trades.map((t) => (levels.has(t.id) ? { ...t, swimmerLevels: levels.get(t.id) } : t));
     },
     postTrade: (input) => rpc<ShiftTrade>('post_trade', { p_slot_id: input.slotId, p_kind: input.kind, p_note: input.note ?? null }),
@@ -995,7 +1298,7 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     },
 
     async getNotes(filter) {
-      const rows = await allPages((from, to) => {
+      const rows = await firstRows(filter.limit, (from, to) => {
         let q = supabase.from('notes').select('*').order('created_at', { ascending: false }).order('id');
         if (filter.kind) q = q.eq('kind', filter.kind);
         if (filter.instructorId) q = q.eq('instructor_id', filter.instructorId);
@@ -1192,44 +1495,58 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
         await supabase.from('families').select('*, swimmers(id)').eq('id', id).maybeSingle(),
       );
       if (row || myRole !== 'instructor') return row ? toFamily(row) : undefined;
-      return (await this.getFamilies()).find((f) => f.id === id);
+      return (await backend.getFamilies({ ids: [id] }))[0];
     },
 
-    async getFamilies() {
+    async getFamilies(filter) {
+      if (filter.ids) return familyStore.get(filter.ids);
       const full = (await allPages((from, to) => supabase.from('families').select('*, swimmers(id)').order('guardian_name').order('id').range(from, to))).map(toFamily);
       if (myRole !== 'instructor') return full;
       // Instructors read full records only for families they work with. Everyone
       // else comes from the short directory (no phone, email or membership number).
-      const { data, error } = await supabase.rpc('instructor_family_directory');
-      if (error) {
+      let data: Row[];
+      try {
+        data = await allPages((from, to) => supabase.rpc('instructor_family_directory').order('id').range(from, to));
+      } catch {
         cache.forget('getFamilies');
         return full;
       }
       const have = new Set(full.map((f) => f.id));
-      const rest = ((data ?? []) as Row[])
+      const rest = data
         .filter((r) => !have.has(r.id))
         .map((r) => ({ ...toFamily({ ...r, member_id: '', email: '', phone: '' }), swimmerIds: r.swimmer_ids ?? [] }));
       return [...full, ...rest].sort((a, b) => a.guardianName.localeCompare(b.guardianName));
     },
 
     async getSwimmers(filter) {
+      if (filter.ids) return swimmerStore.get(filter.ids);
       const rows = await allPages((from, to) => {
         let q = supabase.from('swimmers').select('*').order('name').order('id');
         if (filter.familyId) q = q.eq('family_id', filter.familyId);
+        if (filter.instructorId) q = q.eq('assigned_instructor_id', filter.instructorId);
+        if (filter.onWaitlist) q = q.is('on_waitlist', true);
         return q.range(from, to);
       });
       const full = rows.map(toSwimmer);
       if (myRole !== 'instructor') return full;
       // Same as getFamilies(): other families' swimmers without the notes.
-      const { data, error } = await supabase.rpc('instructor_swimmer_directory');
-      if (error) {
+      let data: Row[];
+      try {
+        data = await allPages((from, to) => supabase.rpc('instructor_swimmer_directory').order('id').range(from, to));
+      } catch {
         cache.forget('getSwimmers');
         return full;
       }
       const have = new Set(full.map((x) => x.id));
-      const rest = ((data ?? []) as Row[])
-        .filter((r) => !have.has(r.id) && (!filter.familyId || r.family_id === filter.familyId))
-        .map((r) => toSwimmer({ ...r, notes: null }));
+      const rest = data
+        .filter((r) => !have.has(r.id))
+        .map((r) => toSwimmer({ ...r, notes: null }))
+        .filter(
+          (x) =>
+            (!filter.familyId || x.familyId === filter.familyId) &&
+            (!filter.instructorId || x.assignedInstructorId === filter.instructorId) &&
+            (!filter.onWaitlist || x.onWaitlist),
+        );
       return [...full, ...rest].sort((a, b) => a.name.localeCompare(b.name));
     },
 
@@ -1238,14 +1555,18 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     },
 
     async getSlots(filter) {
-      if (myRole === 'family' && !filter.instructorId && !filter.status) return familySlots();
+      void startFrom('slots');
+      if (filter.ids) return (await slotStore.get(filter.ids)).filter((s) => slotInList(filter, s)).sort(bySlotTime);
       const rows = await allPages((from, to) => {
         let q = supabase.from('slots').select('*').order('start_at').order('id');
         if (filter.instructorId) q = q.eq('instructor_id', filter.instructorId);
         if (filter.status) q = q.eq('status', filter.status);
+        // From yesterday, so a lesson earlier today is never missing; exactly what's ahead is worked out below.
+        if (filter.ahead) q = q.or(`start_at.gte.${new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)},booking_type.eq.recurring`);
         return q.range(from, to);
       });
-      return firstRead('slots', rows).map(toSlot);
+      const slots = rows.map(toSlot);
+      return filter.ahead ? slots.filter((s) => slotInList(filter, s)) : slots;
     },
 
     async createSlot(input) {
@@ -1265,6 +1586,16 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
     },
 
     async getRequests(filter) {
+      void startFrom('requests');
+      const { slotIds, swimmerIds, ...rest } = filter;
+      const some = slotIds ?? swimmerIds;
+      if (some) {
+        const column = slotIds ? 'slot_id' : 'swimmer_id';
+        const found = await inParts(some, (part) =>
+          allPages((from, to) => supabase.from('requests').select('*').in(column, part).order('created_at', { ascending: false }).order('id').range(from, to)),
+        );
+        return found.map(toRequest).filter((x) => requestInList(rest, x)).sort(newestFirst);
+      }
       const rows = await allPages((from, to) => {
         let q = supabase.from('requests').select('*').order('created_at', { ascending: false }).order('id');
         if (filter.familyId) q = q.eq('family_id', filter.familyId);
@@ -1273,7 +1604,7 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
         if (filter.openToAny) q = q.eq('status', 'pending').is('slot_id', null).is('instructor_id', null);
         return q.range(from, to);
       });
-      return firstRead('requests', rows).map(toRequest);
+      return rows.map(toRequest);
     },
 
     async createRequest(input) {
@@ -1327,6 +1658,11 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
         if (filter.familyId) q = q.eq('family_id', filter.familyId);
         if (filter.instructorId) q = q.eq('instructor_id', filter.instructorId);
         if (filter.requestId) q = q.eq('request_id', filter.requestId);
+        if (filter.voucherId) q = q.eq('voucher_id', filter.voucherId);
+        if (filter.toFollowUp) {
+          const late = new Date(Date.now() - UNSIGNED_AFTER_MS).toISOString();
+          q = q.or(`disputed_at.not.is.null,and(signed_at.is.null,filled_at.lt.${late})`);
+        }
         return q.range(from, to);
       });
       return rows.map(toLessonRecord);
@@ -1389,14 +1725,8 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
       rpc<Offer>('answer_offer', { p_offer_id: offerId, p_swimmer_id: swimmerId, p_slot_id: slotId }),
     withdrawOffer: (offerId) => rpc<Offer>('withdraw_offer', { p_offer_id: offerId }),
 
-    async getProfilePhotos() {
-      // An older test database has no photos table yet: no pictures.
-      const { data, error } = await supabase.from('account_photos').select('account_id, photo_url');
-      if (error) {
-        cache.forget('getProfilePhotos');
-        return {};
-      }
-      return Object.fromEntries(((data ?? []) as Row[]).map((x) => [x.account_id, x.photo_url]));
+    async getProfilePhotos(ids) {
+      return Object.fromEntries((await photoStore.get(ids)).map((x) => [x.id, x.url]));
     },
 
     async setMyPhoto(photoUrl) {
@@ -1407,7 +1737,7 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
       rpc<LessonRecord>('dispute_lesson_record', { p_record_id: recordId, p_reason: reason }),
 
     async getVouchers(filter) {
-      const rows = await allPages((from, to) => {
+      const rows = await firstRows(filter.limit, (from, to) => {
         let q = supabase.from('vouchers').select('*, lesson_records(id)').order('turned_in_at', { ascending: false }).order('id');
         if (filter.instructorId) q = q.eq('instructor_id', filter.instructorId);
         return q.range(from, to);

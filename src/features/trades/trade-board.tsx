@@ -5,11 +5,10 @@ import { Button, EmptyState, formatWhen, Section } from '@/components/basics';
 import { Box, BoxGrid, Fact, Segmented, SelectMenu } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
 import { BorderWidth, Radius, Scale, Spacing, Type } from '@/constants/theme';
-import { claimTrade, getInstructors, getRequests, getSlots, getSwimmers, getTrades, postTrade, withdrawTrade } from '@/data/api';
-import { useData } from '@/data/use-data';
+import { claimTrade, postTrade, withdrawTrade } from '@/data/api';
 import { EventCalendar } from '@/features/calendar/event-calendar';
 import { buildEvents, repeatText, shortName } from '@/features/calendar/events';
-import { lessonsAhead } from '@/features/scheduling/series';
+import { lessonsAhead, nextStart } from '@/features/scheduling/series';
 import { ErrorText, TextBox } from '@/features/manager/field';
 import { LoadError } from '@/features/records/load-error';
 import { Tag } from '@/features/vouchers/tag';
@@ -18,6 +17,7 @@ import type { Instructor, Request, ShiftTrade, Slot, Swimmer } from '@/types/boo
 
 import { SosButton } from './sos-button';
 import { cantTeachReason, slotLevels, swimmerNames, TRADE_KIND, TRADE_STATUS } from './trade-text';
+import { useTrades } from './use-trades';
 
 /**
  * The instructor trading board, like a shift board, on the calendar: lessons
@@ -26,14 +26,9 @@ import { cantTeachReason, slotLevels, swimmerNames, TRADE_KIND, TRADE_STATUS } f
  * own lessons to put it up. A manager approves every trade before it moves.
  */
 export function TradeBoard({ instructorId }: { instructorId: string }) {
-  const { data: trades, error: tradesError } = useData(() => getTrades());
-  const { data: slots, error: slotsError } = useData(() => getSlots());
-  const { data: requests } = useData(() => getRequests());
-  const { data: swimmers } = useData(() => getSwimmers());
-  const { data: instructors, error: instructorsError } = useData(() => getInstructors());
-  if (!trades || !slots || !instructors) {
+  const { data, error: failed } = useTrades(instructorId);
+  if (!data) {
     // A quiet line while loading; if a load fails, say so with a Try again button instead of waiting forever.
-    const failed = tradesError ?? slotsError ?? instructorsError;
     return failed ? (
       <LoadError what="Trades" error={failed} />
     ) : (
@@ -43,9 +38,11 @@ export function TradeBoard({ instructorId }: { instructorId: string }) {
     );
   }
 
-  const ctx = { slots, requests: requests ?? [], swimmers: swimmers ?? [], instructors };
+  const { trades, ...ctx } = data;
+  const { slots, instructors } = ctx;
   const liveTrades = trades.filter((t) => t.status === 'open' || t.status === 'claimed');
-  const tradeFor = (slotId: string) => liveTrades.find((t) => t.slotId === slotId);
+  const liveBySlot = new Map(liveTrades.map((t) => [t.slotId, t]));
+  const tradeFor = (slotId: string) => liveBySlot.get(slotId);
   const board = trades.filter((t) => t.status === 'open' && t.fromInstructorId !== instructorId);
   const mine = trades.filter((t) => t.fromInstructorId === instructorId || t.takenByInstructorId === instructorId);
   // Lessons with no date left can't be traded (the whole lesson has already happened).
@@ -154,7 +151,7 @@ function TakeTrade({ trade, mySlots, me, slots, requests, swimmers, instructors 
           <SelectMenu
             title="Your lesson to swap"
             placeholder="Choose one of your lessons"
-            options={swappable.map((s) => ({ value: s.id, label: formatWhen(s.start), detail: repeatText(s) }))}
+            options={swappable.map((s) => ({ value: s.id, label: formatWhen(nextStart(s)), detail: repeatText(s) }))}
             value={swapId}
             onChange={setSwapId}
           />
@@ -225,10 +222,10 @@ function MyTrade({ trade, instructorId, slots, requests, swimmers, instructors }
         <ThemedText type="smallBold">{posted ? 'You posted' : 'You took'}</ThemedText>
         <Tag label={status.label} tone={status.tone} />
       </View>
-      <Fact label="Lesson" value={slot ? formatWhen(slot.start) : 'A lesson that was removed'} />
+      <Fact label="Lesson" value={slot ? formatWhen(nextStart(slot)) : 'A lesson that was removed'} />
       <Fact label="Repeats" value={slot?.bookingType === 'recurring' ? `${repeatText(slot)}, the whole series moves` : ''} />
       <Fact label="Swimmer" value={swimmerNames(slot, requests, swimmers)} />
-      <Fact label="In return" value={swap ? formatWhen(swap.start) : ''} />
+      <Fact label="In return" value={swap ? formatWhen(nextStart(swap)) : ''} />
       <Fact label="Status" value={who} />
       <Fact label="Last denied" value={trade.denialReason && trade.status === 'open' ? trade.denialReason : ''} />
       {posted && <SosButton trade={trade} />}

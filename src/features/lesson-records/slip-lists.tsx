@@ -5,7 +5,8 @@ import { View } from 'react-native';
 import { Button, List, ListRow, Section } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
-import { getLessonRecords, getRequests, getSlots, getSwimmers, getVouchers } from '@/data/api';
+import { getLessonRecords, getRequests, getSlots, getVouchers } from '@/data/api';
+import { useSwimmerLookup } from '@/data/lookup';
 import { useData } from '@/data/use-data';
 import { formatShortTime } from '@/features/calendar/dates';
 import { Tag } from '@/features/vouchers/tag';
@@ -31,8 +32,8 @@ function Loading() {
 }
 
 function useNames() {
-  const { data: swimmers } = useData(() => getSwimmers());
-  return (id: string) => swimmers?.find((s) => s.id === id)?.name ?? 'Swimmer';
+  const swimmerOf = useSwimmerLookup();
+  return (id: string) => swimmerOf(id)?.name ?? 'Swimmer';
 }
 
 /** Lessons that happened and still need a slip. Tap one to fill it out. */

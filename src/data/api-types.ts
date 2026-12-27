@@ -35,6 +35,7 @@ import type {
   Slot,
   SwimLevel,
   Swimmer,
+  Weekday,
 } from '@/types/booking';
 
 /**
@@ -155,6 +156,10 @@ export type SwimmerDetails = Pick<Swimmer, 'name' | 'pronouns' | 'age' | 'experi
 export interface SlotFilter {
   instructorId?: string;
   status?: Slot['status'];
+  /** Only these times. */
+  ids?: string[];
+  /** Only times still ahead (a weekly series counts until its last date). */
+  ahead?: boolean;
 }
 
 export interface NewSlot {
@@ -174,6 +179,113 @@ export interface RequestFilter {
   status?: RequestStatus;
   /** Only pending requests a family opened to any eligible instructor (not picked up yet). */
   openToAny?: boolean;
+  /** Only requests for these times. */
+  slotIds?: string[];
+  /** Only requests for these swimmers. */
+  swimmerIds?: string[];
+}
+
+export interface SwimmerFilter {
+  familyId?: string;
+  /** Only these swimmers. */
+  ids?: string[];
+  /** Only swimmers this instructor teaches. */
+  instructorId?: string;
+  /** Only swimmers waiting for a weekly time. */
+  onWaitlist?: boolean;
+}
+
+// ---- one page at a time ----------------------------------------------------------
+// A big club has far more families and bookings than fit on a screen (or in a
+// phone). These reads do the counting and searching where the data is.
+
+/** The manager's menu badges: how much waits on each page. */
+export interface ManagerCounts {
+  pending: number;
+  turnedIn: number;
+  claimedTrades: number;
+  toBill: number;
+  newNotes: number;
+  programsToApprove: number;
+  familiesToConfirm: number;
+  restorable: number;
+}
+
+export interface FamilySearch {
+  query: string;
+  /** Only families free that day. */
+  day?: Weekday;
+  /** How many to return at most. */
+  limit: number;
+}
+
+/** One page of families, with their swimmers, and how many match in all. */
+export interface FamilyPage {
+  total: number;
+  families: Family[];
+  swimmers: Swimmer[];
+}
+
+/** Families free on one weekday (the best fit for the instructor first), and how many are free each day. */
+export interface FamiliesFree {
+  counts: Partial<Record<Weekday, number>>;
+  families: Family[];
+  swimmers: Swimmer[];
+}
+
+export interface DecidedSearch {
+  query: string;
+  ahead: number;
+  over: number;
+}
+
+/** Decided requests: a page of what's still ahead (soonest first) and of what's over (newest first). */
+export interface DecidedPage {
+  /** Whether anything has been decided at all, whatever the search says. */
+  any: boolean;
+  aheadTotal: number;
+  overTotal: number;
+  requests: Request[];
+  slots: Slot[];
+  swimmers: Swimmer[];
+}
+
+export interface ClubMemberPage {
+  /** Totals for the whole list. */
+  total: number;
+  active: number;
+  registered: number;
+  /** How many match the search. */
+  matching: number;
+  members: ClubMember[];
+}
+
+export interface CalendarSearch {
+  /** First and last day, "2027-01-12". */
+  from: string;
+  to: string;
+  /** One instructor's times only. */
+  instructorId?: string;
+  /** How many lessons of each kind to return for a day. The counts cover them all. */
+  each: number;
+}
+
+/** What a calendar shows between two dates. */
+export interface CalendarPage {
+  /** The lessons to show: a slot id, or "slot@2027-01-12" for one week of a series. */
+  events: string[];
+  /** Day, then kind, then how many. */
+  counts: Record<string, Partial<Record<'open' | 'pending' | 'approved' | 'booked' | 'cancelled', number>>>;
+  /** The first day from today with a lesson. */
+  firstUpcoming?: string;
+  /** Instructors with something on this calendar, by id. */
+  coaches: string[];
+  /** Which kinds there are on any day (managers only). */
+  kinds?: ('open' | 'pending' | 'approved' | 'booked' | 'cancelled')[];
+  slots: Slot[];
+  requests: Request[];
+  families: Family[];
+  swimmers: Swimmer[];
 }
 
 export interface NewRequest {
@@ -237,7 +349,14 @@ export interface LessonRecordFilter {
   familyId?: string;
   instructorId?: string;
   requestId?: string;
+  /** Only the slips on this voucher. */
+  voucherId?: string;
+  /** Only slips a manager follows up: not signed 48 hours later, or reported by the parent. */
+  toFollowUp?: boolean;
 }
+
+/** A slip not signed this long after it was filled out is one to follow up. */
+export const UNSIGNED_AFTER_MS = 48 * 3600 * 1000;
 
 /** What the instructor fills in after a lesson. The rest comes from the booking. */
 export interface NewLessonRecord {
@@ -317,6 +436,8 @@ export interface NewNote {
 }
 
 export interface NoteFilter {
+  /** At most this many, newest first. */
+  limit?: number;
   kind?: NoteKind;
   instructorId?: string;
   familyId?: string;
@@ -394,8 +515,8 @@ export interface DataBackend {
   finishPasswordReset(memberId: string, code: string, password: string): Promise<void>;
 
   getFamily(id: string): Promise<Family | undefined>;
-  getFamilies(): Promise<Family[]>;
-  getSwimmers(filter: { familyId?: string }): Promise<Swimmer[]>;
+  getFamilies(filter: { ids?: string[] }): Promise<Family[]>;
+  getSwimmers(filter: SwimmerFilter): Promise<Swimmer[]>;
   updateSwimmer(swimmerId: string, details: Partial<SwimmerDetails>): Promise<Swimmer>;
 
   getSlots(filter: SlotFilter): Promise<Slot[]>;
@@ -433,13 +554,14 @@ export interface DataBackend {
   answerOffer(offerId: string, swimmerId: string, slotId: string | null): Promise<Offer>;
   withdrawOffer(offerId: string): Promise<Offer>;
 
-  /** Profile pictures for every account, keyed by account id (fam-1, ins-1, mgr-03). */
-  getProfilePhotos(): Promise<Record<string, string>>;
+  /** Profile pictures of these accounts, keyed by account id (fam-1, ins-1, mgr-03). */
+  getProfilePhotos(ids: string[]): Promise<Record<string, string>>;
   /** Set (or clear, with null) the signed-in account's own profile picture. */
   setMyPhoto(photoUrl: string | null): Promise<void>;
 
   disputeLessonRecord(recordId: string, reason: string): Promise<LessonRecord>;
-  getVouchers(filter: { instructorId?: string }): Promise<Voucher[]>;
+  /** Newest first. */
+  getVouchers(filter: { instructorId?: string; limit?: number }): Promise<Voucher[]>;
   turnInVoucher(): Promise<Voucher>;
   approveVoucher(voucherId: string): Promise<Voucher>;
 
@@ -447,6 +569,25 @@ export interface DataBackend {
   syncGoogle(requestId?: string): Promise<GoogleSyncResult>;
 
   resetSampleData(): Promise<void>;
+
+  /** Manager: the menu badges. */
+  getManagerCounts(): Promise<ManagerCounts>;
+  /** Staff: the family directory, one page. */
+  searchFamilies(search: FamilySearch): Promise<FamilyPage>;
+  /** Instructor: families free on a weekday, one page. */
+  getFamiliesFree(day: Weekday, limit: number): Promise<FamiliesFree>;
+  /** Manager: decided requests, one page of each part. */
+  getDecidedRequests(search: DecidedSearch): Promise<DecidedPage>;
+  /** Manager: the club's member list, one page. */
+  searchClubMembers(search: { query: string; limit: number }): Promise<ClubMemberPage>;
+  /** Manager: the months with charges on them, newest first. */
+  getBillingMonths(): Promise<string[]>;
+  /** Manager: how many notes there are of each kind. */
+  getNoteCounts(): Promise<Partial<Record<NoteKind, number>>>;
+  /** How many lesson times each instructor has open that haven't started, by instructor id. */
+  getOpenTimes(): Promise<Record<string, number>>;
+  /** Family or manager: the calendar between two dates. */
+  getCalendar(search: CalendarSearch): Promise<CalendarPage>;
 
   /** Sign back in from the last session saved on this device (Remember me). */
   restoreSession(): Promise<SignedInAccount | undefined>;
@@ -459,7 +600,8 @@ export interface DataBackend {
   /** Manager: mark these charges of a month (the ones on screen) as sent with the club statement. */
   markChargesBilled(billingMonth: string, chargeIds: string[]): Promise<number>;
 
-  getClubMembers(): Promise<ClubMember[]>;
+  /** The rows with these membership numbers. */
+  getClubMembers(memberIds: string[]): Promise<ClubMember[]>;
   /** Add or update members. With replace, members not in the list are marked inactive. */
   saveClubMembers(rows: ClubMemberInput[], replace: boolean): Promise<number>;
   setClubMemberStatus(memberId: string, status: ClubMember['status']): Promise<void>;

@@ -4,20 +4,22 @@ import { StyleSheet, View } from 'react-native';
 import { RecordBoxes } from '@/components/record-boxes';
 import { Box, BoxGrid, Fact, matchesSearch, SEARCH_WIDTH, SearchBox, SelectMenu } from '@/components/controls';
 import { EmptyState } from '@/components/basics';
-import { Avatar } from '@/components/avatar';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing, Type } from '@/constants/theme';
-import { getFamilies, getInstructors, getSwimmers } from '@/data/api';
+import { getInstructors, searchFamilies } from '@/data/api';
 import { useData } from '@/data/use-data';
+import { useSettled } from '@/data/use-settled';
 import { describeAvailability, WEEKDAYS } from '@/features/availability/availability';
 import { LEVEL_LABEL } from '@/features/calendar/events';
-import { useProfilePhotos } from '@/features/profile/photo';
 import { ConfirmMembership } from '@/features/members/confirm-membership';
 import { RemoveFamily } from '@/features/members/remove-family';
 import { ResetPassword } from '@/features/members/reset-password';
 import { familySetupUnfinished, setupUnfinished } from '@/features/setup/checks';
+import { AccountAvatar } from '@/features/profile/account-avatar';
 import { Tag } from '@/features/vouchers/tag';
 import type { AvailabilityWindow, Family, Swimmer, Weekday } from '@/types/booking';
+
+import { familyName } from './names';
 
 type DayFilter = Weekday | 'any';
 
@@ -30,12 +32,8 @@ const GENDER_LABEL: Record<string, string> = { female: 'Female', male: 'Male', n
 
 const freeOn = (day: DayFilter, windows?: AvailabilityWindow[]) => day === 'any' || !!windows?.some((w) => w.weekday === day);
 
-/** "Morgan family" from "Pat Morgan". */
-export function familyName(f: Family) {
-  const last = f.guardianName.trim().split(/\s+/).pop();
-  // An account that hasn't been set up is named "New Family": don't say "Family family".
-  return last && !/^family$/i.test(last) ? `${last} family` : last ? f.guardianName.trim() : 'Family';
-}
+/** Families are loaded this many at a time. */
+const PAGE = 60;
 
 /** Search box, a day filter and the result count, in one row. */
 function SearchBar({
@@ -81,12 +79,16 @@ function timesText(windows: AvailabilityWindow[] | undefined, day: DayFilter) {
  * they're free. Managers also see contact details and each child underneath.
  */
 export function FamilyDirectory({ forManager }: { forManager?: boolean }) {
-  const { data: families } = useData(() => getFamilies());
-  const { data: swimmers } = useData(() => getSwimmers());
   const { data: instructors } = useData(() => getInstructors());
   const [query, setQuery] = useState('');
   const [day, setDay] = useState<DayFilter>('any');
-  if (!families) {
+  const search = useSettled(query);
+  const [pages, setPages] = useState({ of: '', limit: PAGE });
+  // A new search starts from its first page.
+  const of = `${day}:${search}`;
+  const limit = pages.of === of ? pages.limit : PAGE;
+  const { data: page } = useData(() => searchFamilies({ query: search, day: day === 'any' ? undefined : day, limit }), [search, day, limit]);
+  if (!page) {
     return (
       <ThemedText type="small" themeColor="textSecondary">
         Loading…
@@ -94,21 +96,8 @@ export function FamilyDirectory({ forManager }: { forManager?: boolean }) {
     );
   }
 
-  const kidsOf = (f: Family) => (swimmers ?? []).filter((s) => s.familyId === f.id);
-  const shown = families
-    .filter((f) => forManager || !familySetupUnfinished(f))
-    // Deleted or removed families stay in the records without names; they're listed under Deleted accounts.
-    .filter((f) => !f.memberId.startsWith('deleted-'))
-    .filter((f) => freeOn(day, f.preferredTimes))
-    .filter((f) =>
-      matchesSearch(query, f.guardianName, f.memberId, familyName(f), f.email, ...kidsOf(f).map((s) => s.name)),
-    )
-    // Managers: new sign-ups waiting for a confirmed membership come first.
-    .sort(
-      (a, b) =>
-        (forManager ? Number(a.membershipConfirmed) - Number(b.membershipConfirmed) : 0) ||
-        familyName(a).localeCompare(familyName(b)),
-    );
+  const shown = page.families;
+  const kidsOf = (f: Family) => page.swimmers.filter((s) => s.familyId === f.id);
   const coach = (s: Swimmer) => instructors?.find((i) => i.id === s.assignedInstructorId)?.name;
 
   return (
@@ -119,13 +108,14 @@ export function FamilyDirectory({ forManager }: { forManager?: boolean }) {
         day={day}
         setDay={setDay}
         placeholder="Search families or swimmers"
-        count={shown.length}
+        count={page.total}
         noun={['family', 'families']}
       />
       {shown.length > 0 && (
         <RecordBoxes
           label="Families"
           rows={shown}
+          onMore={page.total > shown.length ? () => setPages({ of, limit: limit * 2 }) : undefined}
           rowKey={(f) => f.id}
           rowName={familyName}
           startOpen={(f) => !!forManager && !f.membershipConfirmed}
@@ -192,7 +182,6 @@ export function FamilyDirectory({ forManager }: { forManager?: boolean }) {
 /** Every active instructor, searchable by name or level, with their weekly times. */
 export function InstructorDirectory({ forManager }: { forManager?: boolean }) {
   const { data: instructors } = useData(() => getInstructors());
-  const photos = useProfilePhotos();
   const [query, setQuery] = useState('');
   const [day, setDay] = useState<DayFilter>('any');
   if (!instructors) {
@@ -223,7 +212,7 @@ export function InstructorDirectory({ forManager }: { forManager?: boolean }) {
         {shown.map((i) => (
           <Box key={i.id}>
             <View style={styles.head}>
-              <Avatar photo={photos[i.id] ?? i.photoUrl} size={44} name={i.name} label={i.name} />
+              <AccountAvatar accountId={i.id} photo={i.photoUrl} size={44} name={i.name} label={i.name} />
               <View style={{ flex: 1 }}>
                 <ThemedText style={Type.cardTitle}>
                   {i.name}

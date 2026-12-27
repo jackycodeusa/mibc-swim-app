@@ -4,7 +4,8 @@ import { StyleSheet, View } from 'react-native';
 import { Button, Card, List, ListRow, Section, StatRow, StatTile } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
-import { addNote, getFamilies, getInstructors, getNotes, getRequests, getSwimmers, type NoteFilter } from '@/data/api';
+import { addNote, getFamilies, getInstructors, getNoteCounts, getNotes, getRequests, getSwimmers, type NoteFilter } from '@/data/api';
+import { useFamilyLookup, useSwimmerLookup } from '@/data/lookup';
 import { useData } from '@/data/use-data';
 import { SelectMenu } from '@/components/controls';
 import { Chips } from '@/features/lesson-records/chips';
@@ -73,9 +74,9 @@ function Composer({
 }
 
 /** A list of notes, newest first. */
-export function NoteList({ notes, empty, names }: { notes: Note[]; empty: string; names?: (n: Note) => string }) {
+export function NoteList({ notes, empty, names, onMore }: { notes: Note[]; empty: string; names?: (n: Note) => string; onMore?: () => void }) {
   return (
-    <List empty={empty}>
+    <List empty={empty} onMore={onMore}>
       {notes.map((n) => (
           <ListRow
             key={n.id}
@@ -155,19 +156,22 @@ export function FamilyFeedback({ familyId }: { familyId: string }) {
  * their swimmers, and private notes about a family that only managers read.
  */
 export function InstructorNotes({ instructorId }: { instructorId: string }) {
-  const { data: notes } = useData(() => getNotes());
+  const { data: aboutMe } = useData(() => getNotes({ instructorId }), [instructorId]);
   const { data: requests } = useData(() => getRequests({ instructorId }), [instructorId]);
-  const { data: swimmers } = useData(() => getSwimmers());
-  const { data: families } = useData(() => getFamilies());
   const [swimmerId, setSwimmerId] = useState<string>();
   const [familyId, setFamilyId] = useState<string>();
   const live = (requests ?? []).filter((r) => ['pending', 'approved', 'confirmed'].includes(r.status));
-  const mySwimmers = (swimmers ?? []).filter((s) => live.some((r) => r.swimmerId === s.id));
-  const myFamilies = (families ?? []).filter((f) => live.some((r) => r.familyId === f.id));
-  const all = notes ?? [];
-  const forMe = all.filter((n) => (n.kind === 'praise' || n.kind === 'feedback') && n.instructorId === instructorId);
+  const swimmerIds = [...new Set(live.map((r) => r.swimmerId))].sort();
+  const familyIds = [...new Set(live.map((r) => r.familyId))].sort();
+  const { data: swimmers } = useData(() => getSwimmers({ ids: swimmerIds }), [swimmerIds]);
+  const { data: families } = useData(() => getFamilies({ ids: familyIds }), [familyIds]);
+  const mySwimmers = swimmers ?? [];
+  const myFamilies = families ?? [];
+  const forMe = (aboutMe ?? []).filter((n) => n.kind === 'praise' || n.kind === 'feedback');
   const sw = swimmerId ?? mySwimmers[0]?.id;
   const fam = familyId ?? myFamilies[0]?.id;
+  const { data: swimmerNotes } = useData(() => (sw ? getNotes({ kind: 'swimmer-note', swimmerId: sw }) : Promise.resolve([])), [sw]);
+  const { data: familyNotes } = useData(() => (fam ? getNotes({ kind: 'family-note', familyId: fam }) : Promise.resolve([])), [fam]);
   const swimmerName = (id?: string) => swimmers?.find((s) => s.id === id)?.name ?? 'Swimmer';
   const familyName = (id?: string) => families?.find((f) => f.id === id)?.guardianName ?? 'Family';
 
@@ -192,7 +196,7 @@ export function InstructorNotes({ instructorId }: { instructorId: string }) {
           <Card>
             <SelectMenu title="Swimmer" searchPlaceholder="Search swimmers" options={mySwimmers.map((s) => ({ value: s.id, label: s.name }))} value={sw} onChange={setSwimmerId} />
             {sw && <Composer key={sw} kind="swimmer-note" target={{ swimmerId: sw }} placeholder={`Note about ${swimmerName(sw)}`} />}
-            <NestedNotes notes={all.filter((n) => n.kind === 'swimmer-note' && n.swimmerId === sw)} empty="No staff notes on this swimmer yet." names={(n) => n.authorName} />
+            <NestedNotes notes={(swimmerNotes ?? []).filter((n) => n.swimmerId === sw)} empty="No staff notes on this swimmer yet." names={(n) => n.authorName} />
           </Card>
         )}
       </Section>
@@ -206,7 +210,7 @@ export function InstructorNotes({ instructorId }: { instructorId: string }) {
           <Card>
             <SelectMenu title="Family" searchPlaceholder="Search families" options={myFamilies.map((f) => ({ value: f.id, label: f.guardianName }))} value={fam} onChange={setFamilyId} />
             {fam && <Composer key={fam} kind="family-note" target={{ familyId: fam }} placeholder={`Private note for managers about ${familyName(fam)}`} />}
-            <NestedNotes notes={all.filter((n) => n.kind === 'family-note' && n.familyId === fam)} empty="You haven’t written about this family." names={() => 'You wrote'} />
+            <NestedNotes notes={(familyNotes ?? []).filter((n) => n.familyId === fam)} empty="You haven’t written about this family." names={() => 'You wrote'} />
           </Card>
         )}
       </Section>
@@ -214,31 +218,37 @@ export function InstructorNotes({ instructorId }: { instructorId: string }) {
   );
 }
 
+const PAGE = 60;
+
 /** Manager: every piece of praise, feedback and note in one place, with filters. */
 export function AllFeedback() {
-  const { data: notes, error: notesError } = useData(() => getNotes());
   const { data: instructors } = useData(() => getInstructors());
-  const { data: families } = useData(() => getFamilies());
-  const { data: swimmers } = useData(() => getSwimmers());
+  const { data: counts } = useData(() => getNoteCounts());
+  const swimmerOf = useSwimmerLookup();
+  const familyOf = useFamilyLookup();
   const [kind, setKind] = useState<NoteKind | 'all'>('all');
   const [instructorId, setInstructorId] = useState<string>('all');
-  const all = notes ?? [];
   // The instructor filter only applies while its picker shows: notes about
   // families and swimmers aren't about an instructor.
   const byInstructor = kind === 'all' || kind === 'praise' || kind === 'feedback';
-  const shown = all.filter(
-    (n) => (kind === 'all' || n.kind === kind) && (!byInstructor || instructorId === 'all' || n.instructorId === instructorId),
-  );
+  const filter = {
+    kind: kind === 'all' ? undefined : kind,
+    instructorId: byInstructor && instructorId !== 'all' ? instructorId : undefined,
+  };
+  const of = JSON.stringify(filter);
+  const [pages, setPages] = useState({ of, limit: PAGE });
+  const limit = pages.of === of ? pages.limit : PAGE;
+  const { data: notes, error: notesError } = useData(() => getNotes({ ...filter, limit }), [of, limit]);
   const about = (n: Note) =>
     n.kind === 'praise' || n.kind === 'feedback'
       ? `${n.authorName} → ${instructors?.find((i) => i.id === n.instructorId)?.name ?? ''}`
       : n.kind === 'swimmer-note'
-        ? `${n.authorName} on ${swimmers?.find((s) => s.id === n.swimmerId)?.name ?? 'a swimmer'}`
-        : `${n.authorName} on ${families?.find((f) => f.id === n.familyId)?.guardianName ?? 'a family'}`;
-  const count = (k: NoteKind) => all.filter((n) => n.kind === k).length;
+        ? `${n.authorName} on ${swimmerOf(n.swimmerId)?.name ?? 'a swimmer'}`
+        : `${n.authorName} on ${familyOf(n.familyId)?.guardianName ?? 'a family'}`;
+  const count = (k: NoteKind) => counts?.[k] ?? 0;
   return (
     <View style={styles.wrap}>
-      {all.length > 0 && (
+      {Object.values(counts ?? {}).some((n) => n > 0) && (
         <StatRow>
           <StatTile value={count('praise')} label="Praise" />
           <StatTile value={count('feedback')} label="Feedback" />
@@ -273,7 +283,12 @@ export function AllFeedback() {
         )}
       </View>
       {notes ? (
-        <NoteList notes={shown} empty="Nothing here yet." names={about} />
+        <NoteList
+          notes={notes}
+          empty="Nothing here yet."
+          names={about}
+          onMore={notes.length === limit ? () => setPages({ of, limit: limit * 2 }) : undefined}
+        />
       ) : notesError ? (
         <LoadError what="Feedback and notes" error={notesError} />
       ) : (

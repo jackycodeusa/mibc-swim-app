@@ -24,7 +24,8 @@ export function MySwimmers({ familyId }: { familyId: string }) {
   const { data: swimmers } = useData(() => getSwimmers({ familyId }), [familyId]);
   const { data: instructors } = useData(() => getInstructors());
   const { data: requests } = useData(() => getRequests({ familyId }), [familyId]);
-  const { data: slots } = useData(() => getSlots());
+  const booked = (requests ?? []).flatMap((r) => (r.status === 'confirmed' && r.slotId ? [r.slotId] : [])).join();
+  const { data: slots } = useData(() => (requests ? getSlots({ ids: booked ? booked.split(',') : [] }) : Promise.resolve(undefined)), [!requests, booked]);
   const nowKey = pacificNow();
   /** Booked lesson dates for a swimmer, split into taken and coming up. */
   const lessonsOf = (swimmerId: string) => {

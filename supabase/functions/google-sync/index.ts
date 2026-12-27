@@ -11,6 +11,10 @@
  * Who may run it:
  * - a manager, or the service role (stripe-webhook): a full sync of the
  *   calendar and the sheet, or one booking with { requestId };
+ * - a manager's app after a change: { changed: [request ids] }. A normal club
+ *   gets the full sync. A very big one (see isBigClub)
+ *   is too much for one call, so only those bookings are updated on the
+ *   calendar and the sheet is left alone;
  * - families and instructors: only one booking they can see, with
  *   { requestId } (calendar only), so the app can update the calendar right
  *   after they book or change something. Anything else is refused.
@@ -25,7 +29,7 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { importPKCS8, SignJWT } from 'npm:jose@6';
 
 import { env, failed, json, sameSecret, serve } from '../_shared/http.ts';
-import { loadRecordSources as load } from '../_shared/load-records.ts';
+import { isBigClub, loadRecordSources as load } from '../_shared/load-records.ts';
 import {
   addMinutes,
   buildRecordTables,
@@ -37,6 +41,9 @@ import {
   timeText,
   type RecordSources,
 } from '../_shared/records.ts';
+
+const BIG_CLUB_MESSAGE =
+  'There are too many bookings to copy all of them at once. Each new booking or change is still copied to the calendar by itself. For the full list, use Download Excel.';
 
 const TIME_ZONE = 'America/Los_Angeles';
 const PATH_NAMES: Record<string, string> = {
@@ -147,13 +154,23 @@ function colorFor(instructorId = '') {
   return String((h % 11) + 1);
 }
 
-function eventFor(src: RecordSources, r: RecordSources['requests'][number], testMode: boolean) {
-  const slot = src.slots.find((s) => s.id === r.slotId);
+/** The rows an event needs, by id, so a sync doesn't search every list for every booking. */
+interface People {
+  slots: Map<string, RecordSources['slots'][number]>;
+  swimmers: Map<string, RecordSources['swimmers'][number]>;
+  families: Map<string, RecordSources['families'][number]>;
+  instructors: Map<string, RecordSources['instructors'][number]>;
+  /** Lesson records by booking. */
+  records: Map<string, RecordSources['lessonRecords']>;
+}
+
+function eventFor(src: People, r: RecordSources['requests'][number], testMode: boolean) {
+  const slot = src.slots.get(r.slotId ?? '');
   if (!slot) return null;
-  const sw = src.swimmers.find((s) => s.id === r.swimmerId);
-  const fam = src.families.find((f) => f.id === r.familyId);
-  const ins = src.instructors.find((i) => i.id === (r.instructorId ?? slot.instructorId));
-  const records = src.lessonRecords.filter((x) => x.requestId === r.id).sort((a, b) => b.lessonAt.localeCompare(a.lessonAt));
+  const sw = src.swimmers.get(r.swimmerId);
+  const fam = src.families.get(r.familyId);
+  const ins = src.instructors.get(r.instructorId ?? slot.instructorId);
+  const records = [...(src.records.get(r.id) ?? [])].sort((a, b) => b.lessonAt.localeCompare(a.lessonAt));
   const signed = records.filter((x) => x.signedAt).length;
   const web = Deno.env.get('APP_WEB_URL');
 
@@ -217,9 +234,31 @@ async function syncCalendar(token: string, admin: SupabaseClient, src: RecordSou
   const base = `https://www.googleapis.com/calendar/v3/calendars/${calendarId}/events`;
   const { data: settings } = await admin.from('app_settings').select('payments_mode').maybeSingle();
   const testMode = settings?.payments_mode !== 'stripe-live';
-  const stateQuery = admin.from('calendar_sync').select('*');
-  const { data: state } = await (onlyRequestId ? stateQuery.eq('request_id', onlyRequestId) : stateQuery);
-  const synced = new Map((state ?? []).map((s: Row) => [s.request_id, s]));
+  // Supabase returns at most 1,000 rows per request, so read in pages.
+  const PAGE = 1000;
+  const synced = new Map<string, Row>();
+  for (let from = 0; ; from += PAGE) {
+    let query = admin.from('calendar_sync').select('*');
+    if (onlyRequestId) query = query.eq('request_id', onlyRequestId);
+    const { data, error } = await query.order('request_id').range(from, from + PAGE - 1);
+    // Without this list every event would be sent again and none removed.
+    if (error) throw new Error(`calendar_sync: ${error.message}`);
+    for (const s of data as Row[]) synced.set(s.request_id, s);
+    if (data.length < PAGE) break;
+  }
+  const slots = new Map(src.slots.map((s) => [s.id, s]));
+  const people: People = {
+    slots,
+    swimmers: new Map(src.swimmers.map((s) => [s.id, s])),
+    families: new Map(src.families.map((f) => [f.id, f])),
+    instructors: new Map(src.instructors.map((i) => [i.id, i])),
+    records: new Map(),
+  };
+  for (const x of src.lessonRecords) {
+    const list = people.records.get(x.requestId);
+    if (list) list.push(x);
+    else people.records.set(x.requestId, [x]);
+  }
 
   let changed = 0;
   // A full sync also removes events whose booking is gone from the database.
@@ -235,7 +274,7 @@ async function syncCalendar(token: string, admin: SupabaseClient, src: RecordSou
   }
   for (const r of src.requests) {
     if (onlyRequestId && r.id !== onlyRequestId) continue;
-    const slot = src.slots.find((s) => s.id === r.slotId);
+    const slot = r.slotId === undefined ? undefined : slots.get(r.slotId);
     const booked = r.status === 'confirmed' && slot && slot.status !== 'cancelled';
     const before = synced.get(r.id);
 
@@ -248,7 +287,7 @@ async function syncCalendar(token: string, admin: SupabaseClient, src: RecordSou
       continue;
     }
 
-    const event = eventFor(src, r, testMode);
+    const event = eventFor(people, r, testMode);
     if (!event) continue;
     const contentHash = await hash(event);
     if (before?.content_hash === contentHash) continue;
@@ -314,6 +353,19 @@ serve(async (req) => {
       return json({ configured: false, message: 'Google sync isn’t set up yet. See docs/payments-and-google.md.' });
     }
     const admin = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'));
+    if (who.kind === 'full' && (await isBigClub(admin))) {
+      const changed = Array.isArray(body?.changed)
+        ? (body.changed as unknown[]).filter((x): x is string => typeof x === 'string' && !!x)
+        : [];
+      const ids = requestId ? [requestId] : [...new Set(changed)].slice(0, 50);
+      if (!ids.length) return json({ configured: false, message: BIG_CLUB_MESSAGE });
+      const token = await googleToken();
+      let calendarEvents = 0;
+      if (Deno.env.get('GOOGLE_CALENDAR_ID')) {
+        for (const id of ids) calendarEvents += await syncCalendar(token, admin, await load(admin, id), id);
+      }
+      return json({ configured: true, calendarEvents });
+    }
     // One booking for a family or instructor: read only that booking's rows.
     // Managers and the server read everything (the sheet is rewritten whole).
     const [token, src] = await Promise.all([googleToken(), load(admin, who.kind === 'one' ? requestId : undefined)]);

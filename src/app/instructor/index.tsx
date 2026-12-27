@@ -16,7 +16,8 @@ import { RecordBoxes } from '@/components/record-boxes';
 import { TabPanel } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { useSection } from '@/components/sidebar';
-import { getRequests, getSlots, getSwimmers } from '@/data/api';
+import { getRequests, getSlots } from '@/data/api';
+import { useSwimmerLookup } from '@/data/lookup';
 import { useData } from '@/data/use-data';
 import { InstructorPoints } from '@/features/points/points';
 import { useSession } from '@/features/auth/session';
@@ -51,7 +52,7 @@ export default function InstructorHome() {
   const { events, loading, loaded } = useCalendarEvents('instructor', instructorId);
   const { data: myRequests } = useData(() => getRequests({ instructorId }), [instructorId]);
   const { data: mySlots } = useData(() => getSlots({ instructorId }), [instructorId]);
-  const { data: swimmers } = useData(() => getSwimmers());
+  const swimmerOf = useSwimmerLookup();
   const tab = useSection<InstructorSection>('schedule', INSTRUCTOR_SECTIONS);
 
   // Count lessons by slot (a weekly series is one lesson time, not one per week).
@@ -150,7 +151,7 @@ export default function InstructorHome() {
   );
 
   function requestBoxes(label: string, rows: TimedRequest[]) {
-    const swimmer = (t: TimedRequest) => swimmers?.find((s) => s.id === t.request.swimmerId);
+    const swimmer = (t: TimedRequest) => swimmerOf(t.request.swimmerId);
     return (
       <RecordBoxes
         label={label}
@@ -175,9 +176,9 @@ export default function InstructorHome() {
 }
 
 function InstructorActions({ event, close }: { event: CalendarEvent; close: () => void }) {
-  const { data: swimmers } = useData(() => getSwimmers());
+  const swimmerOf = useSwimmerLookup();
   const paid = event.requests.filter((r) => r.status === 'confirmed');
-  const nameOf = (id: string) => swimmers?.find((s) => s.id === id)?.name.split(' ')[0] ?? 'swimmer';
+  const nameOf = (id: string) => swimmerOf(id)?.name.split(' ')[0] ?? 'swimmer';
   if (paid.length > 0) {
     // A slip is for a lesson that happened: it opens once the lesson starts.
     const started = lessonStarted(event.start);

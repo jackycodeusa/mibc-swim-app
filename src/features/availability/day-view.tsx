@@ -2,16 +2,18 @@ import { useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { Avatar } from '@/components/avatar';
 import { useBoxStyle, useLift } from '@/components/lift-box';
 import { FadeInSoft, PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { BorderWidth, Radius, Scale, Spacing } from '@/constants/theme';
 import { fromKey, pacificToday } from '@/features/calendar/dates';
+import { AccountAvatar } from '@/features/profile/account-avatar';
 import { useTheme } from '@/hooks/use-theme';
-import type { AvailabilityWindow, Weekday } from '@/types/booking';
+import type { Weekday } from '@/types/booking';
 
-import { formatTime, fromMinutes, toMinutes, WEEKDAYS } from './availability';
+import { formatTime, WEEKDAYS } from './availability';
+
+export { slotFits, slotsOn } from './availability';
 
 /**
  * The simple "who is free on this day" view shared by families (looking at
@@ -25,22 +27,6 @@ const JS_DAY: Weekday[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 export function weekFromToday(): Weekday[] {
   const today = fromKey(pacificToday()).getDay();
   return Array.from({ length: 7 }, (_, i) => JS_DAY[(today + i) % 7]);
-}
-
-/** The 30-minute start times inside a day's windows, e.g. ["15:30", "16:00"]. */
-export function slotsOn(day: Weekday, windows: AvailabilityWindow[] | undefined): string[] {
-  const out: string[] = [];
-  for (const w of windows ?? []) {
-    if (w.weekday !== day) continue;
-    for (let t = toMinutes(w.from); t + 30 <= toMinutes(w.to); t += 30) out.push(fromMinutes(t));
-  }
-  return [...new Set(out)].sort();
-}
-
-/** Is a 30-minute slot starting at `start` inside one of these windows? */
-export function slotFits(day: Weekday, start: string, windows: AvailabilityWindow[] | undefined) {
-  const s = toMinutes(start);
-  return !!windows?.some((w) => w.weekday === day && toMinutes(w.from) <= s && s + 30 <= toMinutes(w.to));
 }
 
 /** Below this tile width "Today" would be cut off, so the tile shows the short day name instead. */
@@ -155,12 +141,16 @@ export function TimeSlots({ times, fits }: { times: string[]; fits?: (t: string)
 
 /** One person's card: picture, name, a line or two about them, then their times. */
 export function PersonCard({
+  accountId,
   name,
   photo,
   about,
   children,
 }: {
+  /** Whose profile picture to show (loaded when the card shows). */
+  accountId: string;
   name: string;
+  /** Shown when they haven't added one. */
   photo?: string;
   about?: string;
   children: ReactNode;
@@ -169,7 +159,7 @@ export function PersonCard({
   return (
     <Animated.View entering={FadeInSoft} style={[base, styles.card]}>
       <View style={styles.cardTop}>
-        <Avatar photo={photo} size={44} name={name} label={name} />
+        <AccountAvatar accountId={accountId} photo={photo} size={44} name={name} label={name} />
         <View style={styles.cardText}>
           <ThemedText style={styles.cardName}>{name}</ThemedText>
           {!!about && (

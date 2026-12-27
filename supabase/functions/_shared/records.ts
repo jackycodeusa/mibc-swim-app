@@ -173,16 +173,21 @@ export function addMinutes(iso: string, minutes: number): string {
   return t.toISOString().slice(0, 19);
 }
 
+/** Date formatters are slow to make, and a big export needs one for every row: keep each. */
+const formatters = new Map<string, Intl.DateTimeFormat>();
+function pacificFormat(locale: string, options: Intl.DateTimeFormatOptions) {
+  const made = formatters.get(locale);
+  if (made) return made;
+  const format = new Intl.DateTimeFormat(locale, { timeZone: 'America/Los_Angeles', ...options });
+  formatters.set(locale, format);
+  return format;
+}
+
 /** A UTC timestamp (e.g. paid_at) as a Pacific date, "Dec 12, 2026". */
 export function pacificDate(iso?: string): string {
   if (!iso) return '';
   try {
-    return new Date(iso).toLocaleDateString('en-US', {
-      timeZone: 'America/Los_Angeles',
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    });
+    return pacificFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(iso));
   } catch {
     return dateText(iso);
   }
@@ -191,7 +196,7 @@ export function pacificDate(iso?: string): string {
 /** A UTC timestamp as a Pacific date key, "2026-12-12" (for file names). */
 export function pacificDayKey(iso: string): string {
   try {
-    return new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
+    return pacificFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
   } catch {
     return iso.slice(0, 10);
   }
@@ -225,12 +230,33 @@ export function swimmerLevel(s?: RecordSources['swimmers'][number]): string {
     : `${LEVEL_NAMES[s.parentEstimatedLevel]} (parent's estimate)`;
 }
 
+/** Rows by id, so a big club's tables don't search a whole list for every row. */
+function byId<T extends { id: string }>(rows: T[]) {
+  const map = new Map<string, T>();
+  for (const r of rows) if (!map.has(r.id)) map.set(r.id, r);
+  return (id?: string) => (id === undefined ? undefined : map.get(id));
+}
+
+/** Rows grouped by a key, in their own order. */
+function groupBy<T>(rows: T[], key: (r: T) => string | undefined) {
+  const map = new Map<string, T[]>();
+  for (const r of rows) {
+    const k = key(r);
+    if (k === undefined) continue;
+    const list = map.get(k);
+    if (list) list.push(r);
+    else map.set(k, [r]);
+  }
+  return (k: string) => map.get(k) ?? [];
+}
+
 /** Build every table, newest lessons first. */
 export function buildRecordTables(src: RecordSources): RecordTable[] {
-  const ins = (id?: string) => src.instructors.find((i) => i.id === id);
-  const fam = (id?: string) => src.families.find((f) => f.id === id);
-  const swim = (id?: string) => src.swimmers.find((s) => s.id === id);
-  const slot = (id?: string) => src.slots.find((s) => s.id === id);
+  const ins = byId(src.instructors);
+  const fam = byId(src.families);
+  const swim = byId(src.swimmers);
+  const slot = byId(src.slots);
+  const swimmersOf = groupBy(src.swimmers, (s) => s.familyId);
 
   const lessons = [...src.requests]
     .sort((a, b) => (slot(b.slotId)?.start ?? b.createdAt).localeCompare(slot(a.slotId)?.start ?? a.createdAt))
@@ -286,8 +312,7 @@ export function buildRecordTables(src: RecordSources): RecordTable[] {
       f.guardianName,
       f.email,
       f.phone,
-      src.swimmers
-        .filter((s) => s.familyId === f.id)
+      swimmersOf(f.id)
         .map((s) => s.name)
         .join(', '),
       preferredGenderText(f.preferredInstructorGender),
@@ -347,11 +372,17 @@ export function buildRecordTables(src: RecordSources): RecordTable[] {
       r ? (STATUS_NAMES[r.status] ?? r.status) : sw?.onWaitlist ? 'Waitlist' : '',
     ];
   };
+  const liveOf = groupBy(
+    src.requests.filter((r) => LIVE.includes(r.status)),
+    (r) => r.instructorId ?? slot(r.slotId)?.instructorId,
+  );
+  const assignedTo = groupBy(src.swimmers, (s) => s.assignedInstructorId);
   const roster: Cell[][] = [];
   const paired = new Set<string>();
   for (const i of [...src.instructors].sort((a, b) => a.name.localeCompare(b.name))) {
-    const theirs = src.requests.filter((r) => LIVE.includes(r.status) && (r.instructorId ?? slot(r.slotId)?.instructorId) === i.id);
-    const assigned = src.swimmers.filter((s) => s.assignedInstructorId === i.id && !theirs.some((r) => r.swimmerId === s.id));
+    const theirs = liveOf(i.id);
+    const booked = new Set(theirs.map((r) => r.swimmerId));
+    const assigned = assignedTo(i.id).filter((s) => !booked.has(s.id));
     if (!theirs.length && !assigned.length) roster.push(rosterRow(i, undefined));
     for (const r of theirs) {
       roster.push(rosterRow(i, swim(r.swimmerId), r));

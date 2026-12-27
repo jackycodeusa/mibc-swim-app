@@ -37,10 +37,10 @@ export interface RankedEntry {
 const norm = (x?: string) => (x ?? '').trim().toUpperCase();
 
 /** Which membership type an entry counts as, and the member row if found. */
-export function membershipOf(entry: WaitlistEntry, members: ClubMember[]): { member?: ClubMember; type: string; why?: string } {
+function membershipOf(entry: WaitlistEntry, members: Map<string, ClubMember>): { member?: ClubMember; type: string; why?: string } {
   const id = norm(entry.memberId);
   if (!id) return { type: NON_MEMBER, why: 'No membership number on the form' };
-  const member = members.find((m) => norm(m.memberId) === id);
+  const member = members.get(id);
   if (!member) return { type: NON_MEMBER, why: `#${id} isn’t on the member list` };
   if (member.status !== 'active') return { member, type: NON_MEMBER, why: `#${id} is inactive` };
   return { member, type: member.membershipType?.trim() || 'Member' };
@@ -48,11 +48,12 @@ export function membershipOf(entry: WaitlistEntry, members: ClubMember[]): { mem
 
 /** Apply the rules to the waiting entries (removed and placed ones are left out). */
 export function rankWaitlist(entries: WaitlistEntry[], members: ClubMember[], rules: MembershipRule[]): RankedEntry[] {
+  const byNumber = new Map(members.map((m) => [norm(m.memberId), m]));
   const ruleFor = (type: string) => rules.find((r) => r.type.trim().toLowerCase() === type.toLowerCase());
   const ranked = entries
     .filter((e) => e.status === 'waiting' || e.status === 'offered')
     .map((entry): RankedEntry => {
-      const { member, type, why } = membershipOf(entry, members);
+      const { member, type, why } = membershipOf(entry, byNumber);
       const rule = ruleFor(type);
       const canJoin = rule ? rule.canJoinWaitlist : type !== NON_MEMBER;
       const label = type === NON_MEMBER ? 'Not a member' : `${type} member`;

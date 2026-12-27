@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Modal,
   Platform,
@@ -11,12 +11,15 @@ import {
 } from 'react-native';
 
 import { BoxGrid, SelectMenu } from '@/components/controls';
+import { useGrowing } from '@/components/grow';
 import { Icon } from '@/components/icons';
 import { LiftBox } from '@/components/lift-box';
 import { PressScale, SlidingHighlight, useFrames } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BorderWidth, ControlHeight, Radius, Scale, Spacing, Type } from '@/constants/theme';
+import { getInstructors } from '@/data/api';
+import { useData } from '@/data/use-data';
 import { useShadows, useTheme } from '@/hooks/use-theme';
 
 import {
@@ -36,7 +39,8 @@ import {
   pacificToday,
 } from './dates';
 import { EventDetails, KindBadge, type EventDetailsProps } from './event-details';
-import { daySummary, EVENT_KINDS, shortName, useKindColors, type CalendarEvent, type EventKind } from './events';
+import { EVENT_KINDS, shortName, summaryOf, useKindColors, type CalendarEvent, type EventKind } from './events';
+import type { CalendarPaging } from './use-calendar-events';
 
 /** Tap targets are 44px on a phone, in the app or its browser; a wide calendar on web gets a tighter row. */
 const tapHeight = (wide: boolean) => (Platform.OS === 'web' && wide ? ControlHeight.mouse : ControlHeight.touch);
@@ -66,9 +70,12 @@ export interface EventCalendarProps extends Omit<EventDetailsProps, 'event' | 'o
   initialInstructorId?: string;
   /** The signed-in instructor: their own name is left off their own lessons. */
   ownInstructorId?: string;
+  /** For the whole club's calendar (useClubCalendar): `events` holds only what shows, and this knows the rest. */
+  paging?: CalendarPaging;
 }
 
 const EVERYONE = 'all';
+const KINDS = Object.keys(EVENT_KINDS) as EventKind[];
 
 /**
  * Interactive calendar of lesson times, shared by the family, instructor and
@@ -88,6 +95,7 @@ export function EventCalendar({
   pickInstructor,
   initialInstructorId,
   ownInstructorId,
+  paging,
   ...details
 }: EventCalendarProps) {
   const theme = useTheme();
@@ -102,11 +110,13 @@ export function EventCalendar({
 
   const [coachId, setCoachId] = useState(initialInstructorId ?? EVERYONE);
 
-  const coaches = pickInstructor
-    ? [...new Map(allEvents.flatMap((e) => (e.instructor ? [[e.instructor.id, e.instructor.name] as const] : [])))].sort((a, b) =>
-        a[1].localeCompare(b[1]),
-      )
-    : [];
+  const { data: instructors } = useData(() => (pickInstructor && paging ? getInstructors() : Promise.resolve([])), [pickInstructor && !!paging]);
+  const coaches = !pickInstructor
+    ? []
+    : (paging
+        ? (instructors ?? []).filter((i) => paging.coaches.includes(i.id)).map((i) => [i.id, i.name] as const)
+        : [...new Map(allEvents.flatMap((e) => (e.instructor ? [[e.instructor.id, e.instructor.name] as const] : [])))]
+      ).sort((a, b) => a[1].localeCompare(b[1]));
   // An instructor whose last time was just taken drops out of the list: show everyone again.
   const coach = coaches.find(([id]) => id === coachId);
   const events = coach ? allEvents.filter((e) => e.slot.instructorId === coach[0]) : allEvents;
@@ -115,14 +125,25 @@ export function EventCalendar({
   const visible = events.filter((e) => !hidden.has(e.kind));
   const byDay = groupByDay(visible);
   const legendKinds =
-    kinds ?? (Object.keys(EVENT_KINDS) as EventKind[]).filter((k) => events.some((e) => e.kind === k));
+    kinds ??
+    (Object.keys(EVENT_KINDS) as EventKind[]).filter((k) => (paging?.kinds ? paging.kinds.includes(k) : events.some((e) => e.kind === k)));
   const legendColumns = balancedColumns(legendKinds.map(legendLabel), width, wide);
 
   // Until someone moves the calendar, start on the first upcoming lesson.
   // The club's today (Pacific), not the device's, so it matches lesson times from any time zone.
   const todayKey = pacificToday();
-  const firstUpcoming = [...groupByDay(events).keys()].find((k) => k >= todayKey);
+  const firstUpcoming = paging ? paging.firstUpcoming : [...groupByDay(events).keys()].find((k) => k >= todayKey);
   const anchor = pickedDate ?? (firstUpcoming ? fromKey(firstUpcoming) : fromKey(todayKey));
+
+  // The whole club's calendar loads what shows: say where they are.
+  const onView = paging?.onView;
+  const day = pickedDate && dateKey(pickedDate);
+  const instructorId = coachId === EVERYONE ? undefined : coachId;
+  useEffect(() => onView?.({ mode, day, instructorId }));
+
+  /** How many lessons a day has of each kind, whether they're loaded or not. */
+  const howMany = (key: string, kind: EventKind) =>
+    paging ? (hidden.has(kind) ? 0 : (paging.counts[key]?.[kind] ?? 0)) : (byDay.get(key) ?? []).filter((e) => e.kind === kind).length;
 
   const openEvent = events.find((e) => e.id === openId);
 
@@ -250,15 +271,24 @@ export function EventCalendar({
             selected={anchor}
             onPickDay={(d) => pickDay(d)}
             onOpenDay={(d) => pickDay(d, 'day')}
+            howMany={howMany}
             {...chipHandlers}
           />
-          <DayAgenda day={anchor} events={byDay.get(dateKey(anchor)) ?? []} onOpen={open} ownInstructorId={ownInstructorId} heading />
+          <DayAgenda
+            day={anchor}
+            events={byDay.get(dateKey(anchor)) ?? []}
+            onOpen={open}
+            ownInstructorId={ownInstructorId}
+            heading
+            howMany={howMany}
+            onMore={paging?.onMore}
+          />
         </>
       )}
 
       {mode === 'week' &&
         (wide ? (
-          <WeekColumns anchor={anchor} byDay={byDay} onOpenDay={(d) => pickDay(d, 'day')} {...chipHandlers} />
+          <WeekColumns anchor={anchor} byDay={byDay} onOpenDay={(d) => pickDay(d, 'day')} onMore={paging?.onMore} {...chipHandlers} />
         ) : (
           weekDays(anchor).map((day) => (
             <DayAgenda
@@ -269,12 +299,21 @@ export function EventCalendar({
               ownInstructorId={ownInstructorId}
               heading
               compact
+              howMany={howMany}
+              onMore={paging?.onMore}
             />
           ))
         ))}
 
       {mode === 'day' && (
-        <DayAgenda day={anchor} events={byDay.get(dateKey(anchor)) ?? []} onOpen={open} ownInstructorId={ownInstructorId} />
+        <DayAgenda
+          day={anchor}
+          events={byDay.get(dateKey(anchor)) ?? []}
+          onOpen={open}
+          ownInstructorId={ownInstructorId}
+          howMany={howMany}
+          onMore={paging?.onMore}
+        />
       )}
 
       {hover && Platform.OS === 'web' && <HoverCard hover={hover} showPeople={details.showPeople} />}
@@ -547,6 +586,7 @@ function MonthGrid({
   selected,
   onPickDay,
   onOpenDay,
+  howMany,
   ...chip
 }: ChipHandlers & {
   anchor: Date;
@@ -555,6 +595,7 @@ function MonthGrid({
   selected: Date;
   onPickDay: (d: Date) => void;
   onOpenDay: (d: Date) => void;
+  howMany: (day: string, kind: EventKind) => number;
 }) {
   const theme = useTheme();
   const shadows = useShadows();
@@ -581,7 +622,7 @@ function MonthGrid({
             const inMonth = day.getMonth() === anchor.getMonth();
             const isToday = sameDay(day, today);
             const isSelected = sameDay(day, selected);
-            const extra = dayEvents.length - CHIPS_PER_CELL;
+            const extra = KINDS.reduce((sum, kind) => sum + howMany(key, kind), 0) - CHIPS_PER_CELL;
             return (
               <View
                 key={key}
@@ -597,7 +638,7 @@ function MonthGrid({
                   accessibilityRole="button"
                   accessibilityState={{ selected: isSelected }}
                   aria-pressed={isSelected}
-                  accessibilityLabel={`${formatLongDate(day)}, ${daySummary(dayEvents)}`}
+                  accessibilityLabel={`${formatLongDate(day)}, ${summaryOf((kind) => howMany(key, kind))}`}
                   onPress={() => onPickDay(day)}
                   style={({ hovered }) => [
                     StyleSheet.absoluteFill,
@@ -663,13 +704,17 @@ function WeekColumns({
   anchor,
   byDay,
   onOpenDay,
+  onMore,
   ...chip
-}: ChipHandlers & { anchor: Date; byDay: Map<string, CalendarEvent[]>; onOpenDay: (d: Date) => void }) {
+}: ChipHandlers & { anchor: Date; byDay: Map<string, CalendarEvent[]>; onOpenDay: (d: Date) => void; onMore?: () => void }) {
+  // The columns are as long as the busiest day.
+  const longest = Math.max(...weekDays(anchor).map((day) => byDay.get(dateKey(day))?.length ?? 0));
+  const { count, attach, onLayout } = useGrowing(longest, onMore);
   const theme = useTheme();
   const shadows = useShadows();
   const today = fromKey(pacificToday());
   return (
-    <View style={[styles.week, { borderColor: theme.glassBorder, backgroundColor: theme.glass, boxShadow: shadows.box }]}>
+    <View ref={attach} onLayout={onLayout} style={[styles.week, { borderColor: theme.glassBorder, backgroundColor: theme.glass, boxShadow: shadows.box }]}>
       {weekDays(anchor).map((day) => {
         const dayEvents = byDay.get(dateKey(day)) ?? [];
         const isToday = sameDay(day, today);
@@ -690,7 +735,7 @@ function WeekColumns({
               </View>
             </PressScale>
             <View style={styles.weekChips}>
-              {dayEvents.map((event) => (
+              {dayEvents.slice(0, count).map((event) => (
                 <EventChip key={event.id} event={event} tall {...chip} />
               ))}
               {dayEvents.length === 0 && (
@@ -716,6 +761,8 @@ function DayAgenda({
   heading,
   compact,
   ownInstructorId,
+  howMany,
+  onMore,
 }: {
   day: Date;
   events: CalendarEvent[];
@@ -723,6 +770,8 @@ function DayAgenda({
   heading?: boolean;
   compact?: boolean;
   ownInstructorId?: string;
+  howMany: (day: string, kind: EventKind) => number;
+  onMore?: () => void;
 }) {
   return (
     <View style={styles.agenda}>
@@ -731,7 +780,7 @@ function DayAgenda({
           {formatLongDate(day)}
           <ThemedText type="small" themeColor="textSecondary">
             {'  '}
-            {daySummary(events)}
+            {summaryOf((kind) => howMany(dateKey(day), kind))}
           </ThemedText>
         </ThemedText>
       )}
@@ -741,7 +790,7 @@ function DayAgenda({
         </ThemedText>
       )}
       {events.length > 0 && (
-        <BoxGrid min={220} label={`Lessons on ${formatLongDate(day)}`}>
+        <BoxGrid min={220} label={`Lessons on ${formatLongDate(day)}`} onMore={onMore}>
           {events.map((event) => (
             <EventBox key={event.id} event={event} onOpen={onOpen} own={event.slot.instructorId === ownInstructorId} />
           ))}

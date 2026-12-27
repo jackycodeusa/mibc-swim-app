@@ -9,7 +9,6 @@ import {
   approveProgramSignup,
   cancelProgramSignup,
   declineProgramSignup,
-  getFamilies,
   getProgramSignups,
   getPrograms,
   getSettings,
@@ -18,6 +17,7 @@ import {
   signUpForProgram,
   type GroupProgramInput,
 } from '@/data/api';
+import { useFamilyLookup, useSwimmerLookup } from '@/data/lookup';
 import { useData } from '@/data/use-data';
 import { DateField } from '@/features/calendar/date-field';
 import { fromKey, pacificNow } from '@/features/calendar/dates';
@@ -39,8 +39,8 @@ const shortDate = (key: string) => fromKey(key).toLocaleDateString('en-US', { mo
 const dates = (p: GroupProgram) =>
   `${p.startsOn.slice(0, 4) === p.endsOn.slice(0, 4) ? shortDate(p.startsOn).replace(/, \d{4}$/, '') : shortDate(p.startsOn)} to ${shortDate(p.endsOn)}`;
 
-function counts(p: GroupProgram, signups: ProgramSignup[]) {
-  const mine = signups.filter((s) => s.programId === p.id);
+/** `mine`: the program's own signups. */
+function counts(p: GroupProgram, mine: ProgramSignup[]) {
   const enrolled = mine.filter((s) => s.status === 'enrolled').length;
   const pending = mine.filter((s) => s.status === 'pending').length;
   const waitlisted = mine.filter((s) => s.status === 'waitlisted').length;
@@ -228,15 +228,21 @@ export function ManagerPrograms() {
   const theme = useTheme();
   const { data: programs, error: loadError } = useData(() => getPrograms());
   const { data: signups } = useData(() => getProgramSignups());
-  const { data: swimmers } = useData(() => getSwimmers());
-  const { data: families } = useData(() => getFamilies());
+  const swimmerOf = useSwimmerLookup();
+  const familyOf = useFamilyLookup();
   const { busy, error, run } = useAction();
   const [roster, setRoster] = useState<string>();
   const [adding, setAdding] = useState(false);
   const [declining, setDeclining] = useState<{ id: string; reason: string }>();
 
-  const swimmerName = (id: string) => swimmers?.find((s) => s.id === id)?.name ?? 'Swimmer';
-  const parent = (id: string) => families?.find((f) => f.id === id)?.guardianName ?? '';
+  const swimmerName = (id: string) => swimmerOf(id)?.name ?? 'Swimmer';
+  const parent = (id: string) => familyOf(id)?.guardianName ?? '';
+  const byProgram = new Map<string, ProgramSignup[]>();
+  for (const s of signups ?? []) {
+    const list = byProgram.get(s.programId);
+    if (list) list.push(s);
+    else byProgram.set(s.programId, [s]);
+  }
   const toApprove = (signups ?? []).filter((s) => s.status === 'pending').length;
 
   return (
@@ -264,9 +270,9 @@ export function ManagerPrograms() {
         ) : (
           <BoxGrid min={300}>
             {(programs ?? []).map((p) => {
-              const c = counts(p, signups ?? []);
-              const list = (signups ?? [])
-                .filter((s) => s.programId === p.id && s.status !== 'cancelled')
+              const c = counts(p, byProgram.get(p.id) ?? []);
+              const list = (byProgram.get(p.id) ?? [])
+                .filter((s) => s.status !== 'cancelled')
                 .sort((a, b) => ROSTER_ORDER[a.status] - ROSTER_ORDER[b.status] || a.createdAt.localeCompare(b.createdAt));
               const { id, createdAt, spotsTaken, waitlistCount, ...rest } = p;
               const showRoster = roster === p.id;
