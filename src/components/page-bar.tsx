@@ -13,7 +13,7 @@ import { useTheme } from '@/hooks/use-theme';
 /**
  * Beside the docked sidebar there is no top bar: the page's name, the bell and
  * the account menu sit on the page itself and scroll away with it. On a hero
- * the headline takes the name's place.
+ * the name is white and a size smaller, so the headline still leads.
  */
 export function PageBar({ onHero }: { onHero: boolean }) {
   const theme = useTheme();
@@ -34,11 +34,9 @@ export function PageBar({ onHero }: { onHero: boolean }) {
             <Icon name="chevron-left" color={theme.link} />
           </PressScale>
         )}
-        {!onHero && (
-          <ThemedText role="heading" aria-level={1} style={Type.h1} numberOfLines={1}>
-            {pageTitle(pathname, section, false)}
-          </ThemedText>
-        )}
+        <ThemedText role="heading" aria-level={1} style={onHero ? [Type.h2, { color: theme.onTint }] : Type.h1} numberOfLines={1}>
+          {pageTitle(pathname, section, false)}
+        </ThemedText>
       </View>
       <HeaderActions onHero={onHero} />
     </View>

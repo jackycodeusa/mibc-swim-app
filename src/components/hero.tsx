@@ -45,7 +45,7 @@ export function Hero({
     <View style={[styles.content, docked && styles.contentDocked, narrow && styles.contentNarrow]}>
       <View style={[styles.words, !narrow && styles.wordsWide]}>
         <View style={styles.lines}>
-          <ThemedText role="heading" aria-level={docked ? 1 : 2} style={[narrow ? Type.h1 : Type.display, styles.title]}>
+          <ThemedText role="heading" aria-level={2} style={[narrow ? Type.h1 : Type.display, styles.title]}>
             {title}
           </ThemedText>
           {subtitle && <ThemedText style={styles.subtitle}>{subtitle}</ThemedText>}
