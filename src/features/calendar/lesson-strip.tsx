@@ -75,7 +75,7 @@ export function LessonStrip({
     <View style={styles.wrap} onLayout={(e) => setBoxW(e.nativeEvent.layout.width)}>
       <View style={styles.head}>
         <ThemedText role="heading" aria-level={2} style={Type.h2}>
-          Coming up
+          {items.some((e) => dayLabel(e.start, now) === 'Today') ? 'Today and coming up' : 'Coming up'}
         </ThemedText>
         {onPast ? (
           <PressScale accessibilityRole="link" onPress={onPast} hitSlop={12}>
