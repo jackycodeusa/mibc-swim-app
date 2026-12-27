@@ -1,0 +1,47 @@
+# Puts the web app at https://jackycodeusa.github.io/mibc-swim-app/ after every
+# change to main. Needs one setting, once: Settings > Pages > Source > GitHub Actions.
+# See docs/web-hosting.md.
+name: Website
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One at a time; a newer change replaces one still waiting.
+concurrency:
+  group: website
+  cancel-in-progress: false
+
+jobs:
+  website:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # The public Supabase address and key come from .env. The folder is the repo's name.
+      - run: npx expo export -p web --output-dir dist
+        env:
+          CI: '1'
+          WEB_BASE_PATH: /${{ github.event.repository.name }}
+          EXPO_PUBLIC_SHOW_TEST_ACCOUNTS: '0'
+          EXPO_PUBLIC_ALLOW_SAMPLE_DATA: '0'
+      # What GitHub shows for an address that isn't a page.
+      - run: cp dist/+not-found.html dist/404.html
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+      - id: deploy
+        uses: actions/deploy-pages@v5

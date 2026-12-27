@@ -1,3 +1,4 @@
+import { WEB_BASE } from '@/constants/web-base';
 import { startCheckout, type AppSettings } from '@/data/api';
 
 export type CheckoutOutcome = 'booked' | 'paid' | 'opened' | 'cancelled';
@@ -11,7 +12,7 @@ export type CheckoutOutcome = 'booked' | 'paid' | 'opened' | 'cancelled';
 export async function openCheckout(requestId: string, mode: AppSettings['paymentsMode']): Promise<CheckoutOutcome> {
   const popup = mode === 'sample' ? null : window.open('', 'mibc-checkout', 'width=520,height=780');
   try {
-    const res = await startCheckout(requestId, `${window.location.origin}/checkout-done`);
+    const res = await startCheckout(requestId, `${window.location.origin}${WEB_BASE}/checkout-done`);
     if (res.kind === 'confirmed') {
       popup?.close();
       return 'booked';

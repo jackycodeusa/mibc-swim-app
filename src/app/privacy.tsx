@@ -50,8 +50,8 @@ export default function Privacy() {
           club, we delete your account, your children’s details and their lesson notes. Payment records are kept
           without names for as long as tax law requires. When you delete your account yourself, your details
           disappear from the app right away. We keep a locked copy for 30 days, which only a club manager can use,
-          and only to restore your account if you ask; after 30 days we erase it, unless we must keep something by
-          law. You can ask us to erase it sooner.
+          and only to restore your account if you ask; after 30 days we erase it (and from our backups a week later),
+          unless we must keep something by law. You can ask us to erase it sooner.
         </P>
       </LegalSection>
 

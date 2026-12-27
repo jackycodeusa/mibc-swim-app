@@ -1,6 +1,7 @@
 import * as Linking from 'expo-linking';
 import { Platform } from 'react-native';
 
+import { WEB_BASE } from '@/constants/web-base';
 import type { SignedInAccount } from '@/data/api';
 
 /** Pages anyone can open, signed in or out. */
@@ -17,7 +18,9 @@ export function initialAddress(): string | undefined {
     return url ? pathFromLink(url) : undefined;
   }
   if (typeof window === 'undefined') return undefined;
-  return window.location.pathname + window.location.search;
+  const { pathname, search } = window.location;
+  const inApp = WEB_BASE && (pathname === WEB_BASE || pathname.startsWith(`${WEB_BASE}/`));
+  return (inApp ? pathname.slice(WEB_BASE.length) || '/' : pathname) + search;
 }
 
 /** An app link as a path: "mibcswim://family/x?id=1" is "/family/x?id=1" (the scheme's "host" is the first folder). */
