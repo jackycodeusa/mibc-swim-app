@@ -221,7 +221,11 @@ export function calendarPage(
     const n = (kinds[e.kind] = (kinds[e.kind] ?? 0) + 1);
     if (n <= search.each) shown.push(e);
   }
-  const once = <T extends { id: string }>(items: T[]) => [...new Map(items.map((x) => [x.id, x])).values()];
+  // Everything in the order it came in: lessons at the same time keep it.
+  const only = <T extends { id: string }>(all: T[], used: (T | undefined)[]) => {
+    const ids = new Set(used.map((x) => x?.id));
+    return all.filter((x) => ids.has(x.id));
+  };
   const today = pacificToday();
   return {
     events: shown.map((e) => e.id),
@@ -229,9 +233,9 @@ export function calendarPage(
     firstUpcoming: events.find((e) => e.start.slice(0, 10) >= today)?.start.slice(0, 10),
     coaches: [...new Set(all.map((e) => e.slot.instructorId))],
     kinds: myFamilyId ? undefined : [...new Set(events.map((e) => e.kind).filter((k) => k !== 'trade'))],
-    slots: once(shown.map((e) => e.slot)),
-    requests: once(shown.flatMap((e) => e.requests)),
-    families: once(shown.flatMap((e) => e.people.flatMap((p) => p.family ?? []))),
-    swimmers: once(shown.flatMap((e) => e.people.flatMap((p) => p.swimmer ?? []))),
+    slots: only(lists.slots, shown.map((e) => e.slot)),
+    requests: only(lists.requests, shown.flatMap((e) => e.requests)),
+    families: only(lists.families, shown.flatMap((e) => e.people.map((p) => p.family))),
+    swimmers: only(lists.swimmers, shown.flatMap((e) => e.people.map((p) => p.swimmer))),
   };
 }

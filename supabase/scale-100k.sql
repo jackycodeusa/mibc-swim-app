@@ -52,14 +52,15 @@ create index if not exists offers_swimmers_idx on public.offers using gin (swimm
 create index if not exists program_signups_waiting_idx on public.program_signups (program_id) where status = 'pending';
 create index if not exists families_unconfirmed_idx on public.families (id) where not membership_confirmed;
 
--- What a family search looks in, and how the directory is sorted ("Pat Morgan" is under Morgan).
+-- What a family search looks in, and how the directory is sorted ("Pat Morgan" is under Morgan;
+-- an account that isn't set up yet is "New Family").
 create or replace function public.family_search_text(f public.families) returns text
 language sql immutable set search_path = public as $$
   select lower(f.guardian_name || ' ' || f.member_id || ' family ' || coalesce(f.email, ''))
 $$;
 revoke all on function public.family_search_text(public.families) from public, anon, authenticated;
 create index if not exists families_directory_idx on public.families
-  (membership_confirmed, lower(regexp_replace(trim(guardian_name), '^.*\s', '')), id);
+  (membership_confirmed, lower(regexp_replace(trim(guardian_name), '^.*\s(?!family$)', '', 'i')), guardian_name, id);
 
 -- Finding a few letters anywhere in a name, without reading every name.
 do $$
@@ -177,14 +178,14 @@ begin
     page := array(select f.id from public.families f
       where f.member_id not like 'deleted-%' and (found_ids is null or f.id = any (found_ids))
         and (p_day is null or f.preferred_times @> jsonb_build_array(jsonb_build_object('weekday', p_day)))
-      order by f.membership_confirmed, lower(regexp_replace(trim(f.guardian_name), '^.*\s', '')), f.id
+      order by f.membership_confirmed, lower(regexp_replace(trim(f.guardian_name), '^.*\s(?!family$)', '', 'i')), f.guardian_name, f.id
       limit least(greatest(p_limit, 1), 2000));
   else
     page := array(select f.id from public.families f
       where f.member_id not like 'deleted-%' and (found_ids is null or f.id = any (found_ids))
         and (p_day is null or f.preferred_times @> jsonb_build_array(jsonb_build_object('weekday', p_day)))
         and f.guardian_name <> 'New Family' and exists (select 1 from public.swimmers k where k.family_id = f.id)
-      order by lower(regexp_replace(trim(f.guardian_name), '^.*\s', '')), f.id
+      order by lower(regexp_replace(trim(f.guardian_name), '^.*\s(?!family$)', '', 'i')), f.guardian_name, f.id
       limit least(greatest(p_limit, 1), 2000));
   end if;
   return jsonb_build_object('total', total,
@@ -243,7 +244,7 @@ declare
 begin
   perform public.require_role('manager');
   with asked as materialized (
-    select q.id, q.status, s.start_at, s.booking_type, s.length_minutes, s.recurrence
+    select q.id, q.status, q.created_at, s.start_at, s.booking_type, s.length_minutes, s.recurrence
     from public.requests q
     left join public.slots s on s.id = q.slot_id
     left join public.swimmers w on w.id = q.swimmer_id
@@ -251,7 +252,7 @@ begin
     where q.status <> 'pending' and (cardinality(words) = 0 or not exists (
       select 1 from unnest(words) x where position(x in lower(coalesce(w.name, 'Any instructor') || ' ' || coalesce(i.name, 'Any instructor'))) = 0))
   ), timed as materialized (
-    select a.id, a.status,
+    select a.id, a.status, a.created_at,
       case when a.booking_type = 'recurring' then coalesce(o.next, o.last, a.start_at) else a.start_at end as at,
       case when a.booking_type = 'recurring' then o.last is not null and o.next is null else coalesce(a.start_at < now_, false) end
         or a.status = 'cancelled' as over
@@ -260,12 +261,12 @@ begin
       from public.occurrences_of(a.start_at, a.length_minutes, a.booking_type, a.recurrence) x) o on a.booking_type = 'recurring'
   )
   select (select count(*) from timed where not over), (select count(*) from timed where over),
-    array(select t.id from timed t where not t.over order by t.at nulls last, t.id limit least(greatest(p_ahead, 0), 2000))
-    || array(select t.id from timed t where t.over order by t.at desc nulls last, t.id limit least(greatest(p_over, 0), 2000))
+    array(select t.id from timed t where not t.over order by t.at nulls last, t.created_at desc, t.id limit least(greatest(p_ahead, 0), 2000))
+    || array(select t.id from timed t where t.over order by t.at desc nulls last, t.created_at desc, t.id limit least(greatest(p_over, 0), 2000))
   into ahead_total, over_total, ids;
   return jsonb_build_object('any', exists (select 1 from public.requests where status <> 'pending'),
     'aheadTotal', ahead_total, 'overTotal', over_total,
-    'requests', coalesce((select jsonb_agg(to_jsonb(q)) from public.requests q where q.id = any (ids)), '[]'::jsonb),
+    'requests', coalesce((select jsonb_agg(to_jsonb(q) order by q.created_at desc, q.id) from public.requests q where q.id = any (ids)), '[]'::jsonb),
     'slots', coalesce((select jsonb_agg(to_jsonb(s)) from public.slots s where s.id in (select q.slot_id from public.requests q where q.id = any (ids))), '[]'::jsonb),
     'swimmers', public.swimmer_rows(array(select q.swimmer_id from public.requests q where q.id = any (ids)), '{}', true));
 end $$;
@@ -355,13 +356,13 @@ begin
       where q.family_id = fam and q.slot_id is not null and q.status in ('pending', 'approved', 'confirmed'));
   end if;
   with times as materialized (
-    select s.id, s.id as event_id, s.start_at as at, s.status, s.places_taken
+    select s.id, s.id as event_id, s.start_at as at, s.start_at as first_at, s.status, s.places_taken
     from public.slots s
     where s.booking_type = 'one-time' and s.start_at >= p_from and s.start_at < p_to + 1
       and (p_instructor_id is null or s.instructor_id = p_instructor_id)
       and (r = 'manager' or (s.status = 'open' and s.start_at > now_) or s.id = any (own))
     union all
-    select s.id, s.id || '@' || o.occ_date, o.start_at, s.status, s.places_taken
+    select s.id, s.id || '@' || o.occ_date, o.start_at, s.start_at, s.status, s.places_taken
     from public.slots s, public.occurrences_of(s.start_at, s.length_minutes, s.booking_type, s.recurrence) o
     where s.booking_type = 'recurring' and s.start_at < p_to + 8
       and coalesce((s.recurrence ->> 'endDate')::date, s.start_at::date + 175) >= p_from - 7
@@ -369,7 +370,7 @@ begin
       and o.start_at >= p_from and o.start_at < p_to + 1
       and (r = 'manager' or (s.status = 'open' and o.start_at > now_) or s.id = any (own))
   ), kinds_of as materialized (
-    select t.id, t.event_id, t.at, case
+    select t.id, t.event_id, t.at, t.first_at, case
         when t.status = 'cancelled' then 'cancelled'
         when r = 'family' and t.status = 'open' and not t.id = any (own) then 'open'
         when t.status = 'confirmed' then 'booked'
@@ -379,7 +380,7 @@ begin
           order by q.created_at desc, q.id limit 1), t.status) end as kind
     from times t
   ), ranked as (
-    select k.*, row_number() over (partition by k.at::date, k.kind order by k.at, k.id) as n from kinds_of k
+    select k.*, row_number() over (partition by k.at::date, k.kind order by k.at, k.first_at, k.id) as n from kinds_of k
   ), shown as materialized (
     select * from ranked where n <= least(greatest(p_each, 1), 2000)
   )
@@ -387,7 +388,7 @@ begin
     (select jsonb_object_agg(d.day, d.kinds) from (
       select c.day, jsonb_object_agg(c.kind, c.n) as kinds
       from (select to_char(k.at, 'YYYY-MM-DD') as day, k.kind, count(*) as n from kinds_of k group by 1, 2) c group by c.day) d),
-    (select jsonb_agg(s.event_id order by s.at, s.id) from shown s),
+    (select jsonb_agg(s.event_id order by s.at, s.first_at, s.id) from shown s),
     array(select distinct s.id from shown s)
   into counts, events, ids;
 
@@ -422,7 +423,7 @@ begin
 
   return jsonb_build_object('counts', coalesce(counts, '{}'::jsonb), 'events', coalesce(events, '[]'::jsonb),
     'firstUpcoming', first_day, 'coaches', coaches, 'kinds', kinds,
-    'slots', coalesce((select jsonb_agg(to_jsonb(s)) from public.slots s where s.id = any (ids)), '[]'::jsonb),
+    'slots', coalesce((select jsonb_agg(to_jsonb(s) order by s.start_at, s.id) from public.slots s where s.id = any (ids)), '[]'::jsonb),
     'requests', coalesce((select jsonb_agg(to_jsonb(q) order by q.created_at desc, q.id) from public.requests q
       where q.slot_id = any (ids) and q.status in ('pending', 'approved', 'confirmed') and (r = 'manager' or q.family_id = fam)), '[]'::jsonb),
     'families', public.family_rows(array(select distinct q.family_id from public.requests q
