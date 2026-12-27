@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { useScheme } from '@/features/settings/appearance';
 import { useTheme } from '@/hooks/use-theme';
+import { Spacing } from '@/constants/theme';
 
 /** The logo from mibeachclub.com: 558 × 122 px, one navy colour on transparent. */
 const LOGO = require('@/assets/images/brand/club-logo.png');
@@ -53,7 +54,7 @@ export function ClubLogo({
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: 6 },
-  rule: { borderTopWidth: 1, paddingTop: 6, alignItems: 'center' },
+  wrap: { gap: Spacing.two },
+  rule: { borderTopWidth: 1, paddingTop: Spacing.two, alignItems: 'center' },
   label: { fontWeight: 600, letterSpacing: 2, lineHeight: 16 },
 });

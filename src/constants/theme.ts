@@ -1,12 +1,12 @@
 /**
  * Colors, fonts and shapes for the whole app, on iPhone and web.
  *
- * Quiet and professional: white cards with hairline borders on a cool off-white
- * page, ink text, and the Mercer Island Beach Club navy (#282B73, from the
- * club's logo) as the only accent. Dark mode is the same design on deep
- * navy-grey, with a brighter club blue. Sentence-case headings no heavier than 600,
- * soft status badges, and short, calm motion. Change a value here and every
- * screen follows.
+ * Panes of glass over soft pool light: translucent cards on a page lit from
+ * its corners, ink text, and the Mercer Island Beach Club navy (#282B73, from
+ * the club's logo) as the only accent. Each role's first page opens on a full
+ * width hero of club-navy water. Dark mode is the same design at night.
+ * Everything sits on an 8-point grid and one type scale. Change a value here
+ * and every screen follows.
  */
 
 import '@/global.css';
@@ -19,11 +19,22 @@ const light = {
   /** Quiet text. At least 4.5:1 on every fill below (page, element, tintSoft). */
   textSecondary: '#4F5466',
   /** Faintest text allowed (hints, timestamps): still 4.5:1 on the page. */
-  textTertiary: '#666B7A',
+  textTertiary: '#565B6A',
   /** Cards, sheets, inputs. */
   background: '#FFFFFF',
-  /** Behind the cards on every screen: a cool, quiet off-white. */
-  page: '#F7F8FA',
+  /** Cards and boxes: glass that lets a little of the page's light through. */
+  glass: 'rgba(255, 255, 255, 0.72)',
+  /** The top bar, the sidebar, menus and sheets: thicker glass, blurred, that text stays easy to read on. */
+  glassThick: 'rgba(255, 255, 255, 0.86)',
+  /** The outline of a glass card. */
+  glassBorder: 'rgba(40, 43, 115, 0.14)',
+  /** A quieter patch in the glass: days outside the month, lessons already over. */
+  recessed: 'rgba(40, 43, 115, 0.05)',
+  /** Behind the cards on every screen: a cool, quiet off-white, before the light falls on it. */
+  page: '#F6F7FB',
+  /** Pool light on the page: club blue from the top corner, water from the bottom one. */
+  glowTop: '#CDD5FF',
+  glowSide: '#C9EAF8',
   /** Quiet fills: segment controls, out-of-month days, hovered rows. */
   backgroundElement: '#F0F1F5',
   /** Hairline borders and dividers around cards. */
@@ -63,7 +74,13 @@ const dark: Record<keyof typeof light, string> = {
   textSecondary: '#B3B8C8',
   textTertiary: '#9DA3B5',
   background: '#191C28',
-  page: '#10121B',
+  glass: 'rgba(38, 43, 64, 0.6)',
+  glassThick: 'rgba(24, 27, 40, 0.86)',
+  glassBorder: 'rgba(180, 185, 248, 0.16)',
+  recessed: 'rgba(8, 9, 16, 0.4)',
+  page: '#0E101A',
+  glowTop: '#2B3178',
+  glowSide: '#123F57',
   backgroundElement: '#232735',
   backgroundSelected: '#2F3447',
   inputBorder: '#737A90',
@@ -161,38 +178,61 @@ export const Fonts = Platform.select({
   },
 });
 
+/**
+ * The 8-point grid. Every gap, padding and control height is a multiple of 8.
+ * 4 is the one half step, for things that belong together (a label and its
+ * value). Use a step as it is: adding or subtracting steps leaves the grid.
+ *
+ * Distance shows what belongs together: 4 to 8 inside a group, 16 between
+ * neighbours, 32 between sections.
+ */
 export const Spacing = {
-  half: 2,
   one: 4,
   two: 8,
   three: 16,
   four: 24,
   five: 32,
+  hero: 48,
   six: 64,
 } as const;
 
-/** Corner rounding: modest and consistent. */
+/** Heights of things you press: 48 for a thumb, 40 for a mouse. */
+export const ControlHeight = { touch: 48, mouse: 40 } as const;
+
+/** Corner rounding: the larger the surface, the rounder. */
 export const Radius = {
-  small: 6,
+  small: 8,
   input: 8,
   button: 8,
-  card: 10,
-  sheet: 12,
+  card: 16,
+  sheet: 24,
   /** Badges, counts and tags. */
-  pill: 6,
+  pill: 8,
 } as const;
 
 /** Card and box border width: a hairline. */
 export const BorderWidth = 1;
 
-/** Menus, popups and sheets that float above the page. */
-export const FloatingShadow = '0px 12px 32px rgba(16, 24, 40, 0.12), 0px 2px 6px rgba(16, 24, 40, 0.06)';
+/** The lit top edge of a pane of glass. */
+const GLASS_EDGE = 'inset 0px 1px 0px rgba(255, 255, 255, 0.5)';
+const GLASS_EDGE_DARK = 'inset 0px 1px 0px rgba(255, 255, 255, 0.08)';
 
-/** Small boxes: just enough to stand off the page. */
-export const BoxShadow = '0px 1px 3px rgba(16, 24, 40, 0.08)';
-
-/** A clickable box while the mouse is over it. */
-export const LiftShadow = '0px 10px 22px rgba(16, 24, 40, 0.16), 0px 2px 6px rgba(16, 24, 40, 0.08)';
+/**
+ * Three layers of depth, each with a softer, wider shadow the higher it sits:
+ * a box on the page, a box under the mouse, and a menu or sheet over it all.
+ */
+export const Shadows: Record<ColorScheme, { box: string; lift: string; floating: string }> = {
+  light: {
+    box: `0px 1px 2px rgba(30, 32, 88, 0.05), 0px 8px 24px rgba(30, 32, 88, 0.06), ${GLASS_EDGE}`,
+    lift: `0px 2px 4px rgba(30, 32, 88, 0.06), 0px 16px 32px rgba(30, 32, 88, 0.16), ${GLASS_EDGE}`,
+    floating: `0px 2px 8px rgba(30, 32, 88, 0.08), 0px 24px 64px rgba(30, 32, 88, 0.24), ${GLASS_EDGE}`,
+  },
+  dark: {
+    box: `0px 8px 24px rgba(0, 0, 0, 0.24), ${GLASS_EDGE_DARK}`,
+    lift: `0px 16px 32px rgba(0, 0, 0, 0.44), ${GLASS_EDGE_DARK}`,
+    floating: `0px 24px 64px rgba(0, 0, 0, 0.56), ${GLASS_EDGE_DARK}`,
+  },
+};
 
 /** Animation timings (ms). Quick and calm: no springs, nothing that reads as lag. */
 export const Motion = {
@@ -207,21 +247,41 @@ export const Motion = {
 } as const;
 
 /**
- * The type scale. Headings are sentence case, weight 600 at most.
+ * The type scale: six sizes, each clearly bigger than the last, on line heights
+ * that keep text on the grid. Text is one of these sizes and nothing between.
+ * (The lesson slip is the exception: it copies the club's paper form.)
+ */
+export const Scale = {
+  caption: { fontSize: 12, lineHeight: 16 },
+  small: { fontSize: 14, lineHeight: 20 },
+  body: { fontSize: 16, lineHeight: 24 },
+  title: { fontSize: 20, lineHeight: 28, letterSpacing: -0.3 },
+  headline: { fontSize: 28, lineHeight: 36, letterSpacing: -0.6 },
+  display: { fontSize: 40, lineHeight: 48, letterSpacing: -1 },
+} as const;
+
+/**
+ * What each size is for, most important first: the hero's one line, then a page
+ * or a figure, then a section, then a card, then its details. Headings are
+ * sentence case, weight 600 at most.
  */
 export const Type = {
-  h1: { fontSize: 24, lineHeight: 32, fontWeight: 600, letterSpacing: -0.4 },
-  h2: { fontSize: 16, lineHeight: 24, fontWeight: 600, letterSpacing: -0.15 },
+  /** The one line that matters most, in a hero. A phone uses h1 instead. */
+  display: { ...Scale.display, fontWeight: 600 },
+  h1: { ...Scale.headline, fontWeight: 600 },
+  /** A figure in a StatTile. */
+  stat: { ...Scale.headline, fontWeight: 600 },
+  /** A section of a page. */
+  h2: { ...Scale.title, fontWeight: 600 },
   /** The name at the top of a card. */
-  cardTitle: { fontSize: 15, lineHeight: 22, fontWeight: 600, letterSpacing: -0.1 },
-  /** Status and tag badges. */
-  badge: { fontSize: 12, lineHeight: 18, fontWeight: 500 },
-  stat: { fontSize: 20, lineHeight: 28, fontWeight: 600, letterSpacing: -0.3 },
+  cardTitle: { ...Scale.body, fontWeight: 600 },
   /** Small headings: a group in the menu, a table column, a weekday. */
-  label: { fontSize: 12, lineHeight: 16, fontWeight: 500 },
+  label: { ...Scale.caption, fontWeight: 600 },
+  /** Status and tag badges. */
+  badge: { ...Scale.caption, fontWeight: 500 },
 } as const;
 
 /** How far below the top of the window the bell and account menus open: just under the header. */
-export const HEADER_MENU_TOP = Platform.OS === 'web' ? 68 : 96;
+export const HEADER_MENU_TOP = Platform.OS === 'web' ? 72 : 96;
 
 export const MaxContentWidth = 800;

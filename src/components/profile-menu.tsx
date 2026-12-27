@@ -6,10 +6,11 @@ import Animated, { Keyframe } from 'react-native-reanimated';
 import { Avatar } from '@/components/avatar';
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, FloatingShadow, font, HEADER_MENU_TOP, Radius, Spacing } from '@/constants/theme';
+import { GlassLayer } from '@/components/glass';
+import { BorderWidth, font, HEADER_MENU_TOP, Radius, Spacing } from '@/constants/theme';
 import { signOut, useSession } from '@/features/auth/session';
 import { pickAndSaveProfilePhoto, removeProfilePhoto, useProfilePhotos } from '@/features/profile/photo';
-import { useTheme } from '@/hooks/use-theme';
+import { useShadows, useTheme } from '@/hooks/use-theme';
 
 /**
  * The menu grows out of the profile button it was opened from (top right),
@@ -25,6 +26,7 @@ const ROLE_LABEL = { family: 'Family', instructor: 'Instructor', manager: 'Manag
 export function ProfileMenu() {
   const session = useSession();
   const theme = useTheme();
+  const shadows = useShadows();
   const photos = useProfilePhotos();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -55,7 +57,7 @@ export function ProfileMenu() {
         accessibilityRole="button"
         accessibilityLabel="Account menu"
         onPress={() => setOpen(true)}
-        hitSlop={8}
+        hitSlop={4}
         style={styles.iconButton}>
         <Avatar photo={photo} name={session.displayName} label="Your profile picture" />
       </PressScale>
@@ -68,7 +70,8 @@ export function ProfileMenu() {
             role="dialog"
             aria-label="Account menu"
             entering={GROW_FROM_BUTTON}
-            style={[styles.menu, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
+            style={[styles.menu, { borderColor: theme.glassBorder, boxShadow: shadows.floating }]}>
+            <GlassLayer />
             <View style={[styles.menuHeader, styles.headerRow]}>
               <Avatar photo={photo} size={48} name={session.displayName} label="Your profile picture" />
               <View style={{ flex: 1 }}>
@@ -122,7 +125,7 @@ function MenuItem({ label, onPress, danger, centered }: { label: string; onPress
 }
 
 const styles = StyleSheet.create({
-  iconButton: { width: 44, height: 44, marginRight: Spacing.half, alignItems: 'center', justifyContent: 'center' },
+  iconButton: { width: 40, height: 48, marginRight: Spacing.one, alignItems: 'center', justifyContent: 'center' },
   backdrop: { flex: 1, alignItems: 'flex-end' },
   menu: {
     transformOrigin: 'top right',
@@ -130,14 +133,13 @@ const styles = StyleSheet.create({
     marginRight: Spacing.three,
     width: 260,
     borderRadius: Radius.card,
-    boxShadow: FloatingShadow,
     borderWidth: BorderWidth,
     overflow: 'hidden',
   },
-  menuHeader: { padding: Spacing.three, gap: Spacing.half },
+  menuHeader: { padding: Spacing.three, gap: Spacing.one },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   error: { paddingHorizontal: Spacing.three, paddingBottom: Spacing.two },
-  menuItem: { minHeight: 44, justifyContent: 'center', paddingVertical: Spacing.two + Spacing.one, paddingHorizontal: Spacing.three, borderTopWidth: BorderWidth },
+  menuItem: { minHeight: 48, justifyContent: 'center', paddingVertical: Spacing.two, paddingHorizontal: Spacing.three, borderTopWidth: BorderWidth },
   // Sign out, the last row: its label sits in the middle, with the same space
   // above and below it and on both sides.
   menuItemCentered: { alignItems: 'center', justifyContent: 'center', paddingVertical: Spacing.three },

@@ -10,7 +10,7 @@
 
 html,
 body {
-  background-color: #f4f5f9;
+  background-color: #f6f7fb;
   color-scheme: light;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -18,7 +18,7 @@ body {
 
 html[data-theme='dark'],
 html[data-theme='dark'] body {
-  background-color: #10121b;
+  background-color: #0e101a;
   color-scheme: dark;
 }
 
@@ -56,6 +56,17 @@ html[data-theme='dark'] :focus-visible {
 }
 html[data-theme='dark'] [data-ring]:has(input:focus-visible) {
   outline-color: #b4b9f8;
+}
+
+/* People who ask their device for less transparency get solid panes instead of glass. */
+@media (prefers-reduced-transparency: reduce) {
+  [data-glass] {
+    backdrop-filter: none !important;
+    background-color: #ffffff !important;
+  }
+  html[data-theme='dark'] [data-glass] {
+    background-color: #191c28 !important;
+  }
 }
 
 /* Printing from dark mode: the white logo prints black (the navy one hasn't loaded yet). */

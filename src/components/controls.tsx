@@ -17,9 +17,10 @@ import { Icon } from '@/components/icons';
 import { LiftBox } from '@/components/lift-box';
 import { PressScale, SlidingHighlight, useFrames } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, FloatingShadow, font, Motion, Radius, Spacing } from '@/constants/theme';
+import { GlassLayer } from '@/components/glass';
+import { BorderWidth, font, Motion, Radius, Scale, Spacing } from '@/constants/theme';
 import { useControlHeight, useDense } from '@/hooks/use-dense';
-import { useTheme } from '@/hooks/use-theme';
+import { useShadows, useTheme } from '@/hooks/use-theme';
 
 /**
  * The app's standard pickers and layouts, so every screen looks the same:
@@ -56,7 +57,7 @@ export function Segmented<T extends string>({
   stretch?: boolean;
 }) {
   const theme = useTheme();
-  const minHeight = useControlHeight() - 6;
+  const minHeight = useControlHeight() - Spacing.two;
   const { frames, onLayoutAt } = useFrames(options.length);
   const [width, setWidth] = useState(0);
   const index = options.findIndex((o) => o.value === value);
@@ -322,6 +323,7 @@ export function SelectMenu<T extends string>({
   searchPlaceholder?: string;
 }) {
   const theme = useTheme();
+  const shadows = useShadows();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const dense = useDense();
@@ -372,7 +374,8 @@ export function SelectMenu<T extends string>({
             role="dialog"
             aria-modal
             aria-label={title ?? placeholder}
-            style={[styles.sheet, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }, position]}>
+            style={[styles.sheet, { borderColor: theme.glassBorder, boxShadow: shadows.floating }, position]}>
+            <GlassLayer />
             <View style={styles.sheetHead}>
               <ThemedText type="smallBold" style={{ flex: 1 }}>
                 {title ?? placeholder}
@@ -514,20 +517,20 @@ export function Fact({ label, value }: { label: string; value?: string | number 
 }
 
 const styles = StyleSheet.create({
-  segmented: { flexDirection: 'row', padding: 3, borderRadius: Radius.button, maxWidth: '100%' },
+  segmented: { flexDirection: 'row', padding: Spacing.one, borderRadius: Radius.button + Spacing.one, maxWidth: '100%' },
   segmentCell: { flex: 1 },
-  segmentOn: { borderRadius: Radius.button - 2, boxShadow: '0px 1px 2px rgba(16, 24, 40, 0.1), 0px 0px 0px 1px rgba(16, 24, 40, 0.04)' },
+  segmentOn: { borderRadius: Radius.button, boxShadow: '0px 1px 2px rgba(16, 24, 40, 0.1), 0px 0px 0px 1px rgba(16, 24, 40, 0.04)' },
   segment: {
     paddingVertical: Spacing.one,
     paddingHorizontal: Spacing.three,
-    borderRadius: Radius.button - 2,
+    borderRadius: Radius.button,
     alignItems: 'center',
     justifyContent: 'center',
   },
   segmentText: { textAlign: 'center' },
   segmentGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   segmentBox: {
-    minHeight: 44,
+    minHeight: 48,
     borderWidth: BorderWidth,
     borderRadius: Radius.small,
     paddingHorizontal: Spacing.two,
@@ -535,7 +538,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  toggleHit: { minWidth: 48, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  toggleHit: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   toggle: { width: 44, height: 26, borderRadius: 13, borderWidth: 1, padding: 2, justifyContent: 'center' },
   knob: { width: 20, height: 20, borderRadius: 10, backgroundColor: '#ffffff', boxShadow: '0px 1px 2px rgba(16, 24, 40, 0.2)' },
   tick: { borderWidth: 1.5, borderRadius: 4, alignItems: 'center', justifyContent: 'center' },
@@ -548,7 +551,7 @@ const styles = StyleSheet.create({
     borderWidth: BorderWidth,
     borderRadius: Radius.button,
     paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two + 2,
+    paddingVertical: Spacing.two,
   },
   checkLabel: { flexShrink: 1 },
   search: {
@@ -559,20 +562,20 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
     borderWidth: BorderWidth,
     borderRadius: Radius.input,
-    paddingHorizontal: Spacing.three - Spacing.one,
+    paddingHorizontal: Spacing.three,
   },
-  searchInput: { flex: 1, minWidth: 0, paddingVertical: Spacing.two + Spacing.one, fontSize: 16, ...font(400), outlineStyle: 'none' } as object,
+  searchInput: { flex: 1, minWidth: 0, paddingVertical: Spacing.two, ...Scale.body, ...font(400), outlineStyle: 'none' } as object,
   field: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
     borderWidth: BorderWidth,
     borderRadius: Radius.input,
-    paddingHorizontal: Spacing.three - Spacing.one,
+    paddingHorizontal: Spacing.three,
   },
-  fieldText: { flex: 1, fontSize: 16 },
+  fieldText: { flex: 1, ...Scale.body },
   /** 16px stops iPhone Safari zooming in on a focused input; a computer doesn't need it. */
-  dense: { fontSize: 14, lineHeight: 20, paddingVertical: 0 },
+  dense: { ...Scale.small, paddingVertical: 0 },
   backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.three },
   sheet: {
     width: 440,
@@ -580,7 +583,6 @@ const styles = StyleSheet.create({
     maxHeight: '80%',
     borderRadius: Radius.card,
     borderWidth: 1,
-    boxShadow: FloatingShadow,
     overflow: 'hidden',
   },
   sheetHead: { flexDirection: 'row', alignItems: 'center', padding: Spacing.three, paddingBottom: Spacing.two },
@@ -590,16 +592,16 @@ const styles = StyleSheet.create({
   option: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.two + 2,
+    gap: Spacing.two,
     paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two + 4,
+    paddingVertical: Spacing.two,
     borderTopWidth: 1,
   },
   sheetFoot: { padding: Spacing.three, borderTopWidth: 1 },
-  done: { borderRadius: Radius.button, paddingVertical: Spacing.two + 2, alignItems: 'center' },
+  done: { borderRadius: Radius.button, paddingVertical: Spacing.two, alignItems: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three, alignItems: 'stretch' },
   gridCell: { flexDirection: 'column' },
-  box: { padding: Spacing.three + Spacing.one + Spacing.half },
+  box: { padding: Spacing.four },
   fact: { flexDirection: 'row', gap: Spacing.two },
   // The label keeps its column however long the value is, and a long email wraps instead of pushing it.
   factLabel: { width: 96, flexShrink: 0 },

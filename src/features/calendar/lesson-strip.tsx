@@ -5,7 +5,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { StatusPill } from '@/components/basics';
 import { LiftBox } from '@/components/lift-box';
 import { ThemedText } from '@/components/themed-text';
-import { Motion, Spacing, Type } from '@/constants/theme';
+import { Motion, Scale, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { formatShortTime, pacificNow } from './dates';
@@ -13,7 +13,7 @@ import { shortName, useKindColors, type CalendarEvent, type EventKind } from './
 
 /** Fits "Waiting for review" and "with Coach Rowan Tide" on one line each. */
 const CARD_W = 208;
-const GAP = Spacing.three - Spacing.one;
+const GAP = Spacing.three;
 const PAST_DAYS = 14;
 const AHEAD_DAYS = 60;
 const MAX = 30;
@@ -133,7 +133,7 @@ export function LessonStrip({
                 onPress={onPress && (() => onPress(e))}
                 color={past ? undefined : kindColors[e.kind]}
                 containerStyle={{ flexGrow: 1 }}
-                style={[styles.card, past && { backgroundColor: theme.page }]}>
+                style={[styles.card, past && { backgroundColor: theme.recessed }]}>
                 <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
                   {when(e, i)}
                 </ThemedText>
@@ -161,10 +161,10 @@ const styles = StyleSheet.create({
   wrap: { gap: Spacing.two },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   // Room for a card to rise and cast its shadow without being cut off.
-  row: { gap: GAP, paddingTop: Spacing.one + Spacing.half, paddingBottom: Spacing.three, paddingHorizontal: Spacing.half },
+  row: { gap: GAP, paddingTop: Spacing.two, paddingBottom: Spacing.three, paddingHorizontal: Spacing.one },
   // Undoes that side room, so the first card lines up with the boxes above.
-  scroller: { marginHorizontal: -Spacing.half },
-  card: { width: CARD_W, gap: Spacing.half },
-  time: { fontSize: 20, lineHeight: 28, fontWeight: 600, fontVariant: ['tabular-nums'] },
+  scroller: { marginHorizontal: -Spacing.one },
+  card: { width: CARD_W, gap: Spacing.one },
+  time: { ...Scale.title, fontWeight: 600, fontVariant: ['tabular-nums'] },
   cardMeta: { flexDirection: 'row', marginVertical: Spacing.one },
 });

@@ -3,10 +3,13 @@ import { getHeaderTitle, Header, HeaderBackButton } from 'expo-router/react-navi
 import type { ReactNode } from 'react';
 import { Platform, View } from 'react-native';
 
+import { GlassLayer } from '@/components/glass';
 import { HeaderTitle } from '@/components/home-logo';
-import { font } from '@/constants/theme';
+import { font, Scale } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
 import { useTheme } from '@/hooks/use-theme';
+
+const WEB = Platform.OS === 'web';
 
 type HeaderOptions = { headerLeft?: unknown; headerBackVisible?: boolean };
 type HeaderProps = { options: object; route: { name: string }; back?: { title: string | undefined; href: string | undefined } };
@@ -19,11 +22,12 @@ function HomeBack() {
   return <HeaderBackButton tintColor={tintColor} displayMode="minimal" accessibilityLabel="Back" onPress={() => router.replace(home)} />;
 }
 
-/** The header's landmark, with a hairline under it. */
+/** The header's landmark: a pane of glass the page scrolls under (Screen leaves room for it), with a hairline below. */
 function Banner({ children }: { children: ReactNode }) {
   const theme = useTheme();
   return (
-    <View role="banner" style={{ borderBottomWidth: 1, borderBottomColor: theme.backgroundSelected }}>
+    <View role="banner" style={{ borderBottomWidth: 1, borderBottomColor: theme.glassBorder }}>
+      <GlassLayer />
       {children}
     </View>
   );
@@ -53,14 +57,14 @@ export function useStackOptions() {
   const c = useTheme();
   return {
     headerShadowVisible: false,
-    headerStyle: { backgroundColor: c.header },
-    headerTitleStyle: { ...font(600), fontSize: 16, color: c.text },
+    headerStyle: { backgroundColor: WEB ? 'transparent' : c.header },
+    headerTitleStyle: { ...font(600), fontSize: Scale.body.fontSize, color: c.text },
     headerTintColor: c.link,
     // The club logo (a button home) next to every page title, when signed in.
     headerTitle: ({ children }: { children: string }) => <HeaderTitle>{children}</HeaderTitle>,
     // The back arrow reads "Back", not the name of the folder behind it ("family, back").
     headerBackTitle: 'Back',
     contentStyle: { backgroundColor: c.page },
-    ...(Platform.OS === 'web' ? { header: webHeader } : {}),
+    ...(WEB ? { header: webHeader, headerTransparent: true } : {}),
   } as const;
 }

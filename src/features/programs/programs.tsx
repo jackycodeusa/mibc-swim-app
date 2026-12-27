@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { Button, Card, EmptyState, Section } from '@/components/basics';
 import { Box, BoxGrid, Fact, Segmented } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, Spacing } from '@/constants/theme';
+import { BorderWidth, Scale, Spacing } from '@/constants/theme';
 import {
   approveProgramSignup,
   cancelProgramSignup,
@@ -466,7 +466,7 @@ const styles = StyleSheet.create({
   action: { alignSelf: 'flex-start' },
   formButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   top: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
-  name: { flex: 1, fontSize: 17, lineHeight: 22 },
+  name: { flex: 1, ...Scale.body },
   swimmers: { borderTopWidth: BorderWidth, paddingTop: Spacing.two, marginTop: Spacing.two, gap: Spacing.two },
   swimmerRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   rosterItem: { gap: Spacing.one },

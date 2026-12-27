@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { Button, Card, Disclosure, DisclosureGroup, EmptyState, Section, StatRow, StatTile } from '@/components/basics';
 import { Box, BoxGrid, Fact, Toggle } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Scale, Spacing } from '@/constants/theme';
 import {
   BACKEND,
   fetchGoogleFormWaitlist,
@@ -329,8 +329,8 @@ const styles = StyleSheet.create({
   wrap: { gap: Spacing.three },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   top: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, marginBottom: Spacing.one },
-  place: { fontSize: 20, lineHeight: 24, minWidth: 34 },
-  name: { fontSize: 17, lineHeight: 22 },
+  place: { ...Scale.title, minWidth: 34 },
+  name: { ...Scale.body },
   buttons: { flexDirection: 'row', gap: Spacing.two, marginTop: Spacing.two },
   undo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two },
   paste: { minHeight: 120 },

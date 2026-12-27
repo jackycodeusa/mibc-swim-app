@@ -4,10 +4,10 @@ import { StyleSheet, View } from 'react-native';
 import { BoxGrid, Fact } from '@/components/controls';
 import { Avatar } from '@/components/avatar';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, BoxShadow, Radius, Spacing, Type } from '@/constants/theme';
+import { BorderWidth, Radius, Scale, Spacing, Type } from '@/constants/theme';
 import { describeAvailability } from '@/features/availability/availability';
 import { LEVEL_LABEL } from '@/features/calendar/events';
-import { useStatusColors, useTheme } from '@/hooks/use-theme';
+import { useShadows, useStatusColors, useTheme } from '@/hooks/use-theme';
 import type { Instructor } from '@/types/booking';
 
 /**
@@ -25,6 +25,7 @@ export function InstructorCard({
   children?: ReactNode;
 }) {
   const theme = useTheme();
+  const shadows = useShadows();
   const badge = useStatusColors();
   const name = instructor?.name ?? 'Any instructor';
   const inactive = !!instructor && !instructor.active;
@@ -33,7 +34,7 @@ export function InstructorCard({
     <View
       style={[
         styles.card,
-        { backgroundColor: theme.background, borderColor: theme.controlBorder, boxShadow: BoxShadow },
+        { backgroundColor: theme.glass, borderColor: theme.glassBorder, boxShadow: shadows.box },
       ]}>
       <View style={styles.top}>
         <Avatar photo={instructor?.photoUrl} size={48} name={instructor ? name : undefined} label={name} />
@@ -96,7 +97,7 @@ export function InstructorCard({
 /** Instructor cards as same-size boxes side by side on a computer, stacked on a phone. */
 export function CardGrid({ children }: { children: ReactNode }) {
   return (
-    <BoxGrid min={300} minHeight={230}>
+    <BoxGrid min={304} minHeight={232}>
       {children}
     </BoxGrid>
   );
@@ -107,16 +108,16 @@ const styles = StyleSheet.create({
     flex: 1,
     borderWidth: BorderWidth,
     borderRadius: Radius.card,
-    padding: Spacing.four - Spacing.one,
-    gap: Spacing.three - Spacing.one,
+    padding: Spacing.four,
+    gap: Spacing.three,
   },
-  top: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three - Spacing.one },
+  top: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   who: { flex: 1, gap: Spacing.one, alignItems: 'flex-start' },
-  name: { fontSize: 18, lineHeight: 24, fontWeight: 600, letterSpacing: -0.15 },
+  name: { ...Scale.title, fontWeight: 600 },
   badge: {
     ...Type.badge,
     paddingHorizontal: Spacing.two,
-    paddingVertical: Spacing.half,
+    paddingVertical: Spacing.one,
     borderRadius: Radius.pill,
     overflow: 'hidden',
   },
@@ -125,10 +126,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.two,
     borderRadius: Radius.small,
-    paddingVertical: Spacing.one + Spacing.half,
-    paddingHorizontal: Spacing.two + Spacing.one,
+    paddingVertical: Spacing.two,
+    paddingHorizontal: Spacing.three,
   },
-  profile: { gap: Spacing.half },
+  profile: { gap: Spacing.one },
   requests: { borderTopWidth: BorderWidth, paddingTop: Spacing.two, gap: Spacing.two },
   none: { paddingTop: Spacing.one },
 });

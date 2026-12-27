@@ -11,6 +11,7 @@ import {
   Section,
   StatusPill,
 } from '@/components/basics';
+import { Hero } from '@/components/hero';
 import { RecordBoxes } from '@/components/record-boxes';
 import { matchesSearch, SearchBox } from '@/components/controls';
 import { TabPanel } from '@/components/motion';
@@ -52,6 +53,7 @@ import { ManagerPoints } from '@/features/points/points';
 import { ManagerPrograms } from '@/features/programs/programs';
 import { WaitlistPanel } from '@/features/waitlist/waitlist-panel';
 import { CardGrid, InstructorCard } from '@/features/manager/instructor-card';
+import { openSection } from '@/features/navigation/go';
 import { MANAGER_SECTIONS, type ManagerSection } from '@/features/navigation/role-nav';
 import { Tag } from '@/features/vouchers/tag';
 import { setupUnfinished } from '@/features/setup/checks';
@@ -151,7 +153,23 @@ export default function ManagerHome() {
   }
 
   return (
-    <Screen wide>
+    <Screen
+      wide
+      hero={
+        tab === 'requests' && (
+          <Hero
+            title={!requests ? 'Lesson requests' : pending.length ? `${pending.length} request${pending.length === 1 ? '' : 's'} to review` : 'All caught up'}
+            subtitle={
+              !requests
+                ? undefined
+                : pending.length
+                  ? 'Approve a time, or deny it with a reason. The family hears either way.'
+                  : 'New lesson requests show up here.'
+            }
+            action={{ label: 'See all lessons', onPress: () => openSection('/manager', 'calendar', '/manager') }}
+          />
+        )
+      }>
       <TabPanel index={MANAGER_SECTIONS.findIndex((s) => s.key === tab)}>
         {tab === 'offers' && <OffersPanel />}
         {tab === 'waitlist' && <WaitlistPanel />}
@@ -173,7 +191,7 @@ export default function ManagerHome() {
               <SearchBox value={query} onChange={setQuery} placeholder="Search instructors or swimmers" />
             )}
             {!(loading && !requests) && pending.length === 0 && (
-              <EmptyState title="Nothing to review." hint="New lesson requests show up here." />
+              <EmptyState title="Nothing to review." hint="Requests you’ve already answered are under Decided requests." />
             )}
             {pending.length > 0 && groups.length === 0 && (
               <ThemedText type="small" themeColor="textSecondary">
@@ -416,7 +434,7 @@ function PendingRow({
 }
 
 const styles = StyleSheet.create({
-  item: { gap: Spacing.one, paddingTop: Spacing.two + Spacing.one },
+  item: { gap: Spacing.one, paddingTop: Spacing.three },
   actions: { flexDirection: 'row', gap: Spacing.two, justifyContent: 'flex-end', marginTop: Spacing.two },
   searchRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three, alignItems: 'center' },
   addButtons: { flexDirection: 'row', gap: Spacing.two, marginLeft: 'auto' },

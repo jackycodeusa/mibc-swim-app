@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Scale, Spacing } from '@/constants/theme';
 import { sendEmailCode, verifyEmailCode } from '@/data/api';
 import { CODE_MINUTES, looksLikeEmail, normalizeEmail } from '@/features/auth/email';
 import { updateSession, useSession } from '@/features/auth/session';
@@ -136,5 +136,5 @@ const styles = StyleSheet.create({
   wrap: { gap: Spacing.two },
   row: { flexDirection: 'row', gap: Spacing.two },
   grow: { flex: 1 },
-  small: { fontSize: 14 },
+  small: { ...Scale.small },
 });

@@ -6,7 +6,7 @@ import { ClubLogo } from '@/components/club-logo';
 import { PressScale } from '@/components/motion';
 import { useSidebarShowsLogo } from '@/components/sidebar';
 import { ThemedText } from '@/components/themed-text';
-import { font, Radius, Spacing } from '@/constants/theme';
+import { font, Radius, Scale, Spacing } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
 import { openSection } from '@/features/navigation/go';
 import { useTheme } from '@/hooks/use-theme';
@@ -68,7 +68,7 @@ export function HeaderTitle({ children }: { children?: ReactNode }) {
         role="heading"
         aria-level={1}
         numberOfLines={1}
-        style={[styles.title, { color: theme.text, fontSize: width < 380 ? 14 : width < 420 ? 15 : 16 }]}>
+        style={[styles.title, signedIn && width < 420 ? Scale.small : Scale.body, { color: theme.text }]}>
         {children}
       </ThemedText>
     </View>

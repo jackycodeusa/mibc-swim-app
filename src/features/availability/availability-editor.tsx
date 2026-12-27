@@ -4,7 +4,7 @@ import { ToggleTrack } from '@/components/controls';
 import { Icon } from '@/components/icons';
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, Radius, Spacing } from '@/constants/theme';
+import { BorderWidth, Radius, Scale, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { AvailabilityWindow, Weekday } from '@/types/booking';
 
@@ -135,25 +135,25 @@ function TimeStepper({ label, value, onChange }: { label: string; value: string;
 const styles = StyleSheet.create({
   days: { gap: Spacing.two },
   day: { borderWidth: BorderWidth, borderRadius: Radius.card, padding: Spacing.three, gap: Spacing.two },
-  dayHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
+  dayHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48 },
   // On one row with Remove at the end. A phone puts "from, to" on one line and the end time with Remove under it.
   window: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
   pair: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
   grow: { flexGrow: 1 },
   atEnd: { marginLeft: 'auto' },
   stepper: { flexDirection: 'row', alignItems: 'center', borderWidth: BorderWidth, borderRadius: Radius.input, padding: 2, gap: Spacing.one },
-  stepButton: { width: 44, height: 44, borderRadius: Radius.small, alignItems: 'center', justifyContent: 'center' },
-  stepSign: { fontSize: 20, lineHeight: 24, fontWeight: 600 },
+  stepButton: { width: 48, height: 48, borderRadius: Radius.small, alignItems: 'center', justifyContent: 'center' },
+  stepSign: { ...Scale.title, fontWeight: 600 },
   time: { minWidth: 64, textAlign: 'center', fontVariant: ['tabular-nums'] },
   remove: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.one,
-    minHeight: 44,
-    minWidth: 44,
-    paddingHorizontal: Spacing.two + Spacing.half,
+    minHeight: 48,
+    minWidth: 48,
+    paddingHorizontal: Spacing.two,
     borderWidth: BorderWidth,
     borderRadius: Radius.small,
   },
-  add: { fontSize: 14 },
+  add: { ...Scale.small },
 });

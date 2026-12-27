@@ -1,19 +1,21 @@
 import { router, type Href } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { Button, Screen } from '@/components/basics';
 import { ClubLogo } from '@/components/club-logo';
+import { GlassLayer } from '@/components/glass';
 import { TickBox } from '@/components/controls';
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { font, Radius, Spacing, Type } from '@/constants/theme';
+import { font, Radius, Scale, Spacing, Type } from '@/constants/theme';
 import { BACKEND, SHOW_TEST_ACCOUNTS, signIn } from '@/data/api';
 import { saveLastMember, setRememberMe, useRememberedOnDevice } from '@/data/remember';
 import { finishSignIn, hideSigningIn, showSigningIn } from '@/features/auth/session';
 import { landingFor, takeOpenedAddress } from '@/features/navigation/landing';
 import { LegalFooter } from '@/features/legal/legal-page';
-import { useTheme } from '@/hooks/use-theme';
+import { useShadows, useTheme } from '@/hooks/use-theme';
 
 const TEST_IDS = [
   { id: '01', label: 'Family' },
@@ -32,6 +34,8 @@ const TEST_IDS = [
  */
 export default function Login() {
   const theme = useTheme();
+  const shadows = useShadows();
+  const phone = useWindowDimensions().width < 600;
   // The last member who signed in on this device: their ID is filled in, and
   // "Sign in as Pat" signs them in with one tap.
   const device = useRememberedOnDevice();
@@ -80,22 +84,28 @@ export default function Login() {
   );
 
   return (
-    <Screen narrow>
-      <View style={[styles.card, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
-      <ClubLogo height={40} label="Swim lessons" />
-
-      <View style={styles.form}>
-        <View style={styles.titleBlock}>
-          <ThemedText role="heading" aria-level={1} themeColor="text" style={styles.heading}>
-            {saved ? 'Welcome back' : 'Sign in'}
-          </ThemedText>
-          <ThemedText type="small" themeColor="textSecondary" style={styles.center}>
-            Book and manage swim lessons at the club.
-          </ThemedText>
+    <Screen
+      narrow
+      overlap
+      hero={
+        <View style={styles.hero}>
+          {/* The clock and battery sit on the water here, so they turn white. */}
+          <StatusBar style="light" />
+          <ClubLogo height={48} label="Swim lessons" onDark />
+          <View style={styles.titleBlock}>
+            <ThemedText role="heading" aria-level={1} style={[phone ? Type.h1 : Type.display, styles.heading]}>
+              {saved ? 'Welcome back' : 'Swim lessons at the club'}
+            </ThemedText>
+            <ThemedText style={styles.heroText}>Book a time, follow each lesson and see what’s next.</ThemedText>
+          </View>
         </View>
+      }>
+      <View style={[styles.card, { borderColor: theme.glassBorder, boxShadow: shadows.floating }]}>
+      <GlassLayer />
+      <View style={styles.form}>
 
         {saved && (
-          <View style={[styles.saved, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
+          <View style={[styles.saved, { borderColor: theme.backgroundSelected, backgroundColor: theme.glass }]}>
             <View style={[styles.initial, { backgroundColor: theme.tintSoft }]}>
               <ThemedText style={[styles.initialText, { color: theme.link }]}>{Array.from(saved.displayName)[0] ?? ''}</ThemedText>
             </View>
@@ -238,21 +248,22 @@ const styles = StyleSheet.create({
   card: {
     borderWidth: 1,
     borderRadius: Radius.sheet,
-    paddingHorizontal: Spacing.four + Spacing.two,
-    paddingVertical: Spacing.five,
-    marginTop: Spacing.four,
+    padding: Spacing.four,
+    overflow: 'hidden',
   },
-  titleBlock: { gap: Spacing.one, marginBottom: Spacing.two },
-  heading: { ...Type.h1, textAlign: 'center' },
+  hero: { alignItems: 'center', gap: Spacing.five, paddingHorizontal: Spacing.four, paddingTop: Spacing.hero, paddingBottom: Spacing.five },
+  titleBlock: { gap: Spacing.two },
+  heading: { color: '#FFFFFF', textAlign: 'center' },
+  heroText: { color: 'rgba(255, 255, 255, 0.92)', textAlign: 'center' },
   center: { textAlign: 'center' },
-  form: { gap: Spacing.three, marginTop: Spacing.four + Spacing.two },
-  field: { gap: Spacing.one + Spacing.half },
+  form: { gap: Spacing.three },
+  field: { gap: Spacing.two },
   input: {
     borderWidth: 1,
     borderRadius: Radius.input,
     paddingHorizontal: Spacing.three,
-    minHeight: 46,
-    fontSize: 16,
+    minHeight: 48,
+    ...Scale.body,
     ...font(400),
   },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: Spacing.four, gap: Spacing.three },
@@ -267,7 +278,7 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
   },
   initial: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  initialText: { fontSize: 17, lineHeight: 22, fontWeight: 600 },
-  rememberRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two + Spacing.half, minHeight: 44, alignSelf: 'flex-start' },
+  initialText: { ...Scale.body, fontWeight: 600 },
+  rememberRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, minHeight: 48, alignSelf: 'flex-start' },
   signUp: { paddingVertical: Spacing.one },
 });

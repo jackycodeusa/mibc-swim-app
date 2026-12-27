@@ -6,7 +6,7 @@ import { Icon } from '@/components/icons';
 import { PressScale } from '@/components/motion';
 import { useReveal } from '@/components/reveal';
 import { ThemedText } from '@/components/themed-text';
-import { font, Radius, Spacing } from '@/constants/theme';
+import { font, Radius, Scale, Spacing } from '@/constants/theme';
 import { isoFromUsDate, isRealDate, typeUsDate, usFromIsoDate } from '@/features/instructor/slot-form';
 import { useControlHeight } from '@/hooks/use-dense';
 import { useTheme } from '@/hooks/use-theme';
@@ -130,7 +130,7 @@ export function DateField({
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.one },
   box: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: Radius.input, overflow: 'hidden' },
-  input: { flex: 1, minWidth: 0, paddingHorizontal: Spacing.three, fontSize: 16, ...font(400) },
-  dense: { fontSize: 14 },
-  open: { width: 44, alignItems: 'center', justifyContent: 'center' },
+  input: { flex: 1, minWidth: 0, paddingHorizontal: Spacing.three, ...Scale.body, ...font(400) },
+  dense: { ...Scale.small },
+  open: { width: 48, alignItems: 'center', justifyContent: 'center' },
 });

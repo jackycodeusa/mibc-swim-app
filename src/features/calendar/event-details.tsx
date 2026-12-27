@@ -5,10 +5,11 @@ import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
 import { Avatar } from '@/components/avatar';
 import { CloseButton } from '@/components/close-button';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, FloatingShadow, Motion, Radius, Spacing, Type } from '@/constants/theme';
+import { GlassLayer } from '@/components/glass';
+import { BorderWidth, Motion, Radius, Scale, Spacing, Type } from '@/constants/theme';
 import { dollars, LESSON_TYPE_LABEL, lessonPrice } from '@/features/payments/price';
 import { useProfilePhotos } from '@/features/profile/photo';
-import { useStatusColors, useTheme } from '@/hooks/use-theme';
+import { useShadows, useStatusColors, useTheme } from '@/hooks/use-theme';
 
 import { formatLongDate, formatTimeRange, pacificNow } from './dates';
 import { EVENT_KINDS, isDone, kindHelp, LEVEL_LABEL, PATH_LABEL, repeatText, useKindColors, type CalendarEvent } from './events';
@@ -79,6 +80,7 @@ export interface EventDetailsProps {
  */
 export function EventDetails({ event, onClose, showPeople, actions }: EventDetailsProps) {
   const theme = useTheme();
+  const shadows = useShadows();
   const { width } = useWindowDimensions();
   const wide = width >= 640;
   const photos = useProfilePhotos();
@@ -93,8 +95,9 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
             style={[
               styles.sheet,
               wide ? styles.sheetWide : styles.sheetPhone,
-              { backgroundColor: theme.background, borderColor: theme.backgroundSelected },
+              { borderColor: theme.glassBorder, boxShadow: shadows.floating },
             ]}>
+            <GlassLayer />
             <ScrollView contentContainerStyle={styles.sheetContent}>
               <View style={styles.headerRow}>
                 <View style={{ flex: 1, gap: Spacing.one }}>
@@ -231,21 +234,21 @@ const styles = StyleSheet.create({
   backdrop: { flex: 1 },
   backdropCenter: { alignItems: 'center', justifyContent: 'center', padding: Spacing.four },
   backdropBottom: { justifyContent: 'flex-end' },
-  sheet: { overflow: 'hidden', maxHeight: '90%', borderWidth: BorderWidth, boxShadow: FloatingShadow },
+  sheet: { overflow: 'hidden', maxHeight: '90%', borderWidth: BorderWidth },
   sheetWide: { width: '100%', maxWidth: 520, borderRadius: Radius.sheet },
   sheetPhone: { width: '100%', borderTopLeftRadius: Radius.sheet, borderTopRightRadius: Radius.sheet, borderBottomWidth: 0 },
   sheetContent: { padding: Spacing.four, gap: Spacing.three },
   headerRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three },
-  title: { fontSize: 22, lineHeight: 28, fontWeight: 600, letterSpacing: -0.3 },
-  close: { width: 44, height: 44, marginTop: -Spacing.two, marginRight: -Spacing.two, borderRadius: Radius.button, alignItems: 'center', justifyContent: 'center' },
-  closeText: { fontSize: 22, lineHeight: 24 },
+  title: { ...Scale.title, fontWeight: 600 },
+  close: { width: 48, height: 48, marginTop: -Spacing.two, marginRight: -Spacing.two, borderRadius: Radius.button, alignItems: 'center', justifyContent: 'center' },
+  closeText: { ...Scale.title },
   badge: {
     alignSelf: 'flex-start',
     paddingHorizontal: Spacing.two,
-    paddingVertical: Spacing.half,
+    paddingVertical: Spacing.one,
     borderRadius: Radius.pill,
   },
-  badgeText: { fontSize: 12, lineHeight: 16, fontWeight: 500 },
+  badgeText: { ...Scale.caption, fontWeight: 500 },
   block: { borderRadius: Radius.card, padding: Spacing.three, gap: Spacing.one },
   detail: { flexDirection: 'row', gap: Spacing.two },
   detailLabel: { width: 90, flexShrink: 0 },

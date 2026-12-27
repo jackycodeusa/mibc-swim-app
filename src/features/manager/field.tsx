@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { font, Radius, Spacing } from '@/constants/theme';
+import { font, Radius, Scale, Spacing } from '@/constants/theme';
 import { useControlHeight } from '@/hooks/use-dense';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -62,13 +62,13 @@ export function ErrorText({ children }: { children?: string }) {
 const styles = StyleSheet.create({
   group: { gap: Spacing.one },
   multiline: { minHeight: 88, textAlignVertical: 'top' },
-  dense: { fontSize: 14 },
+  dense: { ...Scale.small },
   input: {
     borderWidth: 1,
     borderRadius: Radius.input,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
-    fontSize: 16,
+    ...Scale.body,
     ...font(400),
   },
 });

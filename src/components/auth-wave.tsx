@@ -16,7 +16,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { ThemedText } from '@/components/themed-text';
 import { BRAND_NAVY } from '@/constants/club';
-import { Spacing } from '@/constants/theme';
+import { Scale, Spacing } from '@/constants/theme';
 import { useAuthBubble, type AuthBubble } from '@/features/auth/session';
 
 /** The swirl from the club logo, in white, cut from the app's splash icon. */
@@ -188,5 +188,5 @@ const styles = StyleSheet.create({
     borderWidth: 3,
     borderColor: '#FFFFFF',
   },
-  text: { color: '#FFFFFF', fontSize: 22, fontWeight: 700, textAlign: 'center' },
+  text: { color: '#FFFFFF', ...Scale.title, fontWeight: 700, textAlign: 'center' },
 });

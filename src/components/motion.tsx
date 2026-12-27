@@ -19,7 +19,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { Motion } from '@/constants/theme';
+import { Motion, Spacing } from '@/constants/theme';
 
 /**
  * Small, quick, calm animations shared by the whole app, so everything moves
@@ -212,9 +212,9 @@ export function Chevron({ open, color }: { open: boolean; color: string }) {
 const styles = StyleSheet.create({
   pressable: Platform.OS === 'web' ? ({ transitionProperty: 'background-color, border-color, color, opacity, box-shadow', transitionDuration: `${Motion.press}ms`, transitionTimingFunction: 'ease-out' } as ViewStyle) : {},
   pressed: { opacity: 0.82 },
-  highlight: { position: 'absolute', top: 3, bottom: 3, left: 0 },
+  highlight: { position: 'absolute', top: Spacing.one, bottom: Spacing.one, left: 0 },
   /** Blocks inside a tab (a search box, a calendar bar, a grid) never touch. */
-  panel: { gap: 24 },
+  panel: { gap: Spacing.five },
   chevronBox: {
     width: 14,
     height: 14,

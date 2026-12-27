@@ -262,8 +262,8 @@ const styles = StyleSheet.create({
   barSearch: { flexGrow: 2, flexShrink: 1, flexBasis: 240, minWidth: 0, maxWidth: SEARCH_WIDTH },
   barDay: { flexGrow: 1, flexBasis: 160, maxWidth: 180 },
   count: { marginLeft: 'auto', fontWeight: 400 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two + Spacing.one, marginBottom: Spacing.one },
+  head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, marginBottom: Spacing.one },
   details: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.five, rowGap: Spacing.three },
-  detailCol: { flexGrow: 1, flexShrink: 1, flexBasis: 260, maxWidth: 420, gap: Spacing.half },
+  detailCol: { flexGrow: 1, flexShrink: 1, flexBasis: 260, maxWidth: 420, gap: Spacing.one },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: Spacing.two },
 });

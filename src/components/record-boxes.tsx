@@ -170,10 +170,10 @@ const styles = StyleSheet.create({
   targetFill: { flexGrow: 1, borderRadius: Radius.card },
   box: { flexGrow: 1, padding: 0, gap: 0 },
   head: { padding: PAD, gap: Spacing.one },
-  top: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two, marginBottom: Spacing.half },
+  top: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two, marginBottom: Spacing.one },
   chevron: { paddingTop: 3 },
   // A badge that doesn't fit beside a long name goes under it, instead of squeezing the name.
-  title: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: Spacing.two, rowGap: Spacing.half },
+  title: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: Spacing.two, rowGap: Spacing.one },
   name: { flexGrow: 1, flexShrink: 1 },
   line: { flexDirection: 'row', gap: Spacing.two },
   controlLine: { alignItems: 'center' },

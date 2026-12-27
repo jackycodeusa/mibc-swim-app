@@ -5,6 +5,7 @@ import { Icon } from '@/components/icons';
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
+import { Spacing } from '@/constants/theme';
 
 /**
  * A header link home, for screens opened by a link, a new tab or a reload:
@@ -29,6 +30,6 @@ export function homeWhenNoHistory(to: Href) {
 }
 
 const styles = StyleSheet.create({
-  icon: { width: 44, height: 44, paddingHorizontal: 0, justifyContent: 'center' },
-  home: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, paddingVertical: 8 },
+  icon: { width: 48, height: 48, paddingHorizontal: 0, justifyContent: 'center' },
+  home: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
 });

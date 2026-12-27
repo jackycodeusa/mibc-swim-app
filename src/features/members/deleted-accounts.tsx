@@ -5,7 +5,7 @@ import { Button, EmptyState, Section } from '@/components/basics';
 import { Box, BoxGrid, Fact, matchesSearch, SearchBox } from '@/components/controls';
 import { Avatar } from '@/components/avatar';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, Spacing } from '@/constants/theme';
+import { BorderWidth, Scale, Spacing } from '@/constants/theme';
 import {
   eraseDeletedAccount,
   getDeletedAccounts,
@@ -237,7 +237,7 @@ function DeletedCard({
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.three },
   boxTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, marginBottom: Spacing.one },
-  name: { fontSize: 17, lineHeight: 22 },
+  name: { ...Scale.body },
   foot: { borderTopWidth: BorderWidth, paddingTop: Spacing.two, marginTop: Spacing.two, gap: Spacing.two },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, justifyContent: 'flex-end' },
   confirmText: { textAlign: 'right' },

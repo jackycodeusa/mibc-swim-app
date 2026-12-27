@@ -55,12 +55,12 @@ export function NeedsAttention() {
 
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.two },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three - Spacing.one },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
   cell: { flexGrow: 1, flexBasis: 240, maxWidth: 280 },
   item: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.two + Spacing.one,
+    gap: Spacing.three,
     minHeight: 48,
     paddingVertical: Spacing.two,
   },

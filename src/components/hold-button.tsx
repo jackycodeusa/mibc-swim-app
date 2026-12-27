@@ -4,7 +4,7 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from '
 
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { Radius, Spacing } from '@/constants/theme';
+import { Radius, Scale, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 const HOLD_MS = 1500;
@@ -111,6 +111,6 @@ const styles = StyleSheet.create({
   },
   // Light enough that the red label stays readable over it.
   fill: { position: 'absolute', left: 0, top: 0, bottom: 0, opacity: 0.18 },
-  label: { fontWeight: 600, fontSize: 16 },
+  label: { fontWeight: 600, ...Scale.body },
   hint: { paddingLeft: Spacing.one },
 });

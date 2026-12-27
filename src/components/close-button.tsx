@@ -15,7 +15,7 @@ export function CloseButton({ onPress, label = 'Close', size = 20 }: { onPress: 
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      containerStyle={{ margin: (size - 44) / 2 }}
+      containerStyle={{ margin: (size - 48) / 2 }}
       style={({ hovered }) => [styles.box, hovered && { backgroundColor: theme.backgroundElement }]}>
       <Icon name="close" size={size} color={theme.textSecondary} />
     </PressScale>
@@ -23,5 +23,5 @@ export function CloseButton({ onPress, label = 'Close', size = 20 }: { onPress: 
 }
 
 const styles = StyleSheet.create({
-  box: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  box: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
 });

@@ -16,8 +16,8 @@ import { LiftBox } from '@/components/lift-box';
 import { PressScale, SlidingHighlight, useFrames } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { BorderWidth, FloatingShadow, Radius, Spacing, Type } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { BorderWidth, ControlHeight, Radius, Scale, Spacing, Type } from '@/constants/theme';
+import { useShadows, useTheme } from '@/hooks/use-theme';
 
 import {
   addDays,
@@ -39,7 +39,7 @@ import { EventDetails, KindBadge, type EventDetailsProps } from './event-details
 import { daySummary, EVENT_KINDS, shortName, useKindColors, type CalendarEvent, type EventKind } from './events';
 
 /** Tap targets are 44px on a phone, in the app or its browser; a wide calendar on web gets a tighter row. */
-const tapHeight = (wide: boolean) => (Platform.OS === 'web' && wide ? 36 : 44);
+const tapHeight = (wide: boolean) => (Platform.OS === 'web' && wide ? ControlHeight.mouse : ControlHeight.touch);
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 /** Calendars at least this wide show event names in the month grid; narrower ones show colour bars. */
 const WIDE = 560;
@@ -376,7 +376,7 @@ function ModeSwitch({ mode, onChange, tap }: { mode: CalendarMode; onChange: (m:
               accessibilityState={{ selected }}
               aria-pressed={selected}
               onPress={() => onChange(value)}
-              style={[styles.segmentItem, { minHeight: tap - 6 }]}>
+              style={[styles.segmentItem, { minHeight: tap - Spacing.two }]}>
               <ThemedText type={selected ? 'smallBold' : 'small'} themeColor={selected ? 'text' : 'textSecondary'}>
                 {label}
               </ThemedText>
@@ -479,9 +479,10 @@ function EventSummary({
   hint: string;
 }) {
   const theme = useTheme();
+  const shadows = useShadows();
   const people = event.request && showPeople(event);
   return (
-    <ThemedView style={[styles.summary, { borderColor: theme.backgroundSelected }]}>
+    <ThemedView style={[styles.summary, { borderColor: theme.glassBorder, boxShadow: shadows.floating }]}>
       <View style={styles.summaryBody}>
         <KindBadge event={event} />
         <ThemedText type="smallBold">{event.title}</ThemedText>
@@ -556,10 +557,11 @@ function MonthGrid({
   onOpenDay: (d: Date) => void;
 }) {
   const theme = useTheme();
+  const shadows = useShadows();
   const kindColors = useKindColors();
   const today = fromKey(pacificToday());
   return (
-    <View style={[styles.month, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
+    <View style={[styles.month, { borderColor: theme.glassBorder, backgroundColor: theme.glass, boxShadow: shadows.box }]}>
       <View style={[styles.monthRow, { borderColor: theme.backgroundSelected }]}>
         {WEEKDAYS.map((name) => (
           <ThemedText
@@ -587,7 +589,7 @@ function MonthGrid({
                   styles.monthCell,
                   wide ? styles.monthCellWide : styles.monthCellNarrow,
                   { borderColor: theme.backgroundSelected },
-                  !inMonth && { backgroundColor: theme.page },
+                  !inMonth && { backgroundColor: theme.recessed },
                 ]}>
                 {/* The whole cell picks the day; lesson chips sit on top of it (buttons can't nest on web). */}
                 <PressScale
@@ -600,7 +602,7 @@ function MonthGrid({
                   style={({ hovered }) => [
                     StyleSheet.absoluteFill,
                     !wide && isSelected && { backgroundColor: theme.tintSoft },
-                    hovered && !isSelected && { backgroundColor: theme.page },
+                    hovered && !isSelected && { backgroundColor: theme.recessed },
                     // An edge, not a fill: the lesson chips on top are pale fills themselves.
                     wide && isSelected && [styles.selectedCell, { borderColor: theme.tint }],
                   ]}
@@ -664,9 +666,10 @@ function WeekColumns({
   ...chip
 }: ChipHandlers & { anchor: Date; byDay: Map<string, CalendarEvent[]>; onOpenDay: (d: Date) => void }) {
   const theme = useTheme();
+  const shadows = useShadows();
   const today = fromKey(pacificToday());
   return (
-    <View style={[styles.week, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
+    <View style={[styles.week, { borderColor: theme.glassBorder, backgroundColor: theme.glass, boxShadow: shadows.box }]}>
       {weekDays(anchor).map((day) => {
         const dayEvents = byDay.get(dateKey(day)) ?? [];
         const isToday = sameDay(day, today);
@@ -782,7 +785,7 @@ const styles = StyleSheet.create({
   root: { gap: Spacing.three },
   toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   toolbarEnd: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  coachWide: { width: 190 },
+  coachWide: { width: 192 },
   toolbarNarrow: { flexDirection: 'column', alignItems: 'stretch' },
   navRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexShrink: 1 },
   iconButton: {
@@ -797,9 +800,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     justifyContent: 'center',
   },
-  rangeLabel: { fontSize: 20, lineHeight: 28, fontWeight: 600, letterSpacing: -0.3 },
+  rangeLabel: { ...Scale.title, fontWeight: 600 },
   rangeLabelWide: { marginLeft: Spacing.two, flexShrink: 1 },
-  segment: { flexDirection: 'row', borderRadius: Radius.input + 2, padding: 3 },
+  segment: { flexDirection: 'row', borderRadius: Radius.card / 2 + Spacing.one, padding: Spacing.one },
   segmentItem: {
     flex: 1,
     justifyContent: 'center',
@@ -811,7 +814,7 @@ const styles = StyleSheet.create({
   segmentItemSelected: { borderRadius: Radius.input, boxShadow: '0px 1px 2px rgba(16, 24, 40, 0.08)' },
   // The legend is a quiet row of dot + label filters. Each keeps a full tap height on phones.
   legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.one, rowGap: 0, marginVertical: -Spacing.one },
-  legendNarrow: { columnGap: 0, marginHorizontal: -Spacing.one - Spacing.half },
+  legendNarrow: { columnGap: 0, marginHorizontal: -Spacing.one },
   legendItem: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -819,49 +822,49 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.two,
     borderRadius: Radius.small,
   },
-  legendItemNarrow: { gap: Spacing.one + Spacing.half, paddingHorizontal: Spacing.one + Spacing.half },
-  legendDot: { width: 10, height: 10, borderRadius: 5, borderWidth: 1.5 },
-  legendLabel: { fontSize: 13, lineHeight: 18, fontWeight: 500 },
+  legendItemNarrow: { gap: Spacing.one, paddingHorizontal: Spacing.one },
+  legendDot: { width: 8, height: 8, borderRadius: 4, borderWidth: 1.5 },
+  legendLabel: { ...Scale.caption, fontWeight: 500 },
   legendLabelOff: { textDecorationLine: 'line-through' },
   month: { borderWidth: BorderWidth, borderRadius: Radius.card, overflow: 'hidden' },
   monthRow: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth },
   monthHead: { flex: 1, textAlign: 'center', paddingVertical: Spacing.two },
-  monthHeadNarrow: { fontSize: 12, lineHeight: 16, fontWeight: 500 },
+  monthHeadNarrow: { ...Scale.caption, fontWeight: 500 },
   monthCell: {
     flex: 1,
     flexBasis: 0,
     minWidth: 0,
     borderRightWidth: StyleSheet.hairlineWidth,
     padding: Spacing.one,
-    gap: Spacing.half,
+    gap: Spacing.one,
   },
   selectedCell: { borderWidth: 1.5 },
   monthCellWide: { minHeight: 104 },
-  monthCellNarrow: { minHeight: 56, alignItems: 'center', paddingBottom: 10 },
+  monthCellNarrow: { minHeight: 56, alignItems: 'center', paddingBottom: Spacing.two },
   dateNumber: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dateText: { fontSize: 13, lineHeight: 18, fontWeight: 400, fontVariant: ['tabular-nums'] },
+  dateText: { ...Scale.caption, fontWeight: 400, fontVariant: ['tabular-nums'] },
   dateTextStrong: { fontWeight: 600 },
-  cellChips: { gap: 3 },
+  cellChips: { gap: Spacing.one },
   moreButton: { alignSelf: 'flex-start', borderRadius: Radius.small },
-  more: { fontSize: 12, lineHeight: 16, fontWeight: 500, paddingHorizontal: Spacing.one },
+  more: { ...Scale.caption, fontWeight: 500, paddingHorizontal: Spacing.one },
   bars: { position: 'absolute', left: 4, right: 4, bottom: 4, flexDirection: 'row', gap: 2 },
   bar: { flex: 1, height: 3, borderRadius: 1.5 },
   chip: {
     borderWidth: BorderWidth,
     borderRadius: 4,
-    paddingHorizontal: Spacing.one + Spacing.half,
-    paddingVertical: 2,
+    paddingHorizontal: Spacing.one,
+    paddingVertical: Spacing.one / 2,
   },
   chipTall: { paddingVertical: Spacing.one },
-  chipText: { fontSize: 12, lineHeight: 16, fontWeight: 500 },
-  chipTime: { fontSize: 12, lineHeight: 16, fontWeight: 400 },
-  chipSub: { fontSize: 12, lineHeight: 16 },
+  chipText: { ...Scale.caption, fontWeight: 500 },
+  chipTime: { ...Scale.caption, fontWeight: 400 },
+  chipSub: { ...Scale.caption },
   week: { flexDirection: 'row', borderWidth: BorderWidth, borderRadius: Radius.card, overflow: 'hidden' },
   weekCol: { flex: 1, flexBasis: 0, minWidth: 0, borderRightWidth: StyleSheet.hairlineWidth, minHeight: 220 },
   weekHead: { alignItems: 'center', paddingVertical: Spacing.two, gap: Spacing.one },
@@ -869,7 +872,7 @@ const styles = StyleSheet.create({
   weekEmpty: { textAlign: 'center' },
   agenda: { gap: Spacing.two },
   eventBox: { flexGrow: 1 },
-  eventBody: { gap: Spacing.half },
+  eventBody: { gap: Spacing.one },
   eventTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   previewBackdrop: {
     flex: 1,
@@ -880,7 +883,6 @@ const styles = StyleSheet.create({
     borderRadius: Radius.card,
     borderWidth: BorderWidth,
     overflow: 'hidden',
-    boxShadow: FloatingShadow,
   },
   summaryBody: { padding: Spacing.three, gap: Spacing.one },
 });

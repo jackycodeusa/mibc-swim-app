@@ -5,6 +5,7 @@ import { Button } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
 import { cancelMyRequest } from '@/data/api';
 import { useTheme } from '@/hooks/use-theme';
+import { Spacing } from '@/constants/theme';
 
 /**
  * "Withdraw request" for a family's own request that isn't paid for yet, with
@@ -54,6 +55,6 @@ export function WithdrawRequest({ requestId, onDone }: { requestId: string; onDo
 }
 
 const styles = StyleSheet.create({
-  box: { gap: 8 },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  box: { gap: Spacing.two },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
 });

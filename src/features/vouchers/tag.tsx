@@ -25,7 +25,7 @@ export function Tag({ label, tone }: { label: string; tone: keyof typeof TONES }
         borderRadius: Radius.pill,
         overflow: 'hidden',
         paddingHorizontal: Spacing.two,
-        paddingVertical: Spacing.half,
+        paddingVertical: Spacing.one,
       }}>
       {label}
     </ThemedText>

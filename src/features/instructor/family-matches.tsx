@@ -109,5 +109,5 @@ const styles = StyleSheet.create({
   heading: { marginTop: Spacing.one },
   timesRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three },
   timesHint: { flexShrink: 1 },
-  kids: { gap: 2 },
+  kids: { gap: Spacing.one },
 });

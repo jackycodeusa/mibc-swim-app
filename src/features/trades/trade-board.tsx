@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { Button, EmptyState, formatWhen, Section } from '@/components/basics';
 import { Box, BoxGrid, Fact, Segmented, SelectMenu } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, Radius, Spacing, Type } from '@/constants/theme';
+import { BorderWidth, Radius, Scale, Spacing, Type } from '@/constants/theme';
 import { claimTrade, getInstructors, getRequests, getSlots, getSwimmers, getTrades, postTrade, withdrawTrade } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { EventCalendar } from '@/features/calendar/event-calendar';
@@ -245,10 +245,10 @@ const styles = StyleSheet.create({
   rowTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.two },
   action: { gap: Spacing.two },
   summary: {
-    gap: Spacing.half,
+    gap: Spacing.one,
     borderWidth: BorderWidth,
     borderRadius: Radius.card,
     padding: Spacing.three,
   },
-  summaryTitle: { fontSize: 18, lineHeight: 24 },
+  summaryTitle: { ...Scale.title },
 });

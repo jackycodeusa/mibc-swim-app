@@ -135,7 +135,7 @@ export function PastLessons({ familyId }: { familyId: string }) {
 }
 
 const styles = StyleSheet.create({
-  top: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two + Spacing.one },
-  tags: { flexDirection: 'row', gap: Spacing.two, flexWrap: 'wrap', marginTop: Spacing.half },
+  top: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  tags: { flexDirection: 'row', gap: Spacing.two, flexWrap: 'wrap', marginTop: Spacing.one },
   facts: { gap: Spacing.one },
 });
