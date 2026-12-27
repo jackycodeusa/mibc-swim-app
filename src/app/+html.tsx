@@ -2,6 +2,7 @@ import { ScrollViewStyleReset, useServerDocumentContext } from 'expo-router/html
 import type { PropsWithChildren } from 'react';
 
 import { BRAND_NAVY, SITE_DESCRIPTION, SITE_NAME } from '@/constants/club';
+import { WEB_BASE } from '@/constants/web-base';
 import { APPEARANCE_KEY } from '@/features/settings/appearance';
 
 /** Dark mode: mark the page before it first paints, so it never flashes white. */
@@ -26,12 +27,12 @@ export default function Root({ children }: PropsWithChildren) {
         <meta property="og:site_name" content={SITE_NAME} />
         <meta property="og:type" content="website" />
         <meta property="og:description" content={SITE_DESCRIPTION} />
-        <meta property="og:image" content="/og-image.png" />
+        <meta property="og:image" content={`${WEB_BASE}/og-image.png`} />
         <meta property="og:image:width" content="1200" />
         <meta property="og:image:height" content="630" />
         <meta name="twitter:card" content="summary_large_image" />
-        <link rel="icon" type="image/png" href="/favicon.png" />
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+        <link rel="icon" type="image/png" href={`${WEB_BASE}/favicon.png`} />
+        <link rel="apple-touch-icon" href={`${WEB_BASE}/apple-touch-icon.png`} />
         <script dangerouslySetInnerHTML={{ __html: MARK_DARK }} />
         <ScrollViewStyleReset />
         {headNodes}

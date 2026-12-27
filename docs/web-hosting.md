@@ -4,6 +4,20 @@ The web build uses server output (`"web": { "output": "server" }` in `app.json`)
 so pages come from the Expo server (EAS Hosting, or `expo-server` adapters for
 Express, Vercel, Netlify, Cloudflare Workers or Bun).
 
+## The free website on GitHub Pages
+
+Every change to `main` is built and put at **https://jackycodeusa.github.io/mibc-swim-app/**
+by `.github/workflows/website.yml`. It needs one setting, once: in the GitHub
+repo, **Settings → Pages → Source → GitHub Actions**. The workflow sets
+`WEB_BASE_PATH`, and `app.config.ts` then builds plain files for that folder.
+
+It's a good place to start, with two limits: GitHub Pages can't send the
+security headers below, and the address isn't the club's. Before real families
+use it, move to the club's own address: either add it under **Settings →
+Pages → Custom domain** (and set `WEB_BASE_PATH` to nothing, with
+`output: 'static'`), or use a host from the list above, which sends the headers.
+Then set the Supabase secret `ALLOWED_ORIGINS` to the new address.
+
 ## Supabase keys: set them on the host too
 
 `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` must be

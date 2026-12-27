@@ -95,7 +95,8 @@ These came out of a security review. Do them once, in this order.
 - [ ] **Spend cap on.** In Supabase, open **Organization → Billing** and keep the **Spend cap** on, so a traffic spike or a runaway function can't run up a bill. Set usage alerts in Stripe and Resend too.
 - [ ] **Web host behind Cloudflare (free plan).** Put the web domain behind Cloudflare, with "Under Attack" mode ready, so a flood of traffic is stopped before it reaches the host's per-GB billing. See [web-hosting.md](web-hosting.md).
 - [ ] **Allowed web origins.** Set `ALLOWED_ORIGINS` (see above) so the Edge Functions answer only the club's own site, not `*`.
-- [ ] **Backups.** Real data needs the Supabase Pro plan's daily backups (Point-in-Time Recovery if the club can). Before any big change, download a backup from **Database → Backups**.
+- [x] **Daily backups inside the database.** `supabase/backups.sql` copies every table and the sign-ins each morning and keeps 7 days (on the real database since December 27, 2026). How to bring rows back is at the top of that file. It covers someone deleting the wrong thing, not losing the whole Supabase project.
+- [ ] **Backups outside the database.** Real families need the Supabase Pro plan's daily backups (Point-in-Time Recovery if the club can). Before any big change, download a backup from **Database → Backups**.
 - [ ] **Never run `schema.sql` on the real database.** It erases the app's tables. It now refuses to run when payments are live, card payments exist, or there are more than 50 families; only `set mibc.allow_wipe = 'yes';` overrides that, on purpose.
 - [ ] **Error monitoring.** Check **Edge Functions → Logs** and **Logs → Postgres** in Supabase after launch day; failed payments also notify managers in the app.
 
