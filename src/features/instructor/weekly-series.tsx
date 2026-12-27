@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { AlertText } from '@/components/alert-text';
 import { Button, EmptyState, StatusPill } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
@@ -15,7 +16,6 @@ import { Chips } from '@/features/lesson-records/chips';
 import { addDaysTo, occurrences, shortDay, type Occurrence } from '@/features/scheduling/series';
 import { Box, BoxGrid, SelectMenu } from '@/components/controls';
 import { checkMove, isRealDate, startTimeOptions } from '@/features/instructor/slot-form';
-import { useTheme } from '@/hooks/use-theme';
 import type { Slot } from '@/types/booking';
 
 const LIVE = ['pending', 'approved', 'confirmed'];
@@ -107,7 +107,6 @@ function SeriesCard({ slot, who }: { slot: Slot; who: string[] }) {
 }
 
 function ChangeOneDate({ slot, usual, current }: { slot: Slot; usual: Occurrence; current?: string | null }) {
-  const theme = useTheme();
   const now = current ?? usual.start;
   const [date, setDate] = useState(now.slice(0, 10));
   const [time, setTime] = useState(now.slice(11, 16));
@@ -175,11 +174,9 @@ function ChangeOneDate({ slot, usual, current }: { slot: Slot; usual: Occurrence
           <Button title="Put back" variant="secondary" disabled={busy} onPress={() => run(usual.start, 'Back to the usual time.')} />
         )}
       </View>
-      {done && <ThemedText type="small">{done}</ThemedText>}
+      {done && <ThemedText role="status" type="small">{done}</ThemedText>}
       {error && (
-        <ThemedText type="small" style={{ color: theme.danger }}>
-          {error}
-        </ThemedText>
+        <AlertText>{error}</AlertText>
       )}
     </View>
   );

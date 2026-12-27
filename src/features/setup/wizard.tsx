@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 
+import { AlertText } from '@/components/alert-text';
 import { Button, Card, Screen, Section } from '@/components/basics';
 import Animated from 'react-native-reanimated';
 
@@ -121,9 +122,7 @@ export function Wizard({
         ))}
         <Section aside>
           {error && (
-            <ThemedText type="small" style={{ color: theme.danger }} accessibilityRole="alert">
-              {error.message}
-            </ThemedText>
+            <AlertText>{error.message}</AlertText>
           )}
           <Button title={busy ? 'Saving…' : 'Save changes'} disabled={busy} onPress={saveAll} />
         </Section>
@@ -134,7 +133,7 @@ export function Wizard({
   return (
     <Screen narrow>
       {index === 0 && session?.needsSetup && <ThemedText themeColor="textSecondary">{intro}</ThemedText>}
-      <View style={styles.progressWrap} accessibilityLabel={`Step ${index + 1} of ${steps.length}`}>
+      <View style={styles.progressWrap}>
         <ThemedText type="small" themeColor="textSecondary">
           Step {index + 1} of {steps.length}
         </ThemedText>

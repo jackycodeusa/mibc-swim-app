@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { AlertText } from '@/components/alert-text';
 import { Button, EmptyState, Section } from '@/components/basics';
 import { Box, BoxGrid } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
@@ -140,9 +141,7 @@ function SignedAtPool({ record, swimmerName, coachName }: { record: LessonRecord
             }}
           />
           {error && (
-            <ThemedText type="small" style={{ color: theme.danger }}>
-              {error}
-            </ThemedText>
+            <AlertText>{error}</AlertText>
           )}
         </View>
       ) : (

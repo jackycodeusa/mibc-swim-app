@@ -61,10 +61,11 @@ export default function SignUp() {
             value={memberId}
             onChangeText={setMemberId}
             placeholder="10452"
+            autoComplete="username"
             autoCapitalize="characters"
             autoCorrect={false}
           />
-          <Field label="Last name on the membership" value={lastName} onChangeText={setLastName} autoCorrect={false} />
+          <Field label="Last name on the membership" value={lastName} onChangeText={setLastName} autoCorrect={false} autoComplete="family-name" />
           <Field
             label="Password (at least 8 characters)"
             value={password}

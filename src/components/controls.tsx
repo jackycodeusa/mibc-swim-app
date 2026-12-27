@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View, type LayoutChangeEvent } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { Modal, Platform, ScrollView, StyleSheet, TextInput, View, type LayoutChangeEvent } from 'react-native';
 import Animated, {
   FadeIn,
   FadeInUp,
@@ -12,7 +12,9 @@ import Animated, {
 
 import { useGrowing, type Growing } from '@/components/grow';
 import { useAnchor } from '@/components/anchor';
+import { Backdrop } from '@/components/backdrop';
 import { CloseButton } from '@/components/close-button';
+import { useFieldLabel } from '@/components/field-label';
 import { FOCUS_RING } from '@/components/focus-ring';
 import { Icon } from '@/components/icons';
 import { LiftBox } from '@/components/lift-box';
@@ -59,6 +61,7 @@ export function Segmented<T extends string>({
 }) {
   const theme = useTheme();
   const minHeight = useControlHeight() - Spacing.two;
+  const { label: question } = useFieldLabel();
   const { frames, onLayoutAt } = useFrames(options.length);
   const [width, setWidth] = useState(0);
   const index = options.findIndex((o) => o.value === value);
@@ -70,7 +73,7 @@ export function Segmented<T extends string>({
   if (wrap) {
     const cols = Math.max(2, Math.min(options.length === 4 ? 2 : 3, Math.floor(width / needed)));
     return (
-      <View accessibilityRole="radiogroup" style={styles.segmentGrid} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      <View accessibilityRole="radiogroup" accessibilityLabel={question} style={styles.segmentGrid} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
         {options.map((o) => {
           const on = o.value === value;
           return (
@@ -97,10 +100,11 @@ export function Segmented<T extends string>({
   return (
     <View
       accessibilityRole="radiogroup"
+      accessibilityLabel={question}
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       style={[styles.segmented, { backgroundColor: theme.backgroundElement }, !stretch && { alignSelf: 'flex-start' }]}>
       {index >= 0 && (
-        <SlidingHighlight frames={frames} index={index} style={[styles.segmentOn, { backgroundColor: theme.raised }]} />
+        <SlidingHighlight frames={frames} index={index} style={[styles.segmentOn, { backgroundColor: theme.raised, borderColor: theme.inputBorder }]} />
       )}
       {options.map((o, i) => {
         const on = o.value === value;
@@ -231,12 +235,13 @@ export function CheckBoxes<T extends string>({
 }) {
   const theme = useTheme();
   const minHeight = useControlHeight();
+  const { label: question } = useFieldLabel();
   // Whole columns of equal boxes, so a last one on its own line isn't stretched across.
   const [width, setWidth] = useState(0);
   const cols = Math.max(1, Math.min(options.length, Math.floor((width + Spacing.two) / (CHECK_MIN + Spacing.two))));
   const cell = width ? { width: Math.floor((width + Spacing.two - Spacing.two * (cols - 1)) / cols) } : styles.checkCell;
   return (
-    <View style={styles.checkGrid} onLayout={(e) => setWidth(Math.floor(e.nativeEvent.layout.width))}>
+    <View role="group" aria-label={question} style={styles.checkGrid} onLayout={(e) => setWidth(Math.floor(e.nativeEvent.layout.width))}>
       {options.map((o) => {
         const on = values.includes(o.value);
         return (
@@ -259,6 +264,9 @@ export function CheckBoxes<T extends string>({
     </View>
   );
 }
+
+/** A list longer than this gets a search box. */
+const SEARCH_FROM = 7;
 
 /** Narrowest a dropdown's list gets. */
 const MENU_MIN = 240;
@@ -343,6 +351,8 @@ export function SelectMenu<T extends string>({
   const shadows = useShadows();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const { label: question, hintId } = useFieldLabel();
+  const name = title ?? question;
   const dense = useDense();
   const minHeight = useControlHeight();
   const multi = !!values;
@@ -358,13 +368,25 @@ export function SelectMenu<T extends string>({
     setOpen(false);
     setQuery('');
   };
+  // Web: a list with no search box opens on the current choice, ready for the arrow keys.
+  const list = useRef<ComponentRef<typeof View>>(null);
+  const searches = options.length > SEARCH_FROM;
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !open || searches) return;
+    const t = setTimeout(() => {
+      const box = list.current as unknown as HTMLElement | null;
+      (box?.querySelector<HTMLElement>('[aria-checked="true"]') ?? box?.querySelector<HTMLElement>('[aria-checked]'))?.focus();
+    }, 30);
+    return () => clearTimeout(t);
+  }, [open, searches]);
 
   return (
     <>
       <View ref={ref}>
         <PressScale
           accessibilityRole="button"
-          accessibilityLabel={title ? `${title}: ${summary}` : summary}
+          accessibilityLabel={name ? `${name}: ${summary}` : summary}
+          {...({ 'aria-haspopup': 'dialog', 'aria-describedby': hintId } as object)}
           disabled={disabled}
           onPress={() => {
             measure();
@@ -385,36 +407,34 @@ export function SelectMenu<T extends string>({
         </PressScale>
       </View>
 
-      <Modal visible={open} transparent animationType={hangs ? 'none' : 'fade'} onRequestClose={close}>
+      <Modal visible={open} transparent animationType={hangs ? 'none' : 'fade'} onRequestClose={close} aria-label={name ?? placeholder}>
         <View style={[styles.backdrop, !hangs && { backgroundColor: theme.scrim }]}>
           {/* Tapping outside the list closes it. A sibling, not a parent, so taps inside the list (its search box) don't close it. */}
-          <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Close list" onPress={close} />
+          <Backdrop onPress={close} />
           <Animated.View
             entering={FadeInUp.duration(Motion.menu).withInitialValues({ transform: [{ translateY: -Spacing.one }] })}
-            role="dialog"
-            aria-modal
-            aria-label={title ?? placeholder}
             style={[styles.sheet, { borderColor: theme.glassBorder, boxShadow: shadows.floating }, position, hangs && styles.menu]}>
             <GlassLayer />
             {!hangs && (
               <View style={styles.sheetHead}>
                 <ThemedText type="smallBold" style={{ flex: 1 }}>
-                  {title ?? placeholder}
+                  {name ?? placeholder}
                 </ThemedText>
                 <CloseButton onPress={close} />
               </View>
             )}
-            {options.length > 7 && (
+            {searches && (
               <View style={[styles.sheetSearch, hangs && styles.menuSearch]}>
                 <SearchBox fill value={query} onChange={setQuery} placeholder={searchPlaceholder ?? 'Search'} autoFocus />
               </View>
             )}
-            <ScrollView style={styles.sheetList} contentContainerStyle={styles.sheetOptions} keyboardShouldPersistTaps="handled">
+            <ScrollView role={multi ? 'group' : 'radiogroup'} aria-label={name ?? placeholder} style={styles.sheetList} contentContainerStyle={styles.sheetOptions} keyboardShouldPersistTaps="handled">
               {shown.length === 0 && (
-                <ThemedText type="small" themeColor="textSecondary" style={styles.sheetEmpty}>
+                <ThemedText role="status" type="small" themeColor="textSecondary" style={styles.sheetEmpty}>
                   Nothing matches “{query}”.
                 </ThemedText>
               )}
+              <View ref={list}>
               {shown.map((o) => {
                 const on = multi ? values.includes(o.value) : o.value === value;
                 return (
@@ -445,6 +465,7 @@ export function SelectMenu<T extends string>({
                     </PressScale>
                 );
               })}
+              </View>
             </ScrollView>
             {multi && (
               <View style={[styles.sheetFoot, { borderTopColor: theme.backgroundSelected }]}>
@@ -551,7 +572,8 @@ export function Fact({ label, value }: { label: string; value?: string | number 
 const styles = StyleSheet.create({
   segmented: { flexDirection: 'row', padding: Spacing.one, borderRadius: Radius.button + Spacing.one, maxWidth: '100%' },
   segmentCell: { flex: 1 },
-  segmentOn: { borderRadius: Radius.button, boxShadow: '0px 1px 2px rgba(16, 24, 40, 0.1), 0px 0px 0px 1px rgba(16, 24, 40, 0.04)' },
+  /** The outline is what tells the chosen one apart at 3:1, as WCAG asks of controls. */
+  segmentOn: { borderRadius: Radius.button, borderWidth: BorderWidth },
   segment: {
     paddingVertical: Spacing.one,
     paddingHorizontal: Spacing.three,

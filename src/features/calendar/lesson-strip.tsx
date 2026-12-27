@@ -95,7 +95,7 @@ export function LessonStrip({
   };
   const coachOf = (e: CalendarEvent) =>
     who === 'both' && e.instructor ? (
-      <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+      <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
         with {e.instructor.name}
       </ThemedText>
     ) : null;
@@ -124,6 +124,8 @@ export function LessonStrip({
         showsHorizontalScrollIndicator={Platform.OS === 'web'}
         snapToInterval={CARD_W + GAP}
         decelerationRate="fast"
+        // Boxes that open nothing can't take focus, so the strip does: the arrow keys then scroll it.
+        {...(Platform.OS === 'web' && !onPress && { tabIndex: 0 as const, role: 'group' as const, 'aria-label': 'Lessons, scroll sideways' })}
         contentContainerStyle={styles.row}>
         {items.map((e, i) => {
           const past = e.start < nowKey;

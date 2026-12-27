@@ -14,6 +14,7 @@ import {
   StatTile,
   StatusPill,
 } from '@/components/basics';
+import { AlertText } from '@/components/alert-text';
 import { Hero, HeroPanel } from '@/components/hero';
 import { RecordBoxes } from '@/components/record-boxes';
 import { Segmented } from '@/components/controls';
@@ -49,7 +50,6 @@ import { ErrorText } from '@/features/manager/field';
 import { splitRequests, type TimedRequest } from '@/features/scheduling/request-timing';
 import { useAction } from '@/hooks/use-action';
 import { useDense } from '@/hooks/use-dense';
-import { useTheme } from '@/hooks/use-theme';
 import { LessonStrip } from '@/features/calendar/lesson-strip';
 import { FamilyFeedback } from '@/features/notes/notes';
 import type { Swimmer } from '@/types/booking';
@@ -63,7 +63,6 @@ import { openSection } from '@/features/navigation/go';
  */
 export default function FamilyHome() {
   // The root layout only shows this screen to a signed-in family.
-  const theme = useTheme();
   const docked = useDense();
   const session = useSession();
   /** Set when they came from an instructor's card: Book a lesson opens on that instructor. */
@@ -189,9 +188,7 @@ export default function FamilyHome() {
               />
             )}
             {partial && (
-              <ThemedText type="small" accessibilityRole="alert" style={{ color: theme.danger }}>
-                {partial}
-              </ThemedText>
+              <AlertText>{partial}</AlertText>
             )}
             <FamilyCalendar
               key={chosenInstructor}

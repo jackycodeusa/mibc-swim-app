@@ -29,6 +29,8 @@ export function coachName(name: string) {
   return /^coach\b/i.test(name) ? name : `Coach ${name}`;
 }
 
+const seeTimes = (n: number) => `See ${n} open time${n === 1 ? '' : 's'}`;
+
 /**
  * Instructors for a family, one day at a time: pick a day, then one card per
  * coach with the time slots they have free that day. Slots that also fit the
@@ -160,7 +162,6 @@ export function InstructorMatches({
             onChange={setDay}
             countFor={(d) => freeOn(d).length}
             label="Instructors free each day"
-            noun={['instructor', 'instructors']}
           />
 
           <ThemedText type="smallBold" themeColor="textSecondary" style={styles.heading}>
@@ -195,8 +196,8 @@ export function InstructorMatches({
                     (openBy.get(ins.id) ? (
                       <Button
                         variant="secondary"
-                        title={`See ${openBy.get(ins.id)} open time${openBy.get(ins.id) === 1 ? '' : 's'}`}
-                        accessibilityLabel={`See open times with ${coachName(ins.name)}`}
+                        title={seeTimes(openBy.get(ins.id)!)}
+                        accessibilityLabel={`${seeTimes(openBy.get(ins.id)!)} with ${coachName(ins.name)}`}
                         onPress={() => onSeeTimes(ins.id)}
                       />
                     ) : (

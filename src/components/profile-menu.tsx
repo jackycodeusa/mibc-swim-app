@@ -1,9 +1,11 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, StyleSheet, View } from 'react-native';
 import Animated, { Keyframe } from 'react-native-reanimated';
 
-import { Avatar } from '@/components/avatar';
+import { AlertText } from '@/components/alert-text';
+import { Avatar, initialsOf } from '@/components/avatar';
+import { Backdrop } from '@/components/backdrop';
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { GlassLayer } from '@/components/glass';
@@ -57,20 +59,19 @@ export function ProfileMenu() {
     <>
       <PressScale
         accessibilityRole="button"
-        accessibilityLabel="Account menu"
+        // The initials are part of the name, so voice control finds the button by what it shows.
+        accessibilityLabel={['Account menu', photo ? '' : initialsOf(session.displayName)].filter(Boolean).join(', ')}
         onPress={() => setOpen(true)}
         hitSlop={4}
         style={styles.iconButton}>
         <Avatar photo={photo} name={session.displayName} label="Your profile picture" />
       </PressScale>
 
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)} aria-label="Account menu">
         <View style={[styles.backdrop, { backgroundColor: theme.scrim }]}>
           {/* Clicking outside closes; Escape does the same from the keyboard. */}
-          <Pressable style={StyleSheet.absoluteFill} aria-hidden focusable={false} onPress={() => setOpen(false)} />
+          <Backdrop onPress={() => setOpen(false)} />
           <Animated.View
-            role="dialog"
-            aria-label="Account menu"
             entering={GROW_FROM_BUTTON}
             style={[styles.menu, { borderColor: theme.glassBorder, boxShadow: shadows.floating }]}>
             <GlassLayer />
@@ -89,9 +90,7 @@ export function ProfileMenu() {
             />
             {photo && !busy && <MenuItem label="Remove profile picture" onPress={() => changePhoto(removeProfilePhoto)} />}
             {error && (
-              <ThemedText role="alert" type="small" style={[styles.error, { color: theme.danger }]}>
-                {error}
-              </ThemedText>
+              <AlertText style={styles.error}>{error}</AlertText>
             )}
             <MenuItem
               label={session.role === 'family' ? 'Edit family and swimmers' : session.role === 'instructor' ? 'Edit profile and availability' : 'Edit my profile'}

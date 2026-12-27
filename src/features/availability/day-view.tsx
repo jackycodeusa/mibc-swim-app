@@ -44,7 +44,6 @@ export function DayPicker({
   onChange,
   countFor,
   label,
-  noun = ['free', 'free'],
 }: {
   days: Weekday[];
   value: Weekday;
@@ -52,8 +51,6 @@ export function DayPicker({
   countFor: (day: Weekday) => number;
   /** One small line above the strip, e.g. "Instructors free each day". */
   label?: string;
-  /** What the count is, singular and plural, for screen readers: ["instructor", "instructors"]. */
-  noun?: [string, string];
 }) {
   const windowWidth = useWindowDimensions().width;
   const [rowWidth, setRowWidth] = useState<number>();
@@ -67,7 +64,7 @@ export function DayPicker({
           {label}
         </ThemedText>
       )}
-      <View style={styles.days} accessibilityRole="tablist" onLayout={(e) => setRowWidth(e.nativeEvent.layout.width)}>
+      <View style={styles.days} accessibilityRole="tablist" accessibilityLabel={label ?? 'People free each day'} onLayout={(e) => setRowWidth(e.nativeEvent.layout.width)}>
         {days.map((d, i) => {
           const on = d === value;
           const count = countFor(d);
@@ -76,7 +73,6 @@ export function DayPicker({
             <DayBox
               key={d}
               name={i === 0 && todayFits ? 'Today' : day.short}
-              label={`${i === 0 ? 'Today, ' : ''}${day.long}, ${count} ${count === 1 ? noun[0] : noun[1]}`}
               today={i === 0}
               on={on}
               count={count}
@@ -89,7 +85,7 @@ export function DayPicker({
   );
 }
 
-function DayBox({ name, label, today, on, count, onPress }: { name: string; label: string; today: boolean; on: boolean; count: number; onPress: () => void }) {
+function DayBox({ name, today, on, count, onPress }: { name: string; today: boolean; on: boolean; count: number; onPress: () => void }) {
   const theme = useTheme();
   const base = useBoxStyle();
   const { handlers, moving } = useLift();
@@ -98,7 +94,6 @@ function DayBox({ name, label, today, on, count, onPress }: { name: string; labe
       accessibilityRole="tab"
       accessibilityState={{ selected: on }}
       aria-selected={on}
-      accessibilityLabel={label}
       onPress={onPress}
       {...handlers}
       containerStyle={styles.dayBox}

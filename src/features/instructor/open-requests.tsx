@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { AlertText } from '@/components/alert-text';
 import { Button, EmptyState, formatWhen, Section } from '@/components/basics';
 import { Box, BoxGrid } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
@@ -10,7 +11,6 @@ import { useData } from '@/data/use-data';
 import { LEVEL_LABEL } from '@/features/calendar/events';
 import { Chips } from '@/features/lesson-records/chips';
 import { isEligible, matchLevel } from '@/features/scheduling/matching';
-import { useTheme } from '@/hooks/use-theme';
 import { nextStart } from '@/features/scheduling/series';
 import type { Request, Slot, Swimmer } from '@/types/booking';
 
@@ -49,7 +49,6 @@ export function OpenRequests({ instructorId }: { instructorId: string }) {
 }
 
 function PickUpCard({ request, swimmer, slots }: { request: Request; swimmer: Swimmer; slots: Slot[] }) {
-  const theme = useTheme();
   const lessonType = request.lessonType ?? 'private';
   const fits = slots.filter(
     (s) =>
@@ -111,9 +110,7 @@ function PickUpCard({ request, swimmer, slots }: { request: Request; swimmer: Sw
         </View>
       )}
       {error && (
-        <ThemedText type="small" style={{ color: theme.danger }}>
-          {error}
-        </ThemedText>
+        <AlertText>{error}</AlertText>
       )}
     </Box>
   );

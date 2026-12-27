@@ -118,7 +118,7 @@ export function AuthWave() {
           <View style={styles.swirlBox}>
             {shown.done && <Ripple />}
             <Animated.View style={swirl}>
-              <Image source={SWIRL} style={styles.swirl} contentFit="contain" accessible={false} />
+              <Image source={SWIRL} style={styles.swirl} contentFit="contain" accessible={false} accessibilityLabel="" />
             </Animated.View>
           </View>
           <Animated.View key={text} entering={FadeIn.duration(200)}>

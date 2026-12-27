@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { AlertText } from '@/components/alert-text';
 import { Button } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
 import { approveRequest, denyRequest } from '@/data/api';
@@ -51,7 +52,7 @@ export function ManagerCalendarActions({ event }: { event: CalendarEvent }) {
       <>
         <Button title={busy ? 'Approving…' : 'Approve request'} disabled={busy} onPress={() => run(() => approveRequest(request.id))} />
         <Button title="Deny…" variant="secondary" disabled={busy} onPress={() => setDenying(true)} />
-        {error && <ThemedText type="small" themeColor="danger">{error}</ThemedText>}
+        {error && <AlertText>{error}</AlertText>}
       </>
     );
   }
@@ -78,7 +79,7 @@ export function ManagerCalendarActions({ event }: { event: CalendarEvent }) {
         }}
       />
       <Button title="Back" variant="secondary" disabled={busy} onPress={() => setDenying(false)} />
-      {error && <ThemedText type="small" themeColor="danger">{error}</ThemedText>}
+      {error && <AlertText>{error}</AlertText>}
     </>
   );
 }

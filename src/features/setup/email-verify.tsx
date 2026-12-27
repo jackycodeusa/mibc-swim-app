@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { AlertText } from '@/components/alert-text';
 import { Button } from '@/components/basics';
 import { ThemedText } from '@/components/themed-text';
 import { Scale, Spacing } from '@/constants/theme';
@@ -124,9 +125,7 @@ export function EmailVerify({
         </>
       )}
       {error && (
-        <ThemedText type="small" style={{ color: theme.danger }} accessibilityRole="alert">
-          {error}
-        </ThemedText>
+        <AlertText>{error}</AlertText>
       )}
     </View>
   );

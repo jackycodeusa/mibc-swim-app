@@ -41,10 +41,25 @@ type PressStyle = StyleProp<ViewStyle> | ((state: { pressed: boolean; hovered?: 
 /** Roles that Space should toggle. React Native Web only presses role=button on Space. */
 const SPACE_ROLES = ['checkbox', 'switch', 'radio'];
 
+/** Groups whose choices the arrow keys move between, as in a browser's own radio buttons and tabs. */
+const ARROW_GROUPS: Partial<Record<string, string>> = { radio: '[role="radiogroup"]', tab: '[role="tablist"]' };
+const ARROW_STEP: Partial<Record<string, number>> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+
+/** Moves focus to the next choice in the group. Space or Enter then picks it. */
+function moveFocus(from: HTMLElement, role: string, step: number) {
+  const group = from.closest(ARROW_GROUPS[role]!);
+  if (!group) return false;
+  const choices = [...group.querySelectorAll<HTMLElement>(`[role="${role}"]:not([aria-disabled="true"])`)];
+  const next = choices[(choices.indexOf(from) + step + choices.length) % choices.length];
+  next?.focus();
+  return !!next;
+}
+
 /**
  * A Pressable that dims slightly while held, for calm, immediate feedback.
  * Drop-in for Pressable; `style` can still be a function of pressed/hovered.
- * On the web, Space presses a checkbox, switch or radio too (as in a browser).
+ * On the web, Space presses a checkbox, switch or radio too (as in a browser),
+ * and the arrow keys move between radios and tabs.
  */
 export function PressScale({
   style,
@@ -69,11 +84,15 @@ export function PressScale({
   // React Native Web leaves Enter on role=link to the browser, but without an href it renders a
   // plain div that the browser never "clicks", so Enter would do nothing.
   const enterFollows = Platform.OS === 'web' && role === 'link' && !(pressable as { href?: string }).href;
+  const arrows = Platform.OS === 'web' && !!role && !!ARROW_GROUPS[role];
   const onKeyDown =
-    spaceToggles || enterFollows
+    spaceToggles || enterFollows || arrows
       ? (e: { key: string; target: unknown; currentTarget: unknown; preventDefault: () => void }) => {
           if (e.target !== e.currentTarget) return;
-          if (spaceToggles && e.key === ' ') {
+          const step = arrows && ARROW_STEP[e.key];
+          if (step) {
+            if (moveFocus(e.currentTarget as HTMLElement, role!, step)) e.preventDefault();
+          } else if (spaceToggles && e.key === ' ') {
             e.preventDefault(); // don't scroll the page
             if (!disabled) pressable.onPress?.(e as never);
           } else if (enterFollows && e.key === 'Enter') {

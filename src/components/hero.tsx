@@ -142,7 +142,6 @@ export function HeroPanel({
   return (
     <PressScale
       accessibilityRole="button"
-      accessibilityLabel={[label, value, detail].filter(Boolean).join(', ')}
       onPress={onPress}
       containerStyle={box}
       style={({ hovered }) => [styles.panel, pane, hovered && { backgroundColor: c.panelHover }]}>

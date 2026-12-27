@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
+import { Backdrop } from '@/components/backdrop';
 import { CloseButton } from '@/components/close-button';
 import { Icon } from '@/components/icons';
 import { FadeInSoft, PressScale } from '@/components/motion';
@@ -71,14 +72,12 @@ export function NotificationBell({ onHero = false }: { onHero?: boolean }) {
         )}
       </PressScale>
 
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)} aria-label="Notifications">
         <View style={[styles.backdrop, { backgroundColor: theme.scrim }]}>
           {/* Tapping outside closes. A sibling, not a parent, so taps and scrolls inside the panel don't close it. */}
-          <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Close notifications" onPress={() => setOpen(false)} />
+          <Backdrop onPress={() => setOpen(false)} />
           <Animated.View
             entering={FadeInSoft}
-            role="dialog"
-            aria-label="Notifications"
             style={[styles.panel, { borderColor: theme.glassBorder, boxShadow: shadows.floating }]}>
             <GlassLayer />
             <View style={styles.head}>

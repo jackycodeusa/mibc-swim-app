@@ -1,16 +1,15 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { AlertText } from '@/components/alert-text';
 import { Button, ButtonRow, EmptyState, Section } from '@/components/basics';
 import { RecordBoxes } from '@/components/record-boxes';
-import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { approveVoucher, getInstructors, getLessonRecords, getVouchers } from '@/data/api';
 import { UNSIGNED_AFTER_MS } from '@/data/api-types';
 import { useFamilyLookup, useSwimmerLookup } from '@/data/lookup';
 import { useData } from '@/data/use-data';
 import { formatLongDate } from '@/features/calendar/dates';
-import { useTheme } from '@/hooks/use-theme';
 import type { LessonRecord, Voucher } from '@/types/booking';
 
 import { pacificDate } from '../../../supabase/functions/_shared/records';
@@ -105,7 +104,6 @@ export function ManagerVouchers() {
 }
 
 function VoucherActions({ voucher, coachName }: { voucher: Voucher; coachName: string }) {
-  const theme = useTheme();
   const [busy, setBusy] = useState<'approve' | 'excel'>();
   const [error, setError] = useState<string>();
 
@@ -137,9 +135,7 @@ function VoucherActions({ voucher, coachName }: { voucher: Voucher; coachName: s
         />
       </ButtonRow>
       {error && (
-        <ThemedText type="small" style={{ color: theme.danger }}>
-          {error}
-        </ThemedText>
+        <AlertText>{error}</AlertText>
       )}
     </View>
   );

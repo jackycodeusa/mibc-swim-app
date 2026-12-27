@@ -124,3 +124,35 @@ html[data-theme='dark'] [data-ring]:has(input:focus) {
     filter: brightness(0);
   }
 }
+
+/* "Skip to main content" (page-access.web.tsx): out of sight until the keyboard reaches it. */
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 2000;
+  padding: 12px 24px;
+  border: 0;
+  border-radius: 8px;
+  background: #282b73;
+  color: #ffffff;
+  font: 600 16px/24px var(--font-display);
+  transform: translateY(-80px);
+}
+.skip-link:focus {
+  transform: none;
+}
+main:focus-visible,
+[role='main']:focus-visible {
+  outline: none !important;
+}
+
+/* Read out by screen readers, never seen. */
+.screen-reader-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

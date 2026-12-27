@@ -53,6 +53,7 @@ export default function ForgotPassword() {
                 value={memberId}
                 onChangeText={setMemberId}
                 autoCapitalize="characters"
+                autoComplete="username"
                 autoCorrect={false}
                 returnKeyType="go"
                 onSubmitEditing={send}

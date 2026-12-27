@@ -18,7 +18,7 @@ export function LoadingScreen() {
   }, [wave]);
   const waveStyle = useAnimatedStyle(() => ({ transform: [{ translateX: (wave.get() - 0.5) * 80 }] }));
   return (
-    <View style={[StyleSheet.absoluteFill, styles.fill, { backgroundColor: theme.page }]} accessibilityLabel="Loading">
+    <View style={[StyleSheet.absoluteFill, styles.fill, { backgroundColor: theme.page }]} role="status" aria-label="Loading">
       <ClubLogo height={48} label="Swim lessons" />
       <View style={[styles.track, { backgroundColor: theme.backgroundSelected }]}>
         <Animated.View style={[styles.wave, { backgroundColor: theme.tint }, waveStyle]} />

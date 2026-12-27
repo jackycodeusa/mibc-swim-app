@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Modal,
   Platform,
@@ -153,6 +153,21 @@ export function EventCalendar({
     setOpenId(event.id);
   }
 
+  // The summary stays while the mouse moves onto it, and Escape puts it away.
+  const leaving = useRef<ReturnType<typeof setTimeout>>(undefined);
+  function showHover(next?: Hover) {
+    clearTimeout(leaving.current);
+    if (next) setHover(next);
+    else leaving.current = setTimeout(() => setHover(undefined), 200);
+  }
+  const hovering = !!hover;
+  useEffect(() => {
+    if (!hovering) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setHover(undefined);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [hovering]);
+
   function pickDay(day: Date, switchTo?: CalendarMode) {
     setPickedDate(day);
     if (switchTo) setMode(switchTo);
@@ -186,7 +201,7 @@ export function EventCalendar({
   const chipHandlers = {
     ownInstructorId,
     onOpen: open,
-    onHover: setHover,
+    onHover: showHover,
     onPreview: setPreview,
   };
 
@@ -196,7 +211,7 @@ export function EventCalendar({
       {/* On a narrow screen the month or week gets its own line above the arrows, so it never cuts off. */}
       <View style={[styles.toolbar, !wide && styles.toolbarNarrow]}>
         {!wide && (
-          <ThemedText accessibilityRole="header" style={styles.rangeLabel}>
+          <ThemedText role="heading" aria-level={2} style={styles.rangeLabel}>
             {rangeLabel(anchor, mode)}
           </ThemedText>
         )}
@@ -214,7 +229,7 @@ export function EventCalendar({
           </PressScale>
           <IconButton icon="chevron-right" tap={tapHeight(wide)} accessibilityLabel="Next" onPress={() => setPickedDate((cur) => step(cur ?? anchor, mode, 1))} />
           {wide && (
-            <ThemedText accessibilityRole="header" style={[styles.rangeLabel, styles.rangeLabelWide]}>
+            <ThemedText role="heading" aria-level={2} style={[styles.rangeLabel, styles.rangeLabelWide]}>
               {rangeLabel(anchor, mode)}
             </ThemedText>
           )}
@@ -316,10 +331,10 @@ export function EventCalendar({
         />
       )}
 
-      {hover && Platform.OS === 'web' && <HoverCard hover={hover} showPeople={details.showPeople} />}
+      {hover && Platform.OS === 'web' && <HoverCard hover={hover} showPeople={details.showPeople} onHover={showHover} onOpen={open} />}
 
       {/* Press-and-hold preview on phones. */}
-      <Modal visible={!!preview} transparent animationType="fade" onRequestClose={() => setPreview(undefined)}>
+      <Modal visible={!!preview} transparent animationType="fade" onRequestClose={() => setPreview(undefined)} aria-label={preview?.title}>
         <Pressable style={[styles.previewBackdrop, { backgroundColor: theme.scrim }]} onPress={() => setPreview(undefined)}>
           {preview && (
             <PressScale onPress={() => open(preview)}>
@@ -404,7 +419,7 @@ function ModeSwitch({ mode, onChange, tap }: { mode: CalendarMode; onChange: (m:
       <SlidingHighlight
         frames={frames}
         index={modes.findIndex((m) => m.value === mode)}
-        style={[styles.segmentItemSelected, { backgroundColor: theme.raised }]}
+        style={[styles.segmentItemSelected, { backgroundColor: theme.raised, borderColor: theme.inputBorder }]}
       />
       {modes.map(({ value, label }, i) => {
         const selected = value === mode;
@@ -436,10 +451,15 @@ interface ChipHandlers {
   ownInstructorId?: string;
 }
 
+/** Said in words on a chip, so its status never depends on telling two colours apart. A booked lesson is the plain one. */
+const CHIP_STATUS: Partial<Record<EventKind, string>> = { open: 'open', pending: 'pending', approved: 'approved', trade: 'up for grabs' };
+
 /** What a calendar cell says: the swimmer, or for an open time whose it is ("Rowan, open"). */
 function chipLabel(event: CalendarEvent, ownInstructorId?: string) {
   const theirs = event.instructor && event.slot.instructorId !== ownInstructorId;
-  return event.kind === 'open' && event.label === 'Open' && theirs ? `${shortName(event.instructor!.name)}, open` : event.label;
+  if (event.kind === 'open' && event.label === 'Open') return theirs ? `${shortName(event.instructor!.name)}, open` : event.label;
+  const status = CHIP_STATUS[event.kind];
+  return status && event.label !== EVENT_KINDS[event.kind].label ? `${event.label}, ${status}` : event.label;
 }
 
 /** The instructor's name for the second line of a chip, unless the chip says it already or it's the viewer. */
@@ -461,6 +481,8 @@ function EventChip({
   const [hovered, setHovered] = useState(false);
   const color = useKindColors()[event.kind];
   const time = formatShortTime(event.start);
+  const text = chipLabel(event, ownInstructorId);
+  const length = `${event.lengthMinutes} min${chipCoach(event, ownInstructorId)}`;
 
   function hoverIn(e: MouseEvent) {
     setHovered(true);
@@ -477,7 +499,8 @@ function EventChip({
   return (
     <PressScale
       accessibilityRole="button"
-      accessibilityLabel={`${time}, ${event.title}, ${EVENT_KINDS[event.kind].label}`}
+      // Starts with the words on the chip, so voice control finds it by what it says.
+      accessibilityLabel={`${time} ${text}${tall ? ` ${length}` : ''}. ${event.title}, ${EVENT_KINDS[event.kind].label}`}
       onPress={() => onOpen(event)}
       onLongPress={() => onPreview(event)}
       onHoverIn={hoverIn}
@@ -494,13 +517,13 @@ function EventChip({
         },
         Platform.OS === 'web' && ({ cursor: 'pointer' } as ViewStyle),
       ]}>
-      <ThemedText numberOfLines={1} style={[styles.chipText, { color: color.text }]}>
+      <ThemedText numberOfLines={2} style={[styles.chipText, { color: color.text }]}>
         <ThemedText style={[styles.chipTime, { color: color.text }]}>{time} </ThemedText>
-        {chipLabel(event, ownInstructorId)}
+        {text}
       </ThemedText>
       {tall && (
         <ThemedText numberOfLines={1} style={[styles.chipSub, { color: color.text }]}>
-          {event.lengthMinutes} min{chipCoach(event, ownInstructorId)}
+          {length}
         </ThemedText>
       )}
     </PressScale>
@@ -554,14 +577,26 @@ function EventSummary({
   );
 }
 
-function HoverCard({ hover, showPeople }: { hover: Hover; showPeople: (e: CalendarEvent) => boolean }) {
+function HoverCard({
+  hover,
+  showPeople,
+  onHover,
+  onOpen,
+}: {
+  hover: Hover;
+  showPeople: (e: CalendarEvent) => boolean;
+  onHover: (next?: Hover) => void;
+  onOpen: (e: CalendarEvent) => void;
+}) {
   const viewW = typeof window !== 'undefined' ? window.innerWidth : 1000;
   const viewH = typeof window !== 'undefined' ? window.innerHeight : 800;
   const left = Math.max(8, Math.min(hover.x, viewW - TOOLTIP_WIDTH - 8));
   const position = hover.above ? { bottom: viewH - hover.y + 6 } : { top: hover.y + 6 };
   return (
     <View
-      pointerEvents="none"
+      {...({ onClick: () => onOpen(hover.event) } as object)}
+      onPointerEnter={() => onHover(hover)}
+      onPointerLeave={() => onHover()}
       style={[{ position: 'fixed', left, width: TOOLTIP_WIDTH, zIndex: 1000 } as unknown as ViewStyle, position]}>
       <EventSummary event={hover.event} showPeople={showPeople} hint="Click for full details" />
     </View>
@@ -608,7 +643,6 @@ function MonthGrid({
           <ThemedText
             key={name}
             themeColor="textSecondary"
-            accessibilityLabel={name}
             style={[styles.monthHead, wide ? Type.label : styles.monthHeadNarrow]}>
             {wide ? name : name.slice(0, 2)}
           </ThemedText>
@@ -722,7 +756,7 @@ function WeekColumns({
           <View key={dateKey(day)} style={[styles.weekCol, { borderColor: theme.backgroundSelected }]}>
             <PressScale
               accessibilityRole="button"
-              accessibilityLabel={formatLongDate(day)}
+              accessibilityLabel={`${WEEKDAYS[day.getDay()]} ${day.getDate()}, ${formatLongDate(day)}`}
               onPress={() => onOpenDay(day)}
               style={({ hovered }) => [styles.weekHead, hovered && { backgroundColor: theme.backgroundElement }]}>
               <ThemedText themeColor="textSecondary" style={Type.label}>
@@ -776,7 +810,7 @@ function DayAgenda({
   return (
     <View style={styles.agenda}>
       {heading && (
-        <ThemedText type="smallBold">
+        <ThemedText role="heading" aria-level={3} type="smallBold">
           {formatLongDate(day)}
           <ThemedText type="small" themeColor="textSecondary">
             {'  '}
@@ -807,7 +841,6 @@ function EventBox({ event, onOpen, own }: { event: CalendarEvent; onOpen: (e: Ca
   const withWhom = split > 0 && !own ? event.title.slice(split + 1) : '';
   return (
     <LiftBox
-      label={`${formatShortTime(event.start)}, ${event.title}. Open details`}
       onPress={() => onOpen(event)}
       color={color}
       containerStyle={styles.eventBox}
@@ -860,7 +893,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.input,
   },
   segmentCell: { flex: 1 },
-  segmentItemSelected: { borderRadius: Radius.input, boxShadow: '0px 1px 2px rgba(16, 24, 40, 0.08)' },
+  segmentItemSelected: { borderRadius: Radius.input, borderWidth: BorderWidth },
   // The legend is a quiet row of dot + label filters. Each keeps a full tap height on phones.
   legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.one, rowGap: 0, marginVertical: -Spacing.one },
   legendNarrow: { columnGap: 0, marginHorizontal: -Spacing.one },
@@ -900,7 +933,7 @@ const styles = StyleSheet.create({
   dateText: { ...Scale.caption, fontWeight: 400, fontVariant: ['tabular-nums'] },
   dateTextStrong: { fontWeight: 600 },
   cellChips: { gap: Spacing.one },
-  moreButton: { alignSelf: 'flex-start', borderRadius: Radius.small },
+  moreButton: { alignSelf: 'flex-start', borderRadius: Radius.small, minHeight: 24, justifyContent: 'center' },
   more: { ...Scale.caption, fontWeight: 500, paddingHorizontal: Spacing.one },
   bars: { position: 'absolute', left: 4, right: 4, bottom: 4, flexDirection: 'row', gap: 2 },
   bar: { flex: 1, height: 3, borderRadius: 1.5 },
@@ -908,6 +941,9 @@ const styles = StyleSheet.create({
     borderWidth: BorderWidth,
     borderRadius: 4,
     paddingHorizontal: Spacing.one,
+    // Never under 24 tall, so it can be hit with an unsteady hand.
+    minHeight: 24,
+    justifyContent: 'center',
     paddingVertical: Spacing.one / 2,
   },
   chipTall: { paddingVertical: Spacing.one },

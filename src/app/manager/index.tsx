@@ -498,7 +498,7 @@ const styles = StyleSheet.create({
   items: { gap: Spacing.two },
   actions: { flexDirection: 'row', gap: Spacing.two, justifyContent: 'flex-end', marginTop: Spacing.two },
   searchRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three, alignItems: 'center' },
-  addButtons: { flexDirection: 'row', gap: Spacing.two, marginLeft: 'auto' },
+  addButtons: { flexDirection: 'row', flexWrap: 'wrap', maxWidth: '100%', gap: Spacing.two, marginLeft: 'auto' },
   narrowButton: { alignSelf: 'flex-start', minWidth: 220 },
   resetRow: { flexDirection: 'row', gap: Spacing.two, alignSelf: 'flex-start' },
   waiting: { flex: 1, alignSelf: 'center' },

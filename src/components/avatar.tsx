@@ -58,7 +58,7 @@ export function Avatar({ photo, size = 32, label, name }: { photo?: string; size
   const dark = useScheme() === 'dark';
   const edge = dark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(20, 22, 28, 0.12)';
   const box = { width: size, height: size, borderRadius: avatarRadius(size) };
-  const a11y = { accessibilityLabel: label ?? (name ? `${name}'s picture` : 'Profile picture'), role: 'img' as const };
+  const a11y = { accessibilityLabel: label ?? (name ? `${name}'s picture` : 'Profile picture'), role: 'img' as const, accessible: true };
 
   if (photo && failed !== photo) {
     return (
@@ -70,6 +70,7 @@ export function Avatar({ photo, size = 32, label, name }: { photo?: string; size
           onError={() => setFailed(photo)}
           style={StyleSheet.absoluteFill}
           accessible={false}
+          accessibilityLabel=""
         />
         {/* A hairline inside the edge, so a pale photo doesn't melt into a white card. */}
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.edge, { borderRadius: box.borderRadius, borderColor: edge }]} />
@@ -84,6 +85,7 @@ export function Avatar({ photo, size = 32, label, name }: { photo?: string; size
     <View style={[styles.tile, box, { backgroundColor: tone.fill }]} {...a11y}>
       {letters ? (
         <Text
+          aria-hidden
           allowFontScaling={false}
           numberOfLines={1}
           style={[

@@ -111,7 +111,7 @@ export default function Settings() {
                 <HoldToConfirm title={busy ? 'Deleting…' : 'Delete my account'} onConfirm={removeAccount} />
                 <ErrorText>{error}</ErrorText>
                 <ThemedText type="small" themeColor="textSecondary">
-                  Can’t hold the button? <ContactLink capital subject="Account deletion request" /> and we’ll delete it for you.
+                  Need help? <ContactLink capital subject="Account deletion request" /> and we’ll delete it for you.
                 </ThemedText>
               </View>
             }

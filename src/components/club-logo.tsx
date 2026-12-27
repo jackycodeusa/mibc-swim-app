@@ -40,6 +40,7 @@ export function ClubLogo({
         contentFit={swirl ? 'cover' : 'contain'}
         contentPosition={swirl ? 'left' : 'center'}
         accessible={false}
+        accessibilityLabel=""
       />
       {label && (
         <View style={[styles.rule, { width: Math.round(height * RATIO), borderTopColor: white ? '#FFFFFF' : theme.tint }]}>

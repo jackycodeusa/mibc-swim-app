@@ -6,6 +6,7 @@ import { Platform, Text, View } from 'react-native';
 import { AuthWave } from '@/components/auth-wave';
 import { DocumentTitle } from '@/components/document-title';
 import { NetworkNotice } from '@/components/network-notice';
+import { PageAccess } from '@/components/page-access';
 import { useStackOptions } from '@/components/stack-options';
 import { Colors, font, Scale, Spacing } from '@/constants/theme';
 import { LoadingScreen } from '@/components/loading-screen';
@@ -113,6 +114,7 @@ function App() {
     <ThemeProvider value={navTheme(colorScheme)}>
       {/* The clock and battery stand out from the top bar. */}
       <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
+      <PageAccess />
       <Stack screenOptions={stackOptions}>
         <Stack.Protected guard={!session}>
           <Stack.Screen name="index" options={{ title: 'MIBC Swim Lessons', headerShown: false }} />
@@ -142,6 +144,7 @@ function App() {
         <Stack.Screen name="privacy" options={{ title: 'Privacy Policy' }} />
         <Stack.Screen name="health-data" options={{ title: 'Health Data Policy' }} />
         <Stack.Screen name="terms" options={{ title: 'Terms of Use' }} />
+        <Stack.Screen name="accessibility" options={{ title: 'Accessibility' }} />
         <Stack.Screen name="+not-found" options={{ title: 'Page not found' }} />
       </Stack>
       <DocumentTitle />

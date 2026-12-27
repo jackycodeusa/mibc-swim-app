@@ -18,7 +18,7 @@ export default function NotFound() {
         <ThemedText themeColor="textSecondary" style={styles.codeText}>
           Error 404
         </ThemedText>
-        <ThemedText role="heading" aria-level={1} themeColor="text" style={styles.heading}>
+        <ThemedText role="heading" aria-level={2} themeColor="text" style={styles.heading}>
           This page isn’t here.
         </ThemedText>
         <ThemedText themeColor="textSecondary" style={styles.center}>
