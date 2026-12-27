@@ -592,7 +592,7 @@ const styles = StyleSheet.create({
   quote: { borderTopWidth: 1, justifyContent: 'center', paddingTop: Spacing.three, paddingBottom: Spacing.three, paddingHorizontal: Spacing.three },
   fill: { flex: 1 },
   footer: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.two, borderTopWidth: 1, marginTop: Spacing.three, paddingTop: Spacing.two, paddingHorizontal: Spacing.one },
-  footerLink: { paddingHorizontal: Spacing.one, minHeight: 32, justifyContent: 'center' },
+  footerLink: { paddingHorizontal: Spacing.one, minHeight: 24, justifyContent: 'center' },
   footerText: { ...Scale.caption },
   docked: { position: 'absolute', top: PANE_GAP, bottom: PANE_GAP, left: PANE_GAP, zIndex: 1, borderWidth: 1, borderRadius: Radius.card, overflow: 'hidden' },
   dockedTop: { height: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.one, paddingLeft: Spacing.three, paddingRight: Spacing.two, borderBottomWidth: 1 },

@@ -10,7 +10,7 @@
 
 html,
 body {
-  background-color: #f7f9fc;
+  background-color: #f6faff;
   color-scheme: light;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -99,7 +99,7 @@ html[data-theme='dark'] [data-ring]:has(input:focus) {
   }
   [data-topbar] > [data-glass] {
     /* The light page and its glow (theme.ts: page, glowTop) as they fall along the top edge. */
-    background: linear-gradient(90deg, #f7f9fc 24%, #f1f4fb 56%, #e5eafa 88%) !important;
+    background: linear-gradient(90deg, #f6faff 24%, #e6f0ff 56%, #c8ddff 88%) !important;
     backdrop-filter: none !important;
   }
   html[data-theme='dark'] [data-topbar] > [data-glass] {

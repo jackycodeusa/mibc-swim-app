@@ -17,7 +17,7 @@ import { LiftBox } from '@/components/lift-box';
 import { PressScale, SlidingHighlight, useFrames } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { BorderWidth, ControlHeight, Radius, Scale, Spacing, Type } from '@/constants/theme';
+import { BorderWidth, ControlHeight, Radius, Scale, Spacing, Type, type StatusColor } from '@/constants/theme';
 import { getInstructors } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { useShadows, useTheme } from '@/hooks/use-theme';
@@ -262,8 +262,8 @@ export function EventCalendar({
                   !wide && styles.legendItemNarrow,
                   hovered && { backgroundColor: theme.backgroundElement },
                 ]}>
-                {/* Filled dot when shown, an empty ring when hidden. */}
-                <View style={[styles.legendDot, { backgroundColor: off ? 'transparent' : color, borderColor: color }]} />
+                {/* Drawn like the chips it stands for, and faint when hidden. */}
+                <LegendMark label={label} color={color} off={off} />
                 <ThemedText
                   themeColor={off ? 'textSecondary' : 'text'}
                   style={[styles.legendLabel, off && styles.legendLabelOff]}>
@@ -419,7 +419,7 @@ function ModeSwitch({ mode, onChange, tap }: { mode: CalendarMode; onChange: (m:
       <SlidingHighlight
         frames={frames}
         index={modes.findIndex((m) => m.value === mode)}
-        style={[styles.segmentItemSelected, { backgroundColor: theme.raised, borderColor: theme.inputBorder }]}
+        style={[styles.segmentItemSelected, { backgroundColor: theme.raised, borderColor: theme.glassBorder }]}
       />
       {modes.map(({ value, label }, i) => {
         const selected = value === mode;
@@ -451,15 +451,35 @@ interface ChipHandlers {
   ownInstructorId?: string;
 }
 
-/** Said in words on a chip, so its status never depends on telling two colours apart. A booked lesson is the plain one. */
-const CHIP_STATUS: Partial<Record<EventKind, string>> = { open: 'open', pending: 'pending', approved: 'approved', trade: 'up for grabs' };
+/**
+ * How a chip and its legend mark are drawn. Each status has its own shape as
+ * well as its colour, so nobody has to tell two blues apart: open is an empty
+ * outline, pending a dashed one, approved is filled in, and booked has a thick edge.
+ */
+function chipLook(kind: EventKind, color: StatusColor): ViewStyle {
+  if (kind === 'open') return { backgroundColor: 'transparent', borderColor: color.bar };
+  if (kind === 'pending') return { backgroundColor: 'transparent', borderColor: color.bar, borderStyle: 'dashed' };
+  if (kind === 'booked') return { backgroundColor: color.fill, borderColor: color.fill, borderLeftColor: color.bar, borderLeftWidth: 4 };
+  return { backgroundColor: color.fill, borderColor: color.bar };
+}
 
-/** What a calendar cell says: the swimmer, or for an open time whose it is ("Rowan, open"). */
+/** The little drawing beside a legend item: the same shape as its chips. */
+function LegendMark({ label, color, off }: { label: string; color: string; off: boolean }) {
+  const kindColors = useKindColors();
+  const kind = KINDS.find((k) => legendLabel(k) === label);
+  return (
+    <View
+      style={[styles.legendMark, kind ? chipLook(kind, kindColors[kind]) : { backgroundColor: off ? 'transparent' : color, borderColor: color }, off && styles.legendMarkOff]}
+    />
+  );
+}
+
+/** What a calendar cell says: the swimmer, or for an open time whose it is ("Rowan"). */
 function chipLabel(event: CalendarEvent, ownInstructorId?: string) {
   const theirs = event.instructor && event.slot.instructorId !== ownInstructorId;
-  if (event.kind === 'open' && event.label === 'Open') return theirs ? `${shortName(event.instructor!.name)}, open` : event.label;
-  const status = CHIP_STATUS[event.kind];
-  return status && event.label !== EVENT_KINDS[event.kind].label ? `${event.label}, ${status}` : event.label;
+  if (event.kind === 'open' && event.label === 'Open' && theirs) return shortName(event.instructor!.name);
+  // Grey and rare, so it says what it is.
+  return event.kind === 'trade' ? `${event.label}, up for grabs` : event.label;
 }
 
 /** The instructor's name for the second line of a chip, unless the chip says it already or it's the viewer. */
@@ -512,8 +532,8 @@ function EventChip({
         styles.chip,
         tall && styles.chipTall,
         {
-          backgroundColor: color.fill,
-          borderColor: hovered ? color.bar : color.fill,
+          ...chipLook(event.kind, color),
+          ...(hovered && { backgroundColor: color.boxHover, borderColor: color.bar }),
         },
         Platform.OS === 'web' && ({ cursor: 'pointer' } as ViewStyle),
       ]}>
@@ -893,7 +913,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.input,
   },
   segmentCell: { flex: 1 },
-  segmentItemSelected: { borderRadius: Radius.input, borderWidth: BorderWidth },
+  segmentItemSelected: { borderRadius: Radius.input, borderWidth: BorderWidth, boxShadow: '0px 1px 3px rgba(40, 43, 115, 0.16)' },
   // The legend is a quiet row of dot + label filters. Each keeps a full tap height on phones.
   legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.one, rowGap: 0, marginVertical: -Spacing.one },
   legendNarrow: { columnGap: 0, marginHorizontal: -Spacing.one },
@@ -905,7 +925,8 @@ const styles = StyleSheet.create({
     borderRadius: Radius.small,
   },
   legendItemNarrow: { gap: Spacing.one, paddingHorizontal: Spacing.one },
-  legendDot: { width: 8, height: 8, borderRadius: 4, borderWidth: 1.5 },
+  legendMark: { width: 16, height: 12, borderRadius: 3, borderWidth: BorderWidth },
+  legendMarkOff: { opacity: 0.4 },
   legendLabel: { ...Scale.caption, fontWeight: 500 },
   legendLabelOff: { textDecorationLine: 'line-through' },
   month: { borderWidth: BorderWidth, borderRadius: Radius.card, overflow: 'hidden' },

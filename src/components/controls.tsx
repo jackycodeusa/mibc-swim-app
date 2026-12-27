@@ -104,7 +104,7 @@ export function Segmented<T extends string>({
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       style={[styles.segmented, { backgroundColor: theme.backgroundElement }, !stretch && { alignSelf: 'flex-start' }]}>
       {index >= 0 && (
-        <SlidingHighlight frames={frames} index={index} style={[styles.segmentOn, { backgroundColor: theme.raised, borderColor: theme.inputBorder }]} />
+        <SlidingHighlight frames={frames} index={index} style={[styles.segmentOn, { backgroundColor: theme.raised, borderColor: theme.glassBorder }]} />
       )}
       {options.map((o, i) => {
         const on = o.value === value;
@@ -572,8 +572,7 @@ export function Fact({ label, value }: { label: string; value?: string | number 
 const styles = StyleSheet.create({
   segmented: { flexDirection: 'row', padding: Spacing.one, borderRadius: Radius.button + Spacing.one, maxWidth: '100%' },
   segmentCell: { flex: 1 },
-  /** The outline is what tells the chosen one apart at 3:1, as WCAG asks of controls. */
-  segmentOn: { borderRadius: Radius.button, borderWidth: BorderWidth },
+  segmentOn: { borderRadius: Radius.button, borderWidth: BorderWidth, boxShadow: '0px 1px 3px rgba(40, 43, 115, 0.16)' },
   segment: {
     paddingVertical: Spacing.one,
     paddingHorizontal: Spacing.three,

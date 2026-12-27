@@ -22,34 +22,34 @@ const light = {
   textTertiary: '#4D5565',
   /** Cards, sheets, inputs. */
   background: '#FFFFFF',
-  /** Cards and boxes. Only an outline by day; at night, glass that lets a little of the page's light through. */
-  glass: 'rgba(255, 255, 255, 0)',
+  /** Cards and boxes: near white by day, so they stand crisp on the blue light; at night, glass that lets a little of the page's light through. */
+  glass: 'rgba(255, 255, 255, 0.72)',
   /** The top bar, the sidebar, menus and sheets: thicker glass, blurred, that text stays easy to read on. */
   glassThick: 'rgba(255, 255, 255, 0.96)',
   /** The outline of a glass card. */
-  glassBorder: '#B4BFD6',
+  glassBorder: '#A9C0EA',
   /** A quieter patch in the glass: days outside the month, lessons already over. */
-  recessed: 'rgba(40, 64, 115, 0.025)',
+  recessed: 'rgba(37, 99, 235, 0.045)',
   /** Behind the cards on every screen: the club navy, let down to an almost white blue. */
-  page: '#F7F9FC',
-  /** Faint light on the page: club blue from the top corner, water from the bottom one. */
-  glowTop: '#E4EBF9',
-  glowSide: '#E2F0F8',
+  page: '#F6FAFF',
+  /** Light on the page: a bright pool blue from the top corner, water from the bottom one. It fades out behind the content. */
+  glowTop: '#BCD6FF',
+  glowSide: '#B4E4FB',
   /** Quiet fills: segment controls, out-of-month days, hovered rows. */
-  backgroundElement: '#F0F2F5',
+  backgroundElement: '#EAF1FD',
   /** Hairline borders and dividers around cards. */
-  backgroundSelected: '#E2E4EA',
+  backgroundSelected: '#D9E4F7',
   /** Borders of things you type into or tick: 3:1 against white, as WCAG asks of controls. */
   inputBorder: '#8A8F9C',
   /** Outline of a secondary button. Lighter than an input's, since the label already says it's a button. */
-  controlBorder: '#CBCFD9',
+  controlBorder: '#B9CAEA',
   /** Club navy (mibeachclub.com), for button fills, headings and highlights. */
   tint: '#282B73',
   /** Hovered or pressed button fill. */
   tintHover: '#1E2058',
   /** Links and secondary buttons. */
   link: '#282B73',
-  tintSoft: '#EDF0F5',
+  tintSoft: '#E4EDFD',
   onTint: '#FFFFFF',
   /** Top bar. */
   header: '#FFFFFF',
@@ -107,10 +107,10 @@ const dark: Record<keyof typeof light, string> = {
  * `boxHover` is that box a little deeper under the mouse.
  */
 const lightStatus = {
-  open: { text: '#4A5978', fill: '#EBEFF9', bar: '#93A5CB', box: 'rgba(40, 64, 115, 0)', boxHover: '#E9EDFA' },
-  pending: { text: '#3F4F73', fill: '#DDE4F3', bar: '#7186B3', box: 'rgba(40, 64, 115, 0.02)', boxHover: '#DFE6F5' },
-  approved: { text: '#3A4A6E', fill: '#CFD8ED', bar: '#51689A', box: 'rgba(40, 64, 115, 0.03)', boxHover: '#D8E1F3' },
-  confirmed: { text: '#334469', fill: '#BFCBE6', bar: '#282B73', box: 'rgba(40, 64, 115, 0.05)', boxHover: '#CFD9EF' },
+  open: { text: '#34508A', fill: '#E8F0FE', bar: '#6C8FD6', box: 'rgba(255, 255, 255, 0.72)', boxHover: '#E9F1FF' },
+  pending: { text: '#2D4880', fill: '#D9E6FE', bar: '#4C78CF', box: '#F4F8FF', boxHover: '#E0EBFF' },
+  approved: { text: '#28427A', fill: '#C5DAFE', bar: '#2F5DBE', box: '#ECF3FF', boxHover: '#D6E5FF' },
+  confirmed: { text: '#1F2F6B', fill: '#B0CCFD', bar: '#282B73', box: '#E3EDFF', boxHover: '#CDDFFF' },
   cancelled: { text: '#5B5F6B', fill: '#F0F1F3', bar: '#9AA0AC', box: '#F7F8F9', boxHover: '#EEEFF2' },
   denied: { text: '#8C433A', fill: '#F8EFED', bar: '#C98F86', box: '#FCF6F5', boxHover: '#F8EDEB' },
   neutral: { text: '#4F5666', fill: '#F0F2F5', bar: '#9AA0AC', box: '#F7F8F9', boxHover: '#EEEFF2' },
@@ -126,7 +126,7 @@ export interface StatusColor {
 
 /** The same steps for dark mode, where further along means brighter. */
 const darkStatus: Record<StatusKey, StatusColor> = {
-  open: { text: '#B9C2D6', fill: '#212734', bar: '#56637E', box: '#1E2430', boxHover: '#272E3E' },
+  open: { text: '#B9C2D6', fill: '#212734', bar: '#7181A6', box: '#1E2430', boxHover: '#272E3E' },
   pending: { text: '#C6CFE2', fill: '#2A3244', bar: '#7B8BAC', box: '#232a39', boxHover: '#2D3649' },
   approved: { text: '#D3DAEA', fill: '#343e55', bar: '#9DACCC', box: '#283143', boxHover: '#333e55' },
   confirmed: { text: '#E0E6F2', fill: '#414d68', bar: '#C6D0E6', box: '#2F394F', boxHover: '#3A4660' },
