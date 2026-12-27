@@ -22,11 +22,14 @@ export function ClubLogo({
   onDark = false,
   label,
   align = 'center',
+  swirl = false,
 }: {
   height?: number;
   onDark?: boolean;
   label?: string;
   align?: 'center' | 'flex-start';
+  /** Only the swirl, for a phone's top bar, where the full logo would leave no room for the page title. */
+  swirl?: boolean;
 }) {
   const theme = useTheme();
   const white = useScheme() === 'dark' || onDark;
@@ -34,8 +37,10 @@ export function ClubLogo({
     <View style={[styles.wrap, { alignItems: align }]} accessibilityRole="image" accessibilityLabel={`Mercer Island Beach Club${label ? ` ${label}` : ''}`}>
       <Image
         source={white ? LOGO_WHITE : LOGO}
-        style={{ height, width: Math.round(height * RATIO) }}
-        contentFit="contain"
+        style={{ height, width: swirl ? height : Math.round(height * RATIO) }}
+        // The swirl is the square at the left end of the logo.
+        contentFit={swirl ? 'cover' : 'contain'}
+        contentPosition={swirl ? 'left' : 'center'}
         accessible={false}
       />
       {label && (
