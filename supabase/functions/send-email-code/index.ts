@@ -6,15 +6,12 @@
  * The code is made and stored (hashed) by public.issue_email_code(), which
  * also limits it to one code a minute.
  *
- * Secrets:
- *   RESEND_API_KEY  - sends the email through Resend (resend.com).
- *   EMAIL_FROM      - the sender, e.g. "MIBC Swim <swim@yourclub.org>" (a
- *                     domain verified in Resend).
- * TEST MODE: only when RESEND_API_KEY is NOT set, nothing is emailed and the
- * code comes back to the app (testCode), which shows it on screen, so the demo
- * works without an email service. Set EMAIL_TEST_CODES=off to refuse instead
- * (do this before real families use it; docs/before-launch.md). Once
- * RESEND_API_KEY is set the code is never returned to the app.
+ * Secrets: a way to send email, either Resend or a mailbox (_shared/email.ts).
+ * TEST MODE: only when neither is set up AND EMAIL_TEST_CODES=on, nothing is
+ * emailed and the code comes back to the app (testCode), which shows it on
+ * screen, for trying the app without an email service. Leave EMAIL_TEST_CODES
+ * unset on the club's real database: without an email service the function
+ * then refuses. Once an email service is set up the code never comes back.
  * NEVER IN LIVE MODE: when app_settings.payments_mode is 'stripe-live' (read
  * with the service role), the code is never returned either, whatever
  * EMAIL_TEST_CODES says: a live club must send real emails. If the setting
@@ -25,6 +22,7 @@
  */
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
+import { emailIsSetUp, sendEmail } from '../_shared/email.ts';
 import { env, failed, json, serve } from '../_shared/http.ts';
 
 serve(async (req) => {
@@ -42,43 +40,40 @@ serve(async (req) => {
     const { data: who } = await asUser.rpc('whoami');
     if (!user?.user || !who) return json({ error: 'Please sign in first.' }, 401);
 
-    const { data: code, error } = await admin.rpc('issue_email_code', { p_user_id: user.user.id, p_email: email });
-    if (error) {
-      // 22023 = a plain-English rule from issue_email_code (bad email, one code a minute).
-      if (error.code === '22023') return json({ error: error.message }, 400);
-      return failed('issue_email_code', error);
-    }
-
-    const apiKey = Deno.env.get('RESEND_API_KEY');
-    if (!apiKey) {
+    const emailing = emailIsSetUp();
+    if (!emailing) {
       // Never show the code once the club takes real payments (or if we can't tell).
+      // Checked before making a code, so a refusal doesn't start the one-minute wait.
       const { data: settings, error: settingsError } = await admin
         .from('app_settings')
         .select('payments_mode')
         .maybeSingle();
       if (settingsError) console.error('send-email-code: could not read payments_mode', settingsError.message);
       const live = !!settingsError || settings?.payments_mode === 'stripe-live';
-      if (live || Deno.env.get('EMAIL_TEST_CODES') === 'off') {
+      if (live || Deno.env.get('EMAIL_TEST_CODES') !== 'on') {
         return json({ error: 'Email isn’t set up yet. Ask a manager to add the email service.' }, 503);
       }
-      // Test mode (no email service yet): show the code in the app.
-      return json({ sent: false, testCode: code });
     }
 
-    const res = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        from: env('EMAIL_FROM'),
-        to: [email.trim()],
+    const { data: code, error } = await admin.rpc('issue_email_code', { p_user_id: user.user.id, p_email: email });
+    if (error) {
+      // 22023 = a plain-English rule from issue_email_code (bad email, one code a minute).
+      if (error.code === '22023') return json({ error: error.message }, 400);
+      return failed('issue_email_code', error);
+    }
+    // Test mode (no email service yet): show the code in the app.
+    if (!emailing) return json({ sent: false, testCode: code });
+
+    try {
+      await sendEmail({
+        to: email.trim(),
         subject: `Your MIBC Swim code: ${code}`,
         text:
           `Hi ${who.displayName},\n\nYour code to verify this email for MIBC swim lessons is ${code}.\n` +
           `It works for 10 minutes. If you didn't ask for it, you can ignore this email.\n`,
-      }),
-    });
-    if (!res.ok) {
-      console.error('Resend', res.status, await res.text().catch(() => ''));
+      });
+    } catch (e) {
+      console.error('send-email-code: not sent', e);
       return json({ error: 'The email could not be sent. Check the address and try again.' }, 502);
     }
     return json({ sent: true });
