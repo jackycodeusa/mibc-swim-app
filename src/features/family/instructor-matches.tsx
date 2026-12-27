@@ -11,7 +11,6 @@ import { useData } from '@/data/use-data';
 import { WEEKDAYS } from '@/features/availability/availability';
 import { DayPicker, PersonCard, slotFits, slotsOn, TimeSlots, useFirstBusyDay, weekFromToday } from '@/features/availability/day-view';
 import { LEVEL_LABEL } from '@/features/calendar/events';
-import { usePhotoLookup } from '@/data/lookup';
 import { setupUnfinished } from '@/features/setup/checks';
 import type { Gender, Instructor, SwimLevel, Weekday } from '@/types/booking';
 
@@ -49,7 +48,6 @@ export function InstructorMatches({
   const { data: family } = useData(() => getFamily(familyId), [familyId]);
   const { data: instructors } = useData(() => getInstructors());
   const { data: swimmers } = useData(() => getSwimmers({ familyId }), [familyId]);
-  const photoOf = usePhotoLookup();
   const days = weekFromToday();
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [query, setQuery] = useState('');
@@ -180,7 +178,7 @@ export function InstructorMatches({
           <BoxGrid min={260}>
             {coaches.map((ins) => (
               <View key={`${day}-${ins.id}`} style={{ flex: 1 }}>
-                <PersonCard name={coachName(ins.name)} photo={photoOf(ins.id) ?? ins.photoUrl} about={GENDER_LABEL[ins.gender]}>
+                <PersonCard name={coachName(ins.name)} accountId={ins.id} photo={ins.photoUrl} about={GENDER_LABEL[ins.gender]}>
                   <View style={{ gap: Spacing.one }}>
                     <Fact label="Levels" value={ins.levelsTaught.map((l) => LEVEL_LABEL[l]).join(', ')} />
                     <Fact label="Ages" value={`${ins.preferredAges.min} to ${ins.preferredAges.max}`} />

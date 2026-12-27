@@ -7,7 +7,6 @@ import { BoxGrid, Fact } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { getFamiliesFree, getInstructor } from '@/data/api';
-import { usePhotoLookup } from '@/data/lookup';
 import { useData } from '@/data/use-data';
 import { WEEKDAYS } from '@/features/availability/availability';
 import { DayPicker, PersonCard, slotFits, slotsOn, TimeSlots, weekFromToday } from '@/features/availability/day-view';
@@ -25,7 +24,6 @@ const PAGE = 60;
  */
 export function FamilyMatches({ instructorId }: { instructorId: string }) {
   const { data: me } = useData(() => getInstructor(instructorId), [instructorId]);
-  const photoOf = usePhotoLookup();
   const days = weekFromToday();
   const [picked, setPicked] = useState<Weekday>();
   const [limit, setLimit] = useState(PAGE);
@@ -87,7 +85,7 @@ export function FamilyMatches({ instructorId }: { instructorId: string }) {
           <BoxGrid min={260} onMore={list.length < free && page.limit === limit ? () => setLimit(limit * 2) : undefined}>
             {list.map((f) => (
               <View key={`${day}-${f.id}`} style={{ flex: 1 }}>
-                <PersonCard name={familyName(f)} photo={photoOf(f.id)} about={`Parent: ${f.guardianName}`}>
+                <PersonCard name={familyName(f)} accountId={f.id} about={`Parent: ${f.guardianName}`}>
                   <View style={styles.kids}>
                     {kidsOf(f).map((s) => (
                       <View key={s.id} style={styles.kids}>

@@ -2,12 +2,12 @@ import { useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { Avatar } from '@/components/avatar';
 import { useBoxStyle, useLift } from '@/components/lift-box';
 import { FadeInSoft, PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { BorderWidth, Radius, Scale, Spacing } from '@/constants/theme';
 import { fromKey, pacificToday } from '@/features/calendar/dates';
+import { AccountAvatar } from '@/features/profile/account-avatar';
 import { useTheme } from '@/hooks/use-theme';
 import type { Weekday } from '@/types/booking';
 
@@ -141,12 +141,16 @@ export function TimeSlots({ times, fits }: { times: string[]; fits?: (t: string)
 
 /** One person's card: picture, name, a line or two about them, then their times. */
 export function PersonCard({
+  accountId,
   name,
   photo,
   about,
   children,
 }: {
+  /** Whose profile picture to show (loaded when the card shows). */
+  accountId: string;
   name: string;
+  /** Shown when they haven't added one. */
   photo?: string;
   about?: string;
   children: ReactNode;
@@ -155,7 +159,7 @@ export function PersonCard({
   return (
     <Animated.View entering={FadeInSoft} style={[base, styles.card]}>
       <View style={styles.cardTop}>
-        <Avatar photo={photo} size={44} name={name} label={name} />
+        <AccountAvatar accountId={accountId} photo={photo} size={44} name={name} label={name} />
         <View style={styles.cardText}>
           <ThemedText style={styles.cardName}>{name}</ThemedText>
           {!!about && (

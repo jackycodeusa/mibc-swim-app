@@ -10,7 +10,7 @@ import { Spacing, Type } from '@/constants/theme';
 import { deleteAccount, signOut, useSession } from '@/features/auth/session';
 import { ContactLink } from '@/features/legal/legal-page';
 import { ErrorText } from '@/features/manager/field';
-import { useProfilePhotos } from '@/features/profile/photo';
+import { usePhotoLookup } from '@/data/lookup';
 import { PasswordRow } from '@/features/settings/password-row';
 import { SettingsPanel, SettingsRow } from '@/features/settings/settings-list';
 import { ThemePicker } from '@/features/settings/theme-picker';
@@ -25,7 +25,7 @@ const ROLE_LABEL = { family: 'Family', instructor: 'Instructor', manager: 'Manag
  */
 export default function Settings() {
   const session = useSession();
-  const photos = useProfilePhotos();
+  const photoOf = usePhotoLookup();
   /** The delete warning is open. */
   const [leaving, setLeaving] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -55,7 +55,7 @@ export default function Settings() {
   return (
     <Screen form>
       <View style={styles.person}>
-        <Avatar photo={photos[session.accountId]} size={64} name={session.displayName} label="Your profile picture" />
+        <Avatar photo={photoOf(session.accountId)} size={64} name={session.displayName} label="Your profile picture" />
         <View style={styles.who}>
           <ThemedText role="heading" aria-level={2} style={Type.h1}>
             {session.displayName}

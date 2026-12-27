@@ -4,11 +4,9 @@ import { StyleSheet, View } from 'react-native';
 import { RecordBoxes } from '@/components/record-boxes';
 import { Box, BoxGrid, Fact, matchesSearch, SEARCH_WIDTH, SearchBox, SelectMenu } from '@/components/controls';
 import { EmptyState } from '@/components/basics';
-import { Avatar } from '@/components/avatar';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing, Type } from '@/constants/theme';
 import { getInstructors, searchFamilies } from '@/data/api';
-import { usePhotoLookup } from '@/data/lookup';
 import { useData } from '@/data/use-data';
 import { useSettled } from '@/data/use-settled';
 import { describeAvailability, WEEKDAYS } from '@/features/availability/availability';
@@ -17,6 +15,7 @@ import { ConfirmMembership } from '@/features/members/confirm-membership';
 import { RemoveFamily } from '@/features/members/remove-family';
 import { ResetPassword } from '@/features/members/reset-password';
 import { familySetupUnfinished, setupUnfinished } from '@/features/setup/checks';
+import { AccountAvatar } from '@/features/profile/account-avatar';
 import { Tag } from '@/features/vouchers/tag';
 import type { AvailabilityWindow, Family, Swimmer, Weekday } from '@/types/booking';
 
@@ -183,7 +182,6 @@ export function FamilyDirectory({ forManager }: { forManager?: boolean }) {
 /** Every active instructor, searchable by name or level, with their weekly times. */
 export function InstructorDirectory({ forManager }: { forManager?: boolean }) {
   const { data: instructors } = useData(() => getInstructors());
-  const photoOf = usePhotoLookup();
   const [query, setQuery] = useState('');
   const [day, setDay] = useState<DayFilter>('any');
   if (!instructors) {
@@ -214,7 +212,7 @@ export function InstructorDirectory({ forManager }: { forManager?: boolean }) {
         {shown.map((i) => (
           <Box key={i.id}>
             <View style={styles.head}>
-              <Avatar photo={photoOf(i.id) ?? i.photoUrl} size={44} name={i.name} label={i.name} />
+              <AccountAvatar accountId={i.id} photo={i.photoUrl} size={44} name={i.name} label={i.name} />
               <View style={{ flex: 1 }}>
                 <ThemedText style={Type.cardTitle}>
                   {i.name}
