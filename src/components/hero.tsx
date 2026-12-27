@@ -7,15 +7,53 @@ import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { BRAND_NAVY } from '@/constants/club';
 import { BorderWidth, Radius, Spacing, Type } from '@/constants/theme';
+import { useScheme } from '@/features/settings/appearance';
 import { useDense } from '@/hooks/use-dense';
 
-/** Water at the surface, where the light comes in, and further down. */
-const SURFACE = '#33408F';
-const DEEP = '#20235F';
-const LIGHT = '#9CCBFF';
 const WHITE = '#FFFFFF';
-/** Quiet white text: at least 4.5:1 on the lightest water it sits on. */
-const ON_WATER = 'rgba(255, 255, 255, 0.92)';
+
+/**
+ * The water at the surface, where the light comes in, and further down, and
+ * what sits on it. By day it's a pale wash under ink text; at night, club navy
+ * under white. `quiet` text is at least 4.5:1 on the water.
+ */
+const HERO = {
+  light: {
+    surface: '#D6DFF9',
+    middle: '#E4EAFB',
+    deep: '#ECF1FC',
+    light: WHITE,
+    ray: 0.16,
+    text: '#16182B',
+    quiet: '#474C60',
+    action: BRAND_NAVY,
+    actionHover: '#1E2058',
+    onAction: WHITE,
+    panel: 'rgba(255, 255, 255, 0)',
+    panelHover: 'rgba(255, 255, 255, 0.4)',
+    panelBorder: 'rgba(40, 43, 115, 0.32)',
+  },
+  dark: {
+    surface: '#33408F',
+    middle: BRAND_NAVY,
+    deep: '#20235F',
+    light: '#9CCBFF',
+    ray: 0.05,
+    text: WHITE,
+    quiet: 'rgba(255, 255, 255, 0.92)',
+    action: WHITE,
+    actionHover: '#E9ECFF',
+    onAction: BRAND_NAVY,
+    panel: 'rgba(255, 255, 255, 0.08)',
+    panelHover: 'rgba(255, 255, 255, 0.14)',
+    panelBorder: 'rgba(255, 255, 255, 0.2)',
+  },
+} as const;
+
+/** Colours for anything drawn on a hero's water. */
+export function useHeroColors() {
+  return HERO[useScheme()];
+}
 
 /** How far the waves at the bottom rise and fall. */
 const SWELL = Spacing.one;
@@ -23,7 +61,7 @@ const SWELL = Spacing.one;
 const NARROW = 720;
 
 /**
- * The full width opening of a role's first page: club-navy water with a
+ * The full width opening of a role's first page: still water with a
  * little light in it, the one line that matters most, the main action, and
  * (in `panel`) the next thing coming up on a pane of glass. Pass it to a
  * Screen's `hero`, which runs it edge to edge and up behind the top bar where there is one.
@@ -40,23 +78,24 @@ export function Hero({
   panel?: ReactNode;
 }) {
   const docked = useDense();
+  const c = useHeroColors();
   const narrow = useWindowDimensions().width < NARROW;
   return (
     <View style={[styles.content, docked && styles.contentDocked, narrow && styles.contentNarrow]}>
       <View style={[styles.words, !narrow && styles.wordsWide]}>
         <View style={styles.lines}>
-          <ThemedText role="heading" aria-level={2} style={[narrow ? Type.h1 : Type.display, styles.title]}>
+          <ThemedText role="heading" aria-level={2} style={[narrow ? Type.h1 : Type.display, { color: c.text }]}>
             {title}
           </ThemedText>
-          {subtitle && <ThemedText style={styles.subtitle}>{subtitle}</ThemedText>}
+          {subtitle && <ThemedText style={{ color: c.quiet }}>{subtitle}</ThemedText>}
         </View>
         {action && (
           <PressScale
             accessibilityRole="button"
             onPress={action.onPress}
             containerStyle={styles.actionBox}
-            style={({ hovered }) => [styles.action, hovered && styles.actionHover]}>
-            <ThemedText style={styles.actionText}>{action.label}</ThemedText>
+            style={({ hovered }) => [styles.action, { backgroundColor: hovered ? c.actionHover : c.action }]}>
+            <ThemedText style={[styles.actionText, { color: c.onAction }]}>{action.label}</ThemedText>
           </PressScale>
         )}
       </View>
@@ -78,28 +117,31 @@ export function HeroPanel({
   onPress?: () => void;
 }) {
   const narrow = useWindowDimensions().width < NARROW;
+  const c = useHeroColors();
+  const ink = { color: c.text };
+  const pane = { backgroundColor: c.panel, borderColor: c.panelBorder };
   const lines = (
     <>
-      <ThemedText type="smallBold" style={styles.title}>
+      <ThemedText type="smallBold" style={ink}>
         {label}
       </ThemedText>
-      <ThemedText style={[Type.h1, styles.title]}>{value}</ThemedText>
+      <ThemedText style={[Type.h1, ink]}>{value}</ThemedText>
       {detail && (
-        <ThemedText type="small" style={styles.title}>
+        <ThemedText type="small" style={ink}>
           {detail}
         </ThemedText>
       )}
     </>
   );
   const box = narrow ? styles.panelNarrow : styles.panelWide;
-  if (!onPress) return <View style={[styles.panel, box]}>{lines}</View>;
+  if (!onPress) return <View style={[styles.panel, pane, box]}>{lines}</View>;
   return (
     <PressScale
       accessibilityRole="button"
       accessibilityLabel={[label, value, detail].filter(Boolean).join(', ')}
       onPress={onPress}
       containerStyle={box}
-      style={({ hovered }) => [styles.panel, hovered && styles.panelHover]}>
+      style={({ hovered }) => [styles.panel, pane, hovered && { backgroundColor: c.panelHover }]}>
       {lines}
     </PressScale>
   );
@@ -112,6 +154,7 @@ export function HeroPanel({
  */
 export function Water() {
   const id = useSvgId();
+  const c = useHeroColors();
   const [{ width: w, height: h }, setSize] = useState({ width: 0, height: 0 });
   const src = { x: w * 0.86, y: -h * 0.2 };
   return (
@@ -127,17 +170,17 @@ export function Water() {
         <Svg width={w} height={h}>
           <Defs>
             <LinearGradient id={`${id}water`} x1="1" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={SURFACE} />
-              <Stop offset="0.5" stopColor={BRAND_NAVY} />
-              <Stop offset="1" stopColor={DEEP} />
+              <Stop offset="0" stopColor={c.surface} />
+              <Stop offset="0.5" stopColor={c.middle} />
+              <Stop offset="1" stopColor={c.deep} />
             </LinearGradient>
             <RadialGradient id={`${id}sun`} cx={src.x} cy={0} r={Math.max(w * 0.4, h)} gradientUnits="userSpaceOnUse">
-              <Stop offset="0" stopColor={LIGHT} stopOpacity={0.24} />
-              <Stop offset="0.4" stopColor={LIGHT} stopOpacity={0.08} />
-              <Stop offset="1" stopColor={LIGHT} stopOpacity={0} />
+              <Stop offset="0" stopColor={c.light} stopOpacity={0.24} />
+              <Stop offset="0.4" stopColor={c.light} stopOpacity={0.08} />
+              <Stop offset="1" stopColor={c.light} stopOpacity={0} />
             </RadialGradient>
             <LinearGradient id={`${id}ray`} x1="0" y1="0" x2="0" y2={h} gradientUnits="userSpaceOnUse">
-              <Stop offset="0" stopColor={WHITE} stopOpacity={0.05} />
+              <Stop offset="0" stopColor={WHITE} stopOpacity={c.ray} />
               <Stop offset="1" stopColor={WHITE} stopOpacity={0} />
             </LinearGradient>
             <ClipPath id={`${id}edge`}>
@@ -199,33 +242,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.five,
   },
-  /** Lines up with the page under it, beside the docked sidebar. */
-  contentDocked: { alignSelf: 'flex-start', paddingHorizontal: Spacing.four, paddingTop: Spacing.two },
+  /** Runs to the right edge, beside the docked sidebar, so the panel lines up under the account menu. */
+  contentDocked: { maxWidth: '100%', paddingHorizontal: Spacing.four, paddingTop: Spacing.two },
   contentNarrow: { flexDirection: 'column', alignItems: 'stretch', gap: Spacing.four, paddingVertical: Spacing.five },
   words: { gap: Spacing.four },
   wordsWide: { flex: 1, minWidth: 0 },
   lines: { gap: Spacing.two },
-  title: { color: WHITE },
-  subtitle: { color: ON_WATER },
   actionBox: { alignItems: 'flex-start' },
   action: {
     minHeight: 48,
     justifyContent: 'center',
     paddingHorizontal: Spacing.four,
     borderRadius: Radius.button,
-    backgroundColor: WHITE,
-      },
-  actionHover: { backgroundColor: '#E9ECFF' },
-  actionText: { ...Type.cardTitle, color: BRAND_NAVY },
+  },
+  actionText: Type.cardTitle,
   panel: {
     gap: Spacing.one,
     padding: Spacing.four,
     borderRadius: Radius.card,
     borderWidth: BorderWidth,
-    borderColor: 'rgba(255, 255, 255, 0.2)',
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
   },
-  panelHover: { backgroundColor: 'rgba(255, 255, 255, 0.14)' },
   panelWide: { minWidth: 320, maxWidth: 440 },
   panelNarrow: { width: '100%' },
 });

@@ -8,6 +8,7 @@ import { Icon } from '@/components/icons';
 import { FadeInSoft, PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { GlassLayer } from '@/components/glass';
+import { useHeroColors } from '@/components/hero';
 import { BorderWidth, HEADER_MENU_TOP, Radius, Scale, Spacing } from '@/constants/theme';
 import { getNotifications, markNotificationsRead } from '@/data/api';
 import { useData } from '@/data/use-data';
@@ -34,6 +35,7 @@ const KIND_ICON = { request: 'inbox', trade: 'swap', note: 'feedback', payment: 
 export function NotificationBell({ onHero = false }: { onHero?: boolean }) {
   const session = useSession();
   const theme = useTheme();
+  const hero = useHeroColors();
   const shadows = useShadows();
   const [open, setOpen] = useState(false);
   const { data } = useData(() => (session ? getNotifications() : Promise.resolve([] as AppNotification[])), [session?.accountId]);
@@ -61,7 +63,7 @@ export function NotificationBell({ onHero = false }: { onHero?: boolean }) {
         onPress={show}
         hitSlop={4}
         style={styles.button}>
-        <Icon name="bell" size={20} color={onHero ? theme.onTint : theme.textSecondary} />
+        <Icon name="bell" size={20} color={onHero ? hero.text : theme.textSecondary} />
         {unread > 0 && (
           <Animated.View key={unread} entering={FadeInSoft} style={[styles.badge, { backgroundColor: theme.dangerFill }]}>
             <ThemedText themeColor="onTint" style={styles.badgeText}>{unread > 9 ? '9+' : unread}</ThemedText>

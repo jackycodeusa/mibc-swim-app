@@ -13,26 +13,24 @@ const RATIO = 558 / 122;
 
 /**
  * The Mercer Island Beach Club logo, as the club shows it on its website.
- * `height` sets the size; the width follows. `onDark` gives the white version
- * for navy backgrounds (dark mode always uses it). `label` adds a small spaced caption under it, such as
+ * `height` sets the size; the width follows. Dark mode uses the white version.
+ * `label` adds a small spaced caption under it, such as
  * "SWIM LESSONS", lined up with the logo's text.
  */
 export function ClubLogo({
   height = 40,
-  onDark = false,
   label,
   align = 'center',
   swirl = false,
 }: {
   height?: number;
-  onDark?: boolean;
   label?: string;
   align?: 'center' | 'flex-start';
   /** Only the swirl, for a phone's top bar, where the full logo would leave no room for the page title. */
   swirl?: boolean;
 }) {
   const theme = useTheme();
-  const white = useScheme() === 'dark' || onDark;
+  const white = useScheme() === 'dark';
   return (
     <View style={[styles.wrap, { alignItems: align }]} accessibilityRole="image" accessibilityLabel={`Mercer Island Beach Club${label ? ` ${label}` : ''}`}>
       <Image

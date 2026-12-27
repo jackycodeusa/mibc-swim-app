@@ -1,10 +1,10 @@
 /**
  * Colors, fonts and shapes for the whole app, on iPhone and web.
  *
- * Quiet and clean: by day, white cards on a soft page of the club's
- * own blue; at night, dark glass with a little light behind it. Ink text, and the Mercer Island Beach Club navy (#282B73, from
+ * Quiet and clean: by day, outlined boxes on a pale page, a lighter
+ * copy of the night look; at night, dark glass with a little light behind it. Ink text, and the Mercer Island Beach Club navy (#282B73, from
  * the club's logo) as the only accent. Each role's first page opens on a full
- * width hero of still, club-navy water.
+ * width hero of still water: pale by day, club navy at night.
  * Everything sits on an 8-point grid and one type scale. Change a value here
  * and every screen follows.
  */
@@ -22,19 +22,19 @@ const light = {
   textTertiary: '#4D5265',
   /** Cards, sheets, inputs. */
   background: '#FFFFFF',
-  /** Cards and boxes. Plain white by day; at night, glass that lets a little of the page's light through. */
-  glass: '#FFFFFF',
+  /** Cards and boxes. Only an outline by day; at night, glass that lets a little of the page's light through. */
+  glass: 'rgba(255, 255, 255, 0)',
   /** The top bar, the sidebar, menus and sheets: thicker glass, blurred, that text stays easy to read on. */
   glassThick: 'rgba(255, 255, 255, 0.96)',
   /** The outline of a glass card. */
-  glassBorder: '#D5DAEB',
+  glassBorder: '#B4BBD6',
   /** A quieter patch in the glass: days outside the month, lessons already over. */
-  recessed: '#F3F4F7',
-  /** Behind the cards on every screen: the club navy, let down to a soft blue that white cards stand out on. */
-  page: '#C9D9F1',
+  recessed: 'rgba(40, 43, 115, 0.025)',
+  /** Behind the cards on every screen: the club navy, let down to an almost white blue. */
+  page: '#F7F8FC',
   /** Faint light on the page: club blue from the top corner, water from the bottom one. */
-  glowTop: '#C2CFF0',
-  glowSide: '#BFE0F0',
+  glowTop: '#E3E8FA',
+  glowSide: '#E2F0F8',
   /** Quiet fills: segment controls, out-of-month days, hovered rows. */
   backgroundElement: '#F0F1F5',
   /** Hairline borders and dividers around cards. */
@@ -100,17 +100,17 @@ const dark: Record<keyof typeof light, string> = {
 
 /**
  * Lesson statuses as soft pastels of the club navy: the further along a lesson
- * is, the deeper the tint. By day the boxes stay near white, so they stand out
- * on the blue page, and the edge carries the depth. Nothing here is a solid block of colour. A muted red
+ * is, the deeper the tint. By day a box is an outline with barely a wash of
+ * its colour, and the edge carries the depth. Nothing here is a solid block of colour. A muted red
  * is only for a denial or a problem. Every `text` on `fill` is at least 4.5:1.
  * `bar` is for a thin edge or a small dot, `box` tints a whole box, and
  * `boxHover` is that box a little deeper under the mouse.
  */
 const lightStatus = {
-  open: { text: '#4A4E78', fill: '#EBEEF9', bar: '#939BCB', box: '#FFFFFF', boxHover: '#E9EDFA' },
-  pending: { text: '#3F4373', fill: '#DDE1F3', bar: '#7179B3', box: '#FAFBFE', boxHover: '#DFE4F5' },
-  approved: { text: '#3A3E6E', fill: '#CFD5ED', bar: '#51589A', box: '#F6F7FD', boxHover: '#D8DEF3' },
-  confirmed: { text: '#333769', fill: '#BFC7E6', bar: '#282B73', box: '#F1F3FC', boxHover: '#CFD6EF' },
+  open: { text: '#4A4E78', fill: '#EBEEF9', bar: '#939BCB', box: 'rgba(40, 43, 115, 0)', boxHover: '#E9EDFA' },
+  pending: { text: '#3F4373', fill: '#DDE1F3', bar: '#7179B3', box: 'rgba(40, 43, 115, 0.02)', boxHover: '#DFE4F5' },
+  approved: { text: '#3A3E6E', fill: '#CFD5ED', bar: '#51589A', box: 'rgba(40, 43, 115, 0.03)', boxHover: '#D8DEF3' },
+  confirmed: { text: '#333769', fill: '#BFC7E6', bar: '#282B73', box: 'rgba(40, 43, 115, 0.05)', boxHover: '#CFD6EF' },
   cancelled: { text: '#5B5F6B', fill: '#F0F1F3', bar: '#9AA0AC', box: '#F7F7F9', boxHover: '#EEEFF2' },
   denied: { text: '#8C433A', fill: '#F8EFED', bar: '#C98F86', box: '#FCF6F5', boxHover: '#F8EDEB' },
   neutral: { text: '#4F5466', fill: '#F0F1F5', bar: '#9AA0AC', box: '#F7F7F9', boxHover: '#EEEFF2' },
@@ -223,7 +223,8 @@ const GLASS_EDGE_DARK = 'inset 0px 1px 0px rgba(255, 255, 255, 0.08)';
  */
 export const Shadows: Record<ColorScheme, { box: string; lift: string; floating: string }> = {
   light: {
-    box: `0px 1px 2px rgba(16, 24, 40, 0.05)`,
+    // An outline casts no shadow.
+    box: `0px 0px 0px rgba(16, 24, 40, 0)`,
     lift: `0px 1px 2px rgba(16, 24, 40, 0.05), 0px 8px 16px rgba(16, 24, 40, 0.1)`,
     floating: `0px 2px 6px rgba(16, 24, 40, 0.06), 0px 16px 40px rgba(16, 24, 40, 0.14)`,
   },

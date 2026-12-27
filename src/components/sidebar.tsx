@@ -19,6 +19,7 @@ import { ThemedText } from '@/components/themed-text';
 import { contactMailto } from '@/constants/club';
 import { deviceStore } from '@/data/device-store';
 import { Motion, Radius, Scale, Spacing, Type } from '@/constants/theme';
+import { useScheme } from '@/features/settings/appearance';
 import { QuoteRotator } from '@/features/quotes/quote-rotator';
 import { useDense } from '@/hooks/use-dense';
 import { useShadows, useTheme } from '@/hooks/use-theme';
@@ -377,6 +378,7 @@ function DockedPanel({ home, groups, defaultSection }: { home: string; groups: N
   const { folded, setFolded } = useContext(SidebarContext)!;
   const theme = useTheme();
   const shadows = useShadows();
+  const scheme = useScheme();
   const { isActive, choose, goHome, homeLabel } = useNav(home, groups, defaultSection, () => {});
   const fold = useSharedValue(folded ? 1 : 0);
   useEffect(() => {
@@ -386,7 +388,8 @@ function DockedPanel({ home, groups, defaultSection }: { home: string; groups: N
   const { height: windowHeight } = useWindowDimensions();
   return (
     <Animated.View style={[styles.docked, { borderColor: theme.glassBorder, boxShadow: shadows.box }, box]}>
-      <GlassLayer />
+      {/* By day the pane is only an outline, like the boxes beside it. */}
+      {scheme === 'dark' && <GlassLayer />}
       <View style={[styles.dockedTop, folded && styles.dockedTopFolded, { borderBottomColor: theme.backgroundSelected }]}>
         {/* The club logo goes back to the first page (Overview for families). Folded, only its swirl fits. */}
         <PressScale

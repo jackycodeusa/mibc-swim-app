@@ -1,11 +1,11 @@
 import { router, type Href } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { Button, Screen } from '@/components/basics';
 import { ClubLogo } from '@/components/club-logo';
 import { GlassLayer } from '@/components/glass';
+import { useHeroColors } from '@/components/hero';
 import { TickBox } from '@/components/controls';
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
@@ -78,6 +78,7 @@ export default function Login() {
     }
   }
 
+  const onWater = useHeroColors();
   const inputStyle = [styles.input, { color: theme.text, borderColor: error ? theme.danger : theme.inputBorder, backgroundColor: theme.background }];
   const label = (text: string) => (
     <ThemedText type="smallBold">{text}</ThemedText>
@@ -89,14 +90,12 @@ export default function Login() {
       overlap
       hero={
         <View style={styles.hero}>
-          {/* The clock and battery sit on the water here, so they turn white. */}
-          <StatusBar style="light" />
-          <ClubLogo height={48} label="Swim lessons" onDark />
+          <ClubLogo height={48} label="Swim lessons" />
           <View style={styles.titleBlock}>
-            <ThemedText role="heading" aria-level={1} style={[phone ? Type.h1 : Type.display, styles.heading]}>
+            <ThemedText role="heading" aria-level={1} style={[phone ? Type.h1 : Type.display, styles.heading, { color: onWater.text }]}>
               {saved ? 'Welcome back' : 'Swim lessons at the club'}
             </ThemedText>
-            <ThemedText style={styles.heroText}>Book a time, follow each lesson and see what’s next.</ThemedText>
+            <ThemedText style={[styles.heroText, { color: onWater.quiet }]}>Book a time, follow each lesson and see what’s next.</ThemedText>
           </View>
         </View>
       }>
@@ -253,8 +252,8 @@ const styles = StyleSheet.create({
   },
   hero: { alignItems: 'center', gap: Spacing.five, paddingHorizontal: Spacing.four, paddingTop: Spacing.hero, paddingBottom: Spacing.five },
   titleBlock: { gap: Spacing.two },
-  heading: { color: '#FFFFFF', textAlign: 'center' },
-  heroText: { color: 'rgba(255, 255, 255, 0.92)', textAlign: 'center' },
+  heading: { textAlign: 'center' },
+  heroText: { textAlign: 'center' },
   center: { textAlign: 'center' },
   form: { gap: Spacing.three },
   field: { gap: Spacing.two },

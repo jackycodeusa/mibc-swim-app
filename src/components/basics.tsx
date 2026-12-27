@@ -42,7 +42,7 @@ export function Screen({
   children: ReactNode;
   wide?: boolean;
   narrow?: boolean;
-  /** Full width opening: a Hero, or anything that reads well in white on navy water. */
+  /** Full width opening: a Hero, or anything that takes its ink from useHeroColors. */
   hero?: ReactNode;
   /** Pulls the first box up over the hero's bottom edge. Only for a first child that is a box, not text. */
   overlap?: boolean;
@@ -99,6 +99,7 @@ export function Screen({
             styles.content,
             wide && styles.contentWide,
             !narrow && dense && styles.contentDocked,
+            wide && docked && styles.contentWideDocked,
             narrow && styles.contentNarrow,
             !hero && { marginTop: underHeader },
             !!hero && overlap && styles.contentOverlap,
@@ -456,6 +457,8 @@ const styles = StyleSheet.create({
   contentWide: { maxWidth: 1160 },
   /** Beside the docked sidebar, content starts under the page title instead of floating in the middle. */
   contentDocked: { alignSelf: 'flex-start', paddingHorizontal: Spacing.four, paddingTop: Spacing.four },
+  /** Fills a computer window to the same right edge as the account menu. */
+  contentWideDocked: { maxWidth: 1600 },
   contentNarrow: { maxWidth: 448 },
   /** Room for the hero's edge to show above the box that overlaps it. */
   contentOverlap: { marginTop: -HERO_OVERLAP, paddingTop: 0 },
