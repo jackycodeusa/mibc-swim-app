@@ -431,6 +431,17 @@ begin
       where q.slot_id = any (ids) and q.status in ('pending', 'approved', 'confirmed') and (r = 'manager' or q.family_id = fam)), '{}', true));
 end $$;
 
+-- ---- Two security rules that say the same thing in less work ----------------
+-- Who sees what doesn't change. Notifications: the old rule also looked through
+-- every manager notice before leaving them out for a family. Offers: it looked
+-- the family's swimmers up again for every offer, now once.
+alter policy "notifications: mine" on public.notifications using (
+  account_id = any ((select array[public.my_account_id(), case when public.my_role() = 'manager' then 'managers' end])::text[]));
+alter policy "offers by role" on public.offers using (
+  (select public.my_role()) = 'manager'
+  or instructor_id = (select public.my_instructor_id())
+  or swimmer_ids && (select array(select w.id from public.swimmers w where w.family_id = (select public.my_family_id()))));
+
 -- ---- 4. Who may call them ---------------------------------------------------
 
 revoke all on function public.search_words(text), public.like_anywhere(text),
