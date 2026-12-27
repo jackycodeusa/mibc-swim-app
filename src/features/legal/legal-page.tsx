@@ -14,7 +14,7 @@ import {
   POLICIES_APPROVED,
   POLICIES_UPDATED,
 } from '@/constants/club';
-import { BorderWidth, Radius, Spacing, Type } from '@/constants/theme';
+import { BorderWidth, Radius, Scale, Spacing, Type } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
 import { useStatusColors, useTheme } from '@/hooks/use-theme';
 
@@ -153,10 +153,10 @@ const styles = StyleSheet.create({
   draft: { borderWidth: BorderWidth, borderRadius: Radius.card, padding: Spacing.three, gap: Spacing.one },
   section: { gap: Spacing.two, marginTop: Spacing.two },
   sectionTitle: { ...Type.h2 },
-  p: { fontSize: 16, lineHeight: 24 },
+  p: { ...Scale.body },
   item: { flexDirection: 'row', gap: Spacing.two, paddingLeft: Spacing.one },
   itemText: { flex: 1 },
   footer: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', columnGap: Spacing.four, paddingVertical: Spacing.three },
   // Tall enough to tap on a phone.
-  footerLink: { paddingVertical: Spacing.two + Spacing.one },
+  footerLink: { paddingVertical: Spacing.two },
 });

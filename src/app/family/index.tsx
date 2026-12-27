@@ -8,13 +8,13 @@ import {
   Disclosure,
   EmptyState,
   formatWhen,
-  PageTop,
   Screen,
   Section,
   StatRow,
   StatTile,
   StatusPill,
 } from '@/components/basics';
+import { Hero, HeroPanel } from '@/components/hero';
 import { RecordBoxes } from '@/components/record-boxes';
 import { Segmented } from '@/components/controls';
 import { TabPanel } from '@/components/motion';
@@ -27,7 +27,7 @@ import { FamilyPrograms } from '@/features/programs/programs';
 import { QuoteRotator } from '@/features/quotes/quote-rotator';
 import { useSession } from '@/features/auth/session';
 import { CancelMyLesson } from '@/features/calendar/cancel-lesson';
-import { formatShortTime, pacificNow } from '@/features/calendar/dates';
+import { pacificNow } from '@/features/calendar/dates';
 import { EventCalendar } from '@/features/calendar/event-calendar';
 import { shortName, type CalendarEvent } from '@/features/calendar/events';
 import { useCalendarEvents } from '@/features/calendar/use-calendar-events';
@@ -100,30 +100,31 @@ export default function FamilyHome() {
   const go = (section: FamilySection, instructor?: string) => openSection('/family', section, '/family', instructor);
 
   return (
-    <Screen wide>
+    <Screen
+      wide
+      hero={
+        tab === 'home' && (
+          <Hero
+            title={swimmers?.length ? `Lessons for ${swimmers.map((s) => s.name.split(' ')[0]).join(' and ')}` : 'Your lessons'}
+            subtitle={loaded && !nextLesson && !unconfirmed ? 'No lesson booked yet. Pick a time that suits you.' : undefined}
+            action={unconfirmed ? undefined : { label: 'Book a lesson', onPress: () => go('book') }}
+            panel={
+              nextLesson && (
+                <HeroPanel
+                  label="Next lesson"
+                  value={formatWhen(nextLesson.start)}
+                  detail={[shortName(nextLesson.swimmer?.name), nextLesson.instructor?.name].filter(Boolean).join(' with ')}
+                  onPress={() => go('requests')}
+                />
+              )
+            }
+          />
+        )
+      }>
       {tab === 'home' && (
         <>
-          <PageTop
-            title={swimmer ? `Lessons for ${swimmers?.map((s) => s.name.split(' ')[0]).join(' and ')}` : 'Your lessons'}
-            action={unconfirmed ? undefined : <Button title="Book a lesson" onPress={() => go('book')} />}
-          />
           {unconfirmed && <MembershipNotice />}
           <StatRow>
-            <StatTile
-              value={
-                !loaded
-                  ? '…'
-                  : nextLesson
-                    ? `${new Date(nextLesson.start).toLocaleDateString('en-US', {
-                        month: 'short',
-                        day: 'numeric',
-                      })}, ${formatShortTime(nextLesson.start).replace(/\s/g, '\u00a0')}`
-                    : '—'
-              }
-              label={!loaded || nextLesson ? 'Next lesson' : 'No lesson booked yet'}
-              tone="confirmed"
-              onPress={() => go(nextLesson ? 'requests' : 'book')}
-            />
             <StatTile value={myRequests ? waiting : '…'} label="Waiting for review" tone="pending" onPress={() => go('requests')} />
             <StatTile value={loaded ? openCount : '…'} label="Open times" tone="open" onPress={() => go('book')} />
           </StatRow>

@@ -118,8 +118,8 @@ export default function AddInstructor() {
   }
 
   return (
-    <Screen>
-      <Section title="Instructor">
+    <Screen form>
+      <Section aside title="Instructor" hint="Families see their name, years and bio.">
         <Field label="Name" value={name} onChangeText={setName} placeholder="First and last name" maxLength={NAME_MAX} autoCapitalize="words" />
         <Field
           label="Email (optional, to send them their sign-in)"
@@ -146,7 +146,7 @@ export default function AddInstructor() {
         />
       </Section>
 
-      <Section title="Teaching">
+      <Section aside title="Teaching" hint="Who can book them, and the price.">
         <Labeled label="Levels they teach">
           <CheckBoxes options={LEVELS.map((l) => ({ value: l, label: LEVEL_LABEL[l] }))} values={levels} onChange={toggleLevel} />
         </Labeled>
@@ -166,7 +166,7 @@ export default function AddInstructor() {
         </Labeled>
       </Section>
 
-      <Section title="Sign-in">
+      <Section aside title="Sign-in" hint="They get a member ID once you add them.">
         <Field
           label="Password (at least 8 characters)"
           value={password}
@@ -176,16 +176,18 @@ export default function AddInstructor() {
         />
       </Section>
 
-      <ErrorText>{error}</ErrorText>
-      <ButtonRow>
-        <Button title={busy ? 'Adding…' : 'Add instructor'} disabled={busy} onPress={save} />
-        <Button title="Cancel" variant="secondary" disabled={busy} onPress={() => goBack('/manager?section=staff')} />
-      </ButtonRow>
+      <Section aside>
+        <ErrorText>{error}</ErrorText>
+        <ButtonRow>
+          <Button title={busy ? 'Adding…' : 'Add instructor'} disabled={busy} onPress={save} />
+          <Button title="Cancel" variant="secondary" disabled={busy} onPress={() => goBack('/manager?section=staff')} />
+        </ButtonRow>
+      </Section>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   pair: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
-  half: { flexGrow: 1, flexBasis: 130, gap: Spacing.one },
+  half: { minWidth: 136 },
 });

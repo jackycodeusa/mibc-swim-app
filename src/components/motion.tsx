@@ -15,11 +15,12 @@ import Animated, {
   FadeOut,
   useAnimatedStyle,
   ReduceMotion,
+  useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
 
-import { Motion } from '@/constants/theme';
+import { Motion, Spacing } from '@/constants/theme';
 
 /**
  * Small, quick, calm animations shared by the whole app, so everything moves
@@ -50,14 +51,17 @@ export function PressScale({
   children,
   containerStyle,
   disabled,
+  feel,
   ...rest
 }: Omit<PressableProps, 'style'> & {
   style?: PressStyle;
   /** Style for the outer box, e.g. `{ flex: 1 }` when the button should stretch. */
   containerStyle?: StyleProp<ViewStyle>;
+  /** Web, with a mouse: the button leans a few pixels toward the cursor. For a page's main actions. */
+  feel?: boolean;
   /** Kept for older callers; pressing now dims instead of shrinking. */
   scaleTo?: number;
-  children?: ReactNode;
+  children?: ReactNode | ((state: { pressed: boolean; hovered?: boolean }) => ReactNode);
 }) {
   const { scaleTo: _ignored, ...pressable } = rest as typeof rest & { scaleTo?: number };
   const role = pressable.role ?? pressable.accessibilityRole;
@@ -79,8 +83,8 @@ export function PressScale({
           }
         }
       : undefined;
-  return (
-    <View style={containerStyle}>
+  const { lean, follow } = useLean(!!feel && !disabled);
+  const button = (
       <Pressable
         {...pressable}
         {...(onKeyDown && ({ onKeyDown } as object))}
@@ -92,8 +96,45 @@ export function PressScale({
         ]}>
         {children}
       </Pressable>
+  );
+  return (
+    <View style={containerStyle}>
+      {feel ? (
+        <View {...follow}>
+          <Animated.View style={lean}>{button}</Animated.View>
+        </View>
+      ) : (
+        button
+      )}
     </View>
   );
+}
+
+/** How far a button leans toward the cursor, sideways and up or down. */
+const LEAN = { x: 4, y: 3 };
+
+/** `follow` goes on a box that stays put, `lean` on the button inside it. */
+function useLean(on: boolean) {
+  const still = useReducedMotion();
+  const x = useSharedValue(0);
+  const y = useSharedValue(0);
+  const lean = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }, { translateY: y.get() }] }));
+  if (Platform.OS !== 'web' || !on || still) return { lean, follow: {} };
+  const moveTo = (nextX: number, nextY: number) => {
+    x.set(withTiming(nextX, TIMING(Motion.lift)));
+    y.set(withTiming(nextY, TIMING(Motion.lift)));
+  };
+  const follow = {
+    onPointerMove: (e: { nativeEvent: PointerEvent; currentTarget: unknown }) => {
+      if (e.nativeEvent.pointerType !== 'mouse') return;
+      const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
+      const across = (e.nativeEvent.clientX - box.left) / box.width - 0.5;
+      const down = (e.nativeEvent.clientY - box.top) / box.height - 0.5;
+      moveTo(across * 2 * LEAN.x, down * 2 * LEAN.y);
+    },
+    onPointerLeave: () => moveTo(0, 0),
+  };
+  return { lean, follow: follow as object };
 }
 
 /**
@@ -193,6 +234,33 @@ export function TabPanel({ index, children }: { index: number; children: ReactNo
   );
 }
 
+/** Content that slides open under the row that owns it, and shut again. Closed, it isn't on the page at all. */
+export function Expand({ open, children }: { open: boolean; children: ReactNode }) {
+  const [shown, setShown] = useState(open);
+  const height = useSharedValue(0);
+  const progress = useSharedValue(open ? 1 : 0);
+  if (open && !shown) setShown(true);
+  useEffect(() => {
+    progress.set(withTiming(open ? 1 : 0, TIMING(Motion.expand)));
+    if (open) return;
+    const gone = setTimeout(() => setShown(false), Motion.expand);
+    return () => clearTimeout(gone);
+  }, [open, progress]);
+  // Fully open it takes its own height, so what's inside can still grow (an error, say).
+  const animated = useAnimatedStyle(() => ({
+    height: progress.get() === 1 ? 'auto' : height.get() * progress.get(),
+    opacity: progress.get(),
+  }));
+  if (!shown) return null;
+  return (
+    <Animated.View style={[styles.expand, animated]}>
+      <View style={styles.expandInner} onLayout={(e) => height.set(e.nativeEvent.layout.height)}>
+        {children}
+      </View>
+    </Animated.View>
+  );
+}
+
 /** A small arrow that turns when a section opens. */
 export function Chevron({ open, color }: { open: boolean; color: string }) {
   const turn = useSharedValue(open ? 1 : 0);
@@ -212,9 +280,12 @@ export function Chevron({ open, color }: { open: boolean; color: string }) {
 const styles = StyleSheet.create({
   pressable: Platform.OS === 'web' ? ({ transitionProperty: 'background-color, border-color, color, opacity, box-shadow', transitionDuration: `${Motion.press}ms`, transitionTimingFunction: 'ease-out' } as ViewStyle) : {},
   pressed: { opacity: 0.82 },
-  highlight: { position: 'absolute', top: 3, bottom: 3, left: 0 },
+  highlight: { position: 'absolute', top: Spacing.one, bottom: Spacing.one, left: 0 },
   /** Blocks inside a tab (a search box, a calendar bar, a grid) never touch. */
-  panel: { gap: 24 },
+  panel: { gap: Spacing.five },
+  // The focus halo of a text box reaches 4 past it, so the clipping edge sits that far out.
+  expand: { overflow: 'hidden', margin: -Spacing.one },
+  expandInner: { flexShrink: 0, padding: Spacing.one },
   chevronBox: {
     width: 14,
     height: 14,

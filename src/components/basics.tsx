@@ -1,56 +1,119 @@
 import { Children, createContext, useCallback, useContext, useImperativeHandle, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
-import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import Animated from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BoxGrid } from '@/components/controls';
+import { AmbientLight } from '@/components/glass';
+import { Water } from '@/components/hero';
 import { Icon } from '@/components/icons';
 import { LiftBox } from '@/components/lift-box';
 import { Chevron, FadeInSoft, FadeOutSoft, PressScale } from '@/components/motion';
+import { PageBar } from '@/components/page-bar';
 import { RevealContext, type ViewRef } from '@/components/reveal';
+import { FOLLOW_SIDEBAR, useSidebarInset } from '@/components/sidebar';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { BorderWidth, MaxContentWidth, Radius, Spacing, Type, type StatusKey } from '@/constants/theme';
+import { BorderWidth, ControlHeight, MaxContentWidth, Radius, Scale, Spacing, Type, type StatusKey } from '@/constants/theme';
 import { useControlHeight, useDense } from '@/hooks/use-dense';
-import { useStatusColors, useTheme } from '@/hooks/use-theme';
+import { useShadows, useStatusColors, useTheme } from '@/hooks/use-theme';
+
+/** How far the first box reaches up over a hero. */
+const HERO_OVERLAP = Spacing.hero;
 
 /** On a sign-in style page, buttons fill the form's width. Elsewhere on a computer they're as wide as their label. */
 const FillButtons = createContext(false);
 
-/** Scrollable page with consistent padding. `wide` gives calendars more room on a computer; `narrow` suits a sign-in form. */
+/**
+ * Scrollable page with consistent padding, over the page's ambient light.
+ * `wide` gives calendars more room on a computer; `narrow` suits a sign-in
+ * form. `hero` runs edge to edge at the top, up behind the glass top bar.
+ */
 export function Screen({
   children,
   wide,
   narrow,
+  form,
+  hero,
+  overlap,
   scrollRef,
 }: {
   children: ReactNode;
   wide?: boolean;
   narrow?: boolean;
+  /** A page of settings or questions: room for each Section's name beside its boxes (Section `aside`). */
+  form?: boolean;
+  /** Full width opening: a Hero, or anything that takes its ink from useHeroColors. */
+  hero?: ReactNode;
+  /** Pulls the first box up over the hero's bottom edge. Only for a first child that is a box, not text. */
+  overlap?: boolean;
   /** For a page that opens scrolled to one part. */
   scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
 }) {
   const dense = useDense();
+  const insets = useSafeAreaInsets();
+  const headerHeight = useHeaderHeight();
+  // On the web the top bar is glass laid over the page, so the page starts below it.
+  const paddingLeft = useSidebarInset();
+  const docked = paddingLeft > 0;
+  // Beside the docked sidebar there is no top bar, only a PageBar on the page.
+  const underHeader = Platform.OS === 'web' && !docked ? headerHeight : 0;
+  // With no top bar at all (signing in), a hero runs up behind the clock too.
+  const underClock = hero && !headerHeight ? insets.top : 0;
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const content = useRef<ViewRef>(null);
   useImperativeHandle(scrollRef, () => scroll.current!, []);
-  const reveal = useCallback((view: ViewRef | null) => {
-    if (!view || !content.current) return;
-    view.measureLayout(content.current, (_x, y) => scroll.current?.scrollTo({ y: Math.max(0, y - Spacing.two), animated: true }));
-  }, []);
+  const reveal = useCallback(
+    (view: ViewRef | null) => {
+      if (!view || !content.current) return;
+      view.measureLayout(content.current, (_x, y) =>
+        scroll.current?.scrollTo({ y: Math.max(0, y - underHeader - Spacing.two), animated: true }),
+      );
+    },
+    [underHeader],
+  );
   return (
     <ThemedView type="page" role="main" style={styles.fill}>
+      <AmbientLight />
       <ScrollView
         ref={scroll}
         innerViewRef={content}
-        contentContainerStyle={[styles.content, wide && styles.contentWide, !narrow && dense && styles.contentDocked, narrow && styles.contentNarrow]}
-        contentInsetAdjustmentBehavior="automatic"
+        // Web: tabbing to something keeps it out from under the glass top bar.
+        style={{ scrollPaddingTop: underHeader + Spacing.two } as ViewStyle}
+        contentInsetAdjustmentBehavior={underClock ? 'never' : 'automatic'}
         // iPhone: scroll the field being typed in above the keyboard, and let one tap press a button while it's open.
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled">
-        <RevealContext value={reveal}>
-          <FillButtons value={!!narrow}>{children}</FillButtons>
-        </RevealContext>
+        {hero && (
+          <View style={{ paddingTop: underHeader + underClock, paddingBottom: overlap ? HERO_OVERLAP + Spacing.three : Spacing.three }}>
+            <Water />
+            <View style={[FOLLOW_SIDEBAR, { paddingLeft }]}>
+              {docked && <PageBar onHero />}
+              {hero}
+            </View>
+          </View>
+        )}
+        <View style={[FOLLOW_SIDEBAR, { paddingLeft }]}>
+        {docked && !hero && <PageBar onHero={false} />}
+        <View
+          style={[
+            styles.content,
+            wide && styles.contentWide,
+            !narrow && dense && styles.contentDocked,
+            wide && docked && styles.contentWideDocked,
+            narrow && styles.contentNarrow,
+            form && styles.contentForm,
+            form && !docked && styles.contentCentered,
+            !hero && { marginTop: underHeader },
+            !!hero && overlap && styles.contentOverlap,
+          ]}>
+          <RevealContext value={reveal}>
+            <FillButtons value={!!narrow}>{children}</FillButtons>
+          </RevealContext>
+        </View>
+        </View>
       </ScrollView>
     </ThemedView>
   );
@@ -60,11 +123,24 @@ export function Screen({
  * A block of a page with an optional heading. Leave `title` out when the top
  * bar already names the page, so the same words don't show twice.
  */
-export function Section({ title, hint, children }: { title?: string; hint?: string; children: ReactNode }) {
+export function Section({
+  title,
+  hint,
+  aside,
+  children,
+}: {
+  title?: string;
+  hint?: string;
+  /** On a computer, the heading sits in its own column to the left. For a Screen with `form`. */
+  aside?: boolean;
+  children: ReactNode;
+}) {
+  const beside = useDense() && !!aside;
+  const untitled = !title && !hint;
   return (
-    <View style={styles.section}>
+    <View style={[styles.section, beside && styles.sectionBeside]}>
       {(title || hint) && (
-        <View style={styles.sectionHead}>
+        <View style={[styles.sectionHead, beside && styles.sectionHeadBeside]}>
           {title && (
             <ThemedText role="heading" aria-level={2} style={styles.sectionTitle}>
               {title}
@@ -77,16 +153,18 @@ export function Section({ title, hint, children }: { title?: string; hint?: stri
           )}
         </View>
       )}
-      {children}
+      {aside ? <View style={[styles.sectionBody, beside && styles.sectionBodyBeside, beside && untitled && styles.sectionBodyAlone]}>{children}</View> : children}
     </View>
   );
 }
 
 export function Card({ children }: { children: ReactNode }) {
+  const theme = useTheme();
+  const shadows = useShadows();
   return (
-    <ThemedView style={[styles.card, { borderColor: useTheme().backgroundSelected }]}>
+    <View style={[styles.card, { backgroundColor: theme.glass, borderColor: theme.glassBorder, boxShadow: shadows.box }]}>
       {children}
-    </ThemedView>
+    </View>
   );
 }
 
@@ -115,11 +193,12 @@ export function Button({
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
       disabled={disabled}
-      containerStyle={height < 44 && !fills ? styles.buttonHug : undefined}
+      feel={!secondary}
+      containerStyle={height < ControlHeight.touch && !fills ? styles.buttonHug : undefined}
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
         styles.button,
         { minHeight: height },
-        height < 44 && styles.buttonDense,
+        height < ControlHeight.touch && styles.buttonDense,
         secondary
           ? {
               backgroundColor: hovered || pressed ? theme.backgroundElement : theme.background,
@@ -135,7 +214,7 @@ export function Button({
       <ThemedText
         style={[
           styles.buttonText,
-          height < 44 && styles.buttonTextDense,
+          height < ControlHeight.touch && styles.buttonTextDense,
           { color: disabled ? theme.textTertiary : secondary ? theme.text : theme.onTint },
         ]}>
         {title}
@@ -162,8 +241,8 @@ export function PageHeader({ title, subtitle }: { title: string; subtitle?: stri
 }
 
 /**
- * One figure in its own small box: a label above the value, e.g. "Waiting for
- * review / 2". Figures wrap rather than cut off, so money and dates are
+ * One figure in its own small box: a big value over a quiet label, e.g. "2 /
+ * Waiting for review". Figures wrap rather than cut off, so money and dates are
  * always shown in full.
  */
 export function StatTile({
@@ -174,9 +253,9 @@ export function StatTile({
 }: {
   value: string | number;
   label: string;
-  /** Tints the box and adds a small dot in a lesson status colour, the same one the calendar uses for those lessons. */
+  /** Adds a small dot in a lesson status colour, the same one the calendar uses for those lessons. */
   tone?: StatusKey;
-  /** Opens the page behind the figure. The label then shows a small arrow. */
+  /** Opens the page behind the figure. The value then shows a small arrow. */
   onPress?: () => void;
 }) {
   const theme = useTheme();
@@ -186,23 +265,25 @@ export function StatTile({
   return (
     <LiftBox
       onPress={onPress}
-      color={color}
       label={`${label}: ${value}`}
-      containerStyle={phone ? styles.statPhone : styles.stat}
+      // On a phone three counts share a line; amounts of money need the room of two.
+      containerStyle={!phone ? styles.stat : typeof value === 'number' || value === '…' ? styles.statPhone : styles.statPhoneWide}
       style={styles.statBox}>
-      <View style={styles.statLabelRow}>
-        {tone && <View style={[styles.statDot, { backgroundColor: color.bar }]} />}
-        <ThemedText type="small" themeColor="textSecondary" style={styles.statLabel}>
-          {label}
-        </ThemedText>
-        {onPress && <Icon name="chevron-right" size={14} color={theme.textSecondary} />}
-      </View>
       {value === '…' ? (
         // Still loading: a quiet placeholder the size of a figure, not a row of dots.
         <View accessibilityLabel="Loading" style={[styles.statLoading, { backgroundColor: theme.backgroundElement }]} />
       ) : (
-        <ThemedText style={styles.statValue}>{value}</ThemedText>
+        <View style={styles.statValueRow}>
+          <ThemedText style={styles.statValue}>{value}</ThemedText>
+          {onPress && <Icon name="chevron-right" size={16} color={theme.textSecondary} />}
+        </View>
       )}
+      <View style={styles.statLabelRow}>
+        {tone && !phone && <View style={[styles.statDot, { backgroundColor: color.bar }]} />}
+        <ThemedText type="small" themeColor="textSecondary" style={styles.statLabel}>
+          {label}
+        </ThemedText>
+      </View>
     </LiftBox>
   );
 }
@@ -223,7 +304,7 @@ export function EmptyState({
 }) {
   const theme = useTheme();
   return (
-    <View style={[styles.empty, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
+    <View style={[styles.empty, { borderColor: theme.glassBorder, backgroundColor: theme.glass }]}>
       <ThemedText style={styles.emptyTitle}>
         {title}
       </ThemedText>
@@ -387,7 +468,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingTop: Spacing.five,
     paddingBottom: Spacing.six,
-    gap: Spacing.five - Spacing.one,
+    gap: Spacing.five,
     width: '100%',
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
@@ -395,29 +476,37 @@ const styles = StyleSheet.create({
   contentWide: { maxWidth: 1160 },
   /** Beside the docked sidebar, content starts under the page title instead of floating in the middle. */
   contentDocked: { alignSelf: 'flex-start', paddingHorizontal: Spacing.four, paddingTop: Spacing.four },
-  contentNarrow: { maxWidth: 440, paddingTop: Spacing.five },
+  /** Fills a computer window to the same right edge as the account menu. */
+  contentWideDocked: { maxWidth: 1600 },
+  contentNarrow: { maxWidth: 448 },
+  contentForm: { maxWidth: 1040, gap: Spacing.hero },
+  contentCentered: { alignSelf: 'center' },
+  /** Room for the hero's edge to show above the box that overlaps it. */
+  contentOverlap: { marginTop: -HERO_OVERLAP, paddingTop: 0 },
   header: { gap: Spacing.one },
-  stat: { width: 236 },
-  statPhone: { flexGrow: 1, flexBasis: '45%', maxWidth: '49%' },
-  statBox: { gap: Spacing.half, justifyContent: 'space-between' },
-  statLabelRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.half, flexShrink: 1 },
+  stat: { width: 240 },
+  statPhone: { flexGrow: 1, flexBasis: '27%' },
+  statPhoneWide: { flexGrow: 1, flexBasis: '45%' },
+  statBox: { gap: Spacing.one },
+  statLabelRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, flexShrink: 1 },
   statDot: { width: 8, height: 8, borderRadius: 4, marginRight: Spacing.one },
   statLabel: { flexShrink: 1 },
-  statValue: { ...Type.stat, fontVariant: ['tabular-nums'] },
-  statLoading: { width: 56, height: 20, borderRadius: 4, marginVertical: 5 },
+  statValueRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  statValue: { flexShrink: 1,  ...Type.stat, fontVariant: ['tabular-nums'] },
+  statLoading: { width: 56, height: 24, borderRadius: 4, marginVertical: 6 },
   empty: {
     borderWidth: BorderWidth,
     borderRadius: Radius.card,
-    padding: Spacing.three + Spacing.one,
-    gap: Spacing.half,
+    padding: Spacing.four,
+    gap: Spacing.one,
     alignItems: 'flex-start',
     width: '100%',
-    maxWidth: 440,
+    maxWidth: 448,
   },
-  emptyTitle: { fontSize: 14, lineHeight: 20, fontWeight: 500 },
-  emptyAction: { marginTop: Spacing.two + Spacing.one },
+  emptyTitle: Type.cardTitle,
+  emptyAction: { marginTop: Spacing.three },
   emptyHint: { maxWidth: 560 },
-  statRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch', gap: Spacing.three - Spacing.one },
+  statRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch', gap: Spacing.three },
   pageTop: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -432,14 +521,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.two,
     alignSelf: 'flex-start',
-    minHeight: 44,
+    minHeight: 48,
   },
   listBox: { flexGrow: 1 },
-  listText: { gap: Spacing.half },
+  listText: { gap: Spacing.one },
   // Badges and buttons line up along the bottom of boxes in the same line.
   listFoot: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two, marginTop: 'auto' },
   section: { gap: Spacing.three },
-  sectionHead: { gap: Spacing.half },
+  sectionBeside: { flexDirection: 'row', gap: Spacing.hero },
+  sectionHead: { gap: Spacing.one },
+  sectionHeadBeside: { width: 240 },
+  sectionBody: { gap: Spacing.four },
+  /** No heading (the save button): still lines up with the fields above. */
+  sectionBodyAlone: { marginLeft: 240 + Spacing.hero },
+  sectionBodyBeside: { flex: 1, maxWidth: 640 },
   sectionTitle: { ...Type.h2 },
   card: {
     borderWidth: BorderWidth,
@@ -451,7 +546,7 @@ const styles = StyleSheet.create({
     maxWidth: 640,
   },
   button: {
-    paddingVertical: Spacing.three - Spacing.one,
+    paddingVertical: Spacing.two,
     paddingHorizontal: Spacing.four,
     borderRadius: Radius.button,
     borderWidth: BorderWidth,
@@ -460,13 +555,13 @@ const styles = StyleSheet.create({
   },
   buttonHug: { alignItems: 'flex-start' },
   buttonRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  buttonDense: { paddingVertical: Spacing.one, paddingHorizontal: Spacing.three - Spacing.half },
-  buttonTextDense: { fontSize: 14 },
-  buttonText: { textAlign: 'center', fontWeight: 500, fontSize: 15, lineHeight: 20, letterSpacing: -0.1 },
+  buttonDense: { paddingVertical: Spacing.one, paddingHorizontal: Spacing.three },
+  buttonTextDense: { ...Scale.small },
+  buttonText: { textAlign: 'center', fontWeight: 500, ...Scale.body },
   pill: {
     alignSelf: 'flex-start',
     paddingHorizontal: Spacing.two,
-    paddingVertical: Spacing.half,
+    paddingVertical: Spacing.one,
     borderRadius: Radius.pill,
     overflow: 'hidden',
     ...Type.badge,

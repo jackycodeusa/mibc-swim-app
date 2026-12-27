@@ -6,7 +6,7 @@ import { Avatar } from '@/components/avatar';
 import { useBoxStyle, useLift } from '@/components/lift-box';
 import { FadeInSoft, PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, Radius, Spacing } from '@/constants/theme';
+import { BorderWidth, Radius, Scale, Spacing } from '@/constants/theme';
 import { fromKey, pacificToday } from '@/features/calendar/dates';
 import { useTheme } from '@/hooks/use-theme';
 import type { AvailabilityWindow, Weekday } from '@/types/booking';
@@ -72,7 +72,7 @@ export function DayPicker({
   const windowWidth = useWindowDimensions().width;
   const [rowWidth, setRowWidth] = useState<number>();
   // Before the row is measured, guess from the window (phones have about 32px of page padding).
-  const tileWidth = ((rowWidth ?? windowWidth - Spacing.three * 2) - (Spacing.one + Spacing.half) * 6) / 7;
+  const tileWidth = ((rowWidth ?? windowWidth - Spacing.three * 2) - Spacing.one * 6) / 7;
   const todayFits = tileWidth >= TODAY_FITS;
   return (
     <View style={styles.dayStrip}>
@@ -193,23 +193,23 @@ export function useFirstBusyDay(days: Weekday[], countFor: (d: Weekday) => numbe
 
 const styles = StyleSheet.create({
   dayStrip: { gap: Spacing.two },
-  days: { flexDirection: 'row', gap: Spacing.one + Spacing.half },
+  days: { flexDirection: 'row', gap: Spacing.one },
   dayBox: { flex: 1, minWidth: 0, maxWidth: DAY_MAX },
   dayTarget: { borderRadius: Radius.card },
   day: {
     paddingVertical: Spacing.two,
     paddingHorizontal: 0,
-    minHeight: 44,
+    minHeight: 48,
     alignItems: 'center',
-    gap: 2,
+    gap: Spacing.one,
   },
-  dayName: { fontSize: 13, lineHeight: 18 },
+  dayName: { ...Scale.caption },
   dayNameToday: { fontWeight: 600 },
-  dayCount: { fontSize: 18, fontWeight: 600, lineHeight: 22, fontVariant: ['tabular-nums'] },
+  dayCount: { ...Scale.title, fontWeight: 600, fontVariant: ['tabular-nums'] },
   slots: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  slot: { borderWidth: BorderWidth, borderRadius: Radius.small, paddingHorizontal: Spacing.two + 2, paddingVertical: Spacing.one },
+  slot: { borderWidth: BorderWidth, borderRadius: Radius.small, paddingHorizontal: Spacing.two, paddingVertical: Spacing.one },
   card: { flex: 1, gap: Spacing.three },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  cardText: { flex: 1, gap: 2 },
-  cardName: { fontSize: 17, fontWeight: 600 },
+  cardText: { flex: 1, gap: Spacing.one },
+  cardName: { ...Scale.body, fontWeight: 600 },
 });

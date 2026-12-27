@@ -2,33 +2,32 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Button, Card, Screen, Section } from '@/components/basics';
-import { Fact, Segmented, type Option } from '@/components/controls';
+import { Avatar } from '@/components/avatar';
+import { Button, Screen, Section } from '@/components/basics';
 import { HoldToConfirm } from '@/components/hold-button';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
-import { ChangePassword } from '@/features/auth/change-password';
+import { Spacing, Type } from '@/constants/theme';
 import { deleteAccount, signOut, useSession } from '@/features/auth/session';
 import { ContactLink } from '@/features/legal/legal-page';
-import { setAppearance, useAppearance, type AppearanceSetting } from '@/features/settings/appearance';
+import { ErrorText } from '@/features/manager/field';
+import { useProfilePhotos } from '@/features/profile/photo';
+import { PasswordRow } from '@/features/settings/password-row';
+import { SettingsPanel, SettingsRow } from '@/features/settings/settings-list';
+import { ThemePicker } from '@/features/settings/theme-picker';
 
 const ROLE_LABEL = { family: 'Family', instructor: 'Instructor', manager: 'Manager' } as const;
 
-const APPEARANCE: Option<AppearanceSetting>[] = [
-  { value: 'light', label: 'Light' },
-  { value: 'dark', label: 'Dark' },
-  { value: 'system', label: 'Auto' },
-];
-
 /**
- * Settings, from the profile menu and the sidebar. Account details, Password, Appearance
- * (light, dark, or matching the device), and
- * Delete account (kept here so it isn't in the everyday menu). Deleting
- * happens right inside the app, as the App Store requires.
+ * Settings, from the profile menu and the sidebar: account, sign-in,
+ * appearance and deleting the account. Each part's name sits beside its rows
+ * on a computer and above them on a phone. Deleting happens right inside the
+ * app, as the App Store requires.
  */
 export default function Settings() {
   const session = useSession();
-  const appearance = useAppearance();
+  const photos = useProfilePhotos();
+  /** The delete warning is open. */
+  const [leaving, setLeaving] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   if (!session) return null;
@@ -47,68 +46,84 @@ export default function Settings() {
     }
   }
 
+  const profile = {
+    family: { title: 'Family and swimmers', detail: 'Contact details, swimmers and the times that suit you.' },
+    instructor: { title: 'Profile and availability', detail: 'What families see, who you teach and when.' },
+    manager: { title: 'Profile', detail: 'Your name, contact details and picture.' },
+  }[session.role];
+
   return (
-    <Screen narrow>
-      <Section title="Your account">
-        <Card>
-          <View style={styles.facts}>
-            <Fact label="Name" value={session.displayName} />
-            <Fact label="Account" value={ROLE_LABEL[session.role]} />
-            {session.memberId && <Fact label="Member ID" value={session.memberId} />}
-          </View>
-          <View style={styles.actions}>
-            <Button
-              title={session.role === 'family' ? 'Edit family and swimmers' : session.role === 'instructor' ? 'Edit profile and availability' : 'Edit my profile'}
-              variant="secondary"
-              onPress={() => router.push('/setup')}
-            />
-            <Button title="Sign out" variant="secondary" onPress={signOut} />
-          </View>
-        </Card>
+    <Screen form>
+      <View style={styles.person}>
+        <Avatar photo={photos[session.accountId]} size={64} name={session.displayName} label="Your profile picture" />
+        <View style={styles.who}>
+          <ThemedText role="heading" aria-level={2} style={Type.h1}>
+            {session.displayName}
+          </ThemedText>
+          <ThemedText themeColor="textSecondary">{ROLE_LABEL[session.role]} account</ThemedText>
+        </View>
+      </View>
+
+      <Section aside title="Account" hint="Who you are at the club.">
+        <SettingsPanel>
+          {session.memberId && <SettingsRow title="Member ID" value={session.memberId} />}
+          {session.email && <SettingsRow title="Email" value={session.email} />}
+          <SettingsRow {...profile} action={<Button title="Edit" accessibilityLabel={`Edit ${profile.title.toLowerCase()}`} variant="secondary" onPress={() => router.push('/setup')} />} />
+        </SettingsPanel>
       </Section>
 
-      <Section title="Password">
-        <Card>
-          <ChangePassword />
-        </Card>
+      <Section aside title="Sign-in" hint="Your password and this device.">
+        <SettingsPanel>
+          <PasswordRow />
+          <SettingsRow title="Sign out" detail="You’ll need your member ID and password to come back." action={<Button title="Sign out" variant="secondary" onPress={signOut} />} />
+        </SettingsPanel>
       </Section>
 
-      <Section title="Appearance">
-        <Card>
-          <Segmented options={APPEARANCE} value={appearance} onChange={setAppearance} />
-          <ThemedText type="small" themeColor="textSecondary">
-            Auto matches this device’s light or dark setting. Your choice is saved on this device.
-          </ThemedText>
-        </Card>
+      <Section aside title="Appearance" hint="Saved on this device. Auto follows the device’s own setting.">
+        <ThemePicker />
       </Section>
 
-      <Section title="Delete account">
-        <Card>
-          <ThemedText style={styles.text}>
-            {session.role === 'family'
-              ? 'This removes your sign-in, contact details and swimmers’ details, and cancels requests that aren’t booked yet. Paid lesson records stay with the club without your names.'
-              : 'This removes your sign-in and profile details. Past lesson records stay with the club.'}{' '}
-            If you change your mind, a manager can restore it for 30 days; after that it’s gone for good.
-          </ThemedText>
-          <HoldToConfirm title={busy ? 'Deleting…' : 'Delete my account'} onConfirm={removeAccount} />
-          {error && (
-            <ThemedText role="alert" type="small" themeColor="danger" style={styles.error}>
-              {error}
-            </ThemedText>
-          )}
-          <ThemedText type="small" themeColor="textSecondary" style={styles.alt}>
-            Can’t hold the button? <ContactLink capital subject="Account deletion request" /> and we’ll delete it for you.
-          </ThemedText>
-        </Card>
+      <Section aside title="Delete account" hint="A manager can restore it for 30 days.">
+        <SettingsPanel>
+          <SettingsRow
+            title="Delete my account"
+            detail={session.role === 'family' ? 'Removes your sign-in, contact details and swimmers.' : 'Removes your sign-in and profile details.'}
+            open={leaving}
+            action={
+              <Button
+                title={leaving ? 'Keep my account' : 'Delete account…'}
+                variant="secondary"
+                disabled={busy}
+                onPress={() => {
+                  setError(undefined);
+                  setLeaving(!leaving);
+                }}
+              />
+            }
+            more={
+              <View style={styles.leaving}>
+                <ThemedText type="small">
+                  {session.role === 'family'
+                    ? 'Requests that aren’t booked yet are cancelled. Paid lesson records stay with the club without your names.'
+                    : 'Past lesson records stay with the club.'}{' '}
+                  After 30 days it’s gone for good.
+                </ThemedText>
+                <HoldToConfirm title={busy ? 'Deleting…' : 'Delete my account'} onConfirm={removeAccount} />
+                <ErrorText>{error}</ErrorText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  Can’t hold the button? <ContactLink capital subject="Account deletion request" /> and we’ll delete it for you.
+                </ThemedText>
+              </View>
+            }
+          />
+        </SettingsPanel>
       </Section>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  facts: { gap: Spacing.one, marginBottom: Spacing.three },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  text: { marginBottom: Spacing.three },
-  alt: { marginTop: Spacing.three },
-  error: { marginTop: Spacing.two },
+  person: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  who: { flex: 1, minWidth: 0 },
+  leaving: { gap: Spacing.three },
 });

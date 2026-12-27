@@ -1,12 +1,12 @@
 /**
  * Colors, fonts and shapes for the whole app, on iPhone and web.
  *
- * Quiet and professional: white cards with hairline borders on a cool off-white
- * page, ink text, and the Mercer Island Beach Club navy (#282B73, from the
- * club's logo) as the only accent. Dark mode is the same design on deep
- * navy-grey, with a brighter club blue. Sentence-case headings no heavier than 600,
- * soft status badges, and short, calm motion. Change a value here and every
- * screen follows.
+ * Quiet and clean: by day, outlined boxes on a pale page, a lighter
+ * copy of the night look; at night, dark glass with a little light behind it. Ink text, and the Mercer Island Beach Club navy (#282B73, from
+ * the club's logo) as the only accent. Each role's first page opens on a full
+ * width hero of still water: pale by day, club navy at night.
+ * Everything sits on an 8-point grid and one type scale. Change a value here
+ * and every screen follows.
  */
 
 import '@/global.css';
@@ -15,17 +15,28 @@ import { Platform, type TextStyle } from 'react-native';
 
 const light = {
   /** Ink body text. */
-  text: '#16182B',
+  text: '#161D2B',
   /** Quiet text. At least 4.5:1 on every fill below (page, element, tintSoft). */
-  textSecondary: '#4F5466',
+  textSecondary: '#474F60',
   /** Faintest text allowed (hints, timestamps): still 4.5:1 on the page. */
-  textTertiary: '#666B7A',
+  textTertiary: '#4D5565',
   /** Cards, sheets, inputs. */
   background: '#FFFFFF',
-  /** Behind the cards on every screen: a cool, quiet off-white. */
-  page: '#F7F8FA',
+  /** Cards and boxes. Only an outline by day; at night, glass that lets a little of the page's light through. */
+  glass: 'rgba(255, 255, 255, 0)',
+  /** The top bar, the sidebar, menus and sheets: thicker glass, blurred, that text stays easy to read on. */
+  glassThick: 'rgba(255, 255, 255, 0.96)',
+  /** The outline of a glass card. */
+  glassBorder: '#B4BFD6',
+  /** A quieter patch in the glass: days outside the month, lessons already over. */
+  recessed: 'rgba(40, 64, 115, 0.025)',
+  /** Behind the cards on every screen: the club navy, let down to an almost white blue. */
+  page: '#F7F9FC',
+  /** Faint light on the page: club blue from the top corner, water from the bottom one. */
+  glowTop: '#E4EBF9',
+  glowSide: '#E2F0F8',
   /** Quiet fills: segment controls, out-of-month days, hovered rows. */
-  backgroundElement: '#F0F1F5',
+  backgroundElement: '#F0F2F5',
   /** Hairline borders and dividers around cards. */
   backgroundSelected: '#E2E4EA',
   /** Borders of things you type into or tick: 3:1 against white, as WCAG asks of controls. */
@@ -38,13 +49,13 @@ const light = {
   tintHover: '#1E2058',
   /** Links and secondary buttons. */
   link: '#282B73',
-  tintSoft: '#EDEEF5',
+  tintSoft: '#EDF0F5',
   onTint: '#FFFFFF',
   /** Top bar. */
   header: '#FFFFFF',
-  onHeader: '#16182B',
+  onHeader: '#161D2B',
   /** Error text, and the outline of a destructive button. */
-  danger: '#B42318',
+  danger: '#A31E14',
   /** Fill of a destructive button or a count badge, under white text. */
   dangerFill: '#B42318',
   /** The selected choice in a segmented control: lifted off its `backgroundElement` track. */
@@ -59,43 +70,50 @@ const light = {
  * white text and for edges; as text or an icon, the accent is `link`.
  */
 const dark: Record<keyof typeof light, string> = {
-  text: '#ECEEF5',
+  text: '#ECEFF5',
   textSecondary: '#B3B8C8',
   textTertiary: '#9DA3B5',
-  background: '#191C28',
-  page: '#10121B',
-  backgroundElement: '#232735',
-  backgroundSelected: '#2F3447',
+  background: '#191E28',
+  glass: 'rgba(38, 46, 64, 0.6)',
+  glassThick: 'rgba(24, 29, 40, 0.86)',
+  glassBorder: 'rgba(189, 205, 239, 0.16)',
+  recessed: 'rgba(8, 11, 16, 0.4)',
+  page: '#0E121A',
+  glowTop: '#1F3054',
+  glowSide: '#112B3C',
+  backgroundElement: '#232935',
+  backgroundSelected: '#2F3747',
   inputBorder: '#737A90',
-  controlBorder: '#434960',
-  tint: '#5D63AB',
-  tintHover: '#51579A',
-  link: '#B4B9F8',
-  tintSoft: '#282D4A',
+  controlBorder: '#434c60',
+  tint: '#5D76AB',
+  tintHover: '#51689A',
+  link: '#BDCDEF',
+  tintSoft: '#28334A',
   onTint: '#FFFFFF',
-  header: '#191C28',
-  onHeader: '#ECEEF5',
+  header: '#191E28',
+  onHeader: '#ECEFF5',
   danger: '#FF9D92',
   dangerFill: '#C73A2E',
-  raised: '#3A4058',
+  raised: '#3A4358',
   scrim: 'rgba(0, 0, 0, 0.55)',
 };
 
 /**
  * Lesson statuses as soft pastels of the club navy: the further along a lesson
- * is, the deeper the tint. Nothing here is a solid block of colour. A muted red
+ * is, the deeper the tint. By day a box is an outline with barely a wash of
+ * its colour, and the edge carries the depth. Nothing here is a solid block of colour. A muted red
  * is only for a denial or a problem. Every `text` on `fill` is at least 4.5:1.
  * `bar` is for a thin edge or a small dot, `box` tints a whole box, and
  * `boxHover` is that box a little deeper under the mouse.
  */
 const lightStatus = {
-  open: { text: '#4A4E78', fill: '#EBEEF9', bar: '#C3C7E0', box: '#F5F7FD', boxHover: '#E9EDFA' },
-  pending: { text: '#3F4373', fill: '#DDE1F3', bar: '#9EA4CE', box: '#ECEFFA', boxHover: '#DFE4F5' },
-  approved: { text: '#3A3E6E', fill: '#CFD5ED', bar: '#7A80B6', box: '#E6EAF8', boxHover: '#D8DEF3' },
-  confirmed: { text: '#333769', fill: '#BFC7E6', bar: '#565C9A', box: '#DEE3F5', boxHover: '#CFD6EF' },
-  cancelled: { text: '#5B5F6B', fill: '#F0F1F3', bar: '#9AA0AC', box: '#F7F7F9', boxHover: '#EEEFF2' },
+  open: { text: '#4A5978', fill: '#EBEFF9', bar: '#93A5CB', box: 'rgba(40, 64, 115, 0)', boxHover: '#E9EDFA' },
+  pending: { text: '#3F4F73', fill: '#DDE4F3', bar: '#7186B3', box: 'rgba(40, 64, 115, 0.02)', boxHover: '#DFE6F5' },
+  approved: { text: '#3A4A6E', fill: '#CFD8ED', bar: '#51689A', box: 'rgba(40, 64, 115, 0.03)', boxHover: '#D8E1F3' },
+  confirmed: { text: '#334469', fill: '#BFCBE6', bar: '#282B73', box: 'rgba(40, 64, 115, 0.05)', boxHover: '#CFD9EF' },
+  cancelled: { text: '#5B5F6B', fill: '#F0F1F3', bar: '#9AA0AC', box: '#F7F8F9', boxHover: '#EEEFF2' },
   denied: { text: '#8C433A', fill: '#F8EFED', bar: '#C98F86', box: '#FCF6F5', boxHover: '#F8EDEB' },
-  neutral: { text: '#4F5466', fill: '#F0F1F5', bar: '#9AA0AC', box: '#F7F7F9', boxHover: '#EEEFF2' },
+  neutral: { text: '#4F5666', fill: '#F0F2F5', bar: '#9AA0AC', box: '#F7F8F9', boxHover: '#EEEFF2' },
 } as const;
 export type StatusKey = keyof typeof lightStatus;
 export interface StatusColor {
@@ -108,13 +126,13 @@ export interface StatusColor {
 
 /** The same steps for dark mode, where further along means brighter. */
 const darkStatus: Record<StatusKey, StatusColor> = {
-  open: { text: '#B9BDD6', fill: '#212434', bar: '#565B7E', box: '#1E2130', boxHover: '#272B3E' },
-  pending: { text: '#C6CAE2', fill: '#2A2E44', bar: '#7B81AC', box: '#232739', boxHover: '#2D3249' },
-  approved: { text: '#D3D6EA', fill: '#343955', bar: '#9DA3CC', box: '#282D43', boxHover: '#333955' },
-  confirmed: { text: '#E0E2F2', fill: '#414768', bar: '#C6CAE6', box: '#2F354F', boxHover: '#3A4160' },
-  cancelled: { text: '#B4B8C5', fill: '#2A2D38', bar: '#7E8494', box: '#1F222C', boxHover: '#292D39' },
+  open: { text: '#B9C2D6', fill: '#212734', bar: '#56637E', box: '#1E2430', boxHover: '#272E3E' },
+  pending: { text: '#C6CFE2', fill: '#2A3244', bar: '#7B8BAC', box: '#232a39', boxHover: '#2D3649' },
+  approved: { text: '#D3DAEA', fill: '#343e55', bar: '#9DACCC', box: '#283143', boxHover: '#333e55' },
+  confirmed: { text: '#E0E6F2', fill: '#414d68', bar: '#C6D0E6', box: '#2F394F', boxHover: '#3A4660' },
+  cancelled: { text: '#B4B8C5', fill: '#2A2E38', bar: '#7E8494', box: '#1F232C', boxHover: '#292D39' },
   denied: { text: '#E8B4AC', fill: '#3A2624', bar: '#B57A71', box: '#2B1F20', boxHover: '#382728' },
-  neutral: { text: '#B3B8C8', fill: '#282C3A', bar: '#7E8494', box: '#1F222C', boxHover: '#292D39' },
+  neutral: { text: '#B3B8C8', fill: '#282E3A', bar: '#7E8494', box: '#1F232C', boxHover: '#292D39' },
 };
 
 /** Read these with useTheme() and useStatusColors(), so a screen follows the Appearance setting. */
@@ -161,38 +179,61 @@ export const Fonts = Platform.select({
   },
 });
 
+/**
+ * The 8-point grid. Every gap, padding and control height is a multiple of 8.
+ * 4 is the one half step, for things that belong together (a label and its
+ * value). Use a step as it is: adding or subtracting steps leaves the grid.
+ *
+ * Distance shows what belongs together: 4 to 8 inside a group, 16 between
+ * neighbours, 32 between sections.
+ */
 export const Spacing = {
-  half: 2,
   one: 4,
   two: 8,
   three: 16,
   four: 24,
   five: 32,
+  hero: 48,
   six: 64,
 } as const;
 
-/** Corner rounding: modest and consistent. */
+/** Heights of things you press: 48 for a thumb, 40 for a mouse. */
+export const ControlHeight = { touch: 48, mouse: 40 } as const;
+
+/** Corner rounding: the larger the surface, the rounder. */
 export const Radius = {
-  small: 6,
+  small: 8,
   input: 8,
   button: 8,
-  card: 10,
-  sheet: 12,
+  card: 16,
+  sheet: 24,
   /** Badges, counts and tags. */
-  pill: 6,
+  pill: 8,
 } as const;
 
 /** Card and box border width: a hairline. */
 export const BorderWidth = 1;
 
-/** Menus, popups and sheets that float above the page. */
-export const FloatingShadow = '0px 12px 32px rgba(16, 24, 40, 0.12), 0px 2px 6px rgba(16, 24, 40, 0.06)';
+/** The lit top edge of a pane of glass at night. */
+const GLASS_EDGE_DARK = 'inset 0px 1px 0px rgba(255, 255, 255, 0.08)';
 
-/** Small boxes: just enough to stand off the page. */
-export const BoxShadow = '0px 1px 3px rgba(16, 24, 40, 0.08)';
-
-/** A clickable box while the mouse is over it. */
-export const LiftShadow = '0px 10px 22px rgba(16, 24, 40, 0.16), 0px 2px 6px rgba(16, 24, 40, 0.08)';
+/**
+ * Three layers of depth, each with a softer, wider shadow the higher it sits:
+ * a box on the page, a box under the mouse, and a menu or sheet over it all.
+ */
+export const Shadows: Record<ColorScheme, { box: string; lift: string; floating: string }> = {
+  light: {
+    // An outline casts no shadow.
+    box: `0px 0px 0px rgba(16, 24, 40, 0)`,
+    lift: `0px 1px 2px rgba(16, 24, 40, 0.05), 0px 8px 16px rgba(16, 24, 40, 0.1)`,
+    floating: `0px 2px 6px rgba(16, 24, 40, 0.06), 0px 16px 40px rgba(16, 24, 40, 0.14)`,
+  },
+  dark: {
+    box: `0px 4px 12px rgba(0, 0, 0, 0.2), ${GLASS_EDGE_DARK}`,
+    lift: `0px 8px 24px rgba(0, 0, 0, 0.36), ${GLASS_EDGE_DARK}`,
+    floating: `0px 24px 64px rgba(0, 0, 0, 0.56), ${GLASS_EDGE_DARK}`,
+  },
+};
 
 /** Animation timings (ms). Quick and calm: no springs, nothing that reads as lag. */
 export const Motion = {
@@ -204,24 +245,49 @@ export const Motion = {
   lift: 180,
   /** Drawers and sheets. */
   sheet: 200,
+  /** A form or a warning sliding open under its row. */
+  expand: 240,
 } as const;
 
 /**
- * The type scale. Headings are sentence case, weight 600 at most.
+ * The type scale: seven sizes, each clearly bigger than the last, on line heights
+ * that keep text on the grid. Text is one of these sizes and nothing between.
+ * (The lesson slip is the exception: it copies the club's paper form.)
+ */
+export const Scale = {
+  caption: { fontSize: 12, lineHeight: 16 },
+  small: { fontSize: 14, lineHeight: 20 },
+  body: { fontSize: 16, lineHeight: 24 },
+  title: { fontSize: 20, lineHeight: 28, letterSpacing: -0.3 },
+  headline: { fontSize: 28, lineHeight: 36, letterSpacing: -0.6 },
+  display: { fontSize: 40, lineHeight: 48, letterSpacing: -1 },
+  shout: { fontSize: 56, lineHeight: 64, letterSpacing: -1.6 },
+} as const;
+
+/**
+ * What each size is for, most important first: the hero's one line, then a page
+ * or a figure, then a section, then a card, then its details. Headings are
+ * sentence case, weight 600 at most.
  */
 export const Type = {
-  h1: { fontSize: 24, lineHeight: 32, fontWeight: 600, letterSpacing: -0.4 },
-  h2: { fontSize: 16, lineHeight: 24, fontWeight: 600, letterSpacing: -0.15 },
+  /** The one line that matters most, in a hero on a wide window. */
+  shout: { ...Scale.shout, fontWeight: 600 },
+  /** That line in a smaller window. A phone uses h1 instead. */
+  display: { ...Scale.display, fontWeight: 600 },
+  h1: { ...Scale.headline, fontWeight: 600 },
+  /** A figure in a StatTile. */
+  stat: { ...Scale.headline, fontWeight: 600 },
+  /** A section of a page. */
+  h2: { ...Scale.title, fontWeight: 600 },
   /** The name at the top of a card. */
-  cardTitle: { fontSize: 15, lineHeight: 22, fontWeight: 600, letterSpacing: -0.1 },
-  /** Status and tag badges. */
-  badge: { fontSize: 12, lineHeight: 18, fontWeight: 500 },
-  stat: { fontSize: 20, lineHeight: 28, fontWeight: 600, letterSpacing: -0.3 },
+  cardTitle: { ...Scale.body, fontWeight: 600 },
   /** Small headings: a group in the menu, a table column, a weekday. */
-  label: { fontSize: 12, lineHeight: 16, fontWeight: 500 },
+  label: { ...Scale.caption, fontWeight: 600 },
+  /** Status and tag badges. */
+  badge: { ...Scale.caption, fontWeight: 500 },
 } as const;
 
 /** How far below the top of the window the bell and account menus open: just under the header. */
-export const HEADER_MENU_TOP = Platform.OS === 'web' ? 68 : 96;
+export const HEADER_MENU_TOP = Platform.OS === 'web' ? 80 : 96;
 
 export const MaxContentWidth = 800;

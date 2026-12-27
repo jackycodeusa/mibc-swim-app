@@ -7,11 +7,13 @@ import { CloseButton } from '@/components/close-button';
 import { Icon } from '@/components/icons';
 import { FadeInSoft, PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, FloatingShadow, HEADER_MENU_TOP, Radius, Spacing } from '@/constants/theme';
+import { GlassLayer } from '@/components/glass';
+import { useHeroColors } from '@/components/hero';
+import { BorderWidth, HEADER_MENU_TOP, Radius, Scale, Spacing } from '@/constants/theme';
 import { getNotifications, markNotificationsRead } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { useSession } from '@/features/auth/session';
-import { useTheme } from '@/hooks/use-theme';
+import { useShadows, useTheme } from '@/hooks/use-theme';
 import type { AppNotification } from '@/types/booking';
 
 function ago(iso: string) {
@@ -30,9 +32,11 @@ const KIND_ICON = { request: 'inbox', trade: 'swap', note: 'feedback', payment: 
  * and new praise or feedback. A red count shows what's unread; opening the
  * list marks everything read.
  */
-export function NotificationBell() {
+export function NotificationBell({ onHero = false }: { onHero?: boolean }) {
   const session = useSession();
   const theme = useTheme();
+  const hero = useHeroColors();
+  const shadows = useShadows();
   const [open, setOpen] = useState(false);
   const { data } = useData(() => (session ? getNotifications() : Promise.resolve([] as AppNotification[])), [session?.accountId]);
   if (!session) return null;
@@ -57,9 +61,9 @@ export function NotificationBell() {
         accessibilityRole="button"
         accessibilityLabel={unread ? `Notifications, ${unread} new` : 'Notifications'}
         onPress={show}
-        hitSlop={8}
+        hitSlop={4}
         style={styles.button}>
-        <Icon name="bell" size={20} color={theme.textSecondary} />
+        <Icon name="bell" size={20} color={onHero ? hero.text : theme.textSecondary} />
         {unread > 0 && (
           <Animated.View key={unread} entering={FadeInSoft} style={[styles.badge, { backgroundColor: theme.dangerFill }]}>
             <ThemedText themeColor="onTint" style={styles.badgeText}>{unread > 9 ? '9+' : unread}</ThemedText>
@@ -75,7 +79,8 @@ export function NotificationBell() {
             entering={FadeInSoft}
             role="dialog"
             aria-label="Notifications"
-            style={[styles.panel, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
+            style={[styles.panel, { borderColor: theme.glassBorder, boxShadow: shadows.floating }]}>
+            <GlassLayer />
             <View style={styles.head}>
               <ThemedText type="smallBold" style={{ flex: 1 }}>
                 Notifications
@@ -121,7 +126,7 @@ export function NotificationBell() {
 }
 
 const styles = StyleSheet.create({
-  button: { marginRight: Spacing.one, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  button: { marginRight: Spacing.one, width: 40, height: 48, alignItems: 'center', justifyContent: 'center' },
   badge: {
     position: 'absolute',
     top: 4,
@@ -133,7 +138,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badgeText: { fontSize: 11, lineHeight: 14, fontWeight: 600 },
+  badgeText: { ...Scale.caption, fontWeight: 600 },
   backdrop: { flex: 1, alignItems: 'flex-end' },
   panel: {
     marginTop: HEADER_MENU_TOP,
@@ -141,7 +146,6 @@ const styles = StyleSheet.create({
     width: 340,
     maxWidth: '92%',
     borderRadius: Radius.card,
-    boxShadow: FloatingShadow,
     borderWidth: BorderWidth,
     overflow: 'hidden',
   },

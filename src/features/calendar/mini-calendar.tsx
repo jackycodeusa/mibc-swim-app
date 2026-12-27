@@ -6,8 +6,8 @@ import { ArrowButton } from '@/components/arrow-button';
 import { CloseButton } from '@/components/close-button';
 import { FadeInSoft, PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, BoxShadow, Radius, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { BorderWidth, Radius, Scale, Spacing } from '@/constants/theme';
+import { useShadows, useTheme } from '@/hooks/use-theme';
 
 import { addMonths, dateKey, formatLongDate, fromKey, monthGrid, pacificToday, rangeLabel, step } from './dates';
 
@@ -29,6 +29,7 @@ export function MiniCalendar({
   onClose: () => void;
 }) {
   const theme = useTheme();
+  const shadows = useShadows();
   // Thumb-size days on a phone, smaller ones where there is a wide window.
   const size = useWindowDimensions().width < 600 ? 44 : 36;
   const today = pacificToday();
@@ -41,7 +42,7 @@ export function MiniCalendar({
       entering={FadeInSoft}
       role="group"
       aria-label={`${label}: calendar`}
-      style={[styles.sheet, { backgroundColor: theme.background, borderColor: theme.backgroundSelected }]}>
+      style={[styles.sheet, { borderColor: theme.glassBorder, backgroundColor: theme.background, boxShadow: shadows.box }]}>
       <View style={styles.head}>
         <ArrowButton bare dir={-1} label="Previous month" disabled={atStart} onPress={() => setMonth((m) => step(m, 'month', -1))} />
         <ThemedText style={styles.month} aria-live="polite">
@@ -99,14 +100,13 @@ const styles = StyleSheet.create({
     padding: Spacing.two,
     borderRadius: Radius.card,
     borderWidth: BorderWidth,
-    boxShadow: BoxShadow,
   },
   head: { flexDirection: 'row', alignItems: 'center' },
-  month: { flex: 1, textAlign: 'center', fontSize: 15, lineHeight: 22, fontWeight: 600 },
+  month: { flex: 1, textAlign: 'center', ...Scale.body, fontWeight: 600 },
   close: { paddingHorizontal: Spacing.two },
   week: { flexDirection: 'row' },
-  weekday: { flex: 1, textAlign: 'center', fontSize: 12 },
+  weekday: { flex: 1, textAlign: 'center', ...Scale.caption },
   cell: { flex: 1 },
   day: { borderWidth: 1, borderRadius: Radius.button, alignItems: 'center', justifyContent: 'center' },
-  dayText: { fontSize: 14, lineHeight: 20, fontWeight: 500, fontVariant: ['tabular-nums'] },
+  dayText: { ...Scale.small, fontWeight: 500, fontVariant: ['tabular-nums'] },
 });

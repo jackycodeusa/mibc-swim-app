@@ -39,7 +39,7 @@ export function GoogleCalendarBar() {
   }
 
   return (
-    <View style={[styles.bar, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
+    <View style={[styles.bar, { borderColor: theme.glassBorder, backgroundColor: theme.glass }]}>
       <View style={styles.text}>
         <View style={styles.title}>
           <Icon name="calendar" size={18} color={theme.link} />
@@ -73,7 +73,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     maxWidth: 440,
   },
-  text: { flexShrink: 1, gap: Spacing.half },
+  text: { flexShrink: 1, gap: Spacing.one },
   title: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
 });

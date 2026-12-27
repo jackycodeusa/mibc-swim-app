@@ -1,6 +1,6 @@
 import { router, useGlobalSearchParams, usePathname, type Href } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { BackHandler, Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { BackHandler, Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import Animated, {
   Easing,
   interpolate,
@@ -12,15 +12,17 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ClubLogo } from '@/components/club-logo';
+import { GlassLayer } from '@/components/glass';
 import { Icon, type IconName } from '@/components/icons';
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { contactMailto } from '@/constants/club';
 import { deviceStore } from '@/data/device-store';
-import { FloatingShadow, Motion, Radius, Spacing, Type } from '@/constants/theme';
+import { Motion, Radius, Scale, Spacing, Type } from '@/constants/theme';
+import { useScheme } from '@/features/settings/appearance';
 import { QuoteRotator } from '@/features/quotes/quote-rotator';
 import { useDense } from '@/hooks/use-dense';
-import { useTheme } from '@/hooks/use-theme';
+import { useShadows, useTheme } from '@/hooks/use-theme';
 import { openSection } from '@/features/navigation/go';
 
 /**
@@ -58,8 +60,10 @@ const OPEN_MS = Motion.sheet;
 const CLOSE_MS = Motion.menu;
 const EASE_OUT = Easing.bezier(0.2, 0, 0, 1);
 const EASE_IN = Easing.bezier(0.3, 0, 1, 1);
-const DOCKED_PANEL = 240;
+const DOCKED_PANEL = 248;
 const RAIL_WIDTH = 56;
+/** The strip of page showing around the docked sidebar. */
+const PANE_GAP = Spacing.two;
 const FOLD_KEY = 'mibc.sidebar.folded';
 
 interface SidebarState {
@@ -76,13 +80,31 @@ interface SidebarState {
 const SidebarContext = createContext<SidebarState | null>(null);
 
 /**
- * True while the sidebar shows the club logo itself (docked and not folded,
- * or the drawer is open), so the page header can leave its own logo out.
+ * True while the sidebar shows the club logo itself (docked, or the drawer
+ * is open), so the page header can leave its own logo out.
  */
 export function useSidebarShowsLogo() {
   const ctx = useContext(SidebarContext);
-  return !!ctx && ((ctx.docked && !ctx.folded) || (!ctx.docked && ctx.open));
+  return !!ctx && (ctx.docked || ctx.open);
 }
+
+/**
+ * How far a page's contents start from the left, to clear the docked sidebar.
+ * The sidebar is a pane of glass floating on the page, so the page's light and
+ * its hero run on underneath and around it, and the two read as one surface.
+ */
+export function useSidebarInset() {
+  const ctx = useContext(SidebarContext);
+  if (!ctx?.docked) return 0;
+  return PANE_GAP + (ctx.folded ? RAIL_WIDTH : DOCKED_PANEL);
+}
+
+/** Moves a page's contents along with the sidebar as it folds. */
+export const FOLLOW_SIDEBAR = (
+  Platform.OS === 'web'
+    ? { transitionProperty: 'padding-left, margin-left', transitionDuration: `${Motion.sheet}ms`, transitionTimingFunction: 'cubic-bezier(0.2, 0, 0, 1)' }
+    : {}
+) as ViewStyle;
 
 /** The menu's items, with their live counts, for pages that also want to point at what's waiting. */
 export function useNavItems(): NavItem[] {
@@ -180,7 +202,7 @@ export function SidebarProvider({
 
   return (
     <SidebarContext.Provider value={value}>
-      <View style={[styles.fill, docked && styles.row2]}>
+      <View style={styles.fill}>
         {docked && <DockedPanel home={home} groups={groups} defaultSection={defaultSection} />}
         <View style={styles.fill}>{children}</View>
         {!docked && mounted && <SidebarPanel home={home} groups={groups} defaultSection={defaultSection} />}
@@ -215,8 +237,7 @@ export function MenuButton() {
   const ctx = useContext(SidebarContext);
   const theme = useTheme();
   if (!ctx) return null;
-  // Docked: the sidebar is always showing. Leave the same margin the page content has, so the title lines up with it.
-  if (ctx.docked) return <View style={styles.dockedGap} />;
+  if (ctx.docked) return null; // The sidebar is always showing.
   return (
     <PressScale
       accessibilityRole="button"
@@ -337,7 +358,7 @@ function FooterLinks() {
   );
 }
 
-const DOCKED_PAD = Spacing.two + Spacing.one;
+const DOCKED_PAD = Spacing.two;
 
 /** The rotating swim or science quote, small and quiet, for the bottom of the menu. */
 function SidebarQuote({ width }: { width?: number }) {
@@ -356,6 +377,8 @@ function SidebarQuote({ width }: { width?: number }) {
 function DockedPanel({ home, groups, defaultSection }: { home: string; groups: NavGroup[]; defaultSection: string }) {
   const { folded, setFolded } = useContext(SidebarContext)!;
   const theme = useTheme();
+  const shadows = useShadows();
+  const scheme = useScheme();
   const { isActive, choose, goHome, homeLabel } = useNav(home, groups, defaultSection, () => {});
   const fold = useSharedValue(folded ? 1 : 0);
   useEffect(() => {
@@ -364,19 +387,19 @@ function DockedPanel({ home, groups, defaultSection }: { home: string; groups: N
   const box = useAnimatedStyle(() => ({ width: interpolate(fold.get(), [0, 1], [DOCKED_PANEL, RAIL_WIDTH]) }));
   const { height: windowHeight } = useWindowDimensions();
   return (
-    <Animated.View style={[styles.docked, { backgroundColor: theme.background, borderRightColor: theme.backgroundSelected }, box]}>
+    <Animated.View style={[styles.docked, { borderColor: theme.glassBorder, boxShadow: shadows.box }, box]}>
+      {/* By day the pane is only an outline, like the boxes beside it. */}
+      {scheme === 'dark' && <GlassLayer />}
       <View style={[styles.dockedTop, folded && styles.dockedTopFolded, { borderBottomColor: theme.backgroundSelected }]}>
-        {!folded && (
-          // The club logo goes back to the first page (Overview for families).
-          <PressScale
-            accessibilityRole="button"
-            accessibilityLabel={`Go to ${homeLabel}`}
-            scaleTo={0.97}
-            onPress={() => goHome()}
-            style={({ hovered }) => [styles.logoButton, styles.dockedLogo, hovered && { backgroundColor: theme.backgroundElement }]}>
-            <ClubLogo height={26} align="flex-start" />
-          </PressScale>
-        )}
+        {/* The club logo goes back to the first page (Overview for families). Folded, only its swirl fits. */}
+        <PressScale
+          accessibilityRole="button"
+          accessibilityLabel={`Go to ${homeLabel}`}
+          scaleTo={0.97}
+          onPress={() => goHome()}
+          style={({ hovered }) => [styles.logoButton, styles.dockedLogo, hovered && { backgroundColor: theme.backgroundElement }]}>
+          <ClubLogo height={24} swirl={folded} align="flex-start" />
+        </PressScale>
         <PressScale
           accessibilityRole="button"
           accessibilityLabel={folded ? 'Show menu labels' : 'Fold menu to icons'}
@@ -407,6 +430,7 @@ function SidebarPanel({ home, groups, defaultSection }: { home: string; groups: 
   const ctx = useContext(SidebarContext)!;
   const { progress, setOpen } = ctx;
   const theme = useTheme();
+  const shadows = useShadows();
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
   const width = Math.min(312, Math.round(screenWidth * 0.84));
@@ -434,9 +458,10 @@ function SidebarPanel({ home, groups, defaultSection }: { home: string; groups: 
         aria-label="Menu"
         style={[
           styles.panel,
-          { width, backgroundColor: theme.background, borderColor: theme.backgroundSelected, paddingTop: insets.top },
+          { width, borderColor: theme.glassBorder, boxShadow: shadows.floating, paddingTop: insets.top },
           panel,
         ]}>
+        <GlassLayer />
         <View style={styles.panelTop}>
           <PressScale
             accessibilityRole="button"
@@ -563,16 +588,14 @@ function SidebarRow({
 
 const styles = StyleSheet.create({
   // Room for the longest quote, so the divider above it stays put as quotes change.
-  quote: { borderTopWidth: 1, justifyContent: 'center', paddingTop: Spacing.three - Spacing.one, paddingBottom: Spacing.three, paddingHorizontal: Spacing.three },
+  quote: { borderTopWidth: 1, justifyContent: 'center', paddingTop: Spacing.three, paddingBottom: Spacing.three, paddingHorizontal: Spacing.three },
   fill: { flex: 1 },
-  row2: { flexDirection: 'row' },
-  dockedGap: { width: Spacing.four },
   footer: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', borderTopWidth: 1, marginTop: Spacing.three, paddingTop: Spacing.two, paddingHorizontal: Spacing.one },
-  footerLink: { paddingHorizontal: Spacing.half, minHeight: 28, justifyContent: 'center' },
-  footerText: { fontSize: 12, lineHeight: 16 },
-  docked: { borderRightWidth: 1, height: '100%', overflow: 'hidden' },
-  dockedTop: { height: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.one, paddingLeft: Spacing.three, paddingRight: Spacing.two + Spacing.one, borderBottomWidth: 1 },
-  dockedTopFolded: { justifyContent: 'center', paddingLeft: 0, paddingRight: 0 },
+  footerLink: { paddingHorizontal: Spacing.one, minHeight: 32, justifyContent: 'center' },
+  footerText: { ...Scale.caption },
+  docked: { position: 'absolute', top: PANE_GAP, bottom: PANE_GAP, left: PANE_GAP, zIndex: 1, borderWidth: 1, borderRadius: Radius.card, overflow: 'hidden' },
+  dockedTop: { height: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.one, paddingLeft: Spacing.three, paddingRight: Spacing.two, borderBottomWidth: 1 },
+  dockedTopFolded: { height: 88, flexDirection: 'column', justifyContent: 'center', paddingLeft: 0, paddingRight: 0 },
   dockedLogo: { flexShrink: 1, minWidth: 0 },
   panel: {
     position: 'absolute',
@@ -580,7 +603,6 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     borderRightWidth: StyleSheet.hairlineWidth,
-    boxShadow: FloatingShadow,
     overflow: 'hidden',
   },
   panelTop: {
@@ -588,7 +610,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.two,
     paddingHorizontal: Spacing.two,
-    height: 56,
+    height: 64,
   },
   menuButton: {
     width: 40,
@@ -606,17 +628,17 @@ const styles = StyleSheet.create({
   rule: { height: 1, marginHorizontal: Spacing.one, marginBottom: Spacing.two },
   groups: { paddingHorizontal: Spacing.two },
   group: { marginTop: Spacing.three },
-  groupTitle: { ...Type.label, paddingHorizontal: Spacing.two + Spacing.one, marginBottom: Spacing.one },
+  groupTitle: { ...Type.label, paddingHorizontal: Spacing.two, marginBottom: Spacing.one },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.two + Spacing.one,
-    paddingHorizontal: Spacing.two + Spacing.one,
-    height: 40,
+    gap: Spacing.two,
+    paddingHorizontal: Spacing.two,
+    height: 48,
     borderRadius: Radius.small,
     overflow: 'hidden',
   },
-  rowDense: { height: 34 },
+  rowDense: { height: 32 },
   rowFolded: { justifyContent: 'center', paddingHorizontal: 0, overflow: 'visible' },
   badge: {
     position: 'absolute',
@@ -624,18 +646,17 @@ const styles = StyleSheet.create({
     right: -10,
     minWidth: 16,
     height: 16,
-    lineHeight: 16,
     borderRadius: 4,
-    paddingHorizontal: 3,
+    paddingHorizontal: Spacing.one,
     textAlign: 'center',
-    fontSize: 10,
+    ...Scale.caption,
     fontWeight: 700,
     overflow: 'hidden',
   },
-  rowLabel: { flex: 1, fontSize: 14, lineHeight: 20, fontWeight: 500 },
+  rowLabel: { flex: 1, ...Scale.small, fontWeight: 500 },
   rowLabelActive: { fontWeight: 600 },
   count: {
-    fontSize: 13,
+    ...Scale.caption,
     lineHeight: 20,
     fontWeight: 600,
     fontVariant: ['tabular-nums'],

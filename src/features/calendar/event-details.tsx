@@ -1,14 +1,15 @@
 import type { ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
+import Animated, { FadeInUp, SlideInDown } from 'react-native-reanimated';
 
 import { Avatar } from '@/components/avatar';
 import { CloseButton } from '@/components/close-button';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, FloatingShadow, Motion, Radius, Spacing, Type } from '@/constants/theme';
+import { GlassLayer } from '@/components/glass';
+import { BorderWidth, Motion, Radius, Scale, Spacing, Type } from '@/constants/theme';
 import { dollars, LESSON_TYPE_LABEL, lessonPrice } from '@/features/payments/price';
 import { useProfilePhotos } from '@/features/profile/photo';
-import { useStatusColors, useTheme } from '@/hooks/use-theme';
+import { useShadows, useStatusColors, useTheme } from '@/hooks/use-theme';
 
 import { formatLongDate, formatTimeRange, pacificNow } from './dates';
 import { EVENT_KINDS, isDone, kindHelp, LEVEL_LABEL, PATH_LABEL, repeatText, useKindColors, type CalendarEvent } from './events';
@@ -29,9 +30,10 @@ export function KindBadge({ event }: { event: CalendarEvent }) {
 
 /** A labelled line of detail, e.g. "Phone   555-0101". */
 function Detail({ label, value }: { label: string; value?: ReactNode }) {
+  const theme = useTheme();
   if (value === undefined || value === null || value === '') return null;
   return (
-    <View style={styles.detail}>
+    <View style={[styles.detail, { borderTopColor: theme.backgroundSelected }]}>
       <ThemedText type="small" themeColor="textSecondary" style={styles.detailLabel}>
         {label}
       </ThemedText>
@@ -44,9 +46,8 @@ function Detail({ label, value }: { label: string; value?: ReactNode }) {
 
 /** One person on the lesson: who they are and how to reach them. */
 function PersonCard({ role, name, photo, children }: { role: string; name: string; photo?: string; children?: ReactNode }) {
-  const theme = useTheme();
   return (
-    <View style={[styles.person, { borderColor: theme.backgroundSelected }]}>
+    <View style={styles.person}>
       <View style={styles.personTop}>
         <Avatar photo={photo} size={40} name={name} label={`${name}, ${role.toLowerCase()}`} />
         <View style={{ flex: 1 }}>
@@ -79,6 +80,7 @@ export interface EventDetailsProps {
  */
 export function EventDetails({ event, onClose, showPeople, actions }: EventDetailsProps) {
   const theme = useTheme();
+  const shadows = useShadows();
   const { width } = useWindowDimensions();
   const wide = width >= 640;
   const photos = useProfilePhotos();
@@ -89,12 +91,17 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
         <Pressable style={StyleSheet.absoluteFill} aria-hidden focusable={false} onPress={onClose} />
         {event && (
           <Animated.View
-            entering={wide ? FadeIn.duration(Motion.sheet) : SlideInDown.duration(Motion.sheet)}
+            entering={
+              wide
+                ? FadeInUp.duration(Motion.sheet).withInitialValues({ transform: [{ translateY: Spacing.two }] })
+                : SlideInDown.duration(Motion.sheet)
+            }
             style={[
               styles.sheet,
               wide ? styles.sheetWide : styles.sheetPhone,
-              { backgroundColor: theme.background, borderColor: theme.backgroundSelected },
+              { borderColor: theme.glassBorder, boxShadow: shadows.floating },
             ]}>
+            <GlassLayer />
             <ScrollView contentContainerStyle={styles.sheetContent}>
               <View style={styles.headerRow}>
                 <View style={{ flex: 1, gap: Spacing.one }}>
@@ -104,7 +111,7 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
                 <CloseButton onPress={onClose} />
               </View>
 
-              <View style={[styles.block, { backgroundColor: theme.backgroundElement }]}>
+              <View>
                 <Detail label="Date" value={formatLongDate(event.start)} />
                 <Detail label="Time" value={formatTimeRange(event.start, event.lengthMinutes)} />
                 <Detail label="Length" value={`${event.lengthMinutes} minutes`} />
@@ -127,7 +134,7 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
               {/* What you can do comes before the people, so it's on screen without scrolling on a phone. */}
               {actions && <View style={styles.actions}>{actions(event, onClose)}</View>}
 
-              <ThemedText themeColor="textSecondary" style={styles.sectionTitle}>
+              <ThemedText role="heading" aria-level={3} style={styles.sectionTitle}>
                 {event.request ? 'People on this lesson' : 'Instructor'}
               </ThemedText>
               {event.instructor && (
@@ -203,10 +210,10 @@ export function EventDetails({ event, onClose, showPeople, actions }: EventDetai
 
               {event.request && showPeople(event) && (
                 <>
-                  <ThemedText themeColor="textSecondary" style={styles.sectionTitle}>
+                  <ThemedText role="heading" aria-level={3} style={styles.sectionTitle}>
                     Request
                   </ThemedText>
-                  <View style={[styles.block, { backgroundColor: theme.backgroundElement }]}>
+                  <View>
                     <Detail label="Booked as" value={PATH_LABEL[event.request.path]} />
                     <Detail
                       label="Asked on"
@@ -231,27 +238,26 @@ const styles = StyleSheet.create({
   backdrop: { flex: 1 },
   backdropCenter: { alignItems: 'center', justifyContent: 'center', padding: Spacing.four },
   backdropBottom: { justifyContent: 'flex-end' },
-  sheet: { overflow: 'hidden', maxHeight: '90%', borderWidth: BorderWidth, boxShadow: FloatingShadow },
+  sheet: { overflow: 'hidden', maxHeight: '90%', borderWidth: BorderWidth },
   sheetWide: { width: '100%', maxWidth: 520, borderRadius: Radius.sheet },
   sheetPhone: { width: '100%', borderTopLeftRadius: Radius.sheet, borderTopRightRadius: Radius.sheet, borderBottomWidth: 0 },
   sheetContent: { padding: Spacing.four, gap: Spacing.three },
   headerRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three },
-  title: { fontSize: 22, lineHeight: 28, fontWeight: 600, letterSpacing: -0.3 },
-  close: { width: 44, height: 44, marginTop: -Spacing.two, marginRight: -Spacing.two, borderRadius: Radius.button, alignItems: 'center', justifyContent: 'center' },
-  closeText: { fontSize: 22, lineHeight: 24 },
+  title: { ...Scale.title, fontWeight: 600 },
+  close: { width: 48, height: 48, marginTop: -Spacing.two, marginRight: -Spacing.two, borderRadius: Radius.button, alignItems: 'center', justifyContent: 'center' },
+  closeText: { ...Scale.title },
   badge: {
     alignSelf: 'flex-start',
     paddingHorizontal: Spacing.two,
-    paddingVertical: Spacing.half,
+    paddingVertical: Spacing.one,
     borderRadius: Radius.pill,
   },
-  badgeText: { fontSize: 12, lineHeight: 16, fontWeight: 500 },
-  block: { borderRadius: Radius.card, padding: Spacing.three, gap: Spacing.one },
-  detail: { flexDirection: 'row', gap: Spacing.two },
-  detailLabel: { width: 90, flexShrink: 0 },
+  badgeText: { ...Scale.caption, fontWeight: 500 },
+  detail: { flexDirection: 'row', gap: Spacing.three, paddingVertical: Spacing.two, borderTopWidth: BorderWidth },
+  detailLabel: { width: 112, flexShrink: 0 },
   detailValue: { flex: 1, minWidth: 0 },
-  sectionTitle: { ...Type.label, marginTop: Spacing.one },
-  person: { borderWidth: BorderWidth, borderRadius: Radius.card, padding: Spacing.three, gap: Spacing.two },
-  personTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  actions: { gap: Spacing.two, marginTop: Spacing.one },
+  sectionTitle: { ...Type.cardTitle, marginTop: Spacing.three },
+  person: { gap: Spacing.two, marginBottom: Spacing.two },
+  personTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  actions: { gap: Spacing.two },
 });

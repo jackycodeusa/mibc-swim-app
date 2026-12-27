@@ -45,7 +45,7 @@ export function LoadError({ what, error }: { what: string; error: unknown }) {
   return (
     <View
       role="alert"
-      style={[styles.box, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
+      style={[styles.box, { borderColor: theme.glassBorder, backgroundColor: theme.glass }]}>
       <ThemedText type="smallBold">{`${what} couldn’t load.`}</ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
         {detail || 'Check your connection.'}

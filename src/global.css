@@ -10,7 +10,7 @@
 
 html,
 body {
-  background-color: #f4f5f9;
+  background-color: #f7f9fc;
   color-scheme: light;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -18,7 +18,7 @@ body {
 
 html[data-theme='dark'],
 html[data-theme='dark'] body {
-  background-color: #10121b;
+  background-color: #0e121a;
   color-scheme: dark;
 }
 
@@ -43,19 +43,79 @@ h2 {
 }
 
 html[data-theme='dark'] :focus-visible {
-  outline-color: #b4b9f8 !important;
+  outline-color: #bdcdef !important;
 }
 
-/* A box around an input and its icon takes the ring, not the input inside it. */
-[data-ring] input:focus-visible {
+/*
+ * Text boxes: the border darkens under the mouse, and turns navy with a soft
+ * halo while you type. A box around an input and its icon ([data-ring]) takes
+ * the halo, not the input inside it.
+ */
+input,
+textarea,
+[data-ring] {
+  transition:
+    border-color 140ms ease-out,
+    box-shadow 140ms ease-out;
+}
+input:focus-visible,
+textarea:focus-visible {
   outline: none !important;
 }
-[data-ring]:has(input:focus-visible) {
-  outline: 2px solid #282b73;
-  outline-offset: 2px;
+input:hover:not(:focus, :read-only),
+textarea:hover:not(:focus, :read-only),
+[data-ring]:hover:not(:focus-within) {
+  border-color: #474f60 !important;
 }
-html[data-theme='dark'] [data-ring]:has(input:focus-visible) {
-  outline-color: #b4b9f8;
+input:focus:not([data-ring] input),
+textarea:focus,
+[data-ring]:has(input:focus) {
+  border-color: #282b73 !important;
+  box-shadow: 0 0 0 3px rgba(40, 43, 115, 0.18) !important;
+}
+html[data-theme='dark'] input:hover:not(:focus, :read-only),
+html[data-theme='dark'] textarea:hover:not(:focus, :read-only),
+html[data-theme='dark'] [data-ring]:hover:not(:focus-within) {
+  border-color: #b3b8c8 !important;
+}
+html[data-theme='dark'] input:focus:not([data-ring] input),
+html[data-theme='dark'] textarea:focus,
+html[data-theme='dark'] [data-ring]:has(input:focus) {
+  border-color: #bdcdef !important;
+  box-shadow: 0 0 0 3px rgba(189, 205, 239, 0.24) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  input,
+  textarea,
+  [data-ring] {
+    transition: none;
+  }
+}
+
+/* On a computer the top bar of a page without the sidebar (Settings, sign-up) blends into the page. */
+@media (min-width: 1024px) {
+  [data-topbar] {
+    border-bottom-color: transparent !important;
+  }
+  [data-topbar] > [data-glass] {
+    /* The light page and its glow (theme.ts: page, glowTop) as they fall along the top edge. */
+    background: linear-gradient(90deg, #f7f9fc 24%, #f1f4fb 56%, #e5eafa 88%) !important;
+    backdrop-filter: none !important;
+  }
+  html[data-theme='dark'] [data-topbar] > [data-glass] {
+    background: #0e121a !important;
+  }
+}
+
+/* People who ask their device for less transparency get solid panes instead of glass. */
+@media (prefers-reduced-transparency: reduce) {
+  [data-glass] {
+    backdrop-filter: none !important;
+    background-color: #ffffff !important;
+  }
+  html[data-theme='dark'] [data-glass] {
+    background-color: #191e28 !important;
+  }
 }
 
 /* Printing from dark mode: the white logo prints black (the navy one hasn't loaded yet). */

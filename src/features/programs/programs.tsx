@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { Button, Card, EmptyState, Section } from '@/components/basics';
 import { Box, BoxGrid, Fact, Segmented } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, Spacing } from '@/constants/theme';
+import { BorderWidth, Scale, Spacing } from '@/constants/theme';
 import {
   approveProgramSignup,
   cancelProgramSignup,
@@ -402,71 +402,74 @@ function ProgramForm({ onClose }: { onClose: () => void }) {
   return (
     <Section title="Add a program">
       <Card>
-        <Field label="Name" value={p.name} placeholder="Summer group lessons, session 1" onChangeText={(name) => setP({ ...p, name })} />
-        <Labeled label="Season">
-          <Segmented options={SEASONS} value={p.season} onChange={(season) => setP({ ...p, season })} />
-        </Labeled>
-        <Field
-          label="When it meets"
-          value={p.schedule}
-          placeholder="Mon to Thu, 10:00 to 10:45 AM"
-          onChangeText={(schedule) => setP({ ...p, schedule })}
-        />
-        <View style={styles.pair}>
-          <View style={styles.half}>
-            <DateField label="First date" value={p.startsOn} onChange={(startsOn) => setP({ ...p, startsOn })} />
-          </View>
-          <View style={styles.half}>
-            <DateField label="Last date" value={p.endsOn} min={p.startsOn || undefined} onChange={(endsOn) => setP({ ...p, endsOn })} />
-          </View>
-        </View>
-        <View style={styles.pair}>
-          <View style={styles.half}>
-            <Field label="Youngest age" value={nums.minAge} keyboardType="number-pad" onChangeText={(minAge) => setNums({ ...nums, minAge })} />
-          </View>
-          <View style={styles.half}>
-            <Field label="Oldest age" value={nums.maxAge} keyboardType="number-pad" onChangeText={(maxAge) => setNums({ ...nums, maxAge })} />
-          </View>
-        </View>
-        <View style={styles.pair}>
-          <View style={styles.half}>
-            <Field label="Spots" value={nums.capacity} keyboardType="number-pad" onChangeText={(capacity) => setNums({ ...nums, capacity })} />
-          </View>
-          <View style={styles.half}>
-            <Field label="Price ($, charged to member accounts)" value={nums.price} keyboardType="decimal-pad" onChangeText={(price) => setNums({ ...nums, price })} />
-          </View>
-        </View>
-        <Field label="Description (optional)" value={p.description ?? ''} onChangeText={(description) => setP({ ...p, description })} />
-        <View style={styles.formButtons}>
-          <Button
-            title={busy ? 'Saving…' : 'Add program'}
-            disabled={!!busy}
-            onPress={async () => {
-              setDone(undefined);
-              const problem = checkProgram(input);
-              if (problem) return setError(problem);
-              if (await run('add', () => saveProgram(input))) {
-                setDone(`Added ${input.name.trim()}. Families can ask for spots now; you approve each one here.`);
-                setP(EMPTY);
-                setNums({ minAge: '', maxAge: '', capacity: '12', price: '' });
-              }
-            }}
+        <View style={styles.form}>
+          <Field label="Name" value={p.name} placeholder="Summer group lessons, session 1" onChangeText={(name) => setP({ ...p, name })} />
+          <Labeled label="Season">
+            <Segmented options={SEASONS} value={p.season} onChange={(season) => setP({ ...p, season })} />
+          </Labeled>
+          <Field
+            label="When it meets"
+            value={p.schedule}
+            placeholder="Mon to Thu, 10:00 to 10:45 AM"
+            onChangeText={(schedule) => setP({ ...p, schedule })}
           />
-          <Button title={done ? 'Done' : 'Cancel'} variant="secondary" disabled={!!busy} onPress={onClose} />
+          <View style={styles.pair}>
+            <View style={styles.half}>
+              <DateField label="First date" value={p.startsOn} onChange={(startsOn) => setP({ ...p, startsOn })} />
+            </View>
+            <View style={styles.half}>
+              <DateField label="Last date" value={p.endsOn} min={p.startsOn || undefined} onChange={(endsOn) => setP({ ...p, endsOn })} />
+            </View>
+          </View>
+          <View style={styles.pair}>
+            <View style={styles.half}>
+              <Field label="Youngest age" value={nums.minAge} keyboardType="number-pad" onChangeText={(minAge) => setNums({ ...nums, minAge })} />
+            </View>
+            <View style={styles.half}>
+              <Field label="Oldest age" value={nums.maxAge} keyboardType="number-pad" onChangeText={(maxAge) => setNums({ ...nums, maxAge })} />
+            </View>
+          </View>
+          <View style={styles.pair}>
+            <View style={styles.half}>
+              <Field label="Spots" value={nums.capacity} keyboardType="number-pad" onChangeText={(capacity) => setNums({ ...nums, capacity })} />
+            </View>
+            <View style={styles.half}>
+              <Field label="Price ($, charged to member accounts)" value={nums.price} keyboardType="decimal-pad" onChangeText={(price) => setNums({ ...nums, price })} />
+            </View>
+          </View>
+          <Field label="Description (optional)" value={p.description ?? ''} onChangeText={(description) => setP({ ...p, description })} />
+          <View style={styles.formButtons}>
+            <Button
+              title={busy ? 'Saving…' : 'Add program'}
+              disabled={!!busy}
+              onPress={async () => {
+                setDone(undefined);
+                const problem = checkProgram(input);
+                if (problem) return setError(problem);
+                if (await run('add', () => saveProgram(input))) {
+                  setDone(`Added ${input.name.trim()}. Families can ask for spots now; you approve each one here.`);
+                  setP(EMPTY);
+                  setNums({ minAge: '', maxAge: '', capacity: '12', price: '' });
+                }
+              }}
+            />
+            <Button title={done ? 'Done' : 'Cancel'} variant="secondary" disabled={!!busy} onPress={onClose} />
+          </View>
+          {done && <ThemedText type="small">{done}</ThemedText>}
+          <ErrorText>{error}</ErrorText>
         </View>
-        {done && <ThemedText type="small">{done}</ThemedText>}
-        <ErrorText>{error}</ErrorText>
       </Card>
     </Section>
   );
 }
 
 const styles = StyleSheet.create({
+  form: { gap: Spacing.four },
   wrap: { gap: Spacing.three },
   action: { alignSelf: 'flex-start' },
   formButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   top: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
-  name: { flex: 1, fontSize: 17, lineHeight: 22 },
+  name: { flex: 1, ...Scale.body },
   swimmers: { borderTopWidth: BorderWidth, paddingTop: Spacing.two, marginTop: Spacing.two, gap: Spacing.two },
   swimmerRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   rosterItem: { gap: Spacing.one },

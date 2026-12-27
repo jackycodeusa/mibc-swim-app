@@ -1,6 +1,6 @@
 import { StyleSheet, Text, type StyleProp, type TextProps, type TextStyle } from 'react-native';
 
-import { Fonts, font, ThemeColor } from '@/constants/theme';
+import { ControlHeight, Fonts, font, Scale, ThemeColor, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 export type ThemedTextProps = TextProps & {
@@ -20,13 +20,13 @@ export function ThemedText({ style, type = 'default', themeColor, ...rest }: The
     style,
   ] as StyleProp<TextStyle>) ?? {};
   const face = type === 'code' || flat.fontFamily ? null : font(flat.fontWeight);
-  // A tappable text link ("+ Add another time", "Send code") gets a 44 pt tall
+  // A tappable text link ("+ Add another time", "Send code") gets a thumb-tall
   // tap area, sized to its text rather than the whole row.
   const tapArea: TextStyle | null =
     (type === 'link' || type === 'linkPrimary') && rest.onPress
       ? {
-          minHeight: 44,
-          paddingVertical: Math.max(0, (44 - (flat.lineHeight ?? 30)) / 2),
+          minHeight: ControlHeight.touch,
+          paddingVertical: Math.max(0, (ControlHeight.touch - (flat.lineHeight ?? Scale.small.lineHeight)) / 2),
           alignSelf: flat.alignSelf ?? (flat.textAlign === 'center' ? 'center' : 'flex-start'),
         }
       : null;
@@ -35,44 +35,12 @@ export function ThemedText({ style, type = 'default', themeColor, ...rest }: The
 }
 
 const styles = StyleSheet.create({
-  small: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: 400,
-  },
-  smallBold: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: 600,
-  },
-  default: {
-    fontSize: 16,
-    lineHeight: 24,
-    fontWeight: 400,
-  },
-  title: {
-    fontSize: 40,
-    fontWeight: 600,
-    lineHeight: 46,
-    letterSpacing: -0.6,
-  },
-  subtitle: {
-    fontSize: 26,
-    lineHeight: 32,
-    fontWeight: 600,
-    letterSpacing: -0.4,
-  },
-  link: {
-    lineHeight: 30,
-    fontSize: 14,
-  },
-  linkPrimary: {
-    lineHeight: 30,
-    fontSize: 14,
-    fontWeight: 600,
-  },
-  code: {
-    fontFamily: Fonts.mono,
-    fontSize: 12,
-  },
+  small: { ...Scale.small, fontWeight: 400 },
+  smallBold: { ...Scale.small, fontWeight: 600 },
+  default: { ...Scale.body, fontWeight: 400 },
+  title: Type.display,
+  subtitle: Type.h1,
+  link: Scale.small,
+  linkPrimary: { ...Scale.small, fontWeight: 600 },
+  code: { ...Scale.caption, fontFamily: Fonts.mono },
 });

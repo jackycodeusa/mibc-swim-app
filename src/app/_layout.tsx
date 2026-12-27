@@ -7,7 +7,7 @@ import { AuthWave } from '@/components/auth-wave';
 import { DocumentTitle } from '@/components/document-title';
 import { NetworkNotice } from '@/components/network-notice';
 import { useStackOptions } from '@/components/stack-options';
-import { Colors, font } from '@/constants/theme';
+import { Colors, font, Scale, Spacing } from '@/constants/theme';
 import { LoadingScreen } from '@/components/loading-screen';
 import { SAMPLE_DATA_BLOCKED } from '@/data/api';
 import { startRestore, useRestoring, useSession } from '@/features/auth/session';
@@ -63,11 +63,11 @@ function usePageScheme() {
 function NotConnected() {
   const c = useTheme();
   return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12, backgroundColor: c.page }}>
-      <Text role="heading" aria-level={1} style={{ color: c.text, fontSize: 22, fontWeight: '700', textAlign: 'center' }}>
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.four, gap: Spacing.three, backgroundColor: c.page }}>
+      <Text role="heading" aria-level={1} style={{ color: c.text, ...Scale.title, fontWeight: '700', textAlign: 'center' }}>
         MIBC Swim isn’t connected yet
       </Text>
-      <Text style={{ color: c.text, fontSize: 16, lineHeight: 24, textAlign: 'center', maxWidth: 420 }}>
+      <Text style={{ color: c.text, ...Scale.body, textAlign: 'center', maxWidth: 420 }}>
         This version of the app was built without the club’s database, so it can’t show lessons. Please try again later.
       </Text>
     </View>

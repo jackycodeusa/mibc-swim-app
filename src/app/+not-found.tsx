@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { Button, Screen } from '@/components/basics';
 import { ClubLogo } from '@/components/club-logo';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing, Type } from '@/constants/theme';
+import { Scale, Spacing, Type } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
 
 /** Any address the app doesn't have: say so plainly and offer the way home. */
@@ -34,7 +34,7 @@ export default function NotFound() {
 
 const styles = StyleSheet.create({
   wrap: { alignItems: 'center', gap: Spacing.three, paddingTop: Spacing.five },
-  codeText: { fontSize: 15, lineHeight: 20, fontWeight: 500, fontVariant: ['tabular-nums'] },
+  codeText: { ...Scale.body, fontWeight: 500, fontVariant: ['tabular-nums'] },
   heading: { ...Type.h1, textAlign: 'center' },
   center: { textAlign: 'center' },
   button: { alignSelf: 'stretch' },

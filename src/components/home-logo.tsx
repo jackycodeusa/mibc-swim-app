@@ -6,7 +6,7 @@ import { ClubLogo } from '@/components/club-logo';
 import { PressScale } from '@/components/motion';
 import { useSidebarShowsLogo } from '@/components/sidebar';
 import { ThemedText } from '@/components/themed-text';
-import { font, Radius, Spacing } from '@/constants/theme';
+import { font, Radius, Scale, Spacing } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
 import { openSection } from '@/features/navigation/go';
 import { useTheme } from '@/hooks/use-theme';
@@ -47,7 +47,7 @@ export function HomeLogo() {
       hitSlop={6}
       onPress={() => goHome(session.role, pathname)}
       style={({ hovered }) => [styles.logo, hovered && { backgroundColor: theme.backgroundElement }]}>
-      <ClubLogo height={width < 420 ? 18 : 24} align="flex-start" />
+      <ClubLogo height={24} swirl={width < 600} align="flex-start" />
     </PressScale>
   );
 }
@@ -63,12 +63,12 @@ export function HeaderTitle({ children }: { children?: ReactNode }) {
   return (
     <View style={[styles.row, signedIn && width < 600 && { maxWidth: width - HEADER_ROOM }]}>
       <HomeLogo />
-      {/* On a narrow phone the logo and a long title won't both fit: the title gives way. */}
+      {/* A phone shows only the logo's swirl, so the longest page titles fit beside it. */}
       <ThemedText
         role="heading"
         aria-level={1}
         numberOfLines={1}
-        style={[styles.title, { color: theme.text, fontSize: width < 380 ? 14 : width < 420 ? 15 : 16 }]}>
+        style={[styles.title, signedIn && width < 420 ? Scale.small : Scale.body, { color: theme.text }]}>
         {children}
       </ThemedText>
     </View>

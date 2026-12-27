@@ -6,10 +6,12 @@ import Animated, { Keyframe } from 'react-native-reanimated';
 import { Avatar } from '@/components/avatar';
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { BorderWidth, FloatingShadow, font, HEADER_MENU_TOP, Radius, Spacing } from '@/constants/theme';
+import { GlassLayer } from '@/components/glass';
+import { BorderWidth, font, HEADER_MENU_TOP, Radius, Spacing } from '@/constants/theme';
 import { signOut, useSession } from '@/features/auth/session';
 import { pickAndSaveProfilePhoto, removeProfilePhoto, useProfilePhotos } from '@/features/profile/photo';
-import { useTheme } from '@/hooks/use-theme';
+import { useControlHeight, useDense } from '@/hooks/use-dense';
+import { useShadows, useTheme } from '@/hooks/use-theme';
 
 /**
  * The menu grows out of the profile button it was opened from (top right),
@@ -25,6 +27,7 @@ const ROLE_LABEL = { family: 'Family', instructor: 'Instructor', manager: 'Manag
 export function ProfileMenu() {
   const session = useSession();
   const theme = useTheme();
+  const shadows = useShadows();
   const photos = useProfilePhotos();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -55,7 +58,7 @@ export function ProfileMenu() {
         accessibilityRole="button"
         accessibilityLabel="Account menu"
         onPress={() => setOpen(true)}
-        hitSlop={8}
+        hitSlop={4}
         style={styles.iconButton}>
         <Avatar photo={photo} name={session.displayName} label="Your profile picture" />
       </PressScale>
@@ -68,7 +71,8 @@ export function ProfileMenu() {
             role="dialog"
             aria-label="Account menu"
             entering={GROW_FROM_BUTTON}
-            style={[styles.menu, { borderColor: theme.backgroundSelected, backgroundColor: theme.background }]}>
+            style={[styles.menu, { borderColor: theme.glassBorder, boxShadow: shadows.floating }]}>
+            <GlassLayer />
             <View style={[styles.menuHeader, styles.headerRow]}>
               <Avatar photo={photo} size={48} name={session.displayName} label="Your profile picture" />
               <View style={{ flex: 1 }}>
@@ -96,7 +100,7 @@ export function ProfileMenu() {
               <MenuItem label="Edit swimmer’s details" onPress={() => go(() => router.push('/family/student'))} />
             )}
             <MenuItem label="Settings" onPress={() => go(() => router.push('/settings'))} />
-            <MenuItem label="Sign out" onPress={() => go(signOut)} danger centered />
+            <MenuItem label="Sign out" onPress={() => go(signOut)} danger />
           </Animated.View>
         </View>
       </Modal>
@@ -104,42 +108,40 @@ export function ProfileMenu() {
   );
 }
 
-function MenuItem({ label, onPress, danger, centered }: { label: string; onPress: () => void; danger?: boolean; centered?: boolean }) {
+function MenuItem({ label, onPress, danger }: { label: string; onPress: () => void; danger?: boolean }) {
   const theme = useTheme();
+  const dense = useDense();
+  const minHeight = useControlHeight();
   return (
     <PressScale
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [
+      style={({ pressed, hovered }) => [
         styles.menuItem,
-        centered && styles.menuItemCentered,
-        { borderTopColor: theme.backgroundSelected },
-        pressed && { backgroundColor: theme.backgroundElement },
+        { minHeight, borderTopColor: theme.backgroundSelected },
+        (hovered || pressed) && { backgroundColor: theme.backgroundElement },
       ]}>
-      <ThemedText style={[{ color: danger ? theme.danger : theme.link, ...font(500) }, centered && styles.centeredLabel]}>{label}</ThemedText>
+      <ThemedText type={dense ? 'small' : 'default'} style={{ color: danger ? theme.danger : theme.link, ...font(500) }}>{label}</ThemedText>
     </PressScale>
   );
 }
 
 const styles = StyleSheet.create({
-  iconButton: { width: 44, height: 44, marginRight: Spacing.half, alignItems: 'center', justifyContent: 'center' },
+  iconButton: { width: 40, height: 48, marginRight: Spacing.one, alignItems: 'center', justifyContent: 'center' },
   backdrop: { flex: 1, alignItems: 'flex-end' },
   menu: {
     transformOrigin: 'top right',
     marginTop: HEADER_MENU_TOP,
     marginRight: Spacing.three,
-    width: 260,
+    width: 264,
+    // Keeps the last row clear of the round corners.
+    paddingBottom: Spacing.two,
     borderRadius: Radius.card,
-    boxShadow: FloatingShadow,
     borderWidth: BorderWidth,
     overflow: 'hidden',
   },
-  menuHeader: { padding: Spacing.three, gap: Spacing.half },
+  menuHeader: { padding: Spacing.three, gap: Spacing.one },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   error: { paddingHorizontal: Spacing.three, paddingBottom: Spacing.two },
-  menuItem: { minHeight: 44, justifyContent: 'center', paddingVertical: Spacing.two + Spacing.one, paddingHorizontal: Spacing.three, borderTopWidth: BorderWidth },
-  // Sign out, the last row: its label sits in the middle, with the same space
-  // above and below it and on both sides.
-  menuItemCentered: { alignItems: 'center', justifyContent: 'center', paddingVertical: Spacing.three },
-  centeredLabel: { textAlign: 'center' },
+  menuItem: { justifyContent: 'center', paddingVertical: Spacing.two, paddingHorizontal: Spacing.three, borderTopWidth: BorderWidth },
 });

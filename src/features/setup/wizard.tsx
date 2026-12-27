@@ -2,13 +2,13 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 
-import { Button, Card, Screen } from '@/components/basics';
+import { Button, Card, Screen, Section } from '@/components/basics';
 import Animated from 'react-native-reanimated';
 
 import { FadeInSoft, TabPanel } from '@/components/motion';
 import { Avatar } from '@/components/avatar';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Scale, Spacing } from '@/constants/theme';
 import { signOut, useSession } from '@/features/auth/session';
 import { pickAndSaveProfilePhoto, useProfilePhotos } from '@/features/profile/photo';
 import { useTheme } from '@/hooks/use-theme';
@@ -107,26 +107,25 @@ export function Wizard({
       }
     };
     return (
-      <Screen narrow scrollRef={scrollRef}>
+      <Screen form scrollRef={scrollRef}>
         {parts.map((x) => (
           <Animated.View
             key={x.title}
             entering={FadeInSoft}
-            style={styles.step}
             onLayout={part && x.id === part ? (e) => jumpTo(e.nativeEvent.layout.y) : undefined}>
-            <View style={styles.stepHead}>
-              <ThemedText style={styles.stepTitle}>{x.title}</ThemedText>
-              {x.hint && <ThemedText themeColor="textSecondary">{x.hint}</ThemedText>}
-            </View>
-            {x.content}
+            <Section aside title={x.title} hint={x.hint}>
+              {x.content}
+            </Section>
           </Animated.View>
         ))}
-        {error && (
-          <ThemedText type="small" style={{ color: theme.danger }} accessibilityRole="alert">
-            {error.message}
-          </ThemedText>
-        )}
-        <Button title={busy ? 'Saving…' : 'Save changes'} disabled={busy} onPress={saveAll} />
+        <Section aside>
+          {error && (
+            <ThemedText type="small" style={{ color: theme.danger }} accessibilityRole="alert">
+              {error.message}
+            </ThemedText>
+          )}
+          <Button title={busy ? 'Saving…' : 'Save changes'} disabled={busy} onPress={saveAll} />
+        </Section>
       </Screen>
     );
   }
@@ -257,13 +256,13 @@ const styles = StyleSheet.create({
   bar: { flex: 1, height: 4, borderRadius: 2 },
   step: { gap: Spacing.three },
   stepHead: { gap: Spacing.one },
-  stepTitle: { fontSize: 26, lineHeight: 32, fontWeight: 600, letterSpacing: -0.4 },
+  stepTitle: { ...Scale.headline, fontWeight: 600 },
   nav: { flexDirection: 'row', gap: Spacing.two },
   navButton: { flex: 1 },
-  signOut: { textAlign: 'center', fontSize: 14 },
-  field: { gap: Spacing.one + Spacing.half },
+  signOut: { textAlign: 'center', ...Scale.small },
+  field: { gap: Spacing.two },
   photoRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  photoText: { flex: 1, gap: Spacing.half },
+  photoText: { flex: 1, gap: Spacing.one },
   reviewLine: { flexDirection: 'row', gap: Spacing.two },
   reviewLabel: { width: 120 },
   reviewValue: { flex: 1 },

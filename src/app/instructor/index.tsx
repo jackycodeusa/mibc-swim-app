@@ -5,13 +5,13 @@ import {
   Disclosure,
   EmptyState,
   formatWhen,
-  PageTop,
   Screen,
   Section,
   StatRow,
   StatTile,
   StatusPill,
 } from '@/components/basics';
+import { Hero, HeroPanel } from '@/components/hero';
 import { RecordBoxes } from '@/components/record-boxes';
 import { TabPanel } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
@@ -57,17 +57,39 @@ export default function InstructorHome() {
   // Count lessons by slot (a weekly series is one lesson time, not one per week).
   const count = (kind: CalendarEvent['kind']) =>
     loaded ? new Set(events.filter((e) => e.kind === kind).map((e) => e.slot.id)).size : '…';
+  const nowKey = pacificNow().slice(0, 16);
+  const nextLesson = events
+    .filter((e) => e.kind === 'booked' && e.start >= nowKey)
+    .sort((a, b) => a.start.localeCompare(b.start))[0];
   const requests = myRequests ?? [];
   const { ahead, over } = splitRequests(requests, mySlots, pacificNow());
   const go = (section: InstructorSection) => openSection('/instructor', section, '/instructor');
 
   return (
-    <Screen wide>
+    <Screen
+      wide
+      hero={
+        tab === 'schedule' && (
+          <Hero
+            title={`Hello, ${(session?.displayName ?? '').replace(/^Coach\s+/i, '').split(' ')[0] || 'coach'}`}
+            subtitle={loaded && !nextLesson ? 'No lessons booked yet. Open a time and families can ask for it.' : undefined}
+            action={{ label: 'Open a time slot', onPress: () => router.push('/instructor/slot-editor') }}
+            panel={
+              nextLesson && (
+                <HeroPanel
+                  label="Next lesson"
+                  value={formatWhen(nextLesson.start)}
+                  detail={[nextLesson.people.map((p) => p.swimmer?.name).filter(Boolean).join(' and '), `${nextLesson.lengthMinutes} minutes`]
+                    .filter(Boolean)
+                    .join(', ')}
+                />
+              )
+            }
+          />
+        )
+      }>
       {tab === 'schedule' && (
         <>
-          <PageTop
-            action={<Button title="Open a time slot" onPress={() => router.push('/instructor/slot-editor')} />}
-          />
           <StatRow>
             <StatTile value={count('booked')} label="Booked lessons" tone="confirmed" />
             <StatTile value={count('pending')} label="Waiting for a manager" tone="pending" onPress={() => go('requests')} />

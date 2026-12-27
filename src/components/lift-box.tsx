@@ -3,8 +3,8 @@ import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'reac
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { EASE, PressScale } from '@/components/motion';
-import { BorderWidth, BoxShadow, LiftShadow, Motion, Radius, Spacing, type StatusColor } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { BorderWidth, Motion, Radius, Spacing, type StatusColor } from '@/constants/theme';
+import { useShadows, useTheme } from '@/hooks/use-theme';
 
 const timing = { duration: Motion.lift, easing: EASE, reduceMotion: ReduceMotion.System };
 
@@ -17,6 +17,7 @@ const timing = { duration: Motion.lift, easing: EASE, reduceMotion: ReduceMotion
  */
 export function useLift(enabled = true, hoverFill?: string) {
   const theme = useTheme();
+  const shadows = useShadows();
   const [hovered, setHovered] = useState(false);
   const [pressed, setPressed] = useState(false);
   const up = enabled && hovered;
@@ -37,14 +38,15 @@ export function useLift(enabled = true, hoverFill?: string) {
       onPressIn: () => setPressed(true),
       onPressOut: () => setPressed(false),
     },
-    moving: [styles.eased, up && { borderColor: theme.link, backgroundColor: hoverFill ?? theme.tintSoft, boxShadow: LiftShadow }, motion],
+    moving: [styles.eased, up && { borderColor: theme.link, backgroundColor: hoverFill ?? theme.tintSoft, boxShadow: shadows.lift }, motion],
   };
 }
 
-/** The look of every small box: white, with an outline that stands apart from the page. */
+/** The look of every small box: a pane of glass standing just off the page. */
 export function useBoxStyle(): StyleProp<ViewStyle> {
   const theme = useTheme();
-  return [styles.box, { backgroundColor: theme.background, borderColor: theme.controlBorder }];
+  const shadows = useShadows();
+  return [styles.box, { backgroundColor: theme.glass, borderColor: theme.glassBorder, boxShadow: shadows.box }];
 }
 
 /** A small box. With `onPress` it lifts under the mouse and settles back; without, it stays flat so it doesn't look clickable. */
@@ -59,7 +61,7 @@ export function LiftBox({
 }: {
   children: ReactNode;
   onPress?: () => void;
-  /** Tints the box softly in a lesson status colour. White without it. */
+  /** Tints the box softly in a lesson status colour. Clear glass without it. */
   color?: StatusColor;
   /** Extra style for the drawn box. */
   style?: StyleProp<ViewStyle>;
@@ -92,7 +94,7 @@ export function LiftBox({
 }
 
 const styles = StyleSheet.create({
-  box: { borderWidth: BorderWidth, borderRadius: Radius.card, padding: Spacing.three, gap: Spacing.two, boxShadow: BoxShadow },
+  box: { borderWidth: BorderWidth, borderRadius: Radius.card, padding: Spacing.three, gap: Spacing.two },
   fill: { flexGrow: 1 },
   /** Rounds the keyboard focus ring to match the box. */
   target: { borderRadius: Radius.card },

@@ -1,7 +1,7 @@
 /**
  * Quotes and science facts that rotate on the loading screen, the login
- * screen and the bottom of the menu: famous Olympic swimmers, plus a few
- * swimming science facts.
+ * screen and the bottom of the menu: well-known swimmers and water polo
+ * players of today, a few legends, and some swimming science facts.
  */
 export interface Quote {
   text: string;
@@ -10,34 +10,41 @@ export interface Quote {
 }
 
 export const QUOTES: Quote[] = [
-  // Olympic swimmers, women and men, word for word from these interviews and articles:
-  // Ledecky: news.adidas.com (Katie Ledecky on never losing the fun) · Phelps: swimmingworldmagazine.com (4 Michael Phelps quotes)
-  // Manuel: si.com AP, Aug 12 2016 · Spitz: aarp.org 1972 Olympics interview · Franklin: skysports.com interview
-  // Dressel: olympics.com exclusive interview · Torres: O, The Oprah Magazine, Nov 2008 · Coughlin: qz.com
-  { text: 'Always try to be moving forward, don’t dwell on failures and disappointments.', by: 'Katie Ledecky' },
-  { text: 'It’s my goals that matter, so just reminding myself of that each day is very important.', by: 'Katie Ledecky' },
-  { text: 'You can’t put a limit on anything. The more you dream, the farther you get.', by: 'Michael Phelps' },
+  // Word for word from these interviews and articles. Add a quote only with a source you have checked.
+  // Dressel: olympics.com exclusive interview · swimswam.com (career longevity, new outlook)
+  // Ledecky: Stanford commencement address, news.stanford.edu, June 2025
+  // Marchand: swimmingworldmagazine.com (with home Olympics calling) · McIntosh: olympics.com exclusive before Paris 2024
+  // Steffens: olympics.com (secret to American dominance) · Johnson: olympics.com exclusive Q&A
+  // Azevedo: swimmingworldmagazine.com (catching up with Tony Azevedo)
+  // Phelps: sports.yahoo.com after his eighth gold in Beijing, Aug 2008 · Manuel: npr.org, Aug 12 2016
+  // Spitz: aarp.org 1972 Olympics interview
+
+  // Today's swimmers.
+  { text: 'I’ve always loved the sport and how fair it is.', by: 'Caeleb Dressel' },
+  { text: 'I’m a student of the sport; I’m still trying to figure stuff out.', by: 'Caeleb Dressel' },
+  { text: 'At the end of the day, I’m still just a teammate.', by: 'Caeleb Dressel' },
+  { text: 'Fall in love with the process, not the podium.', by: 'Katie Ledecky' },
+  { text: 'Sometimes you just have to go for it – and find out what you’re capable of.', by: 'Katie Ledecky' },
+  { text: 'Don’t be afraid to take the lead.', by: 'Katie Ledecky' },
+  { text: 'Racing is the fun part for me.', by: 'Léon Marchand' },
   {
-    text: 'I think goals should never be easy. They should force you to work, even if they are uncomfortable at the time.',
-    by: 'Michael Phelps',
+    text: 'I’m just trying to surround myself with people that bring me up, and just being a positive person to be around.',
+    by: 'Summer McIntosh',
   },
-  { text: 'If you want to be the best, you have to do things that other people aren’t willing to do.', by: 'Michael Phelps' },
+  // Water polo.
+  { text: 'There’s always another mountain to climb.', by: 'Maggie Steffens, water polo' },
+  { text: 'Don’t be shy to chase it. Why not you?', by: 'Maggie Steffens, water polo' },
+  { text: 'What makes you unique is your strength, it’s your power.', by: 'Ashleigh Johnson, water polo' },
+  { text: 'You can’t just jump in and let your talent take over. You have to work.', by: 'Tony Azevedo, water polo' },
+  { text: 'I don’t just love water polo; it’s in my blood!', by: 'Tony Azevedo, water polo' },
+  // Legends.
+  { text: 'The biggest thing is nothing is impossible. All it takes is an imagination.', by: 'Michael Phelps' },
+  { text: 'When you put your mind to a certain thing, it can happen.', by: 'Michael Phelps' },
   {
-    text: 'I hope I’m an inspiration for others to get out there and try swimming. They might be pretty good at it.',
+    text: 'The gold medal wasn’t just for me. It was for people that came before me and inspired me to stay in the sport.',
     by: 'Simone Manuel',
   },
-  { text: 'The gold medal wasn’t just for me, it was for people who have come before me.', by: 'Simone Manuel' },
-  { text: 'I wasn’t afraid to give 100 percent, regardless of the result.', by: 'Mark Spitz' },
   { text: 'That’s what this is all about: challenging yourself.', by: 'Mark Spitz' },
-  {
-    text: 'Listen to yourself, know what your priorities are and simply just do what’s best and what feels right for you.',
-    by: 'Missy Franklin',
-  },
-  { text: 'I think we’re not meant to go through this life alone.', by: 'Missy Franklin' },
-  { text: 'I’m a student of the sport; I’m still trying to figure stuff out.', by: 'Caeleb Dressel' },
-  { text: 'In the water, you simply don’t know your age.', by: 'Dara Torres' },
-  { text: 'Once a competitor, always a competitor.', by: 'Dara Torres' },
-  { text: 'I think you should always question why you are doing something and if there is a better way to do it.', by: 'Natalie Coughlin' },
   {
     text: 'Water is about 800 times denser than air. That’s why every stroke takes so much more push than moving on land.',
     by: 'Science fact',
