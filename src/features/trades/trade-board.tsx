@@ -8,7 +8,7 @@ import { BorderWidth, Radius, Scale, Spacing, Type } from '@/constants/theme';
 import { claimTrade, postTrade, withdrawTrade } from '@/data/api';
 import { EventCalendar } from '@/features/calendar/event-calendar';
 import { buildEvents, repeatText, shortName } from '@/features/calendar/events';
-import { lessonsAhead } from '@/features/scheduling/series';
+import { lessonsAhead, nextStart } from '@/features/scheduling/series';
 import { ErrorText, TextBox } from '@/features/manager/field';
 import { LoadError } from '@/features/records/load-error';
 import { Tag } from '@/features/vouchers/tag';
@@ -151,7 +151,7 @@ function TakeTrade({ trade, mySlots, me, slots, requests, swimmers, instructors 
           <SelectMenu
             title="Your lesson to swap"
             placeholder="Choose one of your lessons"
-            options={swappable.map((s) => ({ value: s.id, label: formatWhen(s.start), detail: repeatText(s) }))}
+            options={swappable.map((s) => ({ value: s.id, label: formatWhen(nextStart(s)), detail: repeatText(s) }))}
             value={swapId}
             onChange={setSwapId}
           />
@@ -222,10 +222,10 @@ function MyTrade({ trade, instructorId, slots, requests, swimmers, instructors }
         <ThemedText type="smallBold">{posted ? 'You posted' : 'You took'}</ThemedText>
         <Tag label={status.label} tone={status.tone} />
       </View>
-      <Fact label="Lesson" value={slot ? formatWhen(slot.start) : 'A lesson that was removed'} />
+      <Fact label="Lesson" value={slot ? formatWhen(nextStart(slot)) : 'A lesson that was removed'} />
       <Fact label="Repeats" value={slot?.bookingType === 'recurring' ? `${repeatText(slot)}, the whole series moves` : ''} />
       <Fact label="Swimmer" value={swimmerNames(slot, requests, swimmers)} />
-      <Fact label="In return" value={swap ? formatWhen(swap.start) : ''} />
+      <Fact label="In return" value={swap ? formatWhen(nextStart(swap)) : ''} />
       <Fact label="Status" value={who} />
       <Fact label="Last denied" value={trade.denialReason && trade.status === 'open' ? trade.denialReason : ''} />
       {posted && <SosButton trade={trade} />}

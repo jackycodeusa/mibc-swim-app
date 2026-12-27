@@ -28,8 +28,11 @@ const COLUMNS: [keyof WaitlistImportRow | 'swimmerFirst' | 'swimmerLast' | 'swim
 ];
 
 /** Split CSV or tab-separated text into rows, handling quoted cells. */
-export function splitTable(text: string): string[][] {
-  const tab = text.includes('\t');
+export function splitTable(pasted: string): string[][] {
+  // Excel starts a CSV file with an invisible mark (BOM), which isn't part of the first heading.
+  const text = pasted.replace(/^\uFEFF/, '');
+  // The heading row decides: a tab typed inside one answer doesn't make a CSV tab-separated.
+  const tab = text.trimStart().split(/[\r\n]/, 1)[0].includes('\t');
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = '';
@@ -69,12 +72,14 @@ export function splitTable(text: string): string[][] {
  * date must never move anyone up or down.
  */
 function toDate(value: string): string | undefined {
-  const us = value.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+  const us = value.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*([AP])\.?M\.?)?)?$/i);
   if (us) {
-    const [, mo, d, y, h = '0', mi = '0', sec = '0'] = us;
-    const at = new Date(+y, +mo - 1, +d, +h, +mi, +sec);
+    const [, mo, d, y, hour = '0', mi = '0', sec = '0', half] = us;
+    // A column shown with AM and PM: 12 AM is 0:00 and 12 PM is 12:00.
+    const h = !half ? +hour : +hour > 12 || +hour < 1 ? NaN : (+hour % 12) + (/p/i.test(half) ? 12 : 0);
+    const at = new Date(+y, +mo - 1, +d, h, +mi, +sec);
     const real =
-      at.getFullYear() === +y && at.getMonth() === +mo - 1 && at.getDate() === +d && +h < 24 && +mi < 60 && +sec < 60;
+      at.getFullYear() === +y && at.getMonth() === +mo - 1 && at.getDate() === +d && h < 24 && +mi < 60 && +sec < 60;
     return real && sensibleYear(+y) ? at.toISOString() : undefined;
   }
   if (!/^\d{4}-\d{2}-\d{2}/.test(value)) return undefined;

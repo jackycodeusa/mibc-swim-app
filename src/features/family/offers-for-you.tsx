@@ -9,7 +9,7 @@ import { answerOffer, getInstructors, getOffers, getSlots, getSwimmers } from '@
 import { useData } from '@/data/use-data';
 import { repeatText } from '@/features/calendar/events';
 import { dollars, lessonPrice } from '@/features/payments/price';
-import { occurrences, shortDay } from '@/features/scheduling/series';
+import { lessonsAhead, nextStart, occurrences, shortDay } from '@/features/scheduling/series';
 import { useTheme } from '@/hooks/use-theme';
 import type { Instructor, Offer, Slot, Swimmer } from '@/types/booking';
 
@@ -93,11 +93,12 @@ function OfferCard({ offer, swimmer, slots, instructor }: { offer: Offer; swimme
       <View style={{ gap: Spacing.two }}>
         {times.map((slot) => {
           const taken = slot.status !== 'open';
-          const weeks = occurrences(slot);
+          const ahead = lessonsAhead(slot);
+          const weeks = ahead.length ? ahead : occurrences(slot);
           return (
             <View key={slot.id} style={{ gap: Spacing.one }}>
               <ThemedText type="small">
-                {formatWhen(slot.start)}, {slot.lengthMinutes} min,{' '}
+                {formatWhen(nextStart(slot))}, {slot.lengthMinutes} min,{' '}
                 {dollars(lessonPrice(instructor, slot.lessonType, slot.lengthMinutes).cents)} per person
                 {slot.bookingType === 'recurring' ? `, ${repeatText(slot)}` : ''}
               </ThemedText>

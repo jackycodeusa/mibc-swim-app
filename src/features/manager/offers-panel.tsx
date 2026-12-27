@@ -23,7 +23,7 @@ import { repeatText } from '@/features/calendar/events';
 import { Chips } from '@/features/lesson-records/chips';
 import { adjacentRuns, suggestMatches } from '@/features/scheduling/matching';
 import { LoadError } from '@/features/records/load-error';
-import { addMinutesTo, firstClash } from '@/features/scheduling/series';
+import { addMinutesTo, firstClash, nextStart } from '@/features/scheduling/series';
 import { Tag } from '@/features/vouchers/tag';
 import { useTheme } from '@/hooks/use-theme';
 import type { Family, Instructor, Offer, Request, Slot, Swimmer } from '@/types/booking';
@@ -313,7 +313,7 @@ function SentOffer({ offer: o, instructorName }: { offer: Offer; instructorName?
   const swimmerOf = useSwimmerLookup();
   const time = (id: string) => {
     const s = slotOf(id);
-    return s ? formatWhen(s.start) : '…';
+    return s ? formatWhen(nextStart(s)) : '…';
   };
   return (
     <Box>

@@ -71,6 +71,16 @@ export function lessonsAhead(
   return occurrences(slot).filter((o) => o.start.slice(0, 19) > now);
 }
 
+/**
+ * The time to show for a slot: its next lesson. A weekly series that already
+ * began would otherwise show its first date, weeks ago. One that's over keeps
+ * its usual start.
+ */
+export function nextStart(slot: Pick<Slot, 'start' | 'bookingType' | 'recurrence'>): string {
+  if (slot.bookingType !== 'recurring') return slot.start;
+  return lessonsAhead(slot)[0]?.start ?? slot.start;
+}
+
 type Timed = Pick<Slot, 'start' | 'lengthMinutes' | 'bookingType' | 'recurrence'>;
 
 function overlapsOnce(aStart: string, aLen: number, bStart: string, bLen: number) {

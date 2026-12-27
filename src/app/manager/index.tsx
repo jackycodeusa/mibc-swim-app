@@ -60,6 +60,7 @@ import { MANAGER_SECTIONS, type ManagerSection } from '@/features/navigation/rol
 import { Tag } from '@/features/vouchers/tag';
 import { setupUnfinished } from '@/features/setup/checks';
 import { useTheme } from '@/hooks/use-theme';
+import { nextStart } from '@/features/scheduling/series';
 import type { Request } from '@/types/booking';
 
 /**
@@ -307,7 +308,7 @@ function PendingRows({ items, coach }: { items: Request[]; coach: (id?: string) 
   const slotOf = useSlotLookup();
   const when = (r: Request) => {
     const slot = slotOf(r.slotId);
-    return slot ? formatWhen(slot.start) : 'No set time';
+    return slot ? formatWhen(nextStart(slot)) : 'No set time';
   };
   return (
     <View ref={attach} onLayout={onLayout} style={styles.items}>

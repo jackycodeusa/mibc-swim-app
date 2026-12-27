@@ -12,6 +12,7 @@ import { LoadError } from '@/features/records/load-error';
 import { Tag } from '@/features/vouchers/tag';
 import { useAction } from '@/hooks/use-action';
 import { useTheme } from '@/hooks/use-theme';
+import { nextStart } from '@/features/scheduling/series';
 import type { Instructor, Request, ShiftTrade, Slot, Swimmer } from '@/types/booking';
 
 import { SosButton } from './sos-button';
@@ -66,7 +67,7 @@ export function ManagerTrades() {
                 <Box key={t.id}>
                   <Tag label={TRADE_KIND[t.kind]} tone="waiting" />
                   <ThemedText style={Type.cardTitle}>{name(t.fromInstructorId)}</ThemedText>
-                  <Fact label="Lesson" value={slot ? formatWhen(slot.start) : 'Removed'} />
+                  <Fact label="Lesson" value={slot ? formatWhen(nextStart(slot)) : 'Removed'} />
                   <Fact label="Swimmer" value={swimmerNames(slot, ctx.requests, ctx.swimmers)} />
                   <Fact label="Note" value={t.note ? `“${t.note}”` : ''} />
                   <View style={{ flex: 1 }} />
@@ -92,7 +93,7 @@ export function ManagerTrades() {
                 title: 'Lesson',
                 cell: (t) => {
                   const slot = slots.find((s) => s.id === t.slotId);
-                  return slot ? formatWhen(slot.start) : 'Removed';
+                  return slot ? formatWhen(nextStart(slot)) : 'Removed';
                 },
               },
               {
@@ -133,9 +134,9 @@ function Decide({ trade, slots, requests, swimmers, instructors }: { trade: Shif
       <Tag label={TRADE_KIND[trade.kind]} tone="waiting" />
       <Fact label="From" value={name(trade.fromInstructorId)} />
       <Fact label="To" value={name(trade.takenByInstructorId)} />
-      <Fact label="Lesson" value={slot ? formatWhen(slot.start) : 'Removed'} />
+      <Fact label="Lesson" value={slot ? formatWhen(nextStart(slot)) : 'Removed'} />
       <Fact label="Swimmer" value={swimmerNames(slot, requests, swimmers)} />
-      <Fact label="In return" value={swap ? formatWhen(swap.start) : ''} />
+      <Fact label="In return" value={swap ? formatWhen(nextStart(swap)) : ''} />
       <Fact label="Note" value={trade.note ? `“${trade.note}”` : ''} />
       {warnings.map((w) => (
         <ThemedText key={w} type="small" style={{ color: theme.danger }}>

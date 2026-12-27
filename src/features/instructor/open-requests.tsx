@@ -11,6 +11,7 @@ import { LEVEL_LABEL } from '@/features/calendar/events';
 import { Chips } from '@/features/lesson-records/chips';
 import { isEligible, matchLevel } from '@/features/scheduling/matching';
 import { useTheme } from '@/hooks/use-theme';
+import { nextStart } from '@/features/scheduling/series';
 import type { Request, Slot, Swimmer } from '@/types/booking';
 
 /**
@@ -98,7 +99,7 @@ function PickUpCard({ request, swimmer, slots }: { request: Request; swimmer: Sw
       ) : (
         <View style={{ gap: Spacing.two }}>
           <Chips
-            options={fits.map((s) => ({ value: s.id, label: formatWhen(s.start) }))}
+            options={fits.map((s) => ({ value: s.id, label: formatWhen(nextStart(s)) }))}
             value={slotId}
             onChange={setSlotId}
           />
