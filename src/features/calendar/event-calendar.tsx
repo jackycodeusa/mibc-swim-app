@@ -15,6 +15,7 @@ import { useGrowing } from '@/components/grow';
 import { Icon } from '@/components/icons';
 import { LiftBox } from '@/components/lift-box';
 import { PressScale, SlidingHighlight, useFrames } from '@/components/motion';
+import { OnTop } from '@/components/on-top';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BorderWidth, ControlHeight, Radius, Scale, Spacing, Type, type StatusColor } from '@/constants/theme';
@@ -49,6 +50,8 @@ const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const WIDE = 560;
 const CHIPS_PER_CELL = 3;
 const TOOLTIP_WIDTH = 280;
+/** About the tallest a summary gets. With less than this below a lesson, it opens above. */
+const TOOLTIP_ROOM = 280;
 
 interface Hover {
   event: CalendarEvent;
@@ -153,7 +156,7 @@ export function EventCalendar({
     setOpenId(event.id);
   }
 
-  // The summary stays while the mouse moves onto it, and Escape puts it away.
+  // The summary stays while the mouse moves onto it. Escape or scrolling puts it away.
   const leaving = useRef<ReturnType<typeof setTimeout>>(undefined);
   function showHover(next?: Hover) {
     clearTimeout(leaving.current);
@@ -164,8 +167,14 @@ export function EventCalendar({
   useEffect(() => {
     if (!hovering) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setHover(undefined);
+    // Scrolling moves the lesson away from under it.
+    const onScroll = () => setHover(undefined);
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('scroll', onScroll, true);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('scroll', onScroll, true);
+    };
   }, [hovering]);
 
   function pickDay(day: Date, switchTo?: CalendarMode) {
@@ -512,7 +521,7 @@ function EventChip({
     const bottom = rect ? rect.bottom : e.nativeEvent.clientY;
     const top = rect ? rect.top : e.nativeEvent.clientY;
     const viewH = typeof window !== 'undefined' ? window.innerHeight : 800;
-    const above = bottom + 200 > viewH;
+    const above = bottom + TOOLTIP_ROOM > viewH && top > viewH - bottom;
     onHover({ event, x, y: above ? top : bottom, above });
   }
 
@@ -613,13 +622,15 @@ function HoverCard({
   const left = Math.max(8, Math.min(hover.x, viewW - TOOLTIP_WIDTH - 8));
   const position = hover.above ? { bottom: viewH - hover.y + 6 } : { top: hover.y + 6 };
   return (
-    <View
-      {...({ onClick: () => onOpen(hover.event) } as object)}
-      onPointerEnter={() => onHover(hover)}
-      onPointerLeave={() => onHover()}
-      style={[{ position: 'fixed', left, width: TOOLTIP_WIDTH, zIndex: 1000 } as unknown as ViewStyle, position]}>
-      <EventSummary event={hover.event} showPeople={showPeople} hint="Click for full details" />
-    </View>
+    <OnTop>
+      <View
+        {...({ onClick: () => onOpen(hover.event) } as object)}
+        onPointerEnter={() => onHover(hover)}
+        onPointerLeave={() => onHover()}
+        style={[{ position: 'fixed', left, width: TOOLTIP_WIDTH, zIndex: 1000 } as unknown as ViewStyle, position]}>
+        <EventSummary event={hover.event} showPeople={showPeople} hint="Click for full details" />
+      </View>
+    </OnTop>
   );
 }
 
