@@ -46,7 +46,8 @@ where changes are saved and everyone sees them. The key in that file is Supabase
 publishable key, which is meant to ship in clients; row level security does the
 protecting.
 
-Sample accounts: **01** family, **02** instructor, **03** manager, password `swim-test-2027`.
+Sample accounts: **01** family, **02** instructor, **03** manager, password `swim-test-2027`
+(sample data only; the shared project uses a private one).
 All names and records in the sample data are fictional.
 
 ## Project layout

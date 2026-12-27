@@ -1075,9 +1075,7 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
       const { data, error } = await supabase.functions.invoke('send-email-code', { body: { email } });
       if (error) {
         if (error?.context?.status === 404) {
-          throw new Error(
-            'Email codes aren’t set up on the test database yet. Deploy the send-email-code function (see docs/backend.md).',
-          );
+          throw new Error('Emailed codes aren’t set up yet. Please ask a manager or the front desk.');
         }
         throw await functionError(error);
       }
