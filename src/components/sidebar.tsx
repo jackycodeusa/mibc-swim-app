@@ -1,6 +1,6 @@
 import { router, useGlobalSearchParams, usePathname, type Href } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { BackHandler, Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { BackHandler, Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import Animated, {
   Easing,
   interpolate,
@@ -12,7 +12,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ClubLogo } from '@/components/club-logo';
-import { AmbientLight, GlassLayer } from '@/components/glass';
+import { GlassLayer } from '@/components/glass';
 import { Icon, type IconName } from '@/components/icons';
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
@@ -61,6 +61,8 @@ const EASE_OUT = Easing.bezier(0.2, 0, 0, 1);
 const EASE_IN = Easing.bezier(0.3, 0, 1, 1);
 const DOCKED_PANEL = 248;
 const RAIL_WIDTH = 56;
+/** The strip of page showing around the sidebar and the top bar on a computer. */
+export const PANE_GAP = Spacing.two;
 const FOLD_KEY = 'mibc.sidebar.folded';
 
 interface SidebarState {
@@ -84,6 +86,24 @@ export function useSidebarShowsLogo() {
   const ctx = useContext(SidebarContext);
   return !!ctx && ((ctx.docked && !ctx.folded) || (!ctx.docked && ctx.open));
 }
+
+/**
+ * How far a page's contents start from the left, to clear the docked sidebar.
+ * The sidebar is a pane of glass floating on the page, so the page's light and
+ * its hero run on underneath and around it, and the two read as one surface.
+ */
+export function useSidebarInset() {
+  const ctx = useContext(SidebarContext);
+  if (!ctx?.docked) return 0;
+  return PANE_GAP + (ctx.folded ? RAIL_WIDTH : DOCKED_PANEL);
+}
+
+/** Moves a page's contents along with the sidebar as it folds. */
+export const FOLLOW_SIDEBAR = (
+  Platform.OS === 'web'
+    ? { transitionProperty: 'padding-left, margin-left', transitionDuration: `${Motion.sheet}ms`, transitionTimingFunction: 'cubic-bezier(0.2, 0, 0, 1)' }
+    : {}
+) as ViewStyle;
 
 /** The menu's items, with their live counts, for pages that also want to point at what's waiting. */
 export function useNavItems(): NavItem[] {
@@ -181,7 +201,7 @@ export function SidebarProvider({
 
   return (
     <SidebarContext.Provider value={value}>
-      <View style={[styles.fill, docked && styles.row2]}>
+      <View style={styles.fill}>
         {docked && <DockedPanel home={home} groups={groups} defaultSection={defaultSection} />}
         <View style={styles.fill}>{children}</View>
         {!docked && mounted && <SidebarPanel home={home} groups={groups} defaultSection={defaultSection} />}
@@ -357,6 +377,7 @@ function SidebarQuote({ width }: { width?: number }) {
 function DockedPanel({ home, groups, defaultSection }: { home: string; groups: NavGroup[]; defaultSection: string }) {
   const { folded, setFolded } = useContext(SidebarContext)!;
   const theme = useTheme();
+  const shadows = useShadows();
   const { isActive, choose, goHome, homeLabel } = useNav(home, groups, defaultSection, () => {});
   const fold = useSharedValue(folded ? 1 : 0);
   useEffect(() => {
@@ -365,9 +386,8 @@ function DockedPanel({ home, groups, defaultSection }: { home: string; groups: N
   const box = useAnimatedStyle(() => ({ width: interpolate(fold.get(), [0, 1], [DOCKED_PANEL, RAIL_WIDTH]) }));
   const { height: windowHeight } = useWindowDimensions();
   return (
-    <Animated.View style={[styles.docked, { backgroundColor: theme.page, borderRightColor: theme.glassBorder }, box]}>
-      <AmbientLight />
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: theme.glass }]} />
+    <Animated.View style={[styles.docked, { borderColor: theme.glassBorder, boxShadow: shadows.box }, box]}>
+      <GlassLayer />
       <View style={[styles.dockedTop, folded && styles.dockedTopFolded, { borderBottomColor: theme.backgroundSelected }]}>
         {!folded && (
           // The club logo goes back to the first page (Overview for families).
@@ -570,12 +590,11 @@ const styles = StyleSheet.create({
   // Room for the longest quote, so the divider above it stays put as quotes change.
   quote: { borderTopWidth: 1, justifyContent: 'center', paddingTop: Spacing.three, paddingBottom: Spacing.three, paddingHorizontal: Spacing.three },
   fill: { flex: 1 },
-  row2: { flexDirection: 'row' },
-  dockedGap: { width: Spacing.four },
+  dockedGap: { width: Spacing.three },
   footer: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', borderTopWidth: 1, marginTop: Spacing.three, paddingTop: Spacing.two, paddingHorizontal: Spacing.one },
   footerLink: { paddingHorizontal: Spacing.one, minHeight: 32, justifyContent: 'center' },
   footerText: { ...Scale.caption },
-  docked: { borderRightWidth: 1, height: '100%', overflow: 'hidden' },
+  docked: { position: 'absolute', top: PANE_GAP, bottom: PANE_GAP, left: PANE_GAP, zIndex: 1, borderWidth: 1, borderRadius: Radius.card, overflow: 'hidden' },
   dockedTop: { height: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.one, paddingLeft: Spacing.three, paddingRight: Spacing.two, borderBottomWidth: 1 },
   dockedTopFolded: { justifyContent: 'center', paddingLeft: 0, paddingRight: 0 },
   dockedLogo: { flexShrink: 1, minWidth: 0 },

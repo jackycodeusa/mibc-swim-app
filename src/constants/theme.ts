@@ -282,6 +282,6 @@ export const Type = {
 } as const;
 
 /** How far below the top of the window the bell and account menus open: just under the header. */
-export const HEADER_MENU_TOP = Platform.OS === 'web' ? 72 : 96;
+export const HEADER_MENU_TOP = Platform.OS === 'web' ? 80 : 96;
 
 export const MaxContentWidth = 800;

@@ -12,6 +12,7 @@ import { Icon } from '@/components/icons';
 import { LiftBox } from '@/components/lift-box';
 import { Chevron, FadeInSoft, FadeOutSoft, PressScale } from '@/components/motion';
 import { RevealContext, type ViewRef } from '@/components/reveal';
+import { FOLLOW_SIDEBAR, useSidebarInset } from '@/components/sidebar';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BorderWidth, ControlHeight, MaxContentWidth, Radius, Scale, Spacing, Type, type StatusKey } from '@/constants/theme';
@@ -51,6 +52,7 @@ export function Screen({
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   // On the web the top bar is glass laid over the page, so the page starts below it.
+  const paddingLeft = useSidebarInset();
   const underHeader = Platform.OS === 'web' ? headerHeight : 0;
   // With no top bar at all (signing in), a hero runs up behind the clock too.
   const underClock = hero && !headerHeight ? insets.top : 0;
@@ -81,9 +83,10 @@ export function Screen({
         {hero && (
           <View style={{ paddingTop: underHeader + underClock, paddingBottom: overlap ? HERO_OVERLAP + Spacing.three : Spacing.three }}>
             <Water />
-            {hero}
+            <View style={[FOLLOW_SIDEBAR, { paddingLeft }]}>{hero}</View>
           </View>
         )}
+        <View style={[FOLLOW_SIDEBAR, { paddingLeft }]}>
         <View
           style={[
             styles.content,
@@ -96,6 +99,7 @@ export function Screen({
           <RevealContext value={reveal}>
             <FillButtons value={!!narrow}>{children}</FillButtons>
           </RevealContext>
+        </View>
         </View>
       </ScrollView>
     </ThemedView>
