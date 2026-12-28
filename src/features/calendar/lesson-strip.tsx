@@ -9,7 +9,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Motion, Scale, Spacing, Type } from '@/constants/theme';
 
 import { formatShortTime } from './dates';
-import { isOver, shortName, useKindColors, type CalendarEvent, type EventKind } from './events';
+import { isOver, shortName, useKindColors, type CalendarEvent } from './events';
 import { dayLabel } from './next-lesson';
 
 /** Fits "Waiting for review" and "with Coach Rowan Tide" on one line each. */
@@ -17,21 +17,22 @@ const CARD_W = 208;
 const GAP = Spacing.three;
 const MAX = 20;
 
-/** The StatusPill key for a lesson. */
-const PILL: Partial<Record<EventKind, string>> = { booked: 'confirmed', approved: 'approved', pending: 'pending' };
-
 /**
- * A sideways-scrolling strip of the lessons coming up, soonest first. A lesson
+ * A sideways-scrolling strip of the lessons after the one at the top of the
+ * page (`next`), soonest first, so nothing shows twice. A lesson
  * leaves it when it ends; `onPast` links to where the finished ones are.
  */
 export function LessonStrip({
   events,
+  next,
   now,
   who,
   onPress,
   onPast,
 }: {
   events: CalendarEvent[];
+  /** The lesson the page already opens with. */
+  next?: CalendarEvent;
   /** The club's time to the minute, from useNow(). */
   now: string;
   /** 'swimmer' (an instructor's own strip) names the swimmer; 'both' (a family's or the club's) adds who teaches it. */
@@ -44,12 +45,9 @@ export function LessonStrip({
   const [contentW, setContentW] = useState(0);
 
   const items = events
-    .filter((e) => (e.kind === 'booked' || e.kind === 'approved' || e.kind === 'pending') && !isOver(e, now))
+    .filter((e) => e.id !== next?.id && (e.kind === 'booked' || e.kind === 'approved' || e.kind === 'pending') && !isOver(e, now))
     .sort((a, b) => a.start.localeCompare(b.start))
     .slice(0, MAX);
-  // "Next" is the next booked lesson, not one still waiting for review or payment.
-  const nextBooked = items.findIndex((e) => e.kind === 'booked');
-
   if (items.length === 0) return null;
 
   const nameOf = (e: CalendarEvent) => {
@@ -63,9 +61,9 @@ export function LessonStrip({
         with {e.instructor.name}
       </ThemedText>
     ) : null;
-  const when = (e: CalendarEvent, i: number) => {
+  const when = (e: CalendarEvent) => {
     if (e.kind === 'booked' && e.start.slice(0, 16) <= now) return 'Happening now';
-    return `${i === nextBooked ? 'Next: ' : ''}${dayLabel(e.start, now)}`;
+    return dayLabel(e.start, now);
   };
 
   // Only say "scroll sideways" when there is something off to the side.
@@ -99,7 +97,7 @@ export function LessonStrip({
         snapToInterval={CARD_W + GAP}
         decelerationRate="fast"
         contentContainerStyle={styles.row}>
-        {items.map((e, i) => (
+        {items.map((e) => (
             <Animated.View key={e.id} entering={FadeIn.duration(Motion.menu)}>
               <LiftBox
                 onPress={onPress && (() => onPress(e))}
@@ -107,19 +105,19 @@ export function LessonStrip({
                 containerStyle={{ flexGrow: 1 }}
                 style={styles.card}>
                 <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-                  {when(e, i)}
+                  {when(e)}
                 </ThemedText>
                 <ThemedText style={styles.time}>{formatShortTime(e.start)}</ThemedText>
                 <ThemedText type="smallBold" numberOfLines={1}>
                   {nameOf(e)}
                 </ThemedText>
                 {coachOf(e)}
-                <View style={styles.cardMeta}>
-                  <StatusPill status={PILL[e.kind] ?? e.kind} />
-                </View>
-                <ThemedText type="small" themeColor="textSecondary">
-                  {e.lengthMinutes} minutes
-                </ThemedText>
+                {/* Booked is the usual case: only a lesson that still needs something says so. */}
+                {e.kind !== 'booked' && (
+                  <View style={styles.cardMeta}>
+                    <StatusPill status={e.kind} />
+                  </View>
+                )}
               </LiftBox>
             </Animated.View>
         ))}
@@ -137,5 +135,5 @@ const styles = StyleSheet.create({
   scroller: { marginHorizontal: -Spacing.one },
   card: { width: CARD_W, gap: Spacing.one },
   time: { ...Scale.title, fontWeight: 600, fontVariant: ['tabular-nums'] },
-  cardMeta: { flexDirection: 'row', marginVertical: Spacing.one },
+  cardMeta: { flexDirection: 'row', marginTop: Spacing.one },
 });

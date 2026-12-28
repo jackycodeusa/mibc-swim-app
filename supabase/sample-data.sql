@@ -111,7 +111,7 @@ begin
     ('sw-4', 'fam-3', 'Lily Nguyen', 'she/her', null, 7, 'beginner', null, 'Comfortable putting her face in.', 'Float on her back on her own.', '', 'ins-1', false);
 
   insert into public.slots (id, instructor_id, start_at, length_minutes, booking_type, recurrence, lesson_type, status, note, created_at) values
-    ('slot-1', 'ins-1', '2027-01-12T16:00:00', 30, 'one-time', null, 'private', 'open', 'Back-to-back with 16:30', '2026-12-08T12:00:00'),
+    ('slot-1', 'ins-1', '2027-01-12T16:00:00', 30, 'one-time', null, 'private', 'open', 'Back-to-back with 4:30 PM', '2026-12-08T12:00:00'),
     ('slot-2', 'ins-1', '2027-01-12T16:30:00', 30, 'one-time', null, 'private', 'open', null, '2026-12-08T12:00:00'),
     ('slot-3', 'ins-2', '2027-01-14T17:00:00', 60, 'recurring', '{"weekday":"thu","startTime":"17:00","startDate":"2027-01-14","endDate":"2027-03-11"}'::jsonb, 'private', 'pending', null, '2026-12-08T12:00:00'),
     ('slot-4', 'ins-1', '2027-01-11T15:30:00', 30, 'one-time', null, 'private', 'confirmed', 'Regular time for an assigned swimmer', '2026-12-08T12:00:00'),
@@ -134,7 +134,7 @@ begin
     ('slot-21', 'ins-4', '2027-01-28T10:00:00', 30, 'one-time', null, 'private', 'open', 'Little splashers', '2026-12-10T12:00:00'),
     ('slot-22', 'ins-5', '2027-01-30T10:00:00', 30, 'one-time', null, 'private', 'open', null, '2026-12-10T12:00:00'),
     ('slot-23', 'ins-1', '2027-02-02T16:00:00', 30, 'one-time', null, 'private', 'open', null, '2026-12-10T12:00:00'),
-    ('slot-24', 'ins-1', '2027-01-12T17:00:00', 30, 'one-time', null, 'private', 'open', 'Back-to-back with 16:00 and 16:30', '2026-12-21T12:00:00'),
+    ('slot-24', 'ins-1', '2027-01-12T17:00:00', 30, 'one-time', null, 'private', 'open', 'Back-to-back with 4:00 PM and 4:30 PM', '2026-12-21T12:00:00'),
     ('slot-25', 'ins-2', '2027-01-12T17:30:00', 60, 'recurring', '{"weekday":"tue","startTime":"17:30","startDate":"2027-01-12","endDate":"2027-03-09"}'::jsonb, 'private', 'open', 'Weekly stroke and swim-team prep', '2026-12-21T12:00:00'),
     ('slot-26', 'ins-6', '2027-01-13T15:00:00', 30, 'one-time', null, 'semi-private', 'open', 'Semi-private: two swimmers, priced per person', '2026-12-21T12:00:00'),
     ('slot-27', 'ins-7', '2027-01-14T15:30:00', 30, 'recurring', '{"weekday":"thu","startTime":"15:30","startDate":"2027-01-14","endDate":"2027-03-11","exceptions":{"2027-02-11":"2027-02-12T15:30:00"}}'::jsonb, 'private', 'open', 'Weekly. Feb 11 moves to Fri Feb 12', '2026-12-21T12:00:00'),

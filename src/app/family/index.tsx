@@ -10,11 +10,9 @@ import {
   formatWhen,
   Screen,
   Section,
-  StatRow,
-  StatTile,
   StatusPill,
 } from '@/components/basics';
-import { Hero, HeroPanel } from '@/components/hero';
+import { Hero } from '@/components/hero';
 import { RecordBoxes } from '@/components/record-boxes';
 import { Segmented } from '@/components/controls';
 import { TabPanel } from '@/components/motion';
@@ -52,7 +50,7 @@ import { useNow } from '@/hooks/use-now';
 import { useDense } from '@/hooks/use-dense';
 import { useTheme } from '@/hooks/use-theme';
 import { LessonStrip } from '@/features/calendar/lesson-strip';
-import { bookedAhead, lessonTime, nextLessonTitle, timeUntil } from '@/features/calendar/next-lesson';
+import { bookedAhead, lessonHeadline, timeUntil } from '@/features/calendar/next-lesson';
 import { FamilyFeedback } from '@/features/notes/notes';
 import type { Swimmer } from '@/types/booking';
 import { openSection } from '@/features/navigation/go';
@@ -95,11 +93,8 @@ export default function FamilyHome() {
 
   // Lesson starts are Pacific wall-clock times.
   const nowKey = useNow();
-  const [nextLesson, afterThat] = bookedAhead(events, nowKey);
-  const about = (e: CalendarEvent) => [e.label, e.instructor?.name].filter(Boolean).join(' with ');
+  const [nextLesson] = bookedAhead(events, nowKey);
   const { ahead, over } = splitRequests(myRequests ?? [], mySlots, nowKey);
-  const waiting = ahead.filter((t) => t.request.status === 'pending').length;
-  const openCount = Object.values(openTimes ?? {}).reduce((sum, n) => sum + n, 0);
   const openBy = openTimes && new Map(Object.entries(openTimes));
   const go = (section: FamilySection, instructor?: string) => openSection('/family', section, '/family', instructor);
 
@@ -109,39 +104,27 @@ export default function FamilyHome() {
       hero={
         tab === 'home' && (
           <Hero
-            title={nextLesson ? nextLessonTitle(nextLesson, nowKey) : swimmers?.length ? `Lessons for ${swimmers.map((s) => s.name.split(' ')[0]).join(' and ')}` : 'Your lessons'}
-            subtitle={
-              nextLesson
-                ? [timeUntil(nextLesson.start, nowKey), about(nextLesson), `${nextLesson.lengthMinutes}\u00a0minutes`].filter(Boolean).join(', ')
-                : loaded && !unconfirmed
-                  ? 'No lesson coming up. Pick a time that suits you.'
-                  : undefined
-            }
+            {...(nextLesson
+              ? {
+                  ...lessonHeadline(nextLesson, nowKey),
+                  subtitle: [[nextLesson.label, nextLesson.instructor?.name].filter(Boolean).join(' with '), timeUntil(nextLesson.start, nowKey)]
+                    .filter(Boolean)
+                    .join(', '),
+                }
+              : {
+                  title: swimmers?.length ? `Lessons for ${swimmers.map((s) => s.name.split(' ')[0]).join(' and ')}` : 'Your lessons',
+                  subtitle: loaded && !unconfirmed ? 'No lesson coming up. Pick a time that suits you.' : undefined,
+                })}
             action={unconfirmed ? undefined : { label: 'Book a lesson', onPress: () => go('book') }}
-            panel={
-              afterThat && (
-                <HeroPanel
-                  label="After that"
-                  value={lessonTime(afterThat, nowKey)}
-                  detail={about(afterThat)}
-                  onPress={() => go('requests')}
-                />
-              )
-            }
           />
         )
       }>
       {tab === 'home' && (
         <>
           {unconfirmed && <MembershipNotice />}
-          <StatRow>
-            <StatTile value={myRequests ? waiting : '…'} label="Waiting for review" tone="pending" onPress={() => go('requests')} />
-            <StatTile value={openTimes ? openCount : '…'} label="Open times" tone="open" onPress={() => go('book')} />
-          </StatRow>
-          {/* The docked sidebar already shows one. */}
-          {!docked && <QuoteRotator compact align="left" />}
           <LessonStrip
             events={events}
+            next={nextLesson}
             now={nowKey}
             who="both"
             onPast={() => go('past')}
@@ -150,6 +133,8 @@ export default function FamilyHome() {
               e.kind === 'approved' && e.request && e.start >= nowKey && !unconfirmed ? goToCheckout(e.request.id) : go('requests')
             }
           />
+          {/* The docked sidebar already shows one. */}
+          {!docked && <QuoteRotator compact align="left" />}
         </>
       )}
 

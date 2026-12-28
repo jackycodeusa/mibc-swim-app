@@ -235,6 +235,7 @@ function SignatureLine({ label, signature, signHere }: { label: string; signatur
               month: 'short',
               day: 'numeric',
               hour: 'numeric',
+              hour12: true,
               minute: '2-digit',
             })}${signature.note ? `, ${signature.note}` : ''}`
           : signHere

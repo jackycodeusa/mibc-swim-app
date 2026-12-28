@@ -24,28 +24,20 @@ export function bookedAhead(events: CalendarEvent[], now: string) {
 /** The time never splits from its AM or PM. */
 const clock = (iso: string) => formatTime(iso).replace(/\s/g, '\u00a0');
 
-/** "Tomorrow at 4:00 PM", or "Now, until 4:30 PM" once it has started. */
-export function lessonTime(e: CalendarEvent, now: string) {
-  if (e.start.slice(0, 16) <= now) return `Now, until ${clock(addMinutesTo(e.start, e.lengthMinutes))}`;
-  return `${dayLabel(e.start, now)} at ${clock(e.start)}`;
+/** What a home screen opens with: "Next lesson" over "Tomorrow at 4:00 PM", or "Lesson now" over "Until 4:30 PM". */
+export function lessonHeadline(e: CalendarEvent, now: string) {
+  if (e.start.slice(0, 16) <= now) return { label: 'Lesson now', title: `Until ${clock(addMinutesTo(e.start, e.lengthMinutes))}` };
+  return { label: 'Next lesson', title: `${dayLabel(e.start, now)} at ${clock(e.start)}` };
 }
 
-/** The one line a home screen opens with: "Next lesson: tomorrow at 4:00 PM". */
-export function nextLessonTitle(e: CalendarEvent, now: string) {
-  const time = lessonTime(e, now);
-  if (e.start.slice(0, 16) <= now) return `Lesson now, ${time.slice('Now, '.length)}`;
-  // On two lines it breaks after "Next lesson:", never inside the date.
-  return `Next lesson: ${(daysUntil(e.start, now) < 2 ? time[0].toLowerCase() + time.slice(1) : time).replace(/ (?!at )/g, '\u00a0')}`;
-}
-
-/** "In 25 minutes", "In 3 hours" or "In 16 days". Nothing for tomorrow or a lesson that has started. */
+/** "in 25 minutes", "in 3 hours" or "in 16 days". Nothing for tomorrow or a lesson that has started. */
 export function timeUntil(start: string, now: string) {
   const days = daysUntil(start, now);
-  if (days > 1) return `In ${days} days`;
+  if (days > 1) return `in\u00a0${days}\u00a0days`;
   if (days === 1) return undefined;
   const minutes = Math.round((Date.parse(`${start.slice(0, 16)}Z`) - Date.parse(`${now}Z`)) / 60_000);
   if (minutes <= 0) return undefined;
-  if (minutes < 60) return `In ${minutes} minute${minutes === 1 ? '' : 's'}`;
+  if (minutes < 60) return `in\u00a0${minutes}\u00a0minute${minutes === 1 ? '' : 's'}`;
   const hours = Math.round(minutes / 60);
-  return `In ${hours} hour${hours === 1 ? '' : 's'}`;
+  return `in\u00a0${hours}\u00a0hour${hours === 1 ? '' : 's'}`;
 }

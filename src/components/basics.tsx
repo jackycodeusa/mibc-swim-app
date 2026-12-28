@@ -473,6 +473,7 @@ export function formatWhen(iso: string) {
   });
   const time = d.toLocaleTimeString('en-US', {
     hour: 'numeric',
+    hour12: true,
     minute: '2-digit',
   });
   // The time never splits from its AM or PM.
