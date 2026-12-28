@@ -237,7 +237,7 @@ export const sampleSlots: Slot[] = [
     lengthMinutes: 30,
     bookingType: 'one-time',
     status: 'open',
-    note: 'Back-to-back with 16:30',
+    note: 'Back-to-back with 4:30 PM',
     createdAt: '2026-12-08T12:00:00',
   },
   {
@@ -468,7 +468,7 @@ export const sampleSlots: Slot[] = [
     lengthMinutes: 30,
     bookingType: 'one-time',
     status: 'open',
-    note: 'Back-to-back with 16:00 and 16:30',
+    note: 'Back-to-back with 4:00 PM and 4:30 PM',
     createdAt: '2026-12-21T12:00:00',
   },
   {

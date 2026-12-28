@@ -13,6 +13,7 @@ import { savedSlips, slipsToWrite } from '@/features/lesson-records/slips';
 
 export type InstructorSection =
   | 'schedule'
+  | 'past'
   | 'weekly'
   | 'new-slip'
   | 'saved-slips'
@@ -27,6 +28,7 @@ export type InstructorSection =
 
 export const INSTRUCTOR_SECTIONS: { key: InstructorSection; title: string }[] = [
   { key: 'schedule', title: 'My schedule' },
+  { key: 'past', title: 'Past lessons' },
   { key: 'weekly', title: 'Weekly lessons' },
   { key: 'new-slip', title: 'Create new slip' },
   { key: 'saved-slips', title: 'Saved slips' },
@@ -120,6 +122,7 @@ export function useInstructorNav(): NavGroup[] {
       items: [
         { key: 'schedule', section: 'schedule', label: 'My schedule', icon: 'calendar' },
         { key: 'weekly', section: 'weekly', label: 'Weekly lessons', icon: 'repeat' },
+        { key: 'past', section: 'past', label: 'Past lessons', icon: 'history' },
         { key: 'slot', href: '/instructor/slot-editor', label: 'Open a time slot', icon: 'calendar-plus' },
         { key: 'trades', section: 'trades', label: 'Trading board', icon: 'swap', count: onBoard },
         { key: 'points', section: 'points', label: 'My points', icon: 'award' },

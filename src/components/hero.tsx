@@ -1,9 +1,8 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { ClipPath, Defs, G, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { useSvgId } from '@/components/glass';
-import { Icon } from '@/components/icons';
 import { PressScale } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { BRAND_NAVY } from '@/constants/club';
@@ -58,52 +57,56 @@ export function useHeroColors() {
 const SWELL = Spacing.one;
 /** Below this width the hero stacks and its headline is a size smaller. */
 const NARROW = 720;
-/** From this width the headline fits on one line at its largest beside the panel. */
-const ROOMY = 1400;
 
 /**
- * The full width opening of a role's first page: still water with a
- * little light in it, the one line that matters most, the main action, and
- * (in `panel`) the next thing coming up on a pane of glass. Pass it to a
- * Screen's `hero`, which runs it edge to edge and up behind the top bar where there is one.
+ * The full width opening of a role's first page: still water with the one
+ * thing that matters most, a line about it, and the main action at the side
+ * (under it on a phone). Pass it to a Screen's `hero`, which runs it edge to
+ * edge and up behind the top bar where there is one.
  */
 export function Hero({
+  label,
   title,
   subtitle,
   action,
-  panel,
 }: {
+  /** A few small words over the headline that say what it is, e.g. "Next lesson". */
+  label?: string;
   title: string;
   subtitle?: string;
   action?: { label: string; onPress: () => void };
-  panel?: ReactNode;
 }) {
   const docked = useDense();
   const c = useHeroColors();
-  const { width } = useWindowDimensions();
-  const narrow = width < NARROW;
+  const narrow = useWindowDimensions().width < NARROW;
   return (
     <View style={[styles.content, docked && styles.contentDocked, narrow && styles.contentNarrow]}>
-      <View style={[styles.words, !narrow && styles.wordsWide]}>
-        <View style={styles.lines}>
-          <ThemedText role="heading" aria-level={2} style={[narrow ? Type.h1 : width < ROOMY ? Type.display : Type.shout, { color: c.text }]}>
-            {title}
+      <View style={[styles.lines, !narrow && styles.linesWide]}>
+        {label && (
+          // The headline says it too, for screen readers.
+          <ThemedText type="smallBold" aria-hidden style={{ color: c.quiet }}>
+            {label}
           </ThemedText>
-          {subtitle && <ThemedText style={{ color: c.quiet }}>{subtitle}</ThemedText>}
-        </View>
-        {action && (
-          <PressScale
-            accessibilityRole="button"
-            onPress={action.onPress}
-            feel
-            containerStyle={styles.actionBox}
-            style={({ hovered }) => [styles.action, { backgroundColor: hovered ? c.actionHover : c.action }]}>
-            <ThemedText style={[styles.actionText, { color: c.onAction }]}>{action.label}</ThemedText>
-            <Icon name="arrow-right" size={20} color={c.onAction} />
-          </PressScale>
         )}
+        <ThemedText
+          role="heading"
+          aria-level={2}
+          aria-label={label && `${label}: ${title}`}
+          style={[narrow ? Type.h1 : Type.display, { color: c.text }]}>
+          {title}
+        </ThemedText>
+        {subtitle && <ThemedText style={{ color: c.quiet }}>{subtitle}</ThemedText>}
       </View>
-      {panel}
+      {action && (
+        <PressScale
+          accessibilityRole="button"
+          onPress={action.onPress}
+          feel
+          containerStyle={styles.actionBox}
+          style={({ hovered }) => [styles.action, { backgroundColor: hovered ? c.actionHover : c.action }]}>
+          <ThemedText style={[styles.actionText, { color: c.onAction }]}>{action.label}</ThemedText>
+        </PressScale>
+      )}
     </View>
   );
 }
@@ -230,10 +233,9 @@ const styles = StyleSheet.create({
   /** Runs to the right edge, beside the docked sidebar, so the panel lines up under the account menu. */
   contentDocked: { maxWidth: '100%', paddingHorizontal: Spacing.four, paddingTop: Spacing.two },
   contentNarrow: { flexDirection: 'column', alignItems: 'stretch', gap: Spacing.four, paddingVertical: Spacing.five },
-  words: { gap: Spacing.four },
-  wordsWide: { flex: 1, minWidth: 0 },
-  lines: { gap: Spacing.two },
-  actionBox: { alignSelf: 'flex-start' },
+  lines: { gap: Spacing.one },
+  linesWide: { flex: 1, minWidth: 0 },
+  actionBox: { flexShrink: 0 },
   action: {
     minHeight: 48,
     flexDirection: 'row',

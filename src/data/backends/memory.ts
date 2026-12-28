@@ -2128,7 +2128,7 @@ export function createMemoryBackend(notify: () => void): DataBackend {
       if (t.status !== 'open') throw new Error('Someone already took this lesson.');
       if (t.sosAt && Date.now() - new Date(t.sosAt).getTime() < 60 * 60_000) throw new Error('An SOS already went out in the last hour.');
       const slot = db.slots.find((s) => s.id === t.slotId);
-      const when = slot ? new Date(slot.start).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'a lesson';
+      const when = slot ? new Date(slot.start).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', hour12: true, minute: '2-digit' }) : 'a lesson';
       const others = db.instructors.filter((i) => i.active && i.id !== t.fromInstructorId);
       for (const i of others) {
         pushNotification(i.id, 'SOS: a lesson needs an instructor', `${accountName(t.fromInstructorId)} can’t teach ${when}. Open the trading board to take it.`, 'trade');

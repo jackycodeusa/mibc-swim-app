@@ -20,7 +20,8 @@ import { ThemedView } from '@/components/themed-view';
 import { BorderWidth, ControlHeight, Radius, Scale, Spacing, Type } from '@/constants/theme';
 import { getInstructors } from '@/data/api';
 import { useData } from '@/data/use-data';
-import { useShadows, useTheme } from '@/hooks/use-theme';
+import { useNow } from '@/hooks/use-now';
+import { useShadows, useStatusColors, useTheme } from '@/hooks/use-theme';
 
 import {
   addDays,
@@ -39,7 +40,7 @@ import {
   pacificToday,
 } from './dates';
 import { EventDetails, KindBadge, type EventDetailsProps } from './event-details';
-import { EVENT_KINDS, shortName, summaryOf, useKindColors, type CalendarEvent, type EventKind } from './events';
+import { EVENT_KINDS, isOver, shortName, summaryOf, useKindColors, type CalendarEvent, type EventKind } from './events';
 import type { CalendarPaging } from './use-calendar-events';
 
 /** Tap targets are 44px on a phone, in the app or its browser; a wide calendar on web gets a tighter row. */
@@ -83,6 +84,7 @@ const KINDS = Object.keys(EVENT_KINDS) as EventKind[];
  *
  * - Month, Week and Day layouts, with arrows and a Today button.
  * - Each date shows its lessons, colored by status. The legend doubles as a filter.
+ * - Times that are over stay off it until someone turns on Past in the legend.
  * - Hover over a lesson (web) or press and hold it (phone) for a quick summary.
  * - Click or tap a lesson to open its full details: time, instructor, the
  *   swimmer and guardian enrolled, the request, and buttons for your role.
@@ -106,7 +108,10 @@ export function EventCalendar({
   const [hover, setHover] = useState<Hover>();
   const [preview, setPreview] = useState<CalendarEvent>();
   const [hidden, setHidden] = useState<Set<EventKind>>(new Set());
+  const [showPast, setShowPast] = useState(false);
   const [width, setWidth] = useState(0);
+  const now = useNow();
+  const pastColor = useStatusColors().neutral.text;
 
   const [coachId, setCoachId] = useState(initialInstructorId ?? EVERYONE);
 
@@ -122,17 +127,28 @@ export function EventCalendar({
   const events = coach ? allEvents.filter((e) => e.slot.instructorId === coach[0]) : allEvents;
 
   const wide = width >= WIDE;
-  const visible = events.filter((e) => !hidden.has(e.kind));
+  const gone = (e: CalendarEvent) => !showPast && isOver(e, now);
+  const visible = events.filter((e) => !hidden.has(e.kind) && !gone(e));
   const byDay = groupByDay(visible);
   const legendKinds =
     kinds ??
     (Object.keys(EVENT_KINDS) as EventKind[]).filter((k) => (paging?.kinds ? paging.kinds.includes(k) : events.some((e) => e.kind === k)));
-  const legendColumns = balancedColumns(legendKinds.map(legendLabel), width, wide);
+  const legend = [
+    ...legendKinds.map((kind) => ({
+      key: kind as string,
+      label: legendLabel(kind),
+      color: kindColors[kind].bar,
+      off: hidden.has(kind),
+      toggle: () => toggleKind(kind),
+    })),
+    { key: 'past', label: 'Past', color: pastColor, off: !showPast, toggle: () => setShowPast(!showPast) },
+  ];
+  const legendColumns = balancedColumns(legend.map((l) => l.label), width, wide);
 
   // Until someone moves the calendar, start on the first upcoming lesson.
   // The club's today (Pacific), not the device's, so it matches lesson times from any time zone.
   const todayKey = pacificToday();
-  const firstUpcoming = paging ? paging.firstUpcoming : [...groupByDay(events).keys()].find((k) => k >= todayKey);
+  const firstUpcoming = paging ? paging.firstUpcoming : [...groupByDay(events.filter((e) => !isOver(e, now))).keys()].find((k) => k >= todayKey);
   const anchor = pickedDate ?? (firstUpcoming ? fromKey(firstUpcoming) : fromKey(todayKey));
 
   // The whole club's calendar loads what shows: say where they are.
@@ -142,8 +158,13 @@ export function EventCalendar({
   useEffect(() => onView?.({ mode, day, instructorId }));
 
   /** How many lessons a day has of each kind, whether they're loaded or not. */
-  const howMany = (key: string, kind: EventKind) =>
-    paging ? (hidden.has(kind) ? 0 : (paging.counts[key]?.[kind] ?? 0)) : (byDay.get(key) ?? []).filter((e) => e.kind === kind).length;
+  const howMany = (key: string, kind: EventKind) => {
+    if (!paging) return (byDay.get(key) ?? []).filter((e) => e.kind === kind).length;
+    if (hidden.has(kind) || (!showPast && key < todayKey)) return 0;
+    const over = key === todayKey ? events.filter((e) => e.kind === kind && e.start.startsWith(key) && gone(e)).length : 0;
+    return (paging.counts[key]?.[kind] ?? 0) - over;
+  };
+  const onShowPast = showPast ? undefined : () => setShowPast(true);
 
   const openEvent = events.find((e) => e.id === openId);
 
@@ -226,20 +247,17 @@ export function EventCalendar({
       </View>
       {!wide && coachPicker}
 
-      {legendKinds.length > 1 && (
+      {legendKinds.length > 0 && (
         <View style={[styles.legend, !wide && styles.legendNarrow]}>
-          {legendKinds.map((kind) => {
-            const off = hidden.has(kind);
-            const color = kindColors[kind].bar;
-            const label = legendLabel(kind);
+          {legend.map(({ key, label, color, off, toggle }) => {
             return (
               <PressScale
-                key={kind}
+                key={key}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: !off }}
                 aria-checked={!off}
                 accessibilityLabel={`Show ${label}`}
-                onPress={() => toggleKind(kind)}
+                onPress={toggle}
                 containerStyle={legendColumns ? { width: `${100 / legendColumns}%` } : undefined}
                 style={({ hovered }) => [
                   styles.legendItem,
@@ -251,7 +269,7 @@ export function EventCalendar({
                 <View style={[styles.legendDot, { backgroundColor: off ? 'transparent' : color, borderColor: color }]} />
                 <ThemedText
                   themeColor={off ? 'textSecondary' : 'text'}
-                  style={[styles.legendLabel, off && styles.legendLabelOff]}>
+                  style={[styles.legendLabel, off && key !== 'past' && styles.legendLabelOff]}>
                   {label}
                 </ThemedText>
               </PressScale>
@@ -282,6 +300,7 @@ export function EventCalendar({
             heading
             howMany={howMany}
             onMore={paging?.onMore}
+            onShowPast={onShowPast}
           />
         </>
       )}
@@ -301,6 +320,7 @@ export function EventCalendar({
               compact
               howMany={howMany}
               onMore={paging?.onMore}
+              onShowPast={onShowPast}
             />
           ))
         ))}
@@ -313,6 +333,7 @@ export function EventCalendar({
           ownInstructorId={ownInstructorId}
           howMany={howMany}
           onMore={paging?.onMore}
+          onShowPast={onShowPast}
         />
       )}
 
@@ -622,7 +643,7 @@ function MonthGrid({
             const inMonth = day.getMonth() === anchor.getMonth();
             const isToday = sameDay(day, today);
             const isSelected = sameDay(day, selected);
-            const extra = KINDS.reduce((sum, kind) => sum + howMany(key, kind), 0) - CHIPS_PER_CELL;
+            const extra = KINDS.reduce((sum, kind) => sum + howMany(key, kind), 0) - Math.min(dayEvents.length, CHIPS_PER_CELL);
             return (
               <View
                 key={key}
@@ -763,6 +784,7 @@ function DayAgenda({
   ownInstructorId,
   howMany,
   onMore,
+  onShowPast,
 }: {
   day: Date;
   events: CalendarEvent[];
@@ -772,7 +794,11 @@ function DayAgenda({
   ownInstructorId?: string;
   howMany: (day: string, kind: EventKind) => number;
   onMore?: () => void;
+  /** Bring back the times that are over. Unset when they're showing. */
+  onShowPast?: () => void;
 }) {
+  const key = dateKey(day);
+  const today = pacificToday();
   return (
     <View style={styles.agenda}>
       {heading && (
@@ -786,8 +812,27 @@ function DayAgenda({
       )}
       {events.length === 0 && !compact && (
         <ThemedText type="small" themeColor="textSecondary">
-          Nothing on this day. Use the arrows or pick another date.
+          {!onShowPast || key > today
+            ? 'Nothing on this day. Use the arrows or pick another date.'
+            : key < today
+              ? 'This day is over.'
+              : 'Nothing more today. Use the arrows or pick another date.'}
         </ThemedText>
+      )}
+      {events.length === 0 && !compact && onShowPast && key <= today && (
+        <PressScale accessibilityRole="button" onPress={onShowPast} hitSlop={12} containerStyle={styles.showPast}>
+          <ThemedText type="smallBold" themeColor="link">
+            Show past times
+          </ThemedText>
+        </PressScale>
+      )}
+      {/* On a very busy day, everything loaded so far can be over already. */}
+      {events.length === 0 && onMore && key === today && (
+        <PressScale accessibilityRole="button" onPress={onMore} hitSlop={12} containerStyle={styles.showPast}>
+          <ThemedText type="smallBold" themeColor="link">
+            Show later today
+          </ThemedText>
+        </PressScale>
       )}
       {events.length > 0 && (
         <BoxGrid min={220} label={`Lessons on ${formatLongDate(day)}`} onMore={onMore}>
@@ -920,6 +965,7 @@ const styles = StyleSheet.create({
   weekChips: { gap: Spacing.one, padding: Spacing.one },
   weekEmpty: { textAlign: 'center' },
   agenda: { gap: Spacing.two },
+  showPast: { alignSelf: 'flex-start' },
   eventBox: { flexGrow: 1 },
   eventBody: { gap: Spacing.one },
   eventTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },

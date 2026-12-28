@@ -110,13 +110,13 @@ export function rangeLabel(anchor: Date, mode: CalendarMode): string {
 
 /** "4:00 PM" */
 export function formatTime(iso: string | Date): string {
-  return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', hour12: true, minute: '2-digit' });
 }
 
 /** "4 PM" or "4:30 PM", short enough for a calendar cell. */
 export function formatShortTime(iso: string | Date): string {
   const d = new Date(iso);
-  return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: d.getMinutes() ? '2-digit' : undefined });
+  return d.toLocaleTimeString('en-US', { hour: 'numeric', hour12: true, minute: d.getMinutes() ? '2-digit' : undefined });
 }
 
 /** "4:00 – 4:30 PM" */

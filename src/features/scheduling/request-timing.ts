@@ -1,6 +1,6 @@
 import type { Request, Slot } from '@/types/booking';
 
-import { occurrences } from './series';
+import { addMinutesTo, occurrences } from './series';
 
 /**
  * Where a request stands in time, so lists can put what's coming up first and
@@ -19,7 +19,9 @@ export interface TimedRequest {
 
 export function timeRequest(request: Request, slot: Slot | undefined, now: string): TimedRequest {
   const dates = slot ? occurrences(slot).map((o) => o.start) : [];
-  const next = dates.find((d) => d >= now);
+  // A booked lesson isn't over until it ends. Any other request is once its time starts.
+  const until = (d: string) => (slot && request.status === 'confirmed' ? addMinutesTo(d, slot.lengthMinutes) : d);
+  const next = dates.find((d) => until(d) >= now);
   const passed = dates.length > 0 && !next;
   const status = !passed
     ? request.status
