@@ -5,13 +5,16 @@ import { Button, EmptyState, formatWhen, Section } from '@/components/basics';
 import { Box, BoxGrid, Fact, Segmented, SelectMenu } from '@/components/controls';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing, Type } from '@/constants/theme';
-import { claimTrade, postTrade, withdrawTrade } from '@/data/api';
-import { repeatText, shortName } from '@/features/calendar/events';
+import { claimTrade, postTrade, sosTrade, withdrawTrade } from '@/data/api';
+import { pacificNow } from '@/features/calendar/dates';
+import { EventCalendar } from '@/features/calendar/event-calendar';
+import { buildEvents, repeatText, shortName } from '@/features/calendar/events';
 import { lessonsAhead, nextStart } from '@/features/scheduling/series';
 import { ErrorText, TextBox } from '@/features/manager/field';
 import { LoadError } from '@/features/records/load-error';
 import { Tag } from '@/features/vouchers/tag';
 import { useAction } from '@/hooks/use-action';
+import { useTheme } from '@/hooks/use-theme';
 import type { Instructor, Request, ShiftTrade, Slot, Swimmer } from '@/types/booking';
 
 import { SosButton } from './sos-button';
@@ -19,12 +22,13 @@ import { cantTeachReason, slotLevels, swimmerNames, swimmersByLevel, TRADE_KIND,
 import { useTrades } from './use-trades';
 
 /**
- * The instructor trading board: only the lessons other instructors have and
- * can't teach, soonest first, each with a button to take it (or swap one of
- * yours for it). Below it, put up one of your own. A manager approves every
- * trade before it moves.
+ * The instructor trading board. On top, only the lessons other instructors
+ * have and can't teach, each with a button to take it (or swap one of yours
+ * for it). Below, a calendar of your own lessons: open one to trade it, drop
+ * it or send an SOS. A manager approves every trade before it moves.
  */
 export function TradeBoard({ instructorId }: { instructorId: string }) {
+  const theme = useTheme();
   const { data, error: failed } = useTrades(instructorId);
   if (!data) {
     // A quiet line while loading; if a load fails, say so with a Try again button instead of waiting forever.
@@ -43,7 +47,11 @@ export function TradeBoard({ instructorId }: { instructorId: string }) {
   const mine = trades.filter((t) => t.fromInstructorId === instructorId || t.takenByInstructorId === instructorId);
   // Lessons with no date left can't be traded (the whole lesson has already happened).
   const myLessons = slots.filter((s) => s.instructorId === instructorId && s.status !== 'cancelled' && lessonsAhead(s).length > 0);
-  const live = new Set(trades.filter((t) => t.status === 'open' || t.status === 'claimed').map((t) => t.slotId));
+  const live = new Map(trades.filter((t) => t.status === 'open' || t.status === 'claimed').map((t) => [t.slotId, t]));
+  const now = pacificNow();
+  const shifts = buildEvents({ ...ctx, slots: myLessons })
+    .filter((e) => e.start > now)
+    .map((e) => (live.get(e.slot.id)?.status === 'open' ? { ...e, kind: 'trade' as const, mine: true } : e));
 
   return (
     <View style={styles.wrap}>
@@ -57,7 +65,7 @@ export function TradeBoard({ instructorId }: { instructorId: string }) {
             </ThemedText>
             <BoxGrid min={300} label="Lessons up for grabs">
               {board.map(({ trade, slot }) => (
-                <Box key={trade.id}>
+                <Box key={trade.id} highlight={trade.sosAt && theme.dangerFill}>
                   <TakeTrade trade={trade} slot={slot} myLessons={myLessons} me={instructors.find((i) => i.id === instructorId)} {...ctx} />
                 </Box>
               ))}
@@ -66,7 +74,20 @@ export function TradeBoard({ instructorId }: { instructorId: string }) {
         )}
       </Section>
 
-      <PutUpLesson lessons={myLessons.filter((s) => !live.has(s.id))} {...ctx} />
+      <Section title="Your lessons">
+        <ThemedText type="small" themeColor="textSecondary">
+          {shifts.length === 0 ? 'You have no lessons coming up.' : 'Can’t make one? Open it to trade it, drop it or send an SOS.'}
+        </ThemedText>
+        <EventCalendar
+          events={shifts}
+          showPeople={() => true}
+          ownInstructorId={instructorId}
+          actions={(e) => {
+            const trade = live.get(e.slot.id);
+            return trade ? <MyTrade trade={trade} instructorId={instructorId} {...ctx} /> : <GiveUpLesson key={e.slot.id} slot={e.slot} />;
+          }}
+        />
+      </Section>
 
       {mine.length > 0 && (
         <Section title="My trades">
@@ -84,31 +105,6 @@ export function TradeBoard({ instructorId }: { instructorId: string }) {
 }
 
 type Ctx = { slots: Slot[]; requests: Request[]; swimmers: Swimmer[]; instructors: Instructor[] };
-
-/** Pick one of your own lessons and put it on the board. */
-function PutUpLesson({ lessons, requests, swimmers }: Ctx & { lessons: Slot[] }) {
-  const [slotId, setSlotId] = useState<string>();
-  const slot = lessons.find((s) => s.id === slotId);
-  const options = lessons
-    .map((s) => ({ value: s.id, start: nextStart(s), detail: `${swimmerNames(s, requests, swimmers)}. ${repeatText(s)}` }))
-    .sort((a, b) => a.start.localeCompare(b.start))
-    .map(({ start, ...o }) => ({ ...o, label: formatWhen(start) }));
-  return (
-    <Section title="Can’t make one of your lessons?">
-      {lessons.length === 0 ? (
-        <ThemedText type="small" themeColor="textSecondary">
-          You have no lessons coming up to put on the board.
-        </ThemedText>
-      ) : (
-        <View style={styles.form}>
-          <SelectMenu title="Your lesson" placeholder="Choose one of your lessons" options={options} value={slot?.id} onChange={setSlotId} />
-          {/* A fresh form for each lesson, so a note never goes up with the wrong one. */}
-          {slot && <PostTrade key={slot.id} slot={slot} />}
-        </View>
-      )}
-    </Section>
-  );
-}
 
 function TakeTrade({
   trade,
@@ -174,26 +170,37 @@ function TakeTrade({
   );
 }
 
-function PostTrade({ slot }: { slot: Slot }) {
-  const slotId = slot.id;
-  const [kind, setKind] = useState<ShiftTrade['kind']>('giveaway');
+type GiveUp = 'swap' | 'drop' | 'sos';
+
+const GIVE_UP: Record<GiveUp, { label: string; help: string; button: string }> = {
+  swap: { label: 'Trade', help: 'Another instructor takes it and gives you one of theirs.', button: 'Put it up for trade' },
+  drop: { label: 'Drop', help: 'Any instructor can take it, and you get nothing back.', button: 'Drop this lesson' },
+  sos: { label: 'SOS', help: 'Drops it and notifies every instructor right now that you need someone.', button: 'Send SOS to all instructors' },
+};
+
+/** For one of your own lessons: trade it, drop it, or drop it with an SOS. */
+function GiveUpLesson({ slot }: { slot: Slot }) {
+  const [how, setHow] = useState<GiveUp>('swap');
   const [note, setNote] = useState('');
   const { busy, error, run } = useAction();
+
+  async function send() {
+    const trade = await postTrade({ slotId: slot.id, kind: how === 'swap' ? 'swap' : 'giveaway', note });
+    if (how === 'sos') await sosTrade(trade.id);
+  }
+
   return (
     <View style={styles.action}>
-      {slot.bookingType === 'recurring' && (
-        <ThemedText type="small" themeColor="textSecondary">
-          {repeatText(slot)}. The whole series moves to the instructor who takes it.
-        </ThemedText>
-      )}
+      <ThemedText type="smallBold">Can’t make it?</ThemedText>
       <Segmented
-        options={[
-          { value: 'giveaway', label: 'Anyone can take it' },
-          { value: 'swap', label: 'Swap lessons' },
-        ]}
-        value={kind}
-        onChange={setKind}
+        options={(['swap', 'drop', 'sos'] as const).map((value) => ({ value, label: GIVE_UP[value].label }))}
+        value={how}
+        onChange={setHow}
       />
+      <ThemedText type="small" themeColor="textSecondary" aria-live="polite">
+        {GIVE_UP[how].help} It stays yours until someone takes it and a manager approves.
+        {slot.bookingType === 'recurring' ? ' Every week of it moves, not just this one.' : ''}
+      </ThemedText>
       <TextBox
         value={note}
         onChangeText={setNote}
@@ -201,9 +208,10 @@ function PostTrade({ slot }: { slot: Slot }) {
         maxLength={300}
       />
       <Button
-        title={busy ? 'Posting…' : 'Put it up for trade'}
+        title={busy ? 'Sending…' : GIVE_UP[how].button}
+        variant={how === 'sos' ? 'danger' : 'primary'}
         disabled={!!busy}
-        onPress={() => run('post', () => postTrade({ slotId, kind, note }))}
+        onPress={() => run('send', send)}
       />
       <ErrorText>{error}</ErrorText>
     </View>
@@ -248,5 +256,4 @@ const styles = StyleSheet.create({
   rowTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.two },
   action: { gap: Spacing.two },
   when: { flex: 1, minWidth: 0 },
-  form: { gap: Spacing.three, maxWidth: 480 },
 });

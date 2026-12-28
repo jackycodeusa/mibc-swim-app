@@ -5,7 +5,7 @@ import type { Instructor, Request, ShiftTrade, Slot, Swimmer, SwimLevel } from '
 
 const LIVE = ['pending', 'approved', 'confirmed'];
 
-/** Lessons other instructors put up that can still be taken, soonest first. One that already happened is left out. */
+/** Lessons other instructors put up that can still be taken: SOS ones first, then the soonest. One that already happened is left out. */
 export function upForGrabs(trades: ShiftTrade[], slots: Slot[], instructorId: string) {
   const slotOf = new Map(slots.map((s) => [s.id, s]));
   return trades
@@ -15,7 +15,7 @@ export function upForGrabs(trades: ShiftTrade[], slots: Slot[], instructorId: st
         ? [{ trade, slot }]
         : [];
     })
-    .sort((a, b) => nextStart(a.slot).localeCompare(nextStart(b.slot)));
+    .sort((a, b) => Number(!!b.trade.sosAt) - Number(!!a.trade.sosAt) || nextStart(a.slot).localeCompare(nextStart(b.slot)));
 }
 
 /**
