@@ -13,7 +13,7 @@ import type { CalendarEvent } from './events';
 
 /**
  * Takes an open time nobody has asked for off the calendar, with a second tap
- * to confirm. A weekly time goes away on every date, so it says how many.
+ * to confirm. No manager needs to approve it. A weekly time goes away on every date, so it says how many.
  */
 export function CancelOpenTime({ event }: { event: CalendarEvent }) {
   const [asking, setAsking] = useState(false);
@@ -23,7 +23,7 @@ export function CancelOpenTime({ event }: { event: CalendarEvent }) {
   if (!asking) {
     return (
       <Button
-        title={weekly ? 'Cancel this weekly time…' : 'Cancel this open time…'}
+        title={weekly ? 'Close this weekly time…' : 'Close this open time…'}
         variant="secondary"
         onPress={() => setAsking(true)}
       />
@@ -38,7 +38,7 @@ export function CancelOpenTime({ event }: { event: CalendarEvent }) {
       </ThemedText>
       <View style={styles.row}>
         <Button
-          title={busy ? 'Cancelling…' : weekly ? 'Yes, cancel every week' : 'Yes, cancel it'}
+          title={busy ? 'Closing…' : weekly ? 'Yes, close every week' : 'Yes, close it'}
           variant="danger"
           disabled={!!busy}
           onPress={() => void run('cancel', () => cancelSlot(event.slot.id))}

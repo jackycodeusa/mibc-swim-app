@@ -5,6 +5,9 @@ import type { Instructor, Request, ShiftTrade, Slot, Swimmer, SwimLevel } from '
 
 const LIVE = ['pending', 'approved', 'confirmed'];
 
+/** Only a booked or weekly lesson can go up for trade. A one-time open time nobody asked for is just closed. */
+export const canTrade = (slot: Slot, booked: boolean) => booked || slot.bookingType === 'recurring';
+
 /** Lessons other instructors put up that can still be taken: SOS ones first, then the soonest. One that already happened is left out. */
 export function upForGrabs(trades: ShiftTrade[], slots: Slot[], instructorId: string) {
   const slotOf = new Map(slots.map((s) => [s.id, s]));

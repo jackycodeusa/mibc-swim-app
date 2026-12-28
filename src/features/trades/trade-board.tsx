@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Button, EmptyState, formatWhen, Section } from '@/components/basics';
@@ -6,6 +6,7 @@ import { Box, BoxGrid, Fact, Segmented, SelectMenu } from '@/components/controls
 import { ThemedText } from '@/components/themed-text';
 import { Spacing, Type } from '@/constants/theme';
 import { claimTrade, postTrade, sosTrade, withdrawTrade } from '@/data/api';
+import { CancelOpenTime } from '@/features/calendar/cancel-open-time';
 import { pacificNow } from '@/features/calendar/dates';
 import { EventCalendar } from '@/features/calendar/event-calendar';
 import { buildEvents, repeatText, shortName } from '@/features/calendar/events';
@@ -18,14 +19,15 @@ import { useTheme } from '@/hooks/use-theme';
 import type { Instructor, Request, ShiftTrade, Slot, Swimmer } from '@/types/booking';
 
 import { SosButton } from './sos-button';
-import { cantTeachReason, slotLevels, swimmerNames, swimmersByLevel, TRADE_KIND, TRADE_STATUS, upForGrabs } from './trade-text';
+import { canTrade, cantTeachReason, slotLevels, swimmerNames, swimmersByLevel, TRADE_KIND, TRADE_STATUS, upForGrabs } from './trade-text';
 import { useTrades } from './use-trades';
 
 /**
  * The instructor trading board. On top, only the lessons other instructors
  * have and can't teach, each with a button to take it (or swap one of yours
  * for it). Below, a calendar of your own lessons: open one to trade it, drop
- * it or send an SOS. A manager approves every trade before it moves.
+ * it or send an SOS, or to close a time nobody has booked.
+ * A manager approves every trade before it moves.
  */
 export function TradeBoard({ instructorId }: { instructorId: string }) {
   const theme = useTheme();
@@ -48,6 +50,7 @@ export function TradeBoard({ instructorId }: { instructorId: string }) {
   // Lessons with no date left can't be traded (the whole lesson has already happened).
   const myLessons = slots.filter((s) => s.instructorId === instructorId && s.status !== 'cancelled' && lessonsAhead(s).length > 0);
   const live = new Map(trades.filter((t) => t.status === 'open' || t.status === 'claimed').map((t) => [t.slotId, t]));
+  const booked = new Set(ctx.requests.map((r) => r.slotId));
   const now = pacificNow();
   const shifts = buildEvents({ ...ctx, slots: myLessons })
     .filter((e) => e.start > now)
@@ -66,7 +69,7 @@ export function TradeBoard({ instructorId }: { instructorId: string }) {
             <BoxGrid min={300} label="Lessons up for grabs">
               {board.map(({ trade, slot }) => (
                 <Box key={trade.id} highlight={trade.sosAt && theme.dangerFill}>
-                  <TakeTrade trade={trade} slot={slot} myLessons={myLessons} me={instructors.find((i) => i.id === instructorId)} {...ctx} />
+                  <TakeTrade trade={trade} slot={slot} myLessons={myLessons.filter((s) => canTrade(s, booked.has(s.id)))} me={instructors.find((i) => i.id === instructorId)} {...ctx} />
                 </Box>
               ))}
             </BoxGrid>
@@ -76,7 +79,7 @@ export function TradeBoard({ instructorId }: { instructorId: string }) {
 
       <Section title="Your lessons">
         <ThemedText type="small" themeColor="textSecondary">
-          {shifts.length === 0 ? 'You have no lessons coming up.' : 'Can’t make one? Open it to trade it, drop it or send an SOS.'}
+          {shifts.length === 0 ? 'You have no lessons coming up.' : 'Can’t make one? Open it. Close a time nobody has booked, or trade, drop or send an SOS for a booked or weekly lesson.'}
         </ThemedText>
         <EventCalendar
           events={shifts}
@@ -84,7 +87,17 @@ export function TradeBoard({ instructorId }: { instructorId: string }) {
           ownInstructorId={instructorId}
           actions={(e) => {
             const trade = live.get(e.slot.id);
-            return trade ? <MyTrade trade={trade} instructorId={instructorId} {...ctx} /> : <GiveUpLesson key={e.slot.id} slot={e.slot} />;
+            return (
+              <Fragment key={e.slot.id}>
+                {trade ? (
+                  <MyTrade trade={trade} instructorId={instructorId} {...ctx} />
+                ) : (
+                  canTrade(e.slot, e.requests.length > 0) && <GiveUpLesson slot={e.slot} />
+                )}
+                {/* Nobody has asked for it: close it right away, no manager needed. */}
+                {e.requests.length === 0 && <CancelOpenTime event={e} />}
+              </Fragment>
+            );
           }}
         />
       </Section>
@@ -147,15 +160,17 @@ function TakeTrade({
           {trade.kind === 'swap' && (
             <>
               <ThemedText type="small" themeColor="textSecondary">
-                Pick the lesson you’ll give {shortName(from)} in return
+                {swappable.length
+                  ? `Pick the lesson you’ll give ${shortName(from)} in return`
+                  : `You have no booked or weekly lesson that ${shortName(from)} can teach in return.`}
               </ThemedText>
-              <SelectMenu
+              {swappable.length > 0 && <SelectMenu
                 title="Your lesson to swap"
                 placeholder="Choose one of your lessons"
                 options={swappable.map((s) => ({ value: s.id, label: formatWhen(nextStart(s)), detail: repeatText(s) }))}
                 value={swapId}
                 onChange={setSwapId}
-              />
+              />}
             </>
           )}
           <Button
