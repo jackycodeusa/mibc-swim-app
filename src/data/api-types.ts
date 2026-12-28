@@ -160,6 +160,8 @@ export interface SlotFilter {
   ids?: string[];
   /** Only times still ahead (a weekly series counts until its last date). */
   ahead?: boolean;
+  /** Only times on this day, "2027-01-12" (a weekly series counts on each of its dates). */
+  day?: string;
 }
 
 export interface NewSlot {

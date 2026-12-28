@@ -29,6 +29,7 @@ import { type CalendarEvent } from '@/features/calendar/events';
 import { useCalendarEvents } from '@/features/calendar/use-calendar-events';
 import { openInGoogleCalendar } from '@/features/google/calendar-link';
 import { FamilyDirectory } from '@/features/directory/directory';
+import { EveryonesLessons } from '@/features/instructor/everyones-lessons';
 import { FamilyMatches } from '@/features/instructor/family-matches';
 import { NewSlips, SavedSlips, SubmittedSlips } from '@/features/lesson-records/slip-lists';
 import { openSection } from '@/features/navigation/go';
@@ -112,6 +113,8 @@ export default function InstructorHome() {
           <InstructorPoints instructorId={instructorId} />
         ) : tab === 'trades' ? (
           <TradeBoard instructorId={instructorId} />
+        ) : tab === 'everyone' ? (
+          <EveryonesLessons instructorId={instructorId} />
         ) : tab === 'feedback' ? (
           <InstructorNotes instructorId={instructorId} />
         ) : tab === 'voucher' ? (

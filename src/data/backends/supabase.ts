@@ -10,6 +10,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { AppState } from 'react-native';
 
+import { addDaysTo } from '@/features/scheduling/series';
 import { NO_RESET_EMAIL } from '@/features/auth/email';
 import type { AppNotification, ClubMember, GroupProgram, MembershipRule, PointEntry, ProgramSignup, WaitlistEntry, MemberCharge, Note, ShiftTrade, Family, Instructor, LessonRecord, ManagerProfile, Offer, Request, Slot, Swimmer, SwimLevel, Voucher } from '@/types/booking';
 
@@ -1563,10 +1564,18 @@ export function createSupabaseBackend(supabase: SupabaseClient, notify: () => vo
         if (filter.status) q = q.eq('status', filter.status);
         // From yesterday, so a lesson earlier today is never missing; exactly what's ahead is worked out below.
         if (filter.ahead) q = q.or(`start_at.gte.${new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)},booking_type.eq.recurring`);
+        // That day's one-time lessons, and every series running around it (one week can be moved by up to a week).
+        if (filter.day) {
+          const near = (days: number) => addDaysTo(`${filter.day}T00:00:00`, days).slice(0, 10);
+          q = q.or(
+            `and(booking_type.eq.one-time,start_at.gte.${filter.day},start_at.lt.${near(1)}),` +
+              `and(booking_type.eq.recurring,start_at.lt.${near(8)},or(recurrence->>endDate.is.null,recurrence->>endDate.gte.${near(-7)}))`,
+          );
+        }
         return q.range(from, to);
       });
       const slots = rows.map(toSlot);
-      return filter.ahead ? slots.filter((s) => slotInList(filter, s)) : slots;
+      return filter.ahead || filter.day ? slots.filter((s) => slotInList(filter, s)) : slots;
     },
 
     async createSlot(input) {
