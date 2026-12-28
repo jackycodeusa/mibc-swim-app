@@ -1,8 +1,35 @@
 import { LEVEL_LABEL } from '@/features/calendar/events';
 import { matchLevel } from '@/features/scheduling/matching';
+import { lessonsAhead, nextStart } from '@/features/scheduling/series';
 import type { Instructor, Request, ShiftTrade, Slot, Swimmer, SwimLevel } from '@/types/booking';
 
 const LIVE = ['pending', 'approved', 'confirmed'];
+
+/** Only a booked or weekly lesson can go up for trade. A one-time open time nobody asked for is just closed. */
+export const canTrade = (slot: Slot, booked: boolean) => booked || slot.bookingType === 'recurring';
+
+/** Lessons other instructors put up that can still be taken: SOS ones first, then the soonest. One that already happened is left out. */
+export function upForGrabs(trades: ShiftTrade[], slots: Slot[], instructorId: string) {
+  const slotOf = new Map(slots.map((s) => [s.id, s]));
+  return trades
+    .flatMap((trade) => {
+      const slot = slotOf.get(trade.slotId);
+      return slot && trade.status === 'open' && trade.fromInstructorId !== instructorId && slot.status !== 'cancelled' && lessonsAhead(slot).length > 0
+        ? [{ trade, slot }]
+        : [];
+    })
+    .sort((a, b) => Number(!!b.trade.sosAt) - Number(!!a.trade.sosAt) || nextStart(a.slot).localeCompare(nextStart(b.slot)));
+}
+
+/**
+ * Who is in another instructor's lesson, without names (an instructor can't
+ * read a colleague's bookings): "1 swimmer, Beginner".
+ */
+export function swimmersByLevel(levels: SwimLevel[] | undefined) {
+  if (!levels) return '';
+  if (!levels.length) return 'No swimmer booked yet';
+  return `${levels.length} swimmer${levels.length === 1 ? '' : 's'}, ${[...new Set(levels)].map((l) => LEVEL_LABEL[l] ?? l).join(' and ')}`;
+}
 
 /** The swimmers booked into a slot, by name. */
 export function swimmerNames(slot: Slot | undefined, requests: Request[] = [], swimmers: Swimmer[] = []) {

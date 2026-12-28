@@ -11,7 +11,7 @@ import { buildEvents } from '@/features/calendar/events';
 import { familyName } from '@/features/directory/names';
 import { matchLevel } from '@/features/scheduling/matching';
 import { splitRequests } from '@/features/scheduling/request-timing';
-import { lessonsAhead } from '@/features/scheduling/series';
+import { lessonsAhead, occurrences } from '@/features/scheduling/series';
 import { familySetupUnfinished } from '@/features/setup/checks';
 import type {
   ClubMember,
@@ -71,7 +71,8 @@ export function slotInList(f: SlotFilter, slot: Slot) {
     (!f.instructorId || slot.instructorId === f.instructorId) &&
     (!f.status || slot.status === f.status) &&
     (!f.ids || f.ids.includes(slot.id)) &&
-    (!f.ahead || lessonsAhead(slot).length > 0)
+    (!f.ahead || lessonsAhead(slot).length > 0) &&
+    (!f.day || occurrences(slot).some((o) => o.start.startsWith(f.day!)))
   );
 }
 

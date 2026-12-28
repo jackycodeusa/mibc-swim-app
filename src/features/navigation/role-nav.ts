@@ -4,6 +4,7 @@ import type { NavGroup } from '@/components/sidebar';
 import { BACKEND, getLessonRecords, getManagerCounts, getRequests, getSlots, getTrades } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { useSession } from '@/features/auth/session';
+import { upForGrabs } from '@/features/trades/trade-text';
 import { savedSlips, slipsToWrite } from '@/features/lesson-records/slips';
 
 /**
@@ -21,6 +22,7 @@ export type InstructorSection =
   | 'requests'
   | 'families'
   | 'trades'
+  | 'everyone'
   | 'feedback'
   | 'search-families'
   | 'points';
@@ -35,6 +37,7 @@ export const INSTRUCTOR_SECTIONS: { key: InstructorSection; title: string }[] = 
   { key: 'requests', title: 'Requests' },
   { key: 'families', title: 'Families' },
   { key: 'trades', title: 'Trading board' },
+  { key: 'everyone', title: 'Everyone’s lessons' },
   { key: 'feedback', title: 'Feedback and notes' },
   { key: 'search-families', title: 'Search families' },
   { key: 'points', title: 'My points' },
@@ -112,8 +115,10 @@ export function useInstructorNav(): NavGroup[] {
   const saved = records ? savedSlips(records).length : 0;
   const ready = records?.filter((x) => x.signedAt && x.instructorSignedAt && !x.disputedAt && !x.voucherId).length ?? 0;
   const pending = new Set(requests?.filter((r) => r.status === 'pending').map((r) => r.id)).size;
-  const { data: trades } = useData(() => getTrades().catch(() => []));
-  const onBoard = trades?.filter((t) => t.status === 'open' && t.fromInstructorId !== instructorId).length ?? 0;
+  const { data: onBoard } = useData(async () => {
+    const trades = (await getTrades().catch(() => [])).filter((t) => t.status === 'open');
+    return upForGrabs(trades, await getSlots({ ids: trades.map((t) => t.slotId) }), instructorId).length;
+  }, [instructorId]);
   return [
     {
       title: 'Teaching',
@@ -122,6 +127,7 @@ export function useInstructorNav(): NavGroup[] {
         { key: 'weekly', section: 'weekly', label: 'Weekly lessons', icon: 'repeat' },
         { key: 'slot', href: '/instructor/slot-editor', label: 'Open a time slot', icon: 'calendar-plus' },
         { key: 'trades', section: 'trades', label: 'Trading board', icon: 'swap', count: onBoard },
+        { key: 'everyone', section: 'everyone', label: 'Everyone’s lessons', icon: 'directory' },
         { key: 'points', section: 'points', label: 'My points', icon: 'award' },
       ],
     },
