@@ -8,6 +8,7 @@ import { Spacing, Type } from '@/constants/theme';
 import { cancelCheckout, chargeToMemberAccount, getFamily, getInstructors, getRequests, getSettings, getSlots, getSwimmers } from '@/data/api';
 import { useData } from '@/data/use-data';
 import { useSession } from '@/features/auth/session';
+import { BookingDialog, useBookingPopup } from '@/features/booking/booking-popup';
 import { LegalFooter } from '@/features/legal/legal-page';
 import { LoadError } from '@/features/records/load-error';
 import { formatLongDate, formatTimeRange } from '@/features/calendar/dates';
@@ -16,6 +17,8 @@ import { dollars, LESSON_TYPE_LABEL, lessonPrice } from '@/features/payments/pri
 import { lessonsAhead } from '@/features/scheduling/series';
 import { useTheme } from '@/hooks/use-theme';
 import { goBack } from '@/features/navigation/go';
+
+const BOOKED = { title: 'You’re booked!', text: 'The lesson is on your calendar. See you at the pool.' };
 
 /**
  * Book an approved lesson. The usual way is "Charge to my member account":
@@ -35,9 +38,11 @@ export default function Checkout() {
   const { data: instructors } = useData(() => getInstructors());
   const { data: settings } = useData(() => getSettings());
   const { data: family } = useData(() => getFamily(familyId), [familyId]);
-  const [busy, setBusy] = useState<'member' | 'card' | 'cancel'>();
+  const [busy, setBusy] = useState<'card' | 'cancel'>();
   const [outcome, setOutcome] = useState<CheckoutOutcome>();
   const [error, setError] = useState<string>();
+  const { ask, popup } = useBookingPopup();
+  const [seen, setSeen] = useState(false);
 
   const slot = slots?.find((s) => s.id === request?.slotId);
   const swimmer = swimmers?.find((s) => s.id === request?.swimmerId);
@@ -84,6 +89,7 @@ export default function Checkout() {
       // on Stripe too, so the member account option works straight away.
       if (result === 'cancelled') await cancelCheckout(request!.id).catch(() => undefined);
       setOutcome(result);
+      return result;
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -105,17 +111,44 @@ export default function Checkout() {
     }
   }
 
-  async function chargeMember() {
+  const facts = [
+    { label: 'Swimmer', value: swimmer?.name },
+    { label: 'Instructor', value: instructor?.name },
+    { label: 'Date', value: firstDate && formatLongDate(firstDate) },
+    { label: 'Time', value: slot && firstDate && formatTimeRange(firstDate, slot.lengthMinutes) },
+    { label: 'Repeats', value: request.bookingType === 'recurring' ? `Weekly, ${lessons} lessons` : undefined },
+    { label: 'Total', value: totalCents !== undefined ? dollars(totalCents) : undefined },
+  ];
+
+  function askMember() {
     setError(undefined);
-    setBusy('member');
-    try {
-      await chargeToMemberAccount(request!.id);
-      setOutcome('booked');
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(undefined);
-    }
+    ask({
+      title: 'Book this lesson?',
+      facts,
+      text: `This goes on member account ${family?.memberId ?? ''}. Nothing to pay now.`,
+      confirm: 'Confirm booking',
+      busy: 'Booking…',
+      book: async () => {
+        await chargeToMemberAccount(request!.id);
+        setOutcome('booked');
+        return BOOKED;
+      },
+    });
+  }
+
+  function askCard() {
+    setError(undefined);
+    ask({
+      title: 'Book and pay by card?',
+      facts,
+      text: mode === 'sample' ? 'Sample checkout: no money moves while the club is testing.' : 'Next, you pay on Stripe’s secure page.',
+      confirm: mode === 'sample' ? 'Confirm booking' : 'Confirm and pay',
+      busy: 'Opening secure checkout…',
+      book: async () => {
+        // On Stripe's page, the success message waits until the payment is confirmed (below).
+        return (await pay()) === 'booked' ? BOOKED : undefined;
+      },
+    });
   }
 
   const memberBilling = settings?.memberBilling !== false;
@@ -140,6 +173,14 @@ export default function Checkout() {
 
   return (
     <Screen>
+      {popup}
+      {/* Stripe just confirmed a card payment made from this page. */}
+      <BookingDialog
+        open={booked && (outcome === 'paid' || outcome === 'opened') && !seen}
+        question={{ title: '', facts, text: '', confirm: '', busy: '' }}
+        success={BOOKED}
+        onClose={() => setSeen(true)}
+      />
       <PageHeader
         title={booked ? 'You’re booked' : 'Book this lesson'}
         subtitle={
@@ -236,11 +277,7 @@ export default function Checkout() {
                   : `Adds ${price ? dollars(price.cents) : 'the lesson'} to member account ${family?.memberId ?? ''}. It goes on your monthly club statement with your other club charges.`}{' '}
                 Nothing to pay now.
               </ThemedText>
-              <Button
-                title={busy === 'member' ? 'Booking…' : 'Book and charge my account'}
-                disabled={!!busy}
-                onPress={chargeMember}
-              />
+              <Button title="Book and charge my account" disabled={!!busy} onPress={askMember} />
             </Card>
           )}
           {cardReady && (
@@ -248,7 +285,7 @@ export default function Checkout() {
               title={busy === 'card' ? 'Opening secure checkout…' : `${memberBilling ? 'Or pay' : 'Pay'} ${totalCents !== undefined ? dollars(totalCents) : ''} by card`}
               variant={memberBilling ? 'secondary' : 'primary'}
               disabled={!!busy}
-              onPress={pay}
+              onPress={askCard}
             />
           )}
           {!cardReady && !memberBilling && (

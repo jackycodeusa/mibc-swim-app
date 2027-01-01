@@ -36,6 +36,7 @@ import { InstructorDirectory } from '@/features/directory/directory';
 import { AskAnyInstructor } from '@/features/family/ask-any-instructor';
 import { WithdrawRequest } from '@/features/family/withdraw-request';
 import { InstructorMatches } from '@/features/family/instructor-matches';
+import { lessonFacts, useBookingPopup, type BookingSuccess } from '@/features/booking/booking-popup';
 import { MySwimmers, PastLessons } from '@/features/family/my-swimmers';
 import { FAMILY_SECTIONS, type FamilySection } from '@/features/navigation/role-nav';
 import { OffersForYou } from '@/features/family/offers-for-you';
@@ -45,11 +46,8 @@ import { LessonsToSign } from '@/features/lesson-records/to-sign-list';
 import { LESSON_TYPE_LABEL } from '@/features/payments/price';
 import { lessonsAhead, shortDay } from '@/features/scheduling/series';
 import { MemberAccount } from '@/features/billing/member-account';
-import { ErrorText } from '@/features/manager/field';
 import { splitRequests, type TimedRequest } from '@/features/scheduling/request-timing';
-import { useAction } from '@/hooks/use-action';
 import { useDense } from '@/hooks/use-dense';
-import { useTheme } from '@/hooks/use-theme';
 import { LessonStrip } from '@/features/calendar/lesson-strip';
 import { FamilyFeedback } from '@/features/notes/notes';
 import type { Swimmer } from '@/types/booking';
@@ -63,7 +61,6 @@ import { openSection } from '@/features/navigation/go';
  */
 export default function FamilyHome() {
   // The root layout only shows this screen to a signed-in family.
-  const theme = useTheme();
   const docked = useDense();
   const session = useSession();
   /** Set when they came from an instructor's card: Book a lesson opens on that instructor. */
@@ -84,9 +81,6 @@ export default function FamilyHome() {
   /** A new sign-up waiting for a manager to confirm the membership: a notice in place of booking buttons. */
   const unconfirmed = useMembershipWaiting(familyId);
   const [swimmerId, setSwimmerId] = useState<string>();
-  // Shown above the calendar when only part of a two-swimmer request went through
-  // (the details panel has already moved on to "Waiting for review" by then).
-  const [partial, setPartial] = useState<string>();
 
   const swimmer = swimmers?.find((s) => s.id === swimmerId) ?? swimmers?.[0];
   const instructorName = (id?: string) => instructors?.find((i) => i.id === id)?.name ?? 'Any instructor';
@@ -188,11 +182,6 @@ export default function FamilyHome() {
                 onChange={setSwimmerId}
               />
             )}
-            {partial && (
-              <ThemedText type="small" accessibilityRole="alert" style={{ color: theme.danger }}>
-                {partial}
-              </ThemedText>
-            )}
             <FamilyCalendar
               key={chosenInstructor}
               familyId={familyId}
@@ -273,8 +262,7 @@ export default function FamilyHome() {
     );
   }
 
-  async function request(event: CalendarEvent, who: Swimmer[]) {
-    setPartial(undefined);
+  async function request(event: CalendarEvent, who: Swimmer[]): Promise<BookingSuccess> {
     const sent: Swimmer[] = [];
     for (const s of who) {
       try {
@@ -292,14 +280,19 @@ export default function FamilyHome() {
         });
         sent.push(s);
       } catch (e) {
-        // Nothing went through: show the error in the details panel, which is still open.
+        // Nothing went through: the pop-up shows the error and stays on the question.
         if (!sent.length) throw e;
-        setPartial(
-          `${sent.map((x) => shortName(x.name)).join(' and ')} asked for this time, but ${shortName(s.name)} couldn’t be added: ${(e as Error).message}`,
-        );
-        return;
+        return {
+          partial: true,
+          title: 'Only part of it was sent',
+          text: `The request for ${sent.map((x) => shortName(x.name)).join(' and ')} was sent, but ${shortName(s.name)} couldn’t be added: ${(e as Error).message}`,
+        };
       }
     }
+    return {
+      title: 'Request sent!',
+      text: 'A manager reviews it next. Once it’s approved, open My requests and tap Book it to finish.',
+    };
   }
 }
 
@@ -318,25 +311,38 @@ function FamilyCalendar({ familyId, ...calendar }: { familyId: string } & Pick<E
   );
 }
 
-function FamilyActions({
+type FamilyActionsProps = {
+  event: CalendarEvent;
+  swimmers: Swimmer[];
+  /** Who is picked to start with. */
+  swimmerId?: string;
+  onRequest: (e: CalendarEvent, who: Swimmer[]) => Promise<BookingSuccess>;
+  close: () => void;
+  /** Waiting for a manager to confirm the membership: no booking yet. */
+  unconfirmed?: boolean;
+};
+
+/** The pop-up sits outside the buttons, which change as soon as a request goes through. */
+function FamilyActions(props: FamilyActionsProps) {
+  const { ask, popup } = useBookingPopup();
+  return (
+    <>
+      <EventButtons {...props} ask={ask} />
+      {popup}
+    </>
+  );
+}
+
+function EventButtons({
   event,
   swimmers,
   swimmerId,
   onRequest,
   close,
   unconfirmed,
-}: {
-  event: CalendarEvent;
-  swimmers: Swimmer[];
-  /** Who is picked to start with. */
-  swimmerId?: string;
-  onRequest: (e: CalendarEvent, who: Swimmer[]) => Promise<unknown>;
-  close: () => void;
-  /** Waiting for a manager to confirm the membership: no booking yet. */
-  unconfirmed?: boolean;
-}) {
+  ask,
+}: FamilyActionsProps & { ask: ReturnType<typeof useBookingPopup>['ask'] }) {
   const [picked, setPicked] = useState<string[]>(swimmerId ? [swimmerId] : []);
-  const { busy, error, run, setError } = useAction();
   const who = swimmers.filter((s) => picked.includes(s.id));
 
   if (event.kind === 'open' && unconfirmed) return <MembershipNotice compact />;
@@ -349,7 +355,6 @@ function FamilyActions({
     // A waitlist family claims a one-time opening; a manager approves the claim.
     const verb = who.some((s) => s.onWaitlist) && event.slot.bookingType === 'one-time' ? 'Claim this opening' : 'Request this time';
     const choose = (id: string) => {
-      setError(undefined);
       if (!together) return setPicked([id]);
       setPicked((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id].slice(-event.spotsLeft)));
     };
@@ -364,21 +369,37 @@ function FamilyActions({
           <View style={{ gap: Spacing.one }}>
             <ThemedText type="smallBold">{together ? 'Who is it for? Pick one or two' : 'Who is it for?'}</ThemedText>
             {together ? (
-              <Chips options={options} values={picked} onChange={choose} disabled={!!busy} />
+              <Chips options={options} values={picked} onChange={choose} />
             ) : (
-              <Chips options={options} value={picked[0]} onChange={choose} disabled={!!busy} />
+              <Chips options={options} value={picked[0]} onChange={choose} />
             )}
           </View>
         )}
         <Button
-          title={busy ? 'Sending…' : `${verb}${who.length ? ` for ${who.map((s) => shortName(s.name)).join(' and ')}` : ''}`}
-          disabled={!!busy || !who.length}
-          onPress={() => void run('request', () => onRequest(event, who))}
+          title={`${verb}${who.length ? ` for ${who.map((s) => shortName(s.name)).join(' and ')}` : ''}`}
+          disabled={!who.length}
+          onPress={() =>
+            ask({
+              title: 'Request this lesson?',
+              facts: lessonFacts(
+                event.slot,
+                event.instructor,
+                who.map((s) => shortName(s.name)).join(' and '),
+                // A weekly request covers every date still ahead, whichever week was opened.
+                event.slot.bookingType === 'recurring' ? undefined : event.start,
+              ),
+              text: 'Nothing to pay yet. A manager approves it first, then you book it.',
+              confirm: 'Confirm request',
+              busy: 'Sending…',
+              book: () => onRequest(event, who),
+              // Let the pop-up finish closing before the details under it do.
+              after: () => setTimeout(close, 300),
+            })
+          }
         />
         <ThemedText type="small" themeColor="textSecondary">
           Nothing to pay yet. A manager approves it first, then you book it.
         </ThemedText>
-        <ErrorText>{error}</ErrorText>
       </>
     );
   }
