@@ -19,6 +19,7 @@ import {
 } from '@/data/api';
 import { useFamilyLookup, useSwimmerLookup } from '@/data/lookup';
 import { useData } from '@/data/use-data';
+import { useBookingPopup } from '@/features/booking/booking-popup';
 import { DateField } from '@/features/calendar/date-field';
 import { fromKey, pacificNow } from '@/features/calendar/dates';
 import { ErrorText, Field, Labeled } from '@/features/manager/field';
@@ -28,7 +29,7 @@ import { LoadError } from '@/features/records/load-error';
 import { MembershipNotice, useMembershipWaiting } from '@/features/family/membership-notice';
 import { useAction } from '@/hooks/use-action';
 import { useTheme } from '@/hooks/use-theme';
-import type { GroupProgram, ProgramSignup } from '@/types/booking';
+import type { GroupProgram, ProgramSignup, Swimmer } from '@/types/booking';
 
 import { ageText, checkProgram, programAgeProblem, SEASON_LABEL } from './checks';
 
@@ -98,9 +99,36 @@ export function FamilyPrograms({ familyId }: { familyId: string }) {
   const unconfirmed = useMembershipWaiting(familyId);
   const { busy, error, run } = useAction();
   const charged = useData(() => getSettings()).data?.memberBilling !== false;
+  const { ask, popup } = useBookingPopup();
   /** The signup whose "are you sure?" is showing. */
   const [leaving, setLeaving] = useState<string>();
   const open = (programs ?? []).filter((p) => p.status === 'open' || signups?.some((s) => s.programId === p.id && s.status !== 'cancelled'));
+
+  function signUp(p: GroupProgram, sw: Swimmer, full: boolean) {
+    const name = sw.name.split(' ')[0];
+    ask({
+      title: full ? 'Join this waitlist?' : 'Request this spot?',
+      facts: [
+        { label: 'Swimmer', value: name },
+        { label: 'Program', value: p.name },
+        { label: 'When', value: p.schedule },
+        { label: 'Dates', value: dates(p) },
+        { label: 'Price', value: p.priceCents ? dollars(p.priceCents) : undefined },
+      ],
+      text: full
+        ? 'The program is full. When a spot opens, it goes to a manager to approve.'
+        : `A manager approves it first.${charged && p.priceCents ? ' The price goes on your member account once you’re approved.' : ''}`,
+      confirm: full ? 'Confirm and join' : 'Confirm request',
+      busy: 'Sending…',
+      book: async () => {
+        const signup = await signUpForProgram(p.id, sw.id);
+        // The last spot can go while the pop-up is open, so say what really happened.
+        return signup.status === 'waitlisted'
+          ? { title: 'You’re on the waitlist!', text: `${name} is in line for ${p.name}. We’ll show the place in line on this page.` }
+          : { title: 'Request sent!', text: `A spot is held for ${name} while a manager reviews it.` };
+      },
+    });
+  }
 
   return (
     <Section
@@ -109,6 +137,7 @@ export function FamilyPrograms({ familyId }: { familyId: string }) {
           ? `A manager approves each spot. Full programs take a waitlist.${charged ? ' The price goes on your member account once you’re approved.' : ''}`
           : undefined
       }>
+      {popup}
       {unconfirmed && <MembershipNotice />}
       <ErrorText>{error}</ErrorText>
       {!programs && loadError ? (
@@ -150,11 +179,11 @@ export function FamilyPrograms({ familyId }: { familyId: string }) {
                           {tag && <Tag label={tag.label} tone={tag.tone} />}
                           {!signup && !tooYoungOrOld && p.status === 'open' && !unconfirmed && (
                             <Button
-                              title={busy === `${p.id}:${sw.id}` ? 'Sending…' : full ? 'Join waitlist' : 'Request a spot'}
+                              title={full ? 'Join waitlist' : 'Request a spot'}
                               variant="secondary"
                               disabled={!!busy}
                               accessibilityLabel={`${full ? 'Join waitlist' : 'Request a spot'}: ${sw.name}, ${p.name}`}
-                              onPress={() => void run(`${p.id}:${sw.id}`, () => signUpForProgram(p.id, sw.id))}
+                              onPress={() => signUp(p, sw, full)}
                             />
                           )}
                         </View>
